@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<compiler_spec>
+
+  <data_organization>
+    <absolute_max_alignment value="0"/>
+    <machine_alignment value="4"/>
+    <default_alignment value="4"/>
+    <default_pointer_alignment value="8"/>
+    <pointer_size value="8"/>
+    <short_size value="2"/>
+    <integer_size value="4"/>
+    <long_size value="8"/>
+    <long_long_size value="8"/>
+    <float_size value="4"/>
+    <double_size value="8"/>
+  </data_organization>
+
+  <global>
+    <range space="global"/>
+    <range space="constmem"/>
+    <range space="shared"/>
+  </global>
+
+  <stackpointer register="SP" space="global"/>
+
+  <!-- CUDA kernel parameter passing: parameters come from constant memory bank 0.
+       We model this as a simple convention for decompiler benefit. -->
+  <default_proto>
+    <prototype name="__kernel" extrapop="0" stackshift="0">
+      <input>
+        <!-- Kernel parameters are accessed via constant memory, not registers.
+             We define register params for decompiler to produce readable output. -->
+        <pentry minsize="1" maxsize="4"><register name="R0"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R1"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R2"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R3"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R4"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R5"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R6"/></pentry>
+        <pentry minsize="1" maxsize="4"><register name="R7"/></pentry>
+      </input>
+      <output>
+        <pentry minsize="1" maxsize="4"><register name="R0"/></pentry>
+      </output>
+    </prototype>
+  </default_proto>
+
+</compiler_spec>

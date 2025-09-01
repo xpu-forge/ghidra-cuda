@@ -1,0 +1,37 @@
+# ============================================================================
+# NVIDIA SASS Miscellaneous Instructions
+# ============================================================================
+
+# CS2R — Move Special Register to Register (64-bit variant)
+:CS2R rd, "SR_CLOCKLO"    is pred_exec & op_full=0x805 & rs1=0x50 & rd
+                           ; hi64
+{
+    build pred_exec;
+    rd = SR_CLOCKLO;
+}
+
+# DEPBAR — Dependency Barrier
+:DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
+                          ; hi64
+{
+    DepBarrier();
+}
+
+# WARPSYNC — Synchronize Threads in Warp
+:WARPSYNC rs1             is pred_exec & op_full=0x948 & rs1
+                          ; hi64
+{
+    build pred_exec;
+    WarpSync(rs1:4);
+}
+
+# ============================================================================
+# Catch-all for unrecognized instructions
+# ============================================================================
+# This ensures Ghidra can still parse the binary even if specific
+# instruction decoding is missing. Shows raw hex values.
+
+:UNKNOWN                  is lo64 ; hi64
+{
+    Nop();
+}

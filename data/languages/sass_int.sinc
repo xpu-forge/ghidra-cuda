@@ -1,0 +1,222 @@
+# ============================================================================
+# NVIDIA SASS Integer Instructions
+# ============================================================================
+#
+# ENCODING NOTES:
+# The exact bit-level encoding of SASS instructions is undocumented by NVIDIA.
+# The opcodes below are based on reverse engineering via nvdisasm output,
+# CuAssembler's published encoding work, and the AmpItUp project.
+#
+# For sm_80 (Ampere), confirmed integer opcode values in bits [11:0]:
+#   IADD3    = 0x210  (confirmed: AmpItUp IADD3 encoding breakdown)
+#   MOV      = 0x202
+#   IMAD     = 0x224
+#   ISETP    = 0x20C
+#   LOP3     = 0x212
+#   SHF      = 0x219
+#   LEA      = 0x211
+#   SEL      = 0x207
+#   IMNMX    = 0x217
+#   PRMT     = 0x216
+#
+# Field layout (common case, confirmed for IADD3):
+#   [11:0]   = opcode
+#   [14:12]  = predicate guard register
+#   [15]     = predicate guard negate
+#   [23:16]  = Rd (destination)
+#   [31:24]  = Ra/Rs1 (source 1)
+#   [39:32]  = Rb/Rs2 (source 2)
+#   [47:40]  = Rc/Rs3 (source 3)
+#
+# NOTE: These opcodes are best-effort from public sources. The primary
+# development workflow is:
+#   1. Compile test CUDA programs with nvcc --cubin
+#   2. Disassemble with cuobjdump -sass to get paired hex+mnemonic
+#   3. Refine the bit-field mappings in these files
+# The UNKNOWN catch-all ensures Ghidra can still display unrecognized instructions.
+
+# ============================================================================
+# MOV — Move Register
+# ============================================================================
+# MOV Rd, Rs1
+# Encoding: opcode = 0x202, Rd in bits [23:16], Rs1 in bits [31:24]
+
+:MOV rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
+                ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# MOV with 32-bit immediate
+:MOV rd, imm32  is pred_exec & op_full=0x002 & rd & imm32
+                ; hi64
+{
+    build pred_exec;
+    local val:4 = imm32;
+    rd = val;
+}
+
+# ============================================================================
+# IADD3 — 3-Input Integer Addition
+# ============================================================================
+# IADD3 Rd, Rs1, Rs2, Rs3
+# Result: Rd = Rs1 + Rs2 + Rs3
+# Most common integer arithmetic instruction in SASS (confirmed encoding)
+
+:IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local tmp:4 = rs1 + rs2;
+    rd = tmp + rs3;
+}
+
+# ============================================================================
+# IMAD — Integer Multiply-Add
+# ============================================================================
+# IMAD Rd, Rs1, Rs2, Rs3
+# Result: Rd = Rs1 * Rs2 + Rs3
+
+:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x224 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    rd = product:4 + rs3;
+}
+
+# IMAD with constant buffer operand (opcode 0xA24)
+# IMAD Rd, Rs1, c[0x0][offset], Rs3
+# In the cbuf variant, the second multiply operand comes from constant memory.
+# The cbuf offset index is at bits [47:40] (rs3_raw), byte offset = rs3_raw * 4.
+# The third addend register is at bits [39:32] (rs2 field).
+:IMAD rd, rs1, "c[0x0]", rs2    is pred_exec & op_full=0xA24 & rd & rs1 & rs2 & rs3_raw
+                                  ; hi64
+{
+    build pred_exec;
+    local cbuf_off:4 = rs3_raw * 4;
+    local cbuf_val:4 = *[constmem]:4 cbuf_off;
+    local product:8 = sext(rs1) * sext(cbuf_val);
+    rd = product:4 + rs2;
+}
+
+# IMAD.HI — Integer Multiply-Add, High 32 bits
+:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x224 & mod_bit53=1 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    local hi:4 = product(4);
+    rd = hi + rs3;
+}
+
+# ============================================================================
+# ISETP — Integer Set Predicate
+# ============================================================================
+# ISETP.cmp Pd, Rs1, Rs2
+# Sets predicate Pd based on comparison of Rs1 and Rs2
+#
+# The comparison type is encoded in hi64 bits [14:12] via attach names:
+#   0=F 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T
+# Confirmed: ISETP.GE has hi_cmp=6
+# Uses ^hi_cmp for automatic mnemonic suffix display (e.g. "ISETP.GE")
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=1 & hi64
+{
+    build pred_exec;
+    pd = (rs1 s< rs2);
+}
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=2 & hi64
+{
+    build pred_exec;
+    pd = (rs1 == rs2);
+}
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=3 & hi64
+{
+    build pred_exec;
+    pd = (rs1 s<= rs2);
+}
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=4 & hi64
+{
+    build pred_exec;
+    pd = (rs1 s> rs2);
+}
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=5 & hi64
+{
+    build pred_exec;
+    pd = (rs1 != rs2);
+}
+
+:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
+                                   ; hi_cmp_disp & hi_cmp=6 & hi64
+{
+    build pred_exec;
+    pd = (rs1 s>= rs2);
+}
+
+# ============================================================================
+# LOP3 — 3-Input Logical Operation
+# ============================================================================
+# LOP3.LUT Rd, Rs1, Rs2, Rs3, imm8
+# Performs arbitrary 3-input boolean function defined by lookup table
+# TODO(Phase 2): Decode the LUT byte to produce correct boolean expression.
+# For now, uses AND as a placeholder.
+
+:LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0x212 & rd & rs1 & rs2 & rs3
+                               ; hi64
+{
+    build pred_exec;
+    # Placeholder — full LOP3 decodes an 8-bit LUT for f(a,b,c)
+    rd = rs1 & rs2 & rs3;
+}
+
+# ============================================================================
+# SEL — Select (Conditional Move)
+# ============================================================================
+# SEL Rd, Rs1, Rs2, Pp
+# Rd = Pp ? Rs1 : Rs2
+# TODO(Phase 2): Decode predicate operand field to select correctly.
+
+:SEL rd, rs1, rs2       is pred_exec & op_full=0x207 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    # Placeholder — full version reads predicate from encoded field
+    rd = rs1;
+}
+
+# ============================================================================
+# SHF — Funnel Shift
+# ============================================================================
+# SHF.R Rd, Rs1, Rs2, Rs3  (shift right: concatenate Rs3:Rs1, shift right by Rs2)
+# SHF.L Rd, Rs1, Rs2, Rs3  (shift left:  concatenate Rs3:Rs1, shift left by Rs2)
+
+:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=0 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+:SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=1 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide << zext(shift_amount);
+    rd = result:4;
+}

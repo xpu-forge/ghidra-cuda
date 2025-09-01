@@ -1,0 +1,69 @@
+// Ghidra extension build file for NVIDIA SASS Processor Module
+
+apply plugin: 'java'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+// Point to your Ghidra installation
+def ghidraInstallDir = System.env.GHIDRA_INSTALL_DIR ?: file("${System.getProperty('user.home')}/ghidra").absolutePath
+
+// Resolve Ghidra dependencies
+def ghidraDir = file(ghidraInstallDir)
+if (!ghidraDir.exists()) {
+    throw new GradleException("Ghidra installation not found at: ${ghidraInstallDir}")
+}
+
+// Collect all Ghidra JARs
+def ghidraJars = fileTree(dir: ghidraDir, include: '**/*.jar')
+
+dependencies {
+    implementation files(ghidraJars.files)
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src/main/java']
+        }
+        resources {
+            srcDirs = ['src/main/resources', 'data']
+        }
+    }
+}
+
+// Task to compile the Sleigh specification
+task compileSleigh(type: Exec) {
+    def sleighCompiler = file("${ghidraInstallDir}/support/sleigh")
+    def langDir = file("data/languages")
+
+    commandLine sleighCompiler.absolutePath, '-a', langDir.absolutePath
+
+    doFirst {
+        if (!sleighCompiler.exists()) {
+            throw new GradleException("Sleigh compiler not found at: ${sleighCompiler}")
+        }
+    }
+}
+
+// Package the extension
+task buildExtension(type: Zip, dependsOn: [classes, compileSleigh]) {
+    archiveFileName = "ghidra-sass-${version}.zip"
+    destinationDirectory = file("${buildDir}/dist")
+
+    from('data') {
+        into 'data'
+    }
+    from(jar) {
+        into 'lib'
+    }
+    from('.') {
+        include 'extension.properties'
+        include 'Module.manifest'
+    }
+}
+
+// Default version
+version = '0.1.0'

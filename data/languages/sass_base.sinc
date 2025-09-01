@@ -1,0 +1,350 @@
+# ============================================================================
+# NVIDIA SASS Base Definitions
+# Covers: address spaces, registers, tokens, operand tables
+# Target: sm_80 (Ampere) — 128-bit instruction encoding
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Endianness and Alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=16;
+
+# ----------------------------------------------------------------------------
+# Address Spaces
+# ----------------------------------------------------------------------------
+# GPU has multiple distinct memory regions
+
+define space global    type=ram_space      size=8  default;   # Global memory (DRAM)
+define space constmem  type=ram_space      size=4;            # Constant memory (read-only, cached)
+define space shared    type=ram_space      size=4;            # Shared memory (per-block scratchpad)
+define space local     type=ram_space      size=4;            # Local memory (per-thread, spills to DRAM)
+
+define space register  type=register_space size=4;
+
+# ----------------------------------------------------------------------------
+# Registers
+# ----------------------------------------------------------------------------
+
+# General Purpose Registers: R0 - R254 + RZ (32-bit each)
+# RZ is the zero register (reads as 0, writes are discarded)
+define register offset=0x0000 size=4 [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+# Uniform Registers: UR0 - UR63 (32-bit each, shared across warp)
+# UR63 is URZ (always zero)
+define register offset=0x0400 size=4 [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+];
+
+# Predicate Registers: P0-P6 + PT (1-bit semantics, stored as 1 byte each)
+define register offset=0x0500 size=1 [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# Uniform Predicate Registers: UP0-UP6 + UPT
+define register offset=0x0510 size=1 [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+
+# Special Registers (read via S2R instruction)
+define register offset=0x0520 size=4 [
+    SR_LANEID          # Lane ID within warp (0-31)
+    SR_VIRTCFG         # Virtual config
+    SR_VIRTID          # Virtual ID
+    SR_PM0 SR_PM1 SR_PM2 SR_PM3 SR_PM4 SR_PM5 SR_PM6 SR_PM7
+    SR_ORDERING_TICKET
+    SR_PRIM_ALLOC_RSPNS
+    SR_TID_X           # Thread ID X (threadIdx.x)
+    SR_TID_Y           # Thread ID Y (threadIdx.y)
+    SR_TID_Z           # Thread ID Z (threadIdx.z)
+    SR_CTAID_X         # CTA/Block ID X (blockIdx.x)
+    SR_CTAID_Y         # CTA/Block ID Y (blockIdx.y)
+    SR_CTAID_Z         # CTA/Block ID Z (blockIdx.z)
+    SR_NTID_X          # Threads per block X (blockDim.x)
+    SR_NTID_Y          # Threads per block Y (blockDim.y)
+    SR_NTID_Z          # Threads per block Z (blockDim.z)
+    SR_GRIDID          # Grid ID
+    SR_NCTAID_X        # Blocks per grid X (gridDim.x)
+    SR_NCTAID_Y        # Blocks per grid Y (gridDim.y)
+    SR_NCTAID_Z        # Blocks per grid Z (gridDim.z)
+    SR_SWINLO SR_SWINSZ
+    SR_SMEMSZ SR_SMEMBANKS
+    SR_LWINLO SR_LWINSZ
+    SR_LMEMLOSZ SR_LMEMHIOFF
+    SR_EQMASK SR_LTMASK SR_LEMASK SR_GTMASK SR_GEMASK
+    SR_GLOBALTIMERLO SR_GLOBALTIMRHI
+    SR_CLOCKLO SR_CLOCKHI
+    SR_WARPERR
+];
+
+# Program counter
+define register offset=0x0600 size=8 [ pc ];
+
+# Stack pointer (mostly formal — GPU uses hardware call stack)
+define register offset=0x0608 size=8 [ SP ];
+
+# Carry flag (for IADD3.X / IMAD.X carrying)
+define register offset=0x0610 size=1 [ CC ];
+
+# B register (convergence barrier)
+define register offset=0x0611 size=1 [ B0 B1 B2 B3 B4 B5 ];
+
+# ----------------------------------------------------------------------------
+# Instruction Tokens
+# ----------------------------------------------------------------------------
+#
+# SASS instructions are 128 bits (16 bytes).
+# We split into two 64-bit tokens using Sleigh's concatenation (;).
+#
+# Lower 64 bits (instr_lo): opcode + operands
+# Upper 64 bits (instr_hi): control/scheduling information
+#
+# Bit layout of lower 64 bits (confirmed via CuAssembler / AmpItUp):
+#   [11:0]   = opcode (12 bits)
+#   [14:12]  = predicate guard register index (0-6 = P0-P6, 7 = PT)
+#   [15]     = predicate guard negate (0 = @Px, 1 = @!Px)
+#   [23:16]  = destination register Rd (8 bits, 256 registers)
+#   [31:24]  = source register Ra / Rs1 (8 bits)
+#   [39:32]  = source register Rb / Rs2 (8 bits) — or start of immediate
+#   [47:40]  = source register Rc / Rs3 (8 bits) — varies by instruction
+#   [63:48]  = modifier/immediate bits (instruction-specific)
+#
+# NOTE: Some instructions rearrange these fields. The layout above is the
+# common case for register-register instructions like IADD3, IMAD, FFMA.
+# The exact field positions must be validated per-opcode against nvdisasm output.
+
+define token instr_lo(64)
+    # Opcode field — bits [11:0] for most instructions
+    op_full     = (0,11)
+
+    # Common sub-fields of the opcode
+    op_lo6      = (0,5)
+    op_hi6      = (6,11)
+
+    # Predicate guard encoding — bits [15:12]
+    pred_guard     = (12,14)    # Attached to P0-PT for display
+    pred_guard_raw = (12,14)    # Raw (unattached) copy for pattern matching
+    pred_guard_neg = (15,15)
+
+    # Destination register — bits [23:16]
+    rd          = (16,23)
+
+    # Source register 1 — bits [31:24]
+    rs1         = (24,31)
+
+    # Source register 2 — bits [39:32]
+    rs2         = (32,39)
+
+    # Source register 3 — bits [47:40]
+    rs3         = (40,47)
+    rs3_raw     = (40,47)    # Raw (unattached) copy for cbuf offset decoding
+
+    # Predicate destination — bits [44:42] (for ISETP, FSETP, etc.)
+    # NOTE: overlaps with rs3 field — only used in set-predicate instructions
+    pd          = (42,44)
+
+    # Immediate fields (various widths, instruction-dependent)
+    imm20       = (32,51) signed
+    imm20u      = (32,51)
+    imm32       = (32,63) signed
+    imm32u      = (32,63)
+
+    # Constant memory bank and offset (for LDC and cbuf operands)
+    cbuf_bank   = (46,50)
+    cbuf_offset = (32,45) signed
+
+    # Modifier bits (instruction-specific, in upper portion of lower word)
+    mod_bit48   = (48,48)
+    mod_bit49   = (49,49)
+    mod_bit50   = (50,50)
+    mod_bit51   = (51,51)
+    mod_bit52   = (52,52)
+    mod_bit53   = (53,53)
+    mod_bit54   = (54,54)
+    mod_bit55   = (55,55)
+    mod_bit56   = (56,56)
+    mod_bit57   = (57,57)
+    mod_bit58   = (58,58)
+    mod_bit59   = (59,59)
+    mod_bit60   = (60,60)
+    mod_bit61   = (61,61)
+    mod_bit62   = (62,62)
+    mod_bit63   = (63,63)
+
+    # Memory instruction offset (signed, for LDG/STG/LDS/STS)
+    mem_offset  = (48,63) signed
+
+    # Full lower 64-bit value for fallback decoding
+    lo64        = (0,63)
+;
+
+define token instr_hi(64)
+    # Scheduling/control information (upper 64 bits of 128-bit instruction)
+    # These don't affect instruction semantics but are part of the encoding.
+    #
+    # Layout (confirmed via MaxAs wiki and SASS control code viewer):
+    #   [3:0]    = stall count (0-15 cycles)
+    #   [4]      = yield hint
+    #   [7:5]    = write dependency barrier (1-6, 0=none)
+    #   [10:8]   = read dependency barrier (1-6, 0=none)
+    #   [16:11]  = wait barrier mask (6 bits, one per barrier)
+    #   [20:17]  = register reuse flags
+    #   [63:21]  = additional modifier bits (instruction-specific)
+
+    ctrl_stall      = (0,3)
+    ctrl_yield      = (4,4)
+    ctrl_wrtdb      = (5,7)
+    ctrl_readb      = (8,10)
+    ctrl_waitb      = (11,16)
+    ctrl_reuse      = (17,20)
+
+    # Instruction-specific fields in hi64
+    hi_sr_idx       = (8,15)     # Special register index (used by S2R)
+    hi_cmp          = (12,14)    # Comparison type for ISETP/FSETP (raw, for constraints)
+    hi_cmp_disp     = (12,14)    # Same bits, for display via attach names
+
+    hi_bits         = (21,63)
+
+    # Full upper 64-bit value
+    hi64            = (0,63)
+;
+
+# ----------------------------------------------------------------------------
+# Register Attach Variables
+# ----------------------------------------------------------------------------
+
+attach variables [ rd rs1 rs2 rs3 ] [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+attach variables [ pd pred_guard ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# Comparison type names for ISETP/FSETP (hi64 bits [14:12])
+# 0=F(false) 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T(true)
+attach names hi_cmp_disp [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
+
+# ----------------------------------------------------------------------------
+# User-defined P-code Operations
+# ----------------------------------------------------------------------------
+# These represent GPU-specific operations that have no P-code equivalent
+
+define pcodeop BarrierSync;        # BAR.SYNC — thread barrier synchronization
+define pcodeop DepBarrier;         # DEPBAR — dependency barrier
+define pcodeop ShflSync;           # SHFL — warp shuffle
+define pcodeop Vote;               # VOTE — warp vote
+define pcodeop Match;              # MATCH — warp match
+define pcodeop Redux;              # REDUX — warp reduction
+define pcodeop Nanosleep;          # NANOSLEEP
+define pcodeop TexFetch;           # TEX — texture fetch
+define pcodeop SurfLoad;           # SULD — surface load
+define pcodeop SurfStore;          # SUST — surface store
+define pcodeop AtomicCAS;          # ATOM.CAS — atomic compare-and-swap
+define pcodeop AtomicExch;         # ATOM.EXCH — atomic exchange
+define pcodeop MemBar;             # MEMBAR — memory barrier/fence
+define pcodeop ReadSpecialReg;     # S2R — read special register
+define pcodeop WarpSync;           # WARPSYNC — warp synchronize
+define pcodeop Yield;              # GPU yield hint
+define pcodeop Bpt;                # BPT — breakpoint
+define pcodeop Kill;               # KILL — kill thread
+define pcodeop Nop;                # NOP
+define pcodeop TensorOp;           # HMMA/IMMA — tensor core operations
+define pcodeop GetPred;            # Helper: read predicate register by index
+
+# ----------------------------------------------------------------------------
+# Predication
+# ----------------------------------------------------------------------------
+#
+# SASS instructions can be predicated: @P0 IADD3 ... or @!P2 MOV ...
+# The predicate guard is in bits [14:12] (register) and bit [15] (negate).
+# pred_guard=7 means PT (always true) = unconditional execution.
+#
+# Implementation: pred_exec is a sub-table that conditionally skips to
+# inst_next if the predicate guard evaluates to false. Since pred_guard
+# is attached to predicate register variables (P0-PT), we can read
+# the register value directly in the semantic section.
+#
+# @Px:  execute if Px != 0 (predicate is true)
+# @!Px: execute if Px == 0 (predicate is false / negated)
+# PT:   always execute (unconditional, no skip)
+
+pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 {
+    if (pred_guard == 0) goto inst_next;
+}
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 {
+    if (pred_guard != 0) goto inst_next;
+}
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }

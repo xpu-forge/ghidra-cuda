@@ -1,0 +1,182 @@
+# ============================================================================
+# NVIDIA SASS Memory Instructions
+# ============================================================================
+#
+# Memory hierarchy:
+#   LDG / STG  — Global memory (DRAM)
+#   LDS / STS  — Shared memory (per-block scratchpad, on-chip)
+#   LDL / STL  — Local memory (per-thread spill space)
+#   LDC        — Constant memory (read-only, heavily cached)
+#
+# All loads/stores use register+offset addressing:
+#   LDG.E Rd, [Rs1 + offset]
+# The .E modifier means "extended" addressing (64-bit address)
+#
+# Common opcodes (sm_80):
+#   LDG  = 0x381 (global load)
+#   STG  = 0x385 (global store)
+#   LDS  = 0x384 (shared load)
+#   STS  = 0x388 (shared store)
+#   LDL  = 0x383 (local load)
+#   STL  = 0x387 (local store)
+#   LDC  = 0x182 (constant load)
+#   ATOM = 0x38A (atomic operation)
+#   RED  = 0x38E (reduction)
+#
+# IMPORTANT: Real LDG/STG instructions almost always have an immediate offset.
+# The offset is encoded in the upper bits of the lower 64-bit word.
+# We define both offset and no-offset variants.
+
+# ============================================================================
+# LDG — Global Memory Load
+# ============================================================================
+# LDG.E Rd, [Rs1 + offset]
+# Loads 32 bits from global memory
+
+:LDG rd, [rs1 + mem_offset]    is pred_exec & op_full=0x381 & rd & rs1 & mem_offset
+                                ; hi64
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:8 = zext(rs1) + sext(off);
+    rd = *[global]:4 addr;
+}
+
+# LDG without offset (offset == 0)
+:LDG rd, [rs1]                 is pred_exec & op_full=0x381 & rd & rs1 & mem_offset=0
+                                ; hi64
+{
+    build pred_exec;
+    local addr:8 = zext(rs1);
+    rd = *[global]:4 addr;
+}
+
+# ============================================================================
+# STG — Global Memory Store
+# ============================================================================
+# STG.E [Rs1 + offset], Rs2
+
+:STG [rs1 + mem_offset], rs2   is pred_exec & op_full=0x385 & rs1 & rs2 & mem_offset
+                                ; hi64
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:8 = zext(rs1) + sext(off);
+    *[global]:4 addr = rs2;
+}
+
+:STG [rs1], rs2                is pred_exec & op_full=0x385 & rs1 & rs2 & mem_offset=0
+                                ; hi64
+{
+    build pred_exec;
+    local addr:8 = zext(rs1);
+    *[global]:4 addr = rs2;
+}
+
+# ============================================================================
+# LDS — Shared Memory Load
+# ============================================================================
+:LDS rd, [rs1 + mem_offset]    is pred_exec & op_full=0x384 & rd & rs1 & mem_offset
+                                ; hi64
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:4 = rs1 + off;
+    rd = *[shared]:4 addr;
+}
+
+:LDS rd, [rs1]                 is pred_exec & op_full=0x384 & rd & rs1 & mem_offset=0
+                                ; hi64
+{
+    build pred_exec;
+    rd = *[shared]:4 rs1;
+}
+
+# ============================================================================
+# STS — Shared Memory Store
+# ============================================================================
+:STS [rs1 + mem_offset], rs2   is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset
+                                ; hi64
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:4 = rs1 + off;
+    *[shared]:4 addr = rs2;
+}
+
+:STS [rs1], rs2                is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset=0
+                                ; hi64
+{
+    build pred_exec;
+    *[shared]:4 rs1 = rs2;
+}
+
+# ============================================================================
+# LDC — Constant Memory Load
+# ============================================================================
+# LDC Rd, c[bank][offset]
+# Loads from constant memory bank
+
+:LDC rd, "c[0x0]"[rs1]  is pred_exec & op_full=0x182 & cbuf_bank=0 & rd & rs1
+                         ; hi64
+{
+    build pred_exec;
+    rd = *[constmem]:4 rs1;
+}
+
+# ============================================================================
+# S2R — Special Register Read
+# ============================================================================
+# S2R Rd, SR_xxx
+# Reads a special GPU register (thread ID, block ID, etc.)
+# Opcode: 0x919
+# The special register index is encoded in hi64 bits [15:8]
+
+:S2R rd, "SR_TID.X"     is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x21 & hi64
+{
+    build pred_exec;
+    rd = SR_TID_X;
+}
+
+:S2R rd, "SR_TID.Y"     is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x22 & hi64
+{
+    build pred_exec;
+    rd = SR_TID_Y;
+}
+
+:S2R rd, "SR_TID.Z"     is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x23 & hi64
+{
+    build pred_exec;
+    rd = SR_TID_Z;
+}
+
+:S2R rd, "SR_CTAID.X"   is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x25 & hi64
+{
+    build pred_exec;
+    rd = SR_CTAID_X;
+}
+
+:S2R rd, "SR_CTAID.Y"   is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x26 & hi64
+{
+    build pred_exec;
+    rd = SR_CTAID_Y;
+}
+
+:S2R rd, "SR_CTAID.Z"   is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x27 & hi64
+{
+    build pred_exec;
+    rd = SR_CTAID_Z;
+}
+
+:S2R rd, "SR_NTID.X"    is pred_exec & op_full=0x919 & rd
+                         ; hi_sr_idx=0x29 & hi64
+{
+    build pred_exec;
+    rd = SR_NTID_X;
+}

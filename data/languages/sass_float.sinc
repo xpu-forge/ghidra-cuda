@@ -1,0 +1,140 @@
+# ============================================================================
+# NVIDIA SASS Floating Point Instructions
+# ============================================================================
+#
+# Common opcodes (sm_80):
+#   FADD    = 0x221  (FP32 add)
+#   FMUL    = 0x220  (FP32 multiply)
+#   FFMA    = 0x223  (FP32 fused multiply-add)
+#   FSETP   = 0x20B  (FP32 set predicate)
+#   FMNMX   = 0x209  (FP32 min/max)
+#   F2F     = 0x304  (float-to-float conversion)
+#   F2I     = 0x305  (float-to-int conversion)
+#   I2F     = 0x306  (int-to-float conversion)
+#   MUFU    = 0x308  (multi-function unit: sin, cos, exp2, log2, rcp, rsq, sqrt)
+#   DADD    = 0x229  (FP64 add)
+#   DFMA    = 0x22B  (FP64 fused multiply-add)
+#   HADD2   = 0x230  (FP16x2 add)
+#   HFMA2   = 0x231  (FP16x2 fused multiply-add)
+#   HMMA    = 0x23C  (tensor core half-precision matrix multiply-accumulate)
+
+# ============================================================================
+# FADD — FP32 Add
+# ============================================================================
+:FADD rd, rs1, rs2      is pred_exec & op_full=0x221 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1 f+ rs2;
+}
+
+# ============================================================================
+# FMUL — FP32 Multiply
+# ============================================================================
+:FMUL rd, rs1, rs2      is pred_exec & op_full=0x220 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1 f* rs2;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add
+# ============================================================================
+# FFMA Rd, Rs1, Rs2, Rs3
+# Rd = Rs1 * Rs2 + Rs3 (with single rounding)
+
+:FFMA rd, rs1, rs2, rs3 is pred_exec & op_full=0x223 & rd & rs1 & rs2 & rs3
+                        ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# FSETP — FP32 Set Predicate (comparison)
+# ============================================================================
+# Uses same hi_cmp encoding as ISETP: 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=1 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f< rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=2 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f== rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=3 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f<= rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=4 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f> rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=5 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f!= rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=6 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f>= rs2);
+}
+
+# ============================================================================
+# MUFU — Multi-Function Unit (transcendentals)
+# ============================================================================
+# MUFU.operation Rd, Rs1
+# Operations: RCP (reciprocal), RSQ (reciprocal sqrt), SIN, COS, EX2, LG2, SQRT
+
+:MUFU.RCP rd, rs1       is pred_exec & op_full=0x308 & mod_bit48=0 & rd & rs1
+                         ; hi64
+{
+    build pred_exec;
+    local one:4 = 0x3F800000;   # 1.0f in IEEE 754
+    rd = one f/ rs1;
+}
+
+:MUFU.SQRT rd, rs1      is pred_exec & op_full=0x308 & mod_bit48=1 & rd & rs1
+                         ; hi64
+{
+    build pred_exec;
+    rd = sqrt(rs1);
+}
+
+# ============================================================================
+# I2F — Integer to Float Conversion
+# ============================================================================
+:I2F rd, rs1             is pred_exec & op_full=0x306 & rd & rs1
+                         ; hi64
+{
+    build pred_exec;
+    rd = int2float(rs1);
+}
+
+# ============================================================================
+# F2I — Float to Integer Conversion
+# ============================================================================
+:F2I rd, rs1             is pred_exec & op_full=0x305 & rd & rs1
+                         ; hi64
+{
+    build pred_exec;
+    rd = trunc(rs1);
+}

@@ -1,0 +1,119 @@
+# ============================================================================
+# NVIDIA SASS Control Flow Instructions
+# ============================================================================
+#
+# Common opcodes (sm_80):
+#   BRA     = 0x947  (branch)
+#   EXIT    = 0x94D  (exit kernel/return)
+#   CALL    = 0x943  (call subroutine)
+#   RET     = 0x950  (return from subroutine)
+#   BRX     = 0x949  (branch indexed / switch)
+#   BSSY    = 0x945  (barrier set synchronization point)
+#   BSYNC   = 0x941  (barrier synchronize)
+#   BREAK   = 0x942  (break out of convergence barrier)
+#   NOP     = 0x918  (no operation)
+#   BAR     = 0xB1D  (thread barrier)
+#   YIELD   = 0x946  (yield to scheduler)
+
+# ============================================================================
+# BRA — Branch
+# ============================================================================
+# BRA target_address
+# PC-relative branch. Target = inst_start + sign_extend(imm20) * 16
+
+:BRA imm20      is pred_exec & op_full=0x947 & imm20
+                ; hi64
+{
+    build pred_exec;
+    local immval:4 = imm20;
+    local off:8 = sext(immval) * 16;
+    local target:8 = inst_start + off;
+    goto [target];
+}
+
+# ============================================================================
+# EXIT — Exit Kernel
+# ============================================================================
+# Terminates the current thread
+
+:EXIT            is pred_exec & op_full=0x94D
+                 ; hi64
+{
+    build pred_exec;
+    return [pc];
+}
+
+# ============================================================================
+# CALL — Call Subroutine (relative)
+# ============================================================================
+:CALL imm20     is pred_exec & op_full=0x943 & imm20
+                ; hi64
+{
+    build pred_exec;
+    local immval:4 = imm20;
+    local off:8 = sext(immval) * 16;
+    local target:8 = inst_start + off;
+    call [target];
+}
+
+# ============================================================================
+# RET — Return from Subroutine
+# ============================================================================
+:RET             is pred_exec & op_full=0x950
+                 ; hi64
+{
+    build pred_exec;
+    return [pc];
+}
+
+# ============================================================================
+# NOP — No Operation
+# ============================================================================
+:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
+                 ; hi64
+{
+    Nop();
+}
+
+# ============================================================================
+# BAR — Thread Barrier Synchronization
+# ============================================================================
+# BAR.SYNC barrier_id
+
+:BAR.SYNC rs1   is pred_exec & op_full=0xB1D & rs1
+                ; hi64
+{
+    build pred_exec;
+    BarrierSync(rs1:4);
+}
+
+# ============================================================================
+# BSSY — Set Convergence Barrier
+# ============================================================================
+:BSSY imm20     is pred_exec & op_full=0x945 & imm20
+                ; hi64
+{
+    build pred_exec;
+    # Sets a convergence point — threads in a warp that diverge
+    # will reconverge at this address
+}
+
+# ============================================================================
+# BSYNC — Synchronize at Convergence Barrier
+# ============================================================================
+:BSYNC          is pred_exec & op_full=0x941
+                ; hi64
+{
+    build pred_exec;
+    # Wait for all threads in warp to reach this point
+}
+
+# ============================================================================
+# YIELD — Yield Execution
+# ============================================================================
+:YIELD          is pred_exec & op_full=0x946
+                ; hi64
+{
+    build pred_exec;
+    Yield();
+}
