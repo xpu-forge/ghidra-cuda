@@ -13,9 +13,9 @@
 # The .E modifier means "extended" addressing (64-bit address)
 #
 # Common opcodes (sm_80):
-#   LDG  = 0x381 (global load)
-#   STG  = 0x385 (global store)
-#   LDS  = 0x384 (shared load)
+#   LDG  = 0x981 (global load, confirmed from nvdisasm sm_80 cubin output)
+#   STG  = 0x986 (global store, confirmed from nvdisasm sm_80 cubin output)
+#   LDS  = 0x984 (shared load, confirmed from nvdisasm sm_80 cubin output)
 #   STS  = 0x388 (shared store)
 #   LDL  = 0x383 (local load)
 #   STL  = 0x387 (local store)
@@ -33,7 +33,7 @@
 # LDG.E Rd, [Rs1 + offset]
 # Loads 32 bits from global memory
 
-:LDG rd, [rs1 + mem_offset]    is pred_exec & op_full=0x381 & rd & rs1 & mem_offset
+:LDG rd, [rs1 + mem_offset]    is pred_exec & op_full=0x981 & rd & rs1 & mem_offset
                                 ; hi64
 {
     build pred_exec;
@@ -43,7 +43,7 @@
 }
 
 # LDG without offset (offset == 0)
-:LDG rd, [rs1]                 is pred_exec & op_full=0x381 & rd & rs1 & mem_offset=0
+:LDG rd, [rs1]                 is pred_exec & op_full=0x981 & rd & rs1 & mem_offset=0
                                 ; hi64
 {
     build pred_exec;
@@ -56,7 +56,7 @@
 # ============================================================================
 # STG.E [Rs1 + offset], Rs2
 
-:STG [rs1 + mem_offset], rs2   is pred_exec & op_full=0x385 & rs1 & rs2 & mem_offset
+:STG [rs1 + mem_offset], rs2   is pred_exec & op_full=0x986 & rs1 & rs2 & mem_offset
                                 ; hi64
 {
     build pred_exec;
@@ -65,7 +65,7 @@
     *[global]:4 addr = rs2;
 }
 
-:STG [rs1], rs2                is pred_exec & op_full=0x385 & rs1 & rs2 & mem_offset=0
+:STG [rs1], rs2                is pred_exec & op_full=0x986 & rs1 & rs2 & mem_offset=0
                                 ; hi64
 {
     build pred_exec;
@@ -76,7 +76,7 @@
 # ============================================================================
 # LDS — Shared Memory Load
 # ============================================================================
-:LDS rd, [rs1 + mem_offset]    is pred_exec & op_full=0x384 & rd & rs1 & mem_offset
+:LDS rd, [rs1 + mem_offset]    is pred_exec & op_full=0x984 & rd & rs1 & mem_offset
                                 ; hi64
 {
     build pred_exec;
@@ -85,7 +85,7 @@
     rd = *[shared]:4 addr;
 }
 
-:LDS rd, [rs1]                 is pred_exec & op_full=0x384 & rd & rs1 & mem_offset=0
+:LDS rd, [rs1]                 is pred_exec & op_full=0x984 & rd & rs1 & mem_offset=0
                                 ; hi64
 {
     build pred_exec;
@@ -119,6 +119,20 @@
 
 :LDC rd, "c[0x0]"[rs1]  is pred_exec & op_full=0x182 & cbuf_bank=0 & rd & rs1
                          ; hi64
+{
+    build pred_exec;
+    rd = *[constmem]:4 rs1;
+}
+
+# ============================================================================
+# ULDC — Uniform Load from Constant Memory
+# ============================================================================
+# ULDC Rd, c[bank][offset]
+# Loads from constant memory into a uniform register
+# Opcode: 0xAB9 — modeled identically to LDC for now
+
+:ULDC rd, rs1             is pred_exec & op_full=0xAB9 & rd & rs1
+                          ; hi64
 {
     build pred_exec;
     rd = *[constmem]:4 rs1;

@@ -15,7 +15,7 @@
 #   DADD    = 0x229  (FP64 add)
 #   DFMA    = 0x22B  (FP64 fused multiply-add)
 #   HADD2   = 0x230  (FP16x2 add)
-#   HFMA2   = 0x231  (FP16x2 fused multiply-add)
+#   HFMA2   = 0x435  (FP16x2 fused multiply-add, confirmed from nvdisasm)
 #   HMMA    = 0x23C  (tensor core half-precision matrix multiply-accumulate)
 
 # ============================================================================
@@ -49,6 +49,35 @@
 {
     build pred_exec;
     rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add (cbuf variant)
+# ============================================================================
+# FFMA Rd, Rs1, c[bank][offset], Rs3
+# Opcode: 0xA23 — multiply operand comes from constant buffer
+
+:FFMA rd, rs1, "c[0x0]", rs2   is pred_exec & op_full=0xA23 & rd & rs1 & rs2 & rs3_raw
+                                ; hi64
+{
+    build pred_exec;
+    local cbuf_off:4 = rs3_raw * 4;
+    local cbuf_val:4 = *[constmem]:4 cbuf_off;
+    rd = (rs1 f* cbuf_val) f+ rs2;
+}
+
+# ============================================================================
+# HFMA2 — FP16x2 Fused Multiply-Add
+# ============================================================================
+# HFMA2 Rd, Rs1, Rs2, Rs3
+# Performs two FP16 FMAs in parallel (packed FP16x2)
+# Opcode: 0x435 — uses pcodeop placeholder
+
+:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x435 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = Hfma2(rs1, rs2, rs3);
 }
 
 # ============================================================================

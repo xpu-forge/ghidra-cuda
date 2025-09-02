@@ -26,6 +26,32 @@
 }
 
 # ============================================================================
+# USHF — Uniform Funnel Shift
+# ============================================================================
+# USHF.R/L Rd, Rs1, Rs2, Rs3
+# Opcode: 0x899 — modeled identically to SHF for now
+
+:USHF.R rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=0 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+:USHF.L rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=1 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide << zext(shift_amount);
+    rd = result:4;
+}
+
+# ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
 # This ensures Ghidra can still parse the binary even if specific

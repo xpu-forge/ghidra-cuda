@@ -19,15 +19,17 @@
 # BRA — Branch
 # ============================================================================
 # BRA target_address
-# PC-relative branch. Target = inst_start + sign_extend(imm20) * 16
+# PC-relative branch. Offset is in bits [63:32] as a signed 32-bit byte offset
+# relative to inst_next (inst_start + 16).
+# Target = (inst_start + 16) + sext(bits[63:32])
 
-:BRA imm20      is pred_exec & op_full=0x947 & imm20
+:BRA imm32      is pred_exec & op_full=0x947 & imm32
                 ; hi64
 {
     build pred_exec;
-    local immval:4 = imm20;
-    local off:8 = sext(immval) * 16;
-    local target:8 = inst_start + off;
+    local offval:4 = imm32;
+    local off:8 = sext(offval);
+    local target:8 = inst_next + off;
     goto [target];
 }
 
@@ -46,13 +48,13 @@
 # ============================================================================
 # CALL — Call Subroutine (relative)
 # ============================================================================
-:CALL imm20     is pred_exec & op_full=0x943 & imm20
+:CALL imm32     is pred_exec & op_full=0x943 & imm32
                 ; hi64
 {
     build pred_exec;
-    local immval:4 = imm20;
-    local off:8 = sext(immval) * 16;
-    local target:8 = inst_start + off;
+    local offval:4 = imm32;
+    local off:8 = sext(offval);
+    local target:8 = inst_next + off;
     call [target];
 }
 
@@ -90,7 +92,7 @@
 # ============================================================================
 # BSSY — Set Convergence Barrier
 # ============================================================================
-:BSSY imm20     is pred_exec & op_full=0x945 & imm20
+:BSSY imm32     is pred_exec & op_full=0x945 & imm32
                 ; hi64
 {
     build pred_exec;
