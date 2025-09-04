@@ -59,6 +59,20 @@
 }
 
 # ============================================================================
+# CALL.REL.NOINC — Call Subroutine (variant, opcode 0x944)
+# ============================================================================
+# Same semantics as CALL (0x943): PC-relative call using imm32 offset
+:CALL imm32     is pred_exec & op_full=0x944 & imm32
+                ; hi64
+{
+    build pred_exec;
+    local offval:4 = imm32;
+    local off:8 = sext(offval);
+    local target:8 = inst_next + off;
+    call [target];
+}
+
+# ============================================================================
 # RET — Return from Subroutine
 # ============================================================================
 :RET             is pred_exec & op_full=0x950

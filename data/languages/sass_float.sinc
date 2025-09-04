@@ -57,12 +57,11 @@
 # FFMA Rd, Rs1, c[bank][offset], Rs3
 # Opcode: 0xA23 — multiply operand comes from constant buffer
 
-:FFMA rd, rs1, "c[0x0]", rs2   is pred_exec & op_full=0xA23 & rd & rs1 & rs2 & rs3_raw
+:FFMA rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0xA23 & rd & rs1 & rs2 & cbuf_src
                                 ; hi64
 {
     build pred_exec;
-    local cbuf_off:4 = rs3_raw * 4;
-    local cbuf_val:4 = *[constmem]:4 cbuf_off;
+    local cbuf_val:4 = cbuf_src;
     rd = (rs1 f* cbuf_val) f+ rs2;
 }
 
@@ -121,6 +120,125 @@
 }
 
 :"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x20B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=6 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f>= rs2);
+}
+
+# ============================================================================
+# DFMA — FP64 Fused Multiply-Add (register variant, opcode 0x22B)
+# ============================================================================
+# DFMA Rd, Rs1, Rs2, Rs3
+# Rd = (Rs1 * Rs2) + Rs3  (double-precision)
+
+:DFMA rd, rs1, rs2, rs3 is pred_exec & op_full=0x22B & rd & rs1 & rs2 & rs3
+                        ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# DFMA cbuf variant (opcode 0x42B)
+# DFMA Rd, Rs1, c[0x0][offset], Rs2
+
+:DFMA rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0x42B & rd & rs1 & rs2 & cbuf_src
+                                ; hi64
+{
+    build pred_exec;
+    local cbuf_val:4 = cbuf_src;
+    rd = (rs1 f* cbuf_val) f+ rs2;
+}
+
+# ============================================================================
+# DMUL — FP64 Multiply (register variant, opcode 0x228)
+# ============================================================================
+# DMUL Rd, Rs1, Rs2
+
+:DMUL rd, rs1, rs2      is pred_exec & op_full=0x228 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1 f* rs2;
+}
+
+# DMUL cbuf variant (opcode 0x828)
+# DMUL Rd, Rs1, c[0x0][offset]
+
+:DMUL rd, rs1, cbuf_src is pred_exec & op_full=0x828 & rd & rs1 & cbuf_src
+                        ; hi64
+{
+    build pred_exec;
+    local cbuf_val:4 = cbuf_src;
+    rd = rs1 f* cbuf_val;
+}
+
+# ============================================================================
+# DADD — FP64 Add (opcode 0x229)
+# ============================================================================
+# DADD Rd, Rs1, Rs2
+
+:DADD rd, rs1, rs2      is pred_exec & op_full=0x229 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1 f+ rs2;
+}
+
+# ============================================================================
+# FSEL — Float Select / Conditional Move (opcode 0x208)
+# ============================================================================
+# FSEL Rd, Rs1, Rs2, Rs3
+# Selects between Rs1 and Rs2 based on predicate (Rs3); placeholder: return Rs1
+
+:FSEL rd, rs1, rs2, rs3 is pred_exec & op_full=0x208 & rd & rs1 & rs2 & rs3
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# FSETP — FP32 Set Predicate (immediate variant, opcode 0x80B)
+# ============================================================================
+# Same comparison encoding as FSETP 0x20B but source 2 is an immediate/register
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=1 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f< rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=2 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f== rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=3 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f<= rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=4 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f> rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
+                                ; hi_cmp_disp & hi_cmp=5 & hi64
+{
+    build pred_exec;
+    pd = (rs1 f!= rs2);
+}
+
+:"FSETP."^hi_cmp_disp pd, rs1, rs2  is pred_exec & op_full=0x80B & pd & rs1 & rs2
                                 ; hi_cmp_disp & hi_cmp=6 & hi64
 {
     build pred_exec;

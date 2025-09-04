@@ -52,6 +52,20 @@
 }
 
 # ============================================================================
+# SHFL.DOWN — Warp Shuffle Down (opcode 0xF89)
+# ============================================================================
+# SHFL Rd, Rs1, Rs2, Rs3
+# Rd = ShflSync(Rs1, Rs2, Rs3) — shuffles data across warp lanes (downward)
+# Uses existing ShflSync pcodeop defined in sass_base.sinc
+
+:SHFL rd, rs1, rs2, rs3 is pred_exec & op_full=0xF89 & rd & rs1 & rs2 & rs3
+                        ; hi64
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, rs3);
+}
+
+# ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
 # This ensures Ghidra can still parse the binary even if specific

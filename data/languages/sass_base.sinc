@@ -350,3 +350,15 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_ne
 }
 pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
 pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }
+
+# ----------------------------------------------------------------------------
+# Constant Buffer Operand Sub-Table
+# ----------------------------------------------------------------------------
+# Displays "c[0x0][<offset_hex>]" and exports the loaded value from constmem.
+# The byte offset into the constant bank is rs3_raw * 4, where rs3_raw is
+# the unattached token field at bits [47:40] of the lower 64-bit word.
+
+cbuf_src: "c[0x0]["^rs3_raw^"]"  is rs3_raw {
+    local off:4 = rs3_raw * 4;
+    export *[constmem]:4 off;
+}

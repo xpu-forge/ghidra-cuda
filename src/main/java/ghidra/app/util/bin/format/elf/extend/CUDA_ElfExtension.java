@@ -8,9 +8,10 @@ import ghidra.program.model.address.AddressSpace;
  * Ghidra ELF extension for NVIDIA CUDA binary (cubin) files.
  *
  * Cubin files are standard ELF binaries with machine type EM_CUDA (190/0xBE).
- * Multiple sections/segments in a cubin have VirtAddr 0, which causes Ghidra's
- * section overlap resolution to fail. We assign non-text sections to separate
- * address spaces or offset addresses to avoid collisions.
+ *
+ * NOTE: Cubins with multiple LOAD segments at VirtAddr 0 must be preprocessed
+ * with scripts/prep_cubin.py to disable program headers before import.
+ * This forces Ghidra to use section-based loading, which works correctly.
  */
 public class CUDA_ElfExtension extends ElfExtension {
 
@@ -30,8 +31,8 @@ public class CUDA_ElfExtension extends ElfExtension {
     }
 
     /**
-     * Place .nv.constant0 sections in the constmem address space so they
-     * don't collide with .text sections at address 0 in the default space.
+     * Route .nv.constant0 sections to the constmem address space so they
+     * don't collide with .text sections in the default address space.
      */
     @Override
     public AddressSpace getPreferredSectionAddressSpace(ElfLoadHelper elfLoadHelper,
@@ -44,19 +45,13 @@ public class CUDA_ElfExtension extends ElfExtension {
                 return constSpace;
             }
         }
-        return null; // Default space
+        return null;
     }
 
-    /**
-     * Override to prevent address collisions for non-text LOAD segments.
-     * CUDA cubins have multiple LOAD segments at VirtAddr 0.
-     */
     @Override
     public Address getPreferredSectionAddress(ElfLoadHelper elfLoadHelper,
                                                ElfSectionHeader elfSectionHeader) {
         String name = elfSectionHeader.getNameAsString();
-
-        // .nv.constant0 sections go to constmem:0x0
         if (name.startsWith(".nv.constant0")) {
             AddressSpace constSpace = elfLoadHelper.getProgram()
                 .getAddressFactory().getAddressSpace("constmem");
@@ -64,8 +59,7 @@ public class CUDA_ElfExtension extends ElfExtension {
                 return constSpace.getAddress(0);
             }
         }
-
-        return null; // Use default
+        return null;
     }
 
     /**

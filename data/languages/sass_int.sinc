@@ -112,13 +112,11 @@
 
 # IADD3 cbuf variant (opcode 0xA10)
 # IADD3 Rd, Rs1, c[0x0][offset], Rs3 — one source from constant buffer
-:IADD3 rd, rs1, "c[0x0]", rs3   is pred_exec & op_full=0xA10 & rd & rs1 & rs2 & rs3
+:IADD3 rd, rs1, cbuf_src, rs3   is pred_exec & op_full=0xA10 & rd & rs1 & rs3 & cbuf_src
                                   ; hi64
 {
     build pred_exec;
-    local cbuf_off:4 = rs2 * 4;
-    local cbuf_val:4 = *[constmem]:4 cbuf_off;
-    local tmp:4 = rs1 + cbuf_val;
+    local tmp:4 = rs1 + cbuf_src;
     rd = tmp + rs3;
 }
 
@@ -141,12 +139,11 @@
 # In the cbuf variant, the second multiply operand comes from constant memory.
 # The cbuf offset index is at bits [47:40] (rs3_raw), byte offset = rs3_raw * 4.
 # The third addend register is at bits [39:32] (rs2 field).
-:IMAD rd, rs1, "c[0x0]", rs2    is pred_exec & op_full=0xA24 & rd & rs1 & rs2 & rs3_raw
+:IMAD rd, rs1, cbuf_src, rs2    is pred_exec & op_full=0xA24 & rd & rs1 & rs2 & cbuf_src
                                   ; hi64
 {
     build pred_exec;
-    local cbuf_off:4 = rs3_raw * 4;
-    local cbuf_val:4 = *[constmem]:4 cbuf_off;
+    local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
     rd = product:4 + rs2;
 }
@@ -277,11 +274,11 @@
 # MOV Rd, c[bank][offset]
 # Opcode: 0xA02
 
-:MOV rd, "c[0x0]"          is pred_exec & op_full=0xA02 & rd & rs1
+:MOV rd, cbuf_src          is pred_exec & op_full=0xA02 & rd & cbuf_src
                             ; hi64
 {
     build pred_exec;
-    rd = *[constmem]:4 rs1;
+    rd = cbuf_src;
 }
 
 # ============================================================================
@@ -290,51 +287,51 @@
 # ISETP.cmp Pd, Rs1, c[bank][offset]
 # Opcode: 0xA0C — same semantics as register ISETP, source 2 from cbuf
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=1 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 s< cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=2 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 == cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=3 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 s<= cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=4 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 s> cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=5 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 != cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, "c[0x0]"   is pred_exec & op_full=0xA0C & pd & rs1 & rs2
+:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
                                             ; hi_cmp_disp & hi_cmp=6 & hi64
 {
     build pred_exec;
-    local cbuf_val:4 = *[constmem]:4 rs2;
+    local cbuf_val:4 = cbuf_src;
     pd = (rs1 s>= cbuf_val);
 }
 
@@ -424,12 +421,11 @@
 # Result: {Rd+1, Rd} = Rs1 * cbuf * Rs2  (64-bit result across register pair)
 # The cbuf offset index is at bits [47:40] (rs3_raw), addend register at bits [39:32].
 
-:IMAD.WIDE rd, rs1, "c[0x0]", rs2   is pred_exec & op_full=0x825 & rd & rs1 & rs2 & rs3_raw
+:IMAD.WIDE rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0x825 & rd & rs1 & rs2 & cbuf_src
                                       ; hi64
 {
     build pred_exec;
-    local cbuf_off:4 = rs3_raw * 4;
-    local cbuf_val:4 = *[constmem]:4 cbuf_off;
+    local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
     local result:8 = product + zext(rs2);
     rd = result:4;
@@ -523,6 +519,22 @@
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
     rd = product:4 + rs3;
+}
+
+# ============================================================================
+# IMAD — Integer Multiply-Add (cbuf variant, opcode 0x824)
+# ============================================================================
+# IMAD Rd, Rs1, c[0x0][offset], Rs2
+# Result: Rd = Rs1 * cbuf_src + Rs2
+# Same semantics as IMAD 0xA24 but with different cbuf layout
+
+:IMAD rd, rs1, cbuf_src, rs2    is pred_exec & op_full=0x824 & rd & rs1 & rs2 & cbuf_src
+                                  ; hi64
+{
+    build pred_exec;
+    local cbuf_val:4 = cbuf_src;
+    local product:8 = sext(rs1) * sext(cbuf_val);
+    rd = product:4 + rs2;
 }
 
 # ============================================================================
