@@ -66,6 +66,87 @@
 }
 
 # ============================================================================
+# VOTEU.ANY — Uniform Warp Vote (opcode 0x886)
+# ============================================================================
+:VOTEU.ANY rd, rs1        is pred_exec & op_full=0x886 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = VoteAny(rs1);
+}
+
+# ============================================================================
+# VOTE.ANY — Warp Vote (opcode 0x806)
+# ============================================================================
+:VOTE.ANY rd, rs1         is pred_exec & op_full=0x806 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = VoteAny(rs1);
+}
+
+# ============================================================================
+# UFLO.U32 — Uniform Find Leading One (opcode 0x2BD)
+# ============================================================================
+:UFLO.U32 rd, rs1        is pred_exec & op_full=0x2BD & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# REDUX — Warp Reduction (opcode 0x3C4)
+# ============================================================================
+:REDUX rd, rs1            is pred_exec & op_full=0x3C4 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = Redux(rs1);
+}
+
+# ============================================================================
+# ATOMG.E.CAS — Atomic Compare-and-Swap (opcode 0x3A9)
+# ============================================================================
+:ATOMG.E.CAS rd, rs1, rs2, rs3  is pred_exec & op_full=0x3A9 & rd & rs1 & rs2 & rs3
+                                  ; hi64
+{
+    build pred_exec;
+    rd = AtomicCAS(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# ATOMG.E.EXCH — Atomic Exchange (opcode 0x9A8)
+# ============================================================================
+:ATOMG.E.EXCH rd, rs1, rs2  is pred_exec & op_full=0x9A8 & rd & rs1 & rs2
+                              ; hi64
+{
+    build pred_exec;
+    rd = AtomicExch(rs1, rs2);
+}
+
+# ============================================================================
+# RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
+# ============================================================================
+:RED.E.ADD rs1, rs2       is pred_exec & op_full=0x98E & rs1 & rs2
+                          ; hi64
+{
+    build pred_exec;
+    local addr:8 = zext(rs1);
+    *[global]:4 addr = rs2;
+}
+
+# ============================================================================
+# POPC — Population Count (opcode 0x309)
+# ============================================================================
+:POPC rd, rs1             is pred_exec & op_full=0x309 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = popcount(rs1);
+}
+
+# ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
 # This ensures Ghidra can still parse the binary even if specific
