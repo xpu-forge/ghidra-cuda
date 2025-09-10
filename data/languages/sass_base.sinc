@@ -239,6 +239,7 @@ define token instr_hi(64)
     ctrl_reuse      = (17,20)
 
     # Instruction-specific fields in hi64
+    hi_rs           = (0,7)      # Register operand in hi64 (addend for cbuf instructions)
     hi_sr_idx       = (8,15)     # Special register index (used by S2R)
     hi_cmp          = (12,14)    # Comparison type for ISETP/FSETP (raw, for constraints)
     hi_cmp_disp     = (12,14)    # Same bits, for display via attach names
@@ -253,7 +254,7 @@ define token instr_hi(64)
 # Register Attach Variables
 # ----------------------------------------------------------------------------
 
-attach variables [ rd rs1 rs2 rs3 ] [
+attach variables [ rd rs1 rs2 rs3 hi_rs ] [
     R0   R1   R2   R3   R4   R5   R6   R7
     R8   R9   R10  R11  R12  R13  R14  R15
     R16  R17  R18  R19  R20  R21  R22  R23

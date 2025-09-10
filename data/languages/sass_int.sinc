@@ -112,12 +112,12 @@
 
 # IADD3 cbuf variant (opcode 0xA10)
 # IADD3 Rd, Rs1, c[0x0][offset], Rs3 — one source from constant buffer
-:IADD3 rd, rs1, cbuf_src, rs3   is pred_exec & op_full=0xA10 & rd & rs1 & rs3 & cbuf_src
-                                  ; hi64
+:IADD3 rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA10 & rd & rs1 & cbuf_src
+                                    ; hi_rs & hi64
 {
     build pred_exec;
     local tmp:4 = rs1 + cbuf_src;
-    rd = tmp + rs3;
+    rd = tmp + hi_rs;
 }
 
 # ============================================================================
@@ -139,13 +139,13 @@
 # In the cbuf variant, the second multiply operand comes from constant memory.
 # The cbuf offset index is at bits [47:40] (rs3_raw), byte offset = rs3_raw * 4.
 # The third addend register is at bits [39:32] (rs2 field).
-:IMAD rd, rs1, cbuf_src, rs2    is pred_exec & op_full=0xA24 & rd & rs1 & rs2 & cbuf_src
-                                  ; hi64
+:IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA24 & rd & rs1 & cbuf_src
+                                    ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
-    rd = product:4 + rs2;
+    rd = product:4 + hi_rs;
 }
 
 # IMAD.HI — Integer Multiply-Add, High 32 bits
@@ -398,18 +398,19 @@
 }
 
 # ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (64-bit result)
+# IMAD.WIDE — Integer Multiply-Add Wide (64-bit result, cbuf variant)
 # ============================================================================
-# IMAD.WIDE Rd, Rs1, Rs2, Rs3
-# Result: {Rd+1, Rd} = Rs1 * Rs2 + Rs3  (64-bit result across register pair)
-# Opcode: 0x625
+# IMAD.WIDE Rd, Rs1, hi_rs, c[0x0][offset]
+# Result: {Rd+1, Rd} = Rs1 * hi_rs + cbuf  (64-bit result)
+# Opcode: 0x625 — multiply source in hi64[7:0], cbuf offset in rs3_raw
 
-:IMAD.WIDE rd, rs1, rs2, rs3   is pred_exec & op_full=0x625 & rd & rs1 & rs2 & rs3
-                                ; hi64
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0x625 & rd & rs1 & cbuf_src
+                                        ; hi_rs & hi64
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    local result:8 = product + zext(rs3);
+    local product:8 = sext(rs1) * sext(hi_rs);
+    local cbuf_val:4 = cbuf_src;
+    local result:8 = product + zext(cbuf_val);
     rd = result:4;
     # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
 }
@@ -421,13 +422,13 @@
 # Result: {Rd+1, Rd} = Rs1 * cbuf * Rs2  (64-bit result across register pair)
 # The cbuf offset index is at bits [47:40] (rs3_raw), addend register at bits [39:32].
 
-:IMAD.WIDE rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0x825 & rd & rs1 & rs2 & cbuf_src
-                                      ; hi64
+:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x825 & rd & rs1 & cbuf_src
+                                        ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
-    local result:8 = product + zext(rs2);
+    local result:8 = product + zext(hi_rs);
     rd = result:4;
     # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
 }
@@ -528,13 +529,13 @@
 # Result: Rd = Rs1 * cbuf_src + Rs2
 # Same semantics as IMAD 0xA24 but with different cbuf layout
 
-:IMAD rd, rs1, cbuf_src, rs2    is pred_exec & op_full=0x824 & rd & rs1 & rs2 & cbuf_src
-                                  ; hi64
+:IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0x824 & rd & rs1 & cbuf_src
+                                    ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
-    rd = product:4 + rs2;
+    rd = product:4 + hi_rs;
 }
 
 # ============================================================================
@@ -562,12 +563,12 @@
 # ============================================================================
 # LOP3.LUT — 3-Input Logical Operation (cbuf/pred variant, opcode 0xA12)
 # ============================================================================
-:LOP3.LUT rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0xA12 & rd & rs1 & rs2 & cbuf_src
-                                    ; hi64
+:LOP3.LUT rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA12 & rd & rs1 & cbuf_src
+                                      ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    rd = rs1 & cbuf_val & rs2;
+    rd = rs1 & cbuf_val & hi_rs;
 }
 
 # ============================================================================
@@ -639,8 +640,8 @@
 }
 
 # LEA cbuf variant (opcode 0xA11)
-:LEA rd, rs1, cbuf_src, rs2    is pred_exec & op_full=0xA11 & rd & rs1 & rs2 & cbuf_src
-                                ; hi64
+:LEA rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA11 & rd & rs1 & cbuf_src
+                                   ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;

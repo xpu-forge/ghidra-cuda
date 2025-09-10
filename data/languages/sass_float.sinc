@@ -57,12 +57,12 @@
 # FFMA Rd, Rs1, c[bank][offset], Rs3
 # Opcode: 0xA23 — multiply operand comes from constant buffer
 
-:FFMA rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0xA23 & rd & rs1 & rs2 & cbuf_src
-                                ; hi64
+:FFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA23 & rd & rs1 & cbuf_src
+                                   ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ rs2;
+    rd = (rs1 f* cbuf_val) f+ hi_rs;
 }
 
 # ============================================================================
@@ -142,12 +142,12 @@
 # DFMA cbuf variant (opcode 0x42B)
 # DFMA Rd, Rs1, c[0x0][offset], Rs2
 
-:DFMA rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0x42B & rd & rs1 & rs2 & cbuf_src
-                                ; hi64
+:DFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x42B & rd & rs1 & cbuf_src
+                                   ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ rs2;
+    rd = (rs1 f* cbuf_val) f+ hi_rs;
 }
 
 # ============================================================================
@@ -289,12 +289,12 @@
 # ============================================================================
 # DFMA — FP64 Fused Multiply-Add (cbuf variant, opcode 0xA2B)
 # ============================================================================
-:DFMA rd, rs1, cbuf_src, rs2   is pred_exec & op_full=0xA2B & rd & rs1 & rs2 & cbuf_src
-                                ; hi64
+:DFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA2B & rd & rs1 & cbuf_src
+                                   ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ rs2;
+    rd = (rs1 f* cbuf_val) f+ hi_rs;
 }
 
 # ============================================================================
