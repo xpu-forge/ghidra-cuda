@@ -243,6 +243,7 @@ define token instr_hi(64)
     hi_sr_idx       = (8,15)     # Special register index (used by S2R)
     hi_cmp          = (12,14)    # Comparison type for ISETP/FSETP (raw, for constraints)
     hi_cmp_disp     = (12,14)    # Same bits, for display via attach names
+    hi_pd           = (17,19)    # Predicate destination for ISETP/FSETP/DSETP
 
     hi_bits         = (21,63)
 
@@ -289,7 +290,7 @@ attach variables [ rd rs1 rs2 rs3 hi_rs ] [
     R248 R249 R250 R251 R252 R253 R254 RZ
 ];
 
-attach variables [ pd pred_guard ] [
+attach variables [ pd pred_guard hi_pd ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
 

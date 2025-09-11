@@ -169,46 +169,46 @@
 # Confirmed: ISETP.GE has hi_cmp=6
 # Uses ^hi_cmp for automatic mnemonic suffix display (e.g. "ISETP.GE")
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=1 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
 {
     build pred_exec;
-    pd = (rs1 s< rs2);
+    hi_pd = (rs1 s< rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=2 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
 {
     build pred_exec;
-    pd = (rs1 == rs2);
+    hi_pd = (rs1 == rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=3 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
 {
     build pred_exec;
-    pd = (rs1 s<= rs2);
+    hi_pd = (rs1 s<= rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=4 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
 {
     build pred_exec;
-    pd = (rs1 s> rs2);
+    hi_pd = (rs1 s> rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=5 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
 {
     build pred_exec;
-    pd = (rs1 != rs2);
+    hi_pd = (rs1 != rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x20C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=6 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
 {
     build pred_exec;
-    pd = (rs1 s>= rs2);
+    hi_pd = (rs1 s>= rs2);
 }
 
 # ============================================================================
@@ -287,52 +287,52 @@
 # ISETP.cmp Pd, Rs1, c[bank][offset]
 # Opcode: 0xA0C — same semantics as register ISETP, source 2 from cbuf
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=1 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 s< cbuf_val);
+    hi_pd = (rs1 s< cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=2 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 == cbuf_val);
+    hi_pd = (rs1 == cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=3 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 s<= cbuf_val);
+    hi_pd = (rs1 s<= cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=4 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 s> cbuf_val);
+    hi_pd = (rs1 s> cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=5 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 != cbuf_val);
+    hi_pd = (rs1 != cbuf_val);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & pd & rs1 & cbuf_src
-                                            ; hi_cmp_disp & hi_cmp=6 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
+                                            ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
-    pd = (rs1 s>= cbuf_val);
+    hi_pd = (rs1 s>= cbuf_val);
 }
 
 # ============================================================================
@@ -341,46 +341,46 @@
 # ISETP.cmp Pd, Rs1, imm
 # Opcode: 0x80C — same semantics as register ISETP, source 2 is an immediate
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=1 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
 {
     build pred_exec;
-    pd = (rs1 s< rs2);
+    hi_pd = (rs1 s< rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=2 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
 {
     build pred_exec;
-    pd = (rs1 == rs2);
+    hi_pd = (rs1 == rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=3 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
 {
     build pred_exec;
-    pd = (rs1 s<= rs2);
+    hi_pd = (rs1 s<= rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=4 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
 {
     build pred_exec;
-    pd = (rs1 s> rs2);
+    hi_pd = (rs1 s> rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=5 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
 {
     build pred_exec;
-    pd = (rs1 != rs2);
+    hi_pd = (rs1 != rs2);
 }
 
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0x80C & pd & rs1 & rs2
-                                   ; hi_cmp_disp & hi_cmp=6 & hi64
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
+                                   ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
 {
     build pred_exec;
-    pd = (rs1 s>= rs2);
+    hi_pd = (rs1 s>= rs2);
 }
 
 # ============================================================================
@@ -470,34 +470,34 @@
 # Opcode: 0x81C
 # For now, uses AND as a placeholder (same approach as LOP3)
 
-:PLOP3.LUT pd, rs1, rs2, rs3   is pred_exec & op_full=0x81C & pd & rs1 & rs2 & rs3
-                                ; hi64
+:PLOP3.LUT hi_pd, rs1, rs2, rs3   is pred_exec & op_full=0x81C & rs1 & rs2 & rs3
+                                   ; hi_pd & hi64
 {
     build pred_exec;
-    pd = Plop3(rs1, rs2, rs3);
+    hi_pd = Plop3(rs1, rs2, rs3);
 }
 
 # ============================================================================
 # ISETP — uniform register variant (opcode 0xC0C)
 # ============================================================================
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=1 & hi64
-{ build pred_exec; pd = (rs1 s< rs2); }
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=2 & hi64
-{ build pred_exec; pd = (rs1 == rs2); }
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=3 & hi64
-{ build pred_exec; pd = (rs1 s<= rs2); }
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=4 & hi64
-{ build pred_exec; pd = (rs1 s> rs2); }
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=5 & hi64
-{ build pred_exec; pd = (rs1 != rs2); }
-:"ISETP."^hi_cmp_disp pd, rs1, rs2     is pred_exec & op_full=0xC0C & pd & rs1 & rs2
-                                        ; hi_cmp_disp & hi_cmp=6 & hi64
-{ build pred_exec; pd = (rs1 s>= rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+{ build pred_exec; hi_pd = (rs1 s< rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+{ build pred_exec; hi_pd = (rs1 == rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+{ build pred_exec; hi_pd = (rs1 s<= rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+{ build pred_exec; hi_pd = (rs1 s> rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+{ build pred_exec; hi_pd = (rs1 != rs2); }
+:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+{ build pred_exec; hi_pd = (rs1 s>= rs2); }
 
 # ============================================================================
 # IMAD — uniform variant (opcode 0xE24)
