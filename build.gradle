@@ -1,69 +1,24 @@
-// Ghidra extension build file for NVIDIA SASS Processor Module
+// NVIDIA SASS Processor Module for Ghidra
+// Uses Ghidra's official extension build infrastructure.
+//
+// Usage:
+//   export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.0.4_PUBLIC
+//   gradle buildExtension
+//
+// The output ZIP can be installed via File > Install Extensions in Ghidra.
 
-apply plugin: 'java'
+// Apply Ghidra's extension build script which provides:
+// - Correct classpath for Ghidra APIs
+// - buildExtension task that creates an installable ZIP
+// - Proper Java version settings from Ghidra's application.properties
+apply from: new File(buildscript.sourceFile.parentFile, "ghidra.gradle").getCanonicalPath()
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
-// Point to your Ghidra installation
-def ghidraInstallDir = System.env.GHIDRA_INSTALL_DIR ?: file("${System.getProperty('user.home')}/ghidra").absolutePath
-
-// Resolve Ghidra dependencies
-def ghidraDir = file(ghidraInstallDir)
-if (!ghidraDir.exists()) {
-    throw new GradleException("Ghidra installation not found at: ${ghidraInstallDir}")
-}
-
-// Collect all Ghidra JARs
-def ghidraJars = fileTree(dir: ghidraDir, include: '**/*.jar')
-
-dependencies {
-    implementation files(ghidraJars.files)
-}
-
-sourceSets {
-    main {
-        java {
-            srcDirs = ['src/main/java']
-        }
-        resources {
-            srcDirs = ['src/main/resources', 'data']
-        }
+jar {
+    manifest {
+        attributes(
+            'Specification-Title': project.name,
+            'Specification-Version': project.ext.ghidra_version,
+            'Specification-Vendor': 'Ghidra'
+        )
     }
 }
-
-// Task to compile the Sleigh specification
-task compileSleigh(type: Exec) {
-    def sleighCompiler = file("${ghidraInstallDir}/support/sleigh")
-    def langDir = file("data/languages")
-
-    commandLine sleighCompiler.absolutePath, '-a', langDir.absolutePath
-
-    doFirst {
-        if (!sleighCompiler.exists()) {
-            throw new GradleException("Sleigh compiler not found at: ${sleighCompiler}")
-        }
-    }
-}
-
-// Package the extension
-task buildExtension(type: Zip, dependsOn: [classes, compileSleigh]) {
-    archiveFileName = "ghidra-sass-${version}.zip"
-    destinationDirectory = file("${buildDir}/dist")
-
-    from('data') {
-        into 'data'
-    }
-    from(jar) {
-        into 'lib'
-    }
-    from('.') {
-        include 'extension.properties'
-        include 'Module.manifest'
-    }
-}
-
-// Default version
-version = '0.1.0'
