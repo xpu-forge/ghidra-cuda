@@ -23,13 +23,12 @@
 
   <stackpointer register="SP" space="global"/>
 
-  <!-- CUDA kernel parameter passing: parameters come from constant memory bank 0.
-       We model this as a simple convention for decompiler benefit. -->
+  <!-- CUDA kernel parameter passing.
+       Kernel parameters are loaded from constant bank 0 (constmem).
+       We model register-based passing for the decompiler. -->
   <default_proto>
     <prototype name="__kernel" extrapop="0" stackshift="0">
       <input>
-        <!-- Kernel parameters are accessed via constant memory, not registers.
-             We define register params for decompiler to produce readable output. -->
         <pentry minsize="1" maxsize="4"><register name="R0"/></pentry>
         <pentry minsize="1" maxsize="4"><register name="R1"/></pentry>
         <pentry minsize="1" maxsize="4"><register name="R2"/></pentry>

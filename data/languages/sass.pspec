@@ -3,10 +3,18 @@
 
   <programcounter register="pc"/>
 
+  <context_data>
+    <tracked_set space="global">
+      <set name="RZ" val="0"/>
+      <set name="PT" val="1"/>
+      <set name="UPT" val="1"/>
+    </tracked_set>
+  </context_data>
+
   <register_data>
-    <register name="RZ" group="GPR"/>
-    <register name="PT" group="Predicate"/>
-    <register name="UPT" group="Predicate"/>
+    <register name="RZ" group="GPR" hidden="true"/>
+    <register name="PT" group="Predicate" hidden="true"/>
+    <register name="UPT" group="Predicate" hidden="true"/>
     <register name="SR_TID_X" group="Special"/>
     <register name="SR_TID_Y" group="Special"/>
     <register name="SR_TID_Z" group="Special"/>
@@ -16,6 +24,7 @@
     <register name="SR_NTID_X" group="Special"/>
     <register name="SR_NTID_Y" group="Special"/>
     <register name="SR_NTID_Z" group="Special"/>
+    <register name="SR_LANEID" group="Special"/>
   </register_data>
 
 </processor_spec>
