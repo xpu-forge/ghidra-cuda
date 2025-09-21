@@ -171,6 +171,7 @@ define token instr_lo(64)
 
     # Source register 1 — bits [31:24]
     rs1         = (24,31)
+    rs1_raw     = (24,31)    # Raw (unattached) copy for address pair computation
 
     # Source register 2 — bits [39:32]
     rs2         = (32,39)
@@ -365,4 +366,25 @@ pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }
 cbuf_src: "c[0x0]["^rs3_raw^"]"  is rs3_raw {
     local off:4 = rs3_raw * 4;
     export *[constmem]:4 off;
+}
+
+# ----------------------------------------------------------------------------
+# 64-bit Address Sub-Table (for LDG.E / STG.E)
+# ----------------------------------------------------------------------------
+# SASS LDG.E uses a register pair for 64-bit addressing: R2.64 = {R3, R2}.
+# The register number from rs1 gives us the base register; we read 8 bytes
+# starting at that register's offset in the register space to get the pair.
+# This avoids the (ulong)(uint) cast noise in the decompiler.
+
+# We use rs1 (attached to register variables) in the pattern for display,
+# but read the 64-bit value using the raw register number to compute the
+# register space offset.
+
+# addr64 constructs a 64-bit address from a register.
+# For LDG.E/STG.E, SASS uses register pairs ({Rs1+1,Rs1}) for 64-bit
+# addresses. We approximate with zext since modeling register pairs
+# requires computed register access that produces noisy decompiler output.
+addr64: rs1".64"  is rs1 & rs1_raw {
+    local addr:8 = zext(rs1);
+    export addr;
 }

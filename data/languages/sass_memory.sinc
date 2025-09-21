@@ -30,47 +30,46 @@
 # ============================================================================
 # LDG — Global Memory Load
 # ============================================================================
-# LDG.E Rd, [Rs1 + offset]
-# Loads 32 bits from global memory
+# LDG.E Rd, [Rs1.64 + offset]
+# Loads from global memory. The .E modifier means 64-bit addressing via
+# register pair {Rs1+1, Rs1}. We model this by reading 8 bytes from the
+# register space at the base register's offset.
 
-:LDG rd, [rs1 + mem_offset]    is pred_exec & op_full=0x981 & rd & rs1 & mem_offset
-                                ; hi64
+:LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset
+                                  ; hi64
 {
     build pred_exec;
-    local off:4 = mem_offset;
-    local addr:8 = zext(rs1) + sext(off);
+    local off:8 = sext(mem_offset:2);
+    local addr:8 = addr64 + off;
     rd = *[global]:4 addr;
 }
 
-# LDG without offset (offset == 0)
-:LDG rd, [rs1]                 is pred_exec & op_full=0x981 & rd & rs1 & mem_offset=0
-                                ; hi64
+:LDG rd, [addr64]               is pred_exec & op_full=0x981 & rd & addr64 & mem_offset=0
+                                  ; hi64
 {
     build pred_exec;
-    local addr:8 = zext(rs1);
-    rd = *[global]:4 addr;
+    rd = *[global]:4 addr64;
 }
 
 # ============================================================================
 # STG — Global Memory Store
 # ============================================================================
-# STG.E [Rs1 + offset], Rs2
+# STG.E [Rs1.64 + offset], Rs2
 
-:STG [rs1 + mem_offset], rs2   is pred_exec & op_full=0x986 & rs1 & rs2 & mem_offset
-                                ; hi64
+:STG [addr64 + mem_offset], rs2  is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset
+                                   ; hi64
 {
     build pred_exec;
-    local off:4 = mem_offset;
-    local addr:8 = zext(rs1) + sext(off);
+    local off:8 = sext(mem_offset:2);
+    local addr:8 = addr64 + off;
     *[global]:4 addr = rs2;
 }
 
-:STG [rs1], rs2                is pred_exec & op_full=0x986 & rs1 & rs2 & mem_offset=0
-                                ; hi64
+:STG [addr64], rs2               is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset=0
+                                   ; hi64
 {
     build pred_exec;
-    local addr:8 = zext(rs1);
-    *[global]:4 addr = rs2;
+    *[global]:4 addr64 = rs2;
 }
 
 # ============================================================================

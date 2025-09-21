@@ -178,7 +178,20 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
                     }
 
                 } else if (name.startsWith(".nv.info")) {
-                    log.appendMsg("Metadata: " + name + " (" + shSize + " bytes)");
+                    // Load .nv.info sections so the CubinAnalyzer can parse them
+                    byte[] data = reader.readByteArray(shFileOff, (int) shSize);
+                    try {
+                        // Use overlay space with section name to avoid address conflicts
+                        InputStream is = new java.io.ByteArrayInputStream(data);
+                        MemoryBlock block = memory.createInitializedBlock(
+                            name, globalSpace.getAddress(0), is, data.length, monitor, true);
+                        block.setRead(true);
+                        block.setWrite(false);
+                        block.setExecute(false);
+                        log.appendMsg("Loaded: " + name + " (" + shSize + " bytes)");
+                    } catch (Exception e) {
+                        log.appendMsg("Could not load " + name + ": " + e.getMessage());
+                    }
                 } else if (name.startsWith(".nv.shared")) {
                     log.appendMsg("Shared memory: " + name + " (" + shSize + " bytes)");
                 }
