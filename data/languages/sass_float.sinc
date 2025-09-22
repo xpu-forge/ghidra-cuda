@@ -437,3 +437,220 @@
     local cbuf_val:4 = cbuf_src;
     hi_pd = (rs1 f>= cbuf_val);
 }
+
+# ============================================================================
+# HADD2 — FP16x2 Add (opcode 0x230)
+# ============================================================================
+:HADD2 rd, rs1, rs2        is pred_exec & op_full=0x230 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = Hadd2(rs1, rs2);
+}
+
+# ============================================================================
+# FMUL — FP32 Multiply (alternate opcode 0x820)
+# ============================================================================
+:FMUL rd, rs1, rs2         is pred_exec & op_full=0x820 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 f* rs2;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add (alternate opcode 0x423)
+# ============================================================================
+:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x423 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# FADD — FP32 Add (alternate opcode 0x421)
+# ============================================================================
+:FADD rd, rs1, rs2         is pred_exec & op_full=0x421 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 f+ rs2;
+}
+
+# ============================================================================
+# F2FP — Float-to-Float Packed Conversion (opcode 0x23E)
+# ============================================================================
+:F2FP rd, rs1              is pred_exec & op_full=0x23E & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = F2fp(rs1);
+}
+
+# ============================================================================
+# HFMA2.BF16 — BF16 FMA variant (opcode 0x831)
+# ============================================================================
+:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x831 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = Hfma2(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# FMNMX — Float Min/Max (opcode 0x209)
+# ============================================================================
+:FMNMX rd, rs1, rs2        is pred_exec & op_full=0x209 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# FSEL — Float Select (alternate opcode 0x808)
+# ============================================================================
+:FSEL rd, rs1, rs2, rs3    is pred_exec & op_full=0x808 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# FSETP — FP32 Set Predicate, uniform variant (opcode 0xC0B)
+# ============================================================================
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f< rs2);
+}
+
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f== rs2);
+}
+
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f<= rs2);
+}
+
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f> rs2);
+}
+
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f!= rs2);
+}
+
+:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+{
+    build pred_exec;
+    hi_pd = (rs1 f>= rs2);
+}
+
+# ============================================================================
+# FMUL — FP32 Multiply, uniform variant (opcode 0xC20)
+# ============================================================================
+:FMUL rd, rs1, rs2         is pred_exec & op_full=0xC20 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 f* rs2;
+}
+
+# ============================================================================
+# F2F.F64.F32 — Double to Float Conversion (opcode 0x310)
+# ============================================================================
+:F2F rd, rs1               is pred_exec & op_full=0x310 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = trunc(rs1);
+}
+
+# ============================================================================
+# DFMA — FP64 Fused Multiply-Add (register variant, opcode 0x62B)
+# ============================================================================
+:DFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x62B & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add (alternate opcode 0x823)
+# ============================================================================
+:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x823 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add (alternate opcode 0xC23)
+# ============================================================================
+:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0xC23 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# DFMA — FP64 Fused Multiply-Add (uniform variant, opcode 0xC2B)
+# ============================================================================
+:DFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0xC2B & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = (rs1 f* rs2) f+ rs3;
+}
+
+# ============================================================================
+# DSETP — FP64 Set Predicate (alternate opcode 0xE2A)
+# ============================================================================
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+{ build pred_exec; hi_pd = (rs1 f< rs2); }
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+{ build pred_exec; hi_pd = (rs1 f== rs2); }
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+{ build pred_exec; hi_pd = (rs1 f<= rs2); }
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+{ build pred_exec; hi_pd = (rs1 f> rs2); }
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+{ build pred_exec; hi_pd = (rs1 f!= rs2); }
+:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
+                                ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+{ build pred_exec; hi_pd = (rs1 f>= rs2); }
+
+# ============================================================================
+# HFMA2 — FP16x2 Fused Multiply-Add (alternate opcode 0x835)
+# ============================================================================
+:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x835 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = Hfma2(rs1, rs2, rs3);
+}

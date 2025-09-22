@@ -147,6 +147,129 @@
 }
 
 # ============================================================================
+# SHF.L.U64 — 64-bit Funnel Shift Left (opcode 0x419)
+# ============================================================================
+:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x419 & mod_bit48=0 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+:SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x419 & mod_bit48=1 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide << zext(shift_amount);
+    rd = result:4;
+}
+
+# ============================================================================
+# MEMBAR — Memory Barrier (opcode 0x992)
+# ============================================================================
+:MEMBAR                    is pred_exec & op_full=0x992
+                           ; hi64
+{
+    build pred_exec;
+    MemBar();
+}
+
+# ============================================================================
+# ERRBAR — Error Barrier (opcode 0x9AB)
+# ============================================================================
+:ERRBAR                    is pred_exec & op_full=0x9AB
+                           ; hi64
+{
+    build pred_exec;
+    ErrBar();
+}
+
+# ============================================================================
+# CCTL — Cache Control (opcode 0x98F)
+# ============================================================================
+:CCTL                      is pred_exec & op_full=0x98F
+                           ; hi64
+{
+    build pred_exec;
+    CacheCtl();
+}
+
+# ============================================================================
+# LDGSTS — Async Global-to-Shared Load (opcode 0x3C2)
+# ============================================================================
+:LDGSTS rd, rs1, rs2       is pred_exec & op_full=0x3C2 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = LdgSts(rs1, rs2);
+}
+
+# ============================================================================
+# FLO.U32 — Find Leading One, unsigned 32-bit (opcode 0xD00)
+# ============================================================================
+:FLO.U32 rd, rs1          is pred_exec & op_full=0xD00 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# POPC — Population Count (alternate opcode 0xD09)
+# ============================================================================
+:POPC rd, rs1             is pred_exec & op_full=0xD09 & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = popcount(rs1);
+}
+
+# ============================================================================
+# SHFL.IDX — Warp Shuffle Indexed (opcode 0x589)
+# ============================================================================
+:SHFL.IDX rd, rs1, rs2, rs3 is pred_exec & op_full=0x589 & rd & rs1 & rs2 & rs3
+                             ; hi64
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# SHFL.BFLY — Warp Shuffle Butterfly (opcode 0x389)
+# ============================================================================
+:SHFL.BFLY rd, rs1, rs2, rs3 is pred_exec & op_full=0x389 & rd & rs1 & rs2 & rs3
+                              ; hi64
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# B2R — Barrier to Register (opcode 0x31C)
+# ============================================================================
+:B2R rd, rs1              is pred_exec & op_full=0x31C & rd & rs1
+                          ; hi64
+{
+    build pred_exec;
+    rd = B2r(rs1);
+}
+
+# ============================================================================
+# WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
+# ============================================================================
+:WARPSYNC rs1             is pred_exec & op_full=0x348 & rs1
+                          ; hi64
+{
+    build pred_exec;
+    WarpSync(rs1:4);
+}
+
+# ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
 # This ensures Ghidra can still parse the binary even if specific

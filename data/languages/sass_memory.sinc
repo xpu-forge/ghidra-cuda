@@ -200,3 +200,14 @@
     build pred_exec;
     rd = SR_LANEID;
 }
+
+# ============================================================================
+# S2UR — Special Register to Uniform Register (opcode 0x9C3)
+# ============================================================================
+# S2UR Rd, Rs1 — reads a special register into a uniform register
+:S2UR rd, rs1              is pred_exec & op_full=0x9C3 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = ReadSpecialReg(rs1);
+}

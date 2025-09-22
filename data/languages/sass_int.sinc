@@ -680,3 +680,151 @@
     local result:8 = wide << zext(shift_amount);
     rd = result:4;
 }
+
+# ============================================================================
+# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xA25)
+# ============================================================================
+# IMAD.WIDE Rd, Rs1, c[0x0][offset], Rs2
+# Result: {Rd+1, Rd} = Rs1 * cbuf + Rs2  (64-bit result)
+
+:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA25 & rd & rs1 & cbuf_src
+                                        ; hi_rs & hi64
+{
+    build pred_exec;
+    local cbuf_val:4 = cbuf_src;
+    local product:8 = sext(rs1) * sext(cbuf_val);
+    local result:8 = product + zext(hi_rs);
+    rd = result:4;
+    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+}
+
+# ============================================================================
+# PRMT — Byte Permute (opcode 0x816)
+# ============================================================================
+# PRMT Rd, Rs1, Rs2, Rs3
+# Permutes bytes from Rs1 and Rs3 based on selector Rs2
+
+:PRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x816 & rd & rs1 & rs2 & rs3
+                           ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# IADD3 — uniform variant (opcode 0xC10)
+# ============================================================================
+:IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0xC10 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local tmp:4 = rs1 + rs2;
+    rd = tmp + rs3;
+}
+
+# ============================================================================
+# IMAD — uniform variant (opcode 0xC24)
+# ============================================================================
+:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0xC24 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    rd = product:4 + rs3;
+}
+
+# ============================================================================
+# UIMAD — Uniform Integer Multiply-Add (opcode 0x2A4)
+# ============================================================================
+:UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x2A4 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    rd = product:4 + rs3;
+}
+
+# ============================================================================
+# ULEA — Uniform Load Effective Address (opcode 0x291)
+# ============================================================================
+# Same semantics as LEA 0x211 but operates on uniform registers
+:ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x291 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 + rs2;
+}
+
+# ============================================================================
+# LOP3.LUT — 3-Input Logical Operation (uniform variant, opcode 0xC12)
+# ============================================================================
+:LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0xC12 & rd & rs1 & rs2 & rs3
+                               ; hi64
+{
+    build pred_exec;
+    rd = rs1 & rs2 & rs3;
+}
+
+# ============================================================================
+# P2R — Predicate to Register (opcode 0x803)
+# ============================================================================
+:P2R rd, rs1               is pred_exec & op_full=0x803 & rd & rs1
+                           ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# UISETP — Uniform Integer Set Predicate (opcode 0x88C)
+# ============================================================================
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+{ build pred_exec; hi_pd = (rs1 s< rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+{ build pred_exec; hi_pd = (rs1 == rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+{ build pred_exec; hi_pd = (rs1 s<= rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+{ build pred_exec; hi_pd = (rs1 s> rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+{ build pred_exec; hi_pd = (rs1 != rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+{ build pred_exec; hi_pd = (rs1 s>= rs2); }
+
+# ============================================================================
+# UISETP — Uniform Integer Set Predicate (alternate opcode 0x28C)
+# ============================================================================
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+{ build pred_exec; hi_pd = (rs1 s< rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+{ build pred_exec; hi_pd = (rs1 == rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+{ build pred_exec; hi_pd = (rs1 s<= rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+{ build pred_exec; hi_pd = (rs1 s> rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+{ build pred_exec; hi_pd = (rs1 != rs2); }
+:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
+                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+{ build pred_exec; hi_pd = (rs1 s>= rs2); }
+
+# ============================================================================
+# UMOV — Uniform Move (opcode 0x882)
+# ============================================================================
+:UMOV rd, rs1              is pred_exec & op_full=0x882 & rd & rs1
+                           ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
