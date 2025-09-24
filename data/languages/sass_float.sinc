@@ -654,3 +654,63 @@
     build pred_exec;
     rd = Hfma2(rs1, rs2, rs3);
 }
+
+# ============================================================================
+# FRND — Float Round (opcode 0x313)
+# ============================================================================
+# FRND Rd, Rs1
+# Rounds Rs1 to nearest integer (float result); placeholder returns Rs1.
+:FRND rd, rs1              is pred_exec & op_full=0x313 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# MUFU.RCP64H — FP64 Reciprocal High (opcode 0x908)
+# ============================================================================
+# MUFU.RCP64H Rd, Rs1
+# Computes the high 32 bits of the FP64 reciprocal; placeholder returns Rs1.
+:MUFU.RCP64H rd, rs1       is pred_exec & op_full=0x908 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# I2F.F64 — Integer to FP64 Conversion (opcode 0x312)
+# ============================================================================
+# I2F.F64 Rd, Rs1
+# Converts integer Rs1 to a double-precision float.
+:I2F rd, rs1               is pred_exec & op_full=0x312 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = int2float(rs1);
+}
+
+# ============================================================================
+# F2I.F64 — FP64 to Integer Conversion (opcode 0x311)
+# ============================================================================
+# F2I.F64 Rd, Rs1
+# Converts double-precision float Rs1 to integer (truncate toward zero).
+:F2I rd, rs1               is pred_exec & op_full=0x311 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = trunc(rs1);
+}
+
+# ============================================================================
+# DMUL — FP64 Multiply (cbuf variant, opcode 0xA28)
+# ============================================================================
+# DMUL Rd, Rs1, c[0x0][offset]  (second multiply source from cbuf, addend in hi_rs)
+:DMUL rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA28 & rd & rs1 & cbuf_src
+                                   ; hi_rs & hi64
+{
+    build pred_exec;
+    local cbuf_val:4 = cbuf_src;
+    rd = rs1 f* cbuf_val;
+}

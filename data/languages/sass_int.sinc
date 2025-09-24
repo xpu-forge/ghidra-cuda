@@ -828,3 +828,48 @@
     build pred_exec;
     rd = rs1;
 }
+
+# ============================================================================
+# IMAD.HI — Integer Multiply-Add, High 32 bits (opcode 0x827)
+# ============================================================================
+# IMAD.HI Rd, Rs1, Rs2, Rs3  (with mod_bit53 modifier)
+# Same semantics as IMAD.HI 0x224 but distinct opcode observed in the corpus.
+:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x827 & mod_bit53=1 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    local hi:4 = product(4);
+    rd = hi + rs3;
+}
+
+# ============================================================================
+# IMAD.WIDE — Integer Multiply-Add Wide (opcode 0x225)
+# ============================================================================
+# IMAD.WIDE Rd, Rs1, Rs2, Rs3
+# Result: {Rd+1, Rd} = Rs1 * Rs2 + Rs3  (64-bit result)
+# Same semantics as IMAD.WIDE 0x625 — distinct opcode seen in the corpus.
+:IMAD.WIDE rd, rs1, rs2, rs3   is pred_exec & op_full=0x225 & rd & rs1 & rs2 & rs3
+                                ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    local result:8 = product + sext(rs3);
+    rd = result:4;
+    # NOTE: high 32 bits go to Rd+1, register pairing not yet modeled
+}
+
+# ============================================================================
+# USHF.L — Uniform Shift Left (opcode 0x299)
+# ============================================================================
+# USHF.L Rd, Rs1, Rs2, Rs3
+# Uniform funnel shift left; same semantics as SHF.L 0x819.
+:USHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x299 & rd & rs1 & rs2 & rs3
+                              ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide << zext(shift_amount);
+    rd = result:4;
+}

@@ -211,3 +211,39 @@
     build pred_exec;
     rd = ReadSpecialReg(rs1);
 }
+
+# ============================================================================
+# LDL — Local Memory Load (opcode 0x983)
+# ============================================================================
+# LDL Rd, [Rs1]
+# Loads a 32-bit word from per-thread local (spill) memory.
+:LDL rd, [rs1]             is pred_exec & op_full=0x983 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = *[local]:4 rs1;
+}
+
+# ============================================================================
+# STL — Local Memory Store (opcode 0x387)
+# ============================================================================
+# STL [Rs1], Rs2
+# Stores a 32-bit word to per-thread local (spill) memory.
+:STL [rs1], rs2            is pred_exec & op_full=0x387 & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    *[local]:4 rs1 = rs2;
+}
+
+# ============================================================================
+# LD.E — Generic / Global Load (opcode 0x980)
+# ============================================================================
+# LD.E Rd, [Rs1.64 + offset]
+# Generic extended-addressing load; treated as a global memory load.
+:LD rd, [addr64]           is pred_exec & op_full=0x980 & rd & addr64
+                            ; hi64
+{
+    build pred_exec;
+    rd = *[global]:4 addr64;
+}
