@@ -247,3 +247,76 @@
     build pred_exec;
     rd = *[global]:4 addr64;
 }
+
+# ============================================================================
+# ST.E — Generic / Global Store (opcode 0x985)
+# ============================================================================
+# ST.E [Rs1.64], Rs2
+# Generic extended-addressing store; treated as a global memory store.
+:ST [addr64], rs2          is pred_exec & op_full=0x985 & addr64 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    *[global]:4 addr64 = rs2;
+}
+
+# ============================================================================
+# STS variant — Shared Memory Store (opcode 0x988)
+# ============================================================================
+# STS [Rs1], Rs2
+# Alternate opcode for shared memory store (distinct from 0x388).
+:STS [rs1], rs2            is pred_exec & op_full=0x988 & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    *[shared]:4 rs1 = rs2;
+}
+
+# ============================================================================
+# SHFL.UP — Warp Shuffle Up (opcode 0x989)
+# ============================================================================
+# SHFL.UP Rd, Rs1, Rs2, Rs3
+# Rd = ShflSync(Rs1, Rs2, Rs3) — shuffles data across warp lanes (upward)
+# Uses existing ShflSync pcodeop defined in sass_base.sinc
+:SHFL.UP rd, rs1, rs2, rs3 is pred_exec & op_full=0x989 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# LDC variant — Constant Memory Load (opcode 0xB82)
+# ============================================================================
+# LDC Rd, c[0x0][Rs1]
+# Alternate opcode for constant memory load (distinct from 0x182).
+:LDC rd, rs1               is pred_exec & op_full=0xB82 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = *[constmem]:4 rs1;
+}
+
+# ============================================================================
+# ATOMS — Shared Memory Atomic (opcode 0xF8C)
+# ============================================================================
+# ATOMS Rd, [Rs1], Rs2
+# Performs an atomic operation on shared memory.
+:ATOMS rd, [rs1], rs2      is pred_exec & op_full=0xF8C & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = AtomShared(rs1, rs2);
+}
+
+# ============================================================================
+# ATOMS.ADD — Shared Memory Atomic Add (opcode 0x38C)
+# ============================================================================
+# ATOMS.ADD Rd, [Rs1], Rs2
+# Performs an atomic add on shared memory.
+:ATOMS.ADD rd, [rs1], rs2  is pred_exec & op_full=0x38C & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = AtomShared(rs1, rs2);
+}

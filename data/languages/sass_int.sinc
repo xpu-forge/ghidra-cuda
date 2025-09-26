@@ -873,3 +873,222 @@
     local result:8 = wide << zext(shift_amount);
     rd = result:4;
 }
+
+# ============================================================================
+# SEL — Select (Conditional Move) (uniform/cbuf variant, opcode 0xC07)
+# ============================================================================
+:SEL rd, rs1, rs2       is pred_exec & op_full=0xC07 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# SEL — Select (Conditional Move) (alternate opcode 0xA07)
+# ============================================================================
+:SEL rd, rs1, rs2       is pred_exec & op_full=0xA07 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# LEA — Load Effective Address (uniform/cbuf variant, opcode 0xC11)
+# ============================================================================
+:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0xC11 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 + rs2;
+}
+
+# ============================================================================
+# LEA — Load Effective Address (alternate opcode 0x411)
+# ============================================================================
+:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x411 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 + rs2;
+}
+
+# ============================================================================
+# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xC25)
+# ============================================================================
+# Same pattern as IMAD.WIDE 0x625 (cbuf with hi_rs)
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xC25 & rd & rs1 & cbuf_src
+                                        ; hi_rs & hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(hi_rs);
+    local cbuf_val:4 = cbuf_src;
+    local result:8 = product + zext(cbuf_val);
+    rd = result:4;
+    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+}
+
+# ============================================================================
+# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xE25)
+# ============================================================================
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xE25 & rd & rs1 & cbuf_src
+                                        ; hi_rs & hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(hi_rs);
+    local cbuf_val:4 = cbuf_src;
+    local result:8 = product + zext(cbuf_val);
+    rd = result:4;
+    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+}
+
+# ============================================================================
+# UIMAD.WIDE — Uniform Integer Multiply-Add Wide (opcode 0x2A5)
+# ============================================================================
+:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x2A5 & rd & rs1 & rs2 & rs3
+                                ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# UIMAD — Uniform Integer Multiply-Add (opcode 0x8A4)
+# ============================================================================
+# Same semantics as IMAD 0x224
+:UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x8A4 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    rd = product:4 + rs3;
+}
+
+# ============================================================================
+# ULEA — Uniform Load Effective Address (opcode 0x891)
+# ============================================================================
+# Same semantics as LEA 0x211 but operates on uniform registers
+:ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x891 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 + rs2;
+}
+
+# ============================================================================
+# ULOP3 — Uniform 3-Input Logical Operation (opcode 0x292)
+# ============================================================================
+# Same semantics as LOP3 0x812: AND placeholder
+:ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x292 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 & rs2 & rs3;
+}
+
+# ============================================================================
+# ULOP3 — Uniform 3-Input Logical Operation (alternate opcode 0x892)
+# ============================================================================
+:ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x892 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 & rs2 & rs3;
+}
+
+# ============================================================================
+# USEL — Uniform Select (Conditional Move) (opcode 0x287)
+# ============================================================================
+:USEL rd, rs1, rs2          is pred_exec & op_full=0x287 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# IMAD.HI — Integer Multiply-Add High (alternate opcode 0xA27)
+# ============================================================================
+# Same semantics as IMAD.HI 0x227
+:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0xA27 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    local hi:4 = product(4);
+    rd = hi + rs3;
+}
+
+# ============================================================================
+# IMNMX — Integer Min/Max (alternate opcode 0xC17)
+# ============================================================================
+:IMNMX rd, rs1, rs2    is pred_exec & op_full=0xC17 & rd & rs1 & rs2
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# SHF — Funnel Shift (alternate opcodes 0xC19, 0xA19, 0x619)
+# ============================================================================
+:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xC19 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xA19 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x619 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide >> zext(shift_amount);
+    rd = result:4;
+}
+
+# ============================================================================
+# BMSK — Bit Mask (opcode 0x21B)
+# ============================================================================
+:BMSK rd, rs1           is pred_exec & op_full=0x21B & rd & rs1
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# SGXT — Sign Extend (opcode 0x21A)
+# ============================================================================
+:SGXT rd, rs1           is pred_exec & op_full=0x21A & rd & rs1
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# BREV — Bit Reverse (opcode 0x301)
+# ============================================================================
+:BREV rd, rs1           is pred_exec & op_full=0x301 & rd & rs1
+                        ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}

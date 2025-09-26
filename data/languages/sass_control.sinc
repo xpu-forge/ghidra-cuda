@@ -133,3 +133,14 @@
     build pred_exec;
     Yield();
 }
+
+# ============================================================================
+# BREAK — Break from Convergence Barrier (opcode 0x942)
+# ============================================================================
+# BREAK breaks out of the current convergence barrier region.
+# No semantic side effects modeled — treated as a convergence barrier break.
+:BREAK          is pred_exec & op_full=0x942
+                ; hi64
+{
+    build pred_exec;
+}
