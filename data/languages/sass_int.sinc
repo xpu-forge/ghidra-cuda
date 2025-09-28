@@ -843,6 +843,15 @@
     rd = hi + rs3;
 }
 
+# IMAD at opcode 0x827 without mod_bit53 (generic)
+:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x827 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local product:8 = sext(rs1) * sext(rs2);
+    rd = product:4 + rs3;
+}
+
 # ============================================================================
 # IMAD.WIDE — Integer Multiply-Add Wide (opcode 0x225)
 # ============================================================================

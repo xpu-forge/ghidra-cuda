@@ -10,6 +10,14 @@
     rd = SR_CLOCKLO;
 }
 
+# CS2R generic — for special registers we don't have specific constructors for
+:CS2R rd, rs1              is pred_exec & op_full=0x805 & rd & rs1
+                           ; hi64
+{
+    build pred_exec;
+    rd = ReadSpecialReg(rs1);
+}
+
 # DEPBAR — Dependency Barrier
 :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                           ; hi64
