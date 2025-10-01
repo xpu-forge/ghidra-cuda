@@ -404,15 +404,15 @@
 # Result: {Rd+1, Rd} = Rs1 * hi_rs + cbuf  (64-bit result)
 # Opcode: 0x625 — multiply source in hi64[7:0], cbuf offset in rs3_raw
 
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0x625 & rd & rs1 & cbuf_src
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0x625 & rd & rd_raw & rs1 & cbuf_src
                                         ; hi_rs & hi64
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
     local cbuf_val:4 = cbuf_src;
     local result:8 = product + zext(cbuf_val);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
@@ -422,15 +422,15 @@
 # Result: {Rd+1, Rd} = Rs1 * cbuf * Rs2  (64-bit result across register pair)
 # The cbuf offset index is at bits [47:40] (rs3_raw), addend register at bits [39:32].
 
-:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x825 & rd & rs1 & cbuf_src
+:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x825 & rd & rd_raw & rs1 & cbuf_src
                                         ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
     local result:8 = product + zext(hi_rs);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
@@ -687,15 +687,15 @@
 # IMAD.WIDE Rd, Rs1, c[0x0][offset], Rs2
 # Result: {Rd+1, Rd} = Rs1 * cbuf + Rs2  (64-bit result)
 
-:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA25 & rd & rs1 & cbuf_src
+:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA25 & rd & rd_raw & rs1 & cbuf_src
                                         ; hi_rs & hi64
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
     local product:8 = sext(rs1) * sext(cbuf_val);
     local result:8 = product + zext(hi_rs);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
@@ -858,14 +858,14 @@
 # IMAD.WIDE Rd, Rs1, Rs2, Rs3
 # Result: {Rd+1, Rd} = Rs1 * Rs2 + Rs3  (64-bit result)
 # Same semantics as IMAD.WIDE 0x625 — distinct opcode seen in the corpus.
-:IMAD.WIDE rd, rs1, rs2, rs3   is pred_exec & op_full=0x225 & rd & rs1 & rs2 & rs3
+:IMAD.WIDE rd, rs1, rs2, rs3   is pred_exec & op_full=0x225 & rd & rd_raw & rs1 & rs2 & rs3
                                 ; hi64
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
     local result:8 = product + sext(rs3);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, register pairing not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
@@ -927,39 +927,42 @@
 # IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xC25)
 # ============================================================================
 # Same pattern as IMAD.WIDE 0x625 (cbuf with hi_rs)
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xC25 & rd & rs1 & cbuf_src
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xC25 & rd & rd_raw & rs1 & cbuf_src
                                         ; hi_rs & hi64
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
     local cbuf_val:4 = cbuf_src;
     local result:8 = product + zext(cbuf_val);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
 # IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xE25)
 # ============================================================================
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xE25 & rd & rs1 & cbuf_src
+:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xE25 & rd & rd_raw & rs1 & cbuf_src
                                         ; hi_rs & hi64
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
     local cbuf_val:4 = cbuf_src;
     local result:8 = product + zext(cbuf_val);
-    rd = result:4;
-    # NOTE: high 32 bits go to Rd+1, but register pairing is not yet modeled
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================
 # UIMAD.WIDE — Uniform Integer Multiply-Add Wide (opcode 0x2A5)
 # ============================================================================
-:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x2A5 & rd & rs1 & rs2 & rs3
+:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x2A5 & rd & rd_raw & rs1 & rs2 & rs3
                                 ; hi64
 {
     build pred_exec;
-    rd = rs1;
+    local product:8 = zext(rs1) * zext(rs2);
+    local result:8 = product + zext(rs3);
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = result;
 }
 
 # ============================================================================

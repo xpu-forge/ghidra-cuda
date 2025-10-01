@@ -149,49 +149,49 @@
                          ; hi_sr_idx=0x21 & hi64
 {
     build pred_exec;
-    rd = SR_TID_X;
+    rd = threadIdx_x;
 }
 
 :S2R rd, "SR_TID.Y"     is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x22 & hi64
 {
     build pred_exec;
-    rd = SR_TID_Y;
+    rd = threadIdx_y;
 }
 
 :S2R rd, "SR_TID.Z"     is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x23 & hi64
 {
     build pred_exec;
-    rd = SR_TID_Z;
+    rd = threadIdx_z;
 }
 
 :S2R rd, "SR_CTAID.X"   is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x25 & hi64
 {
     build pred_exec;
-    rd = SR_CTAID_X;
+    rd = blockIdx_x;
 }
 
 :S2R rd, "SR_CTAID.Y"   is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x26 & hi64
 {
     build pred_exec;
-    rd = SR_CTAID_Y;
+    rd = blockIdx_y;
 }
 
 :S2R rd, "SR_CTAID.Z"   is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x27 & hi64
 {
     build pred_exec;
-    rd = SR_CTAID_Z;
+    rd = blockIdx_z;
 }
 
 :S2R rd, "SR_NTID.X"    is pred_exec & op_full=0x919 & rd
                          ; hi_sr_idx=0x29 & hi64
 {
     build pred_exec;
-    rd = SR_NTID_X;
+    rd = blockDim_x;
 }
 
 :S2R rd, "SR_LANEID"    is pred_exec & op_full=0x919 & rd

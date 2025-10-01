@@ -63,6 +63,29 @@ define register offset=0x0000 size=4 [
     R248 R249 R250 R251 R252 R253 R254 RZ
 ];
 
+# 64-bit Register Pairs: R0_64 through R254_64 (overlapping 32-bit registers)
+# R<n>_64 = {R<n+1>, R<n>} in little-endian (8 bytes at R<n>'s offset)
+# Used by IMAD.WIDE (output), LDG.E/STG.E (address), and other 64-bit ops.
+# Only even-numbered pairs are commonly used.
+define register offset=0x0000 size=8 [
+    R0_64  _r1_64  R2_64  _r3_64  R4_64  _r5_64  R6_64  _r7_64
+    R8_64  _r9_64  R10_64 _r11_64 R12_64 _r13_64 R14_64 _r15_64
+    R16_64 _r17_64 R18_64 _r19_64 R20_64 _r21_64 R22_64 _r23_64
+    R24_64 _r25_64 R26_64 _r27_64 R28_64 _r29_64 R30_64 _r31_64
+    R32_64 _r33_64 R34_64 _r35_64 R36_64 _r37_64 R38_64 _r39_64
+    R40_64 _r41_64 R42_64 _r43_64 R44_64 _r45_64 R46_64 _r47_64
+    R48_64 _r49_64 R50_64 _r51_64 R52_64 _r53_64 R54_64 _r55_64
+    R56_64 _r57_64 R58_64 _r59_64 R60_64 _r61_64 R62_64 _r63_64
+    R64_64 _r65_64 R66_64 _r67_64 R68_64 _r69_64 R70_64 _r71_64
+    R72_64 _r73_64 R74_64 _r75_64 R76_64 _r77_64 R78_64 _r79_64
+    R80_64 _r81_64 R82_64 _r83_64 R84_64 _r85_64 R86_64 _r87_64
+    R88_64 _r89_64 R90_64 _r91_64 R92_64 _r93_64 R94_64 _r95_64
+    R96_64 _r97_64 R98_64 _r99_64 R100_64 _r101_64 R102_64 _r103_64
+    R104_64 _r105_64 R106_64 _r107_64 R108_64 _r109_64 R110_64 _r111_64
+    R112_64 _r113_64 R114_64 _r115_64 R116_64 _r117_64 R118_64 _r119_64
+    R120_64 _r121_64 R122_64 _r123_64 R124_64 _r125_64 R126_64 _r127_64
+];
+
 # Uniform Registers: UR0 - UR63 (32-bit each, shared across warp)
 # UR63 is URZ (always zero)
 define register offset=0x0400 size=4 [
@@ -94,15 +117,15 @@ define register offset=0x0520 size=4 [
     SR_PM0 SR_PM1 SR_PM2 SR_PM3 SR_PM4 SR_PM5 SR_PM6 SR_PM7
     SR_ORDERING_TICKET
     SR_PRIM_ALLOC_RSPNS
-    SR_TID_X           # Thread ID X (threadIdx.x)
-    SR_TID_Y           # Thread ID Y (threadIdx.y)
-    SR_TID_Z           # Thread ID Z (threadIdx.z)
-    SR_CTAID_X         # CTA/Block ID X (blockIdx.x)
-    SR_CTAID_Y         # CTA/Block ID Y (blockIdx.y)
-    SR_CTAID_Z         # CTA/Block ID Z (blockIdx.z)
-    SR_NTID_X          # Threads per block X (blockDim.x)
-    SR_NTID_Y          # Threads per block Y (blockDim.y)
-    SR_NTID_Z          # Threads per block Z (blockDim.z)
+    threadIdx_x           # Thread ID X (threadIdx.x)
+    threadIdx_y           # Thread ID Y (threadIdx.y)
+    threadIdx_z           # Thread ID Z (threadIdx.z)
+    blockIdx_x         # CTA/Block ID X (blockIdx.x)
+    blockIdx_y         # CTA/Block ID Y (blockIdx.y)
+    blockIdx_z         # CTA/Block ID Z (blockIdx.z)
+    blockDim_x          # Threads per block X (blockDim.x)
+    blockDim_y          # Threads per block Y (blockDim.y)
+    blockDim_z          # Threads per block Z (blockDim.z)
     SR_GRIDID          # Grid ID
     SR_NCTAID_X        # Blocks per grid X (gridDim.x)
     SR_NCTAID_Y        # Blocks per grid Y (gridDim.y)
@@ -168,6 +191,7 @@ define token instr_lo(64)
 
     # Destination register — bits [23:16]
     rd          = (16,23)
+    rd_raw      = (16,23)    # Raw (unattached) copy for 64-bit register pair access
 
     # Source register 1 — bits [31:24]
     rs1         = (24,31)
@@ -388,11 +412,11 @@ cbuf_src: "c[0x0]["^rs3_raw^"]"  is rs3_raw {
 # but read the 64-bit value using the raw register number to compute the
 # register space offset.
 
-# addr64 constructs a 64-bit address from a register.
-# For LDG.E/STG.E, SASS uses register pairs ({Rs1+1,Rs1}) for 64-bit
-# addresses. We approximate with zext since modeling register pairs
-# requires computed register access that produces noisy decompiler output.
+# addr64 constructs a 64-bit address from a register pair.
+# Uses computed register space access to read 8 bytes (the pair {Rs1+1,Rs1}).
+# The decompiler sees this as a native 64-bit value from the register file.
 addr64: rs1".64"  is rs1 & rs1_raw {
-    local addr:8 = zext(rs1);
-    export addr;
+    local regoff:4 = rs1_raw * 4;
+    export *[register]:8 regoff;
 }
+
