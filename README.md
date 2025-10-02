@@ -1,14 +1,14 @@
 # ghidra-sass
 
-A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) files.
+A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) and fatbin files.
 
-Targets **sm_80 (Ampere)** architecture — A100, A30, RTX 30xx series.
+Supports **sm_80** (Ampere), **sm_86** (Ampere), **sm_89** (Ada Lovelace), and **sm_90** (Hopper).
 
 ## Features
 
 - **Automatic cubin loading** — drag and drop `.cubin` files into Ghidra; no preprocessing needed
-- **100% instruction decode** on all test kernels (861 instructions across 9 cubins)
-- **~80 unique opcodes** — integer, FP32, FP64, memory, control flow, atomics, warp primitives
+- **Fatbin support** — extract cubins from `.fatbin` files via `extract_fatbin.py`
+- **~160 unique opcodes** — integer, FP32, FP64, memory, control flow, atomics, warp primitives, conversions
 - **Predication semantics** — `@Px`/`@!Px` conditional execution modeled in P-code
 - **Decompiler output** — produces readable C-like pseudocode with GPU register names, constant memory references, barrier calls, and loop structures
 - **Constant buffer decoding** — `c[0x0][offset]` operands displayed and traced through constmem space
@@ -51,6 +51,18 @@ analyzeHeadless /path/to/project ProjectName \
     -import kernel.cubin \
     -processor "SASS:LE:64:sm_80" -cspec nvcc
 ```
+
+### Loading fatbin files
+
+Fatbin files contain embedded cubins for multiple GPU architectures. Extract the cubin first:
+
+```bash
+python3 scripts/extract_fatbin.py input.fatbin --list          # List contents
+python3 scripts/extract_fatbin.py input.fatbin --sm 80 -o out.cubin  # Extract sm_80
+python3 scripts/extract_fatbin.py input.fatbin                 # Extract best SM
+```
+
+Then import the extracted `.cubin` into Ghidra.
 
 ### Compiling test cubins
 
@@ -102,7 +114,8 @@ data/languages/
 
 src/main/java/
 ├── sass/
-│   ├── CubinLoader.java        # Custom ELF loader (section-based, handles VirtAddr 0)
+│   ├── CubinLoader.java        # Custom ELF loader (section-based, handles VirtAddr 0 + fatbin)
+│   ├── FatbinLoader.java       # Fatbin container parser and cubin extractor
 │   └── CubinAnalyzer.java      # Post-load kernel metadata analysis
 └── ghidra/app/util/bin/format/elf/
     ├── extend/CUDA_ElfExtension.java           # ELF extension for EM_CUDA
@@ -128,10 +141,11 @@ Tested against 9 real sm_80 cubins compiled with `nvcc --gpu-architecture=sm_80`
 
 ## Known Limitations
 
-- **sm_80 only** — sm_90 (Hopper) and sm_100 (Blackwell) not yet supported
+- **Fatbin requires extraction** — `.fatbin` files must be extracted to `.cubin` first via `extract_fatbin.py` (Ghidra's extension discovery doesn't auto-detect non-ELF files in headless mode; GUI import may work directly)
 - **Constant buffer offsets** — displayed as raw field values (multiply by 4 for byte offset)
 - **Operand accuracy** — some niche instructions (HFMA2, ULDC) show approximate operands
-- **~80 of ~200+ opcodes** — covers all common instructions; exotic tensor core and surface operations may decode as UNKNOWN on other binaries
+- **Decompiler types** — kernel parameters show as `int` instead of `float*`; address casts from 32→64 bit widening are visible
+- **sm_100 (Blackwell)** — not yet supported (may share most opcodes with sm_90)
 
 ## References
 

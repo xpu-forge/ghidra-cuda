@@ -32,6 +32,7 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
 
     public static final String LOADER_NAME = "NVIDIA CUDA Binary (cubin)";
     public static final int EM_CUDA = 190;
+    public static final int FATBIN_MAGIC = 0xBA55ED50;
 
     @Override
     public String getName() {
@@ -48,18 +49,33 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
         List<LoadSpec> loadSpecs = new ArrayList<>();
         try {
             BinaryReader reader = new BinaryReader(provider, true);
+            if (provider.length() < 16) return loadSpecs;
+
+            int first4 = reader.readInt(0);
+
+            // Check for cubin (ELF with EM_CUDA)
             byte[] magic = reader.readByteArray(0, 4);
-            if (magic[0] != 0x7F || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
-                return loadSpecs;
+            if (magic[0] == 0x7F && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F') {
+                int machineType = reader.readUnsignedShort(18);
+                if (machineType == EM_CUDA) {
+                    int elfClass = reader.readUnsignedByte(4);
+                    int flags = (elfClass == 2) ? reader.readInt(48) : reader.readInt(36);
+                    String variant = getSmVariant(flags & 0xFF);
+                    loadSpecs.add(new LoadSpec(this, 0,
+                        new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                }
             }
-            int machineType = reader.readUnsignedShort(18);
-            if (machineType == EM_CUDA) {
-                LanguageCompilerSpecPair lcsp = new LanguageCompilerSpecPair(
-                    "SASS:LE:64:sm_80", "nvcc");
-                loadSpecs.add(new LoadSpec(this, 0, lcsp, true));
+            // Check for fatbin (magic 0xBA55ED50)
+            else if (first4 == FATBIN_MAGIC) {
+                int bestSm = FatbinLoader.findBestSmVersion(reader);
+                if (bestSm > 0) {
+                    String variant = getSmVariant(bestSm);
+                    loadSpecs.add(new LoadSpec(this, 0,
+                        new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                }
             }
         } catch (Exception e) {
-            // Not a valid cubin
+            // Not a valid cubin or fatbin
         }
         return loadSpecs;
     }
@@ -73,6 +89,20 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
         TaskMonitor monitor = settings.monitor();
         Memory memory = program.getMemory();
         BinaryReader reader = new BinaryReader(provider, true);
+
+        // Check if this is a fatbin — delegate to FatbinLoader
+        int first4 = reader.readInt(0);
+        if (first4 == FATBIN_MAGIC) {
+            try {
+                FatbinLoader fatLoader = new FatbinLoader();
+                fatLoader.loadFatbin(program, reader, monitor, log);
+            } catch (IOException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IOException("Fatbin load failed: " + e.getMessage(), e);
+            }
+            return;
+        }
 
         try {
             int elfClass = reader.readUnsignedByte(4);
@@ -199,6 +229,17 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
         } catch (Exception e) {
             throw new IOException("Failed to load cubin: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Map SM code from ELF flags to language variant name.
+     * SM code = e_flags & 0xFF. Values: sm_80=0x50, sm_86=0x56, sm_89=0x59, sm_90=0x5A.
+     */
+    static String getSmVariant(int smCode) {
+        if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
+        if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
+        if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86, sm_87)
+        return "sm_80";                            // Ampere base (sm_80)
     }
 
     private String readString(byte[] data, int offset) {
