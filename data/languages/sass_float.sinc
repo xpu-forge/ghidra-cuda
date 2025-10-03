@@ -908,3 +908,23 @@
     build pred_exec;
     rd = rs1;
 }
+
+# ============================================================================
+# I2FP — Integer to Float Packed (opcode 0x245)
+# ============================================================================
+:I2FP rd, rs1              is pred_exec & op_full=0x245 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = int2float(rs1);
+}
+
+# ============================================================================
+# DADD — FP64 Add, uniform register variant (opcode 0xE29)
+# ============================================================================
+:DADD rd, rs1, rs2         is pred_exec & op_full=0xE29 & rd & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1 f+ rs2;
+}

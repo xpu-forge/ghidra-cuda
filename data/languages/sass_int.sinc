@@ -1104,3 +1104,16 @@
     build pred_exec;
     rd = rs1;
 }
+
+# ============================================================================
+# VIADD — Vector Integer Add with Immediate (Hopper/sm_90, opcode 0x836)
+# ============================================================================
+# VIADD Rd, Rs1, imm32
+# Hopper-specific instruction for integer add with 32-bit immediate.
+:VIADD rd, rs1, imm32     is pred_exec & op_full=0x836 & rd & rs1 & imm32
+                            ; hi64
+{
+    build pred_exec;
+    local immval:4 = imm32;
+    rd = rs1 + immval;
+}
