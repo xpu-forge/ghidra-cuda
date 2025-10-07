@@ -236,6 +236,7 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      * SM code = e_flags & 0xFF. Values: sm_80=0x50, sm_86=0x56, sm_89=0x59, sm_90=0x5A.
      */
     static String getSmVariant(int smCode) {
+        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
         if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86, sm_87)

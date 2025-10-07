@@ -7,13 +7,14 @@ Supports **sm_80** (Ampere), **sm_86** (Ampere), **sm_89** (Ada Lovelace), and *
 ## Features
 
 - **Automatic cubin loading** — drag and drop `.cubin` files into Ghidra; no preprocessing needed
-- **Fatbin support** — extract cubins from `.fatbin` files via `extract_fatbin.py`
-- **~160 unique opcodes** — integer, FP32, FP64, memory, control flow, atomics, warp primitives, conversions
+- **Fatbin support** — extract cubins from `.fatbin` files via `FatbinLoader.java` or `extract_fatbin.py`
+- **~160 unique opcodes** — integer, FP32, FP64, memory, control flow, atomics, warp primitives, tensor ops, conversions
 - **Predication semantics** — `@Px`/`@!Px` conditional execution modeled in P-code
-- **Decompiler output** — produces readable C-like pseudocode with GPU register names, constant memory references, barrier calls, and loop structures
+- **Decompiler output** — produces readable C-like pseudocode with CUDA register names (`threadIdx_x`, `blockIdx_x`), parameter labels, 64-bit register pairs, constant memory references, barrier calls, and loop structures
 - **Constant buffer decoding** — `c[0x0][offset]` operands displayed and traced through constmem space
-- **GPU address spaces** — global, shared, constant memory modeled separately
+- **GPU address spaces** — global, shared, and constant memory modeled separately
 - **Custom cubin loader** — handles CUDA ELF files with overlapping LOAD segments at VirtAddr 0
+- **GPU analysis scripts** — five post-analysis scripts for divergence, warp shuffles, memory patterns, parameter type inference, and tensor operations
 
 ## Installation
 
@@ -82,10 +83,10 @@ The decompiler produces readable pseudocode for CUDA kernels. Example output for
 ```c
 void saxpy(int *param_1) {
   int iVar2;
-  int in_SR_TID_X;
-  int in_SR_CTAID_X;
+  int threadIdx_x;
+  int blockIdx_x;
 
-  iVar2 = in_SR_CTAID_X * _UNK_constmem_00000000 + in_SR_TID_X;
+  iVar2 = blockIdx_x * _UNK_constmem_00000000 + threadIdx_x;
   if (DAT_constmem_00000160 <= iVar2) {
     return;
   }
@@ -95,10 +96,47 @@ void saxpy(int *param_1) {
 }
 ```
 
-- `in_SR_CTAID_X` / `in_SR_TID_X` — blockIdx.x / threadIdx.x
+- `blockIdx_x` / `threadIdx_x` — blockIdx.x / threadIdx.x (CUDA register names in decompiler)
 - `DAT_constmem_*` — kernel parameters from constant bank 0
 - `BarrierSync()` — \_\_syncthreads()
 - GPU-specific ops shown as named pcodeops (Hfma2, ShflSync, VoteAny, etc.)
+- 64-bit pointer pairs from 32-bit register halves are widened and visible in output
+
+## GPU Analysis Scripts
+
+Five Ghidra analysis scripts are provided under `scripts/`. Run them individually or all at once with `AnalyzeGPU.java`.
+
+### AnnotateDivergence.java
+
+Marks BSSY/BSYNC regions to show warp divergence boundaries. Annotates predicated branches with `@Px` / `@!Px` labels. Places pre-comments on each BSSY instruction indicating the convergence point.
+
+### AnnotateShuffles.java
+
+Annotates SHFL/SHFL.SYNC instructions with the shuffle mode (UP, DOWN, BFLY, IDX) and detects common warp reduction patterns (e.g., butterfly reduction chains).
+
+### AnalyzeMemoryPatterns.java
+
+Classifies every load and store by address space (global, shared, local). Flags likely coalesced accesses (stride-1 patterns off `threadIdx_x`) and marks uncoalesced or gather/scatter patterns.
+
+### InferParamTypes.java
+
+Heuristic type inference for kernel parameters passed through constant bank 0. Labels parameters as pointer, int, or float based on usage context (address arithmetic, FP instructions, etc.).
+
+### AnnotateTensorOps.java
+
+Annotates HMMA, IMMA, and HFMA2 tensor core instructions with their matrix shape, data type, and accumulator mode. Groups related HMMA sequences into logical warp-level matrix multiply blocks.
+
+### AnalyzeGPU.java
+
+Runs all five scripts above in sequence. Use this as the entry point for a full GPU analysis pass.
+
+```bash
+analyzeHeadless /path/to/project ProjectName \
+    -import kernel.cubin \
+    -processor "SASS:LE:64:sm_80" -cspec nvcc \
+    -scriptPath scripts \
+    -postScript AnalyzeGPU.java
+```
 
 ## Architecture
 
@@ -120,11 +158,23 @@ src/main/java/
 └── ghidra/app/util/bin/format/elf/
     ├── extend/CUDA_ElfExtension.java           # ELF extension for EM_CUDA
     └── relocation/CUDA_ElfRelocationHandler.java  # Handles CUDA relocations
+
+scripts/
+├── AnalyzeGPU.java             # Runs all analysis scripts in sequence
+├── AnnotateDivergence.java     # BSSY/BSYNC region marking, predicated branches
+├── AnnotateShuffles.java       # Warp shuffle annotations, reduction detection
+├── AnalyzeMemoryPatterns.java  # Global/shared/local classification, coalescing
+├── InferParamTypes.java        # Heuristic parameter type inference
+├── AnnotateTensorOps.java      # HMMA/IMMA/HFMA2 tensor core annotations
+├── extract_fatbin.py           # Extract cubins from fatbin files
+└── ...                         # Additional utility scripts
 ```
 
 ## Instruction Coverage
 
-Tested against 9 real sm_80 cubins compiled with `nvcc --gpu-architecture=sm_80`:
+### Test kernels (sm_80)
+
+Compiled with `nvcc --gpu-architecture=sm_80`:
 
 | Kernel | Description | Instructions | Decode Rate |
 |--------|-------------|-------------|-------------|
@@ -141,10 +191,9 @@ Tested against 9 real sm_80 cubins compiled with `nvcc --gpu-architecture=sm_80`
 
 ## Known Limitations
 
-- **Fatbin requires extraction** — `.fatbin` files must be extracted to `.cubin` first via `extract_fatbin.py` (Ghidra's extension discovery doesn't auto-detect non-ELF files in headless mode; GUI import may work directly)
+- **Fatbin requires extraction** — `.fatbin` files must be extracted to `.cubin` first via `extract_fatbin.py` or `FatbinLoader.java` (Ghidra's extension discovery doesn't auto-detect non-ELF files in headless mode; GUI import may work directly)
 - **Constant buffer offsets** — displayed as raw field values (multiply by 4 for byte offset)
-- **Operand accuracy** — some niche instructions (HFMA2, ULDC) show approximate operands
-- **Decompiler types** — kernel parameters show as `int` instead of `float*`; address casts from 32→64 bit widening are visible
+- **Decompiler types** — kernel parameters may show as `int` instead of `float*`; address casts from 32→64-bit widening are visible in decompiler output
 - **sm_100 (Blackwell)** — not yet supported (may share most opcodes with sm_90)
 
 ## References

@@ -1,0 +1,353 @@
+	.headerflags	@"EF_CUDA_TEXMODE_UNIFIED EF_CUDA_64BIT_ADDRESS EF_CUDA_SM80 EF_CUDA_VIRTUAL_SM(EF_CUDA_SM80)"
+	.elftype	@"ET_EXEC"
+
+
+//--------------------- .debug_frame              --------------------------
+	.section	.debug_frame,"",@progbits
+.debug_frame:
+        /*0000*/ 	.byte	0xff, 0xff, 0xff, 0xff, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff
+        /*0010*/ 	.byte	0xff, 0xff, 0xff, 0xff, 0x03, 0x00, 0x04, 0x7c, 0xff, 0xff, 0xff, 0xff, 0x0f, 0x0c, 0x81, 0x80
+        /*0020*/ 	.byte	0x80, 0x28, 0x00, 0x08, 0xff, 0x81, 0x80, 0x28, 0x08, 0x81, 0x80, 0x80, 0x28, 0x00, 0x00, 0x00
+        /*0030*/ 	.byte	0xff, 0xff, 0xff, 0xff, 0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        /*0040*/ 	.byte	0x00, 0x00, 0x00, 0x00
+        /*0044*/ 	.dword	_Z12tiled_matmulPKfS0_Pfiii
+        /*004c*/ 	.byte	0x80, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x00, 0x00, 0x00, 0x04, 0x34, 0x00
+        /*005c*/ 	.byte	0x00, 0x00, 0x0c, 0x81, 0x80, 0x80, 0x28, 0x00, 0x04, 0x34, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00
+        /*006c*/ 	.byte	0x00, 0x00, 0x00, 0x00
+
+
+//--------------------- .nv.info                  --------------------------
+	.section	.nv.info,"",@"SHT_CUDA_INFO"
+	.align	4
+
+
+	//----- nvinfo : EIATTR_REGCOUNT
+	.align		4
+        /*0000*/ 	.byte	0x04, 0x2f
+        /*0002*/ 	.short	(.L_1 - .L_0)
+	.align		4
+.L_0:
+        /*0004*/ 	.word	index@(_Z12tiled_matmulPKfS0_Pfiii)
+        /*0008*/ 	.word	0x00000020
+
+
+	//----- nvinfo : EIATTR_FRAME_SIZE
+	.align		4
+.L_1:
+        /*000c*/ 	.byte	0x04, 0x11
+        /*000e*/ 	.short	(.L_3 - .L_2)
+	.align		4
+.L_2:
+        /*0010*/ 	.word	index@(_Z12tiled_matmulPKfS0_Pfiii)
+        /*0014*/ 	.word	0x00000000
+
+
+	//----- nvinfo : EIATTR_MIN_STACK_SIZE
+	.align		4
+.L_3:
+        /*0018*/ 	.byte	0x04, 0x12
+        /*001a*/ 	.short	(.L_5 - .L_4)
+	.align		4
+.L_4:
+        /*001c*/ 	.word	index@(_Z12tiled_matmulPKfS0_Pfiii)
+        /*0020*/ 	.word	0x00000000
+.L_5:
+
+
+//--------------------- .nv.info._Z12tiled_matmulPKfS0_Pfiii --------------------------
+	.section	.nv.info._Z12tiled_matmulPKfS0_Pfiii,"",@"SHT_CUDA_INFO"
+	.sectionflags	@""
+	.align	4
+
+
+	//----- nvinfo : EIATTR_CUDA_API_VERSION
+	.align		4
+        /*0000*/ 	.byte	0x04, 0x37
+        /*0002*/ 	.short	(.L_7 - .L_6)
+.L_6:
+        /*0004*/ 	.word	0x0000007e
+
+
+	//----- nvinfo : EIATTR_SW2861232_WAR
+	.align		4
+.L_7:
+        /*0008*/ 	.byte	0x01, 0x35
+	.zero		2
+
+
+	//----- nvinfo : EIATTR_PARAM_CBANK
+	.align		4
+        /*000c*/ 	.byte	0x04, 0x0a
+        /*000e*/ 	.short	(.L_9 - .L_8)
+	.align		4
+.L_8:
+        /*0010*/ 	.word	index@(.nv.constant0._Z12tiled_matmulPKfS0_Pfiii)
+        /*0014*/ 	.short	0x0160
+        /*0016*/ 	.short	0x0024
+
+
+	//----- nvinfo : EIATTR_CBANK_PARAM_SIZE
+	.align		4
+.L_9:
+        /*0018*/ 	.byte	0x03, 0x19
+        /*001a*/ 	.short	0x0024
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+        /*001c*/ 	.byte	0x04, 0x17
+        /*001e*/ 	.short	(.L_11 - .L_10)
+.L_10:
+        /*0020*/ 	.word	0x00000000
+        /*0024*/ 	.short	0x0005
+        /*0026*/ 	.short	0x0020
+        /*0028*/ 	.byte	0x00, 0xf0, 0x11, 0x00
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+.L_11:
+        /*002c*/ 	.byte	0x04, 0x17
+        /*002e*/ 	.short	(.L_13 - .L_12)
+.L_12:
+        /*0030*/ 	.word	0x00000000
+        /*0034*/ 	.short	0x0004
+        /*0036*/ 	.short	0x001c
+        /*0038*/ 	.byte	0x00, 0xf0, 0x11, 0x00
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+.L_13:
+        /*003c*/ 	.byte	0x04, 0x17
+        /*003e*/ 	.short	(.L_15 - .L_14)
+.L_14:
+        /*0040*/ 	.word	0x00000000
+        /*0044*/ 	.short	0x0003
+        /*0046*/ 	.short	0x0018
+        /*0048*/ 	.byte	0x00, 0xf0, 0x11, 0x00
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+.L_15:
+        /*004c*/ 	.byte	0x04, 0x17
+        /*004e*/ 	.short	(.L_17 - .L_16)
+.L_16:
+        /*0050*/ 	.word	0x00000000
+        /*0054*/ 	.short	0x0002
+        /*0056*/ 	.short	0x0010
+        /*0058*/ 	.byte	0x00, 0xf0, 0x21, 0x00
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+.L_17:
+        /*005c*/ 	.byte	0x04, 0x17
+        /*005e*/ 	.short	(.L_19 - .L_18)
+.L_18:
+        /*0060*/ 	.word	0x00000000
+        /*0064*/ 	.short	0x0001
+        /*0066*/ 	.short	0x0008
+        /*0068*/ 	.byte	0x00, 0xf0, 0x21, 0x00
+
+
+	//----- nvinfo : EIATTR_KPARAM_INFO
+	.align		4
+.L_19:
+        /*006c*/ 	.byte	0x04, 0x17
+        /*006e*/ 	.short	(.L_21 - .L_20)
+.L_20:
+        /*0070*/ 	.word	0x00000000
+        /*0074*/ 	.short	0x0000
+        /*0076*/ 	.short	0x0000
+        /*0078*/ 	.byte	0x00, 0xf0, 0x21, 0x00
+
+
+	//----- nvinfo : EIATTR_MAXREG_COUNT
+	.align		4
+.L_21:
+        /*007c*/ 	.byte	0x03, 0x1b
+        /*007e*/ 	.short	0x00ff
+
+
+	//----- nvinfo : EIATTR_EXIT_INSTR_OFFSETS
+	.align		4
+        /*0080*/ 	.byte	0x04, 0x1c
+        /*0082*/ 	.short	(.L_23 - .L_22)
+
+
+	//   ....[0]....
+.L_22:
+        /*0084*/ 	.word	0x00000560
+
+
+	//   ....[1]....
+        /*0088*/ 	.word	0x000005b0
+.L_23:
+
+
+//--------------------- .nv.callgraph             --------------------------
+	.section	.nv.callgraph,"",@"SHT_CUDA_CALLGRAPH"
+	.align	4
+	.sectionentsize	8
+	.align		4
+        /*0000*/ 	.word	0x00000000
+	.align		4
+        /*0004*/ 	.word	0xffffffff
+	.align		4
+        /*0008*/ 	.word	0x00000000
+	.align		4
+        /*000c*/ 	.word	0xfffffffe
+	.align		4
+        /*0010*/ 	.word	0x00000000
+	.align		4
+        /*0014*/ 	.word	0xfffffffd
+	.align		4
+        /*0018*/ 	.word	0x00000000
+	.align		4
+        /*001c*/ 	.word	0xfffffffc
+
+
+//--------------------- .nv.rel.action            --------------------------
+	.section	.nv.rel.action,"",@"SHT_CUDA_RELOCINFO"
+	.align	8
+	.sectionentsize	8
+        /*0000*/ 	.byte	0x73, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x25, 0x00, 0x05, 0x36
+
+
+//--------------------- .nv.constant0._Z12tiled_matmulPKfS0_Pfiii --------------------------
+	.section	.nv.constant0._Z12tiled_matmulPKfS0_Pfiii,"a",@progbits
+	.sectionflags	@""
+	.align	4
+.nv.constant0._Z12tiled_matmulPKfS0_Pfiii:
+	.zero		388
+
+
+//--------------------- .text._Z12tiled_matmulPKfS0_Pfiii --------------------------
+	.section	.text._Z12tiled_matmulPKfS0_Pfiii,"ax",@progbits
+	.sectionflags	@"SHF_BARRIERS=1"
+	.sectioninfo	@"SHI_REGISTERS=32"
+	.align	128
+        .global         _Z12tiled_matmulPKfS0_Pfiii
+        .type           _Z12tiled_matmulPKfS0_Pfiii,@function
+        .size           _Z12tiled_matmulPKfS0_Pfiii,(.L_x_3 - _Z12tiled_matmulPKfS0_Pfiii)
+        .other          _Z12tiled_matmulPKfS0_Pfiii,@"STO_CUDA_ENTRY STV_DEFAULT"
+_Z12tiled_matmulPKfS0_Pfiii:
+.text._Z12tiled_matmulPKfS0_Pfiii:
+        /*0000*/                   MOV R1, c[0x0][0x28] ;
+        /*0010*/                   S2R R7, SR_CTAID.X ;
+        /*0020*/                   IMAD.MOV.U32 R4, RZ, RZ, c[0x0][0x180] ;
+        /*0030*/                   ULDC.64 UR6, c[0x0][0x118] ;
+        /*0040*/                   HFMA2.MMA R5, -RZ, RZ, 0, 0 ;
+        /*0050*/                   S2R R16, SR_TID.X ;
+        /*0060*/                   ISETP.GE.AND P1, PT, R4, 0x1, PT ;
+        /*0070*/                   S2R R3, SR_CTAID.Y ;
+        /*0080*/                   S2R R2, SR_TID.Y ;
+        /*0090*/                   LEA R0, R7, R16, 0x4 ;
+        /*00a0*/                   ISETP.GE.AND P0, PT, R0, c[0x0][0x17c], PT ;
+        /*00b0*/                   LEA R3, R3, R2, 0x4 ;
+        /*00c0*/                   ISETP.GE.OR P0, PT, R3, c[0x0][0x178], P0 ;
+        /*00d0*/              @!P1 BRA `(.L_x_0) ;
+        /*00e0*/                   IADD3 R4, R4, 0xf, RZ ;
+        /*00f0*/                   IMAD R18, R2, c[0x0][0x17c], R16 ;
+        /*0100*/                   LEA R20, R16, 0x400, 0x2 ;
+        /*0110*/                   IMAD.SHL.U32 R19, R2, 0x40, RZ ;
+        /*0120*/                   SHF.R.S32.HI R5, RZ, 0x1f, R4 ;
+        /*0130*/                   IMAD R17, R3, c[0x0][0x180], R16 ;
+        /*0140*/                   LEA R18, R7, R18, 0x4 ;
+        /*0150*/                   IMAD R22, R16, 0x4, R19 ;
+        /*0160*/                   LEA.HI R21, R5, R4, RZ, 0x4 ;
+        /*0170*/                   UMOV UR4, URZ ;
+        /*0180*/                   MOV R5, RZ ;
+        /*0190*/                   SHF.R.S32.HI R21, RZ, 0x4, R21 ;
+.L_x_1:
+        /*01a0*/                   ISETP.GE.U32.AND P2, PT, R16, c[0x0][0x180], PT ;
+        /*01b0*/                   HFMA2.MMA R29, -RZ, RZ, 0, 0 ;
+        /*01c0*/                   ISETP.GE.U32.AND P1, PT, R2, c[0x0][0x180], PT ;
+        /*01d0*/                   IMAD.MOV.U32 R23, RZ, RZ, RZ ;
+        /*01e0*/                   ISETP.GE.OR P2, PT, R3, c[0x0][0x178], P2 ;
+        /*01f0*/                   ISETP.GE.OR P1, PT, R0, c[0x0][0x17c], P1 ;
+        /*0200*/              @!P2 MOV R6, 0x4 ;
+        /*0210*/              @!P1 MOV R25, 0x4 ;
+        /*0220*/              @!P2 IMAD.WIDE.U32 R6, R17, R6, c[0x0][0x160] ;
+        /*0230*/              @!P1 IMAD.WIDE.U32 R24, R18, R25, c[0x0][0x168] ;
+        /*0240*/              @!P2 LDG.E R23, [R6.64] ;
+        /*0250*/              @!P1 LDG.E R29, [R24.64] ;
+        /*0260*/                   UIADD3 UR4, UR4, 0x1, URZ ;
+        /*0270*/                   IADD3 R2, R2, 0x10, RZ ;
+        /*0280*/                   IADD3 R16, R16, 0x10, RZ ;
+        /*0290*/                   IADD3 R17, R17, 0x10, RZ ;
+        /*02a0*/                   ISETP.LE.AND P1, PT, R21, UR4, PT ;
+        /*02b0*/                   STS [R22], R23 ;
+        /*02c0*/                   STS [R22+0x400], R29 ;
+        /*02d0*/                   BAR.SYNC.DEFER_BLOCKING 0x0 ;
+        /*02e0*/                   LDS R4, [R20] ;
+        /*02f0*/                   LDS.128 R8, [R19] ;
+        /*0300*/                   LDS R28, [R20+0x40] ;
+        /*0310*/                   LDS R6, [R20+0x80] ;
+        /*0320*/                   LDS R26, [R20+0xc0] ;
+        /*0330*/                   LDS R27, [R20+0x100] ;
+        /*0340*/                   LDS.128 R12, [R19+0x10] ;
+        /*0350*/                   LDS R24, [R20+0x140] ;
+        /*0360*/                   LDS R23, [R20+0x180] ;
+        /*0370*/                   LDS R25, [R20+0x200] ;
+        /*0380*/                   FFMA R4, R4, R8, R5 ;
+        /*0390*/                   LDS R8, [R20+0x1c0] ;
+        /*03a0*/                   FFMA R9, R28, R9, R4 ;
+        /*03b0*/                   FFMA R9, R6, R10, R9 ;
+        /*03c0*/                   LDS.128 R4, [R19+0x20] ;
+        /*03d0*/                   FFMA R9, R26, R11, R9 ;
+        /*03e0*/                   FFMA R9, R27, R12, R9 ;
+        /*03f0*/                   LDS R12, [R20+0x240] ;
+        /*0400*/                   FFMA R9, R24, R13, R9 ;
+        /*0410*/                   LDS R13, [R20+0x280] ;
+        /*0420*/                   FFMA R9, R23, R14, R9 ;
+        /*0430*/                   LDS R14, [R20+0x2c0] ;
+        /*0440*/                   LDS R23, [R20+0x300] ;
+        /*0450*/                   LDS R24, [R20+0x340] ;
+        /*0460*/                   FFMA R26, R8, R15, R9 ;
+        /*0470*/                   LDS.128 R8, [R19+0x30] ;
+        /*0480*/                   LDS R15, [R20+0x380] ;
+        /*0490*/                   FFMA R25, R25, R4, R26 ;
+        /*04a0*/                   LDS R4, [R20+0x3c0] ;
+        /*04b0*/                   FFMA R5, R12, R5, R25 ;
+        /*04c0*/                   FFMA R5, R13, R6, R5 ;
+        /*04d0*/                   FFMA R5, R14, R7, R5 ;
+        /*04e0*/                   MOV R7, 0x10 ;
+        /*04f0*/                   IMAD R18, R7, c[0x0][0x17c], R18 ;
+        /*0500*/                   FFMA R5, R23, R8, R5 ;
+        /*0510*/                   FFMA R5, R24, R9, R5 ;
+        /*0520*/                   FFMA R5, R15, R10, R5 ;
+        /*0530*/                   FFMA R5, R4, R11, R5 ;
+        /*0540*/                   BAR.SYNC.DEFER_BLOCKING 0x0 ;
+        /*0550*/              @!P1 BRA `(.L_x_1) ;
+.L_x_0:
+        /*0560*/               @P0 EXIT ;
+        /*0570*/                   HFMA2.MMA R2, -RZ, RZ, 0, 2.384185791015625e-07 ;
+        /*0580*/                   IMAD R3, R3, c[0x0][0x17c], R0 ;
+        /*0590*/                   IMAD.WIDE R2, R3, R2, c[0x0][0x170] ;
+        /*05a0*/                   STG.E [R2.64], R5 ;
+        /*05b0*/                   EXIT ;
+.L_x_2:
+        /*05c0*/                   BRA `(.L_x_2);
+        /*05d0*/                   NOP;
+        /*05e0*/                   NOP;
+        /*05f0*/                   NOP;
+        /*0600*/                   NOP;
+        /*0610*/                   NOP;
+        /*0620*/                   NOP;
+        /*0630*/                   NOP;
+        /*0640*/                   NOP;
+        /*0650*/                   NOP;
+        /*0660*/                   NOP;
+        /*0670*/                   NOP;
+.L_x_3:
+
+
+//--------------------- .nv.shared._Z12tiled_matmulPKfS0_Pfiii --------------------------
+	.section	.nv.shared._Z12tiled_matmulPKfS0_Pfiii,"aw",@nobits
+	.sectionflags	@""
+	.align	4
+.nv.shared._Z12tiled_matmulPKfS0_Pfiii:
+	.zero		2048
