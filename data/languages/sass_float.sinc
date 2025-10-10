@@ -928,3 +928,13 @@
     build pred_exec;
     rd = rs1 f+ rs2;
 }
+
+# ============================================================================
+# HFMA2 — FP16x2 FMA (Blackwell variant, opcode 0x431)
+# ============================================================================
+:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x431 & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    rd = Hfma2(rs1, rs2, rs3);
+}

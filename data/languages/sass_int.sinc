@@ -1117,3 +1117,35 @@
     local immval:4 = imm32;
     rd = rs1 + immval;
 }
+
+# ============================================================================
+# UIMAD.WIDE — Uniform IMAD.WIDE (Blackwell, opcode 0x8A5)
+# ============================================================================
+:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x8A5 & rd & rd_raw & rs1 & rs2 & rs3
+                                 ; hi64
+{
+    build pred_exec;
+    local product:8 = zext(rs1) * zext(rs2);
+    local dst_off:4 = rd_raw * 4;
+    *[register]:8 dst_off = product + zext(rs3);
+}
+
+# ============================================================================
+# VIMNMX — Vector Integer Min/Max (Blackwell, opcode 0x248)
+# ============================================================================
+:VIMNMX rd, rs1, rs2, rs3  is pred_exec & op_full=0x248 & rd & rs1 & rs2 & rs3
+                             ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
+# VIADD — Vector Integer Add with uniform reg (Blackwell, opcode 0xC36)
+# ============================================================================
+:VIADD rd, rs1, rs2        is pred_exec & op_full=0xC36 & rd & rs1 & rs2
+                             ; hi64
+{
+    build pred_exec;
+    rd = rs1 + rs2;
+}
