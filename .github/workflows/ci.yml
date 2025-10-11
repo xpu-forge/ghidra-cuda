@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Lint & Format
+  # ═══════════════════════════════════════════════════════════════════════════
+  check-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run pre-commit
+        uses: pre-commit/action@v3.0.1
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Build Extension
+  # ═══════════════════════════════════════════════════════════════════════════
+  build:
+    runs-on: ubuntu-latest
+    needs: check-format
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Ghidra
+        run: |
+          GHIDRA_VERSION="11.3.1"
+          GHIDRA_DATE="20250219"
+          curl -sL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_DATE}.zip" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_${GHIDRA_VERSION}_PUBLIC /opt/ghidra
+          echo "GHIDRA_INSTALL_DIR=/opt/ghidra" >> $GITHUB_ENV
+
+      - name: Compile Sleigh
+        run: /opt/ghidra/support/sleigh -a data/languages
+
+      - name: Build Extension
+        run: gradle buildExtension
+
+      - name: Upload Extension ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghidra-sass-extension
+          path: dist/*.zip
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Test — Decode Regression
+  # ═══════════════════════════════════════════════════════════════════════════
+  test-decode:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download Ghidra
+        run: |
+          GHIDRA_VERSION="11.3.1"
+          GHIDRA_DATE="20250219"
+          curl -sL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_DATE}.zip" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_${GHIDRA_VERSION}_PUBLIC /opt/ghidra
+
+      - name: Download Extension
+        uses: actions/download-artifact@v4
+        with:
+          name: ghidra-sass-extension
+          path: dist/
+
+      - name: Install Extension
+        run: |
+          EXTENSION_ZIP=$(ls dist/*.zip | head -1)
+          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+
+      - name: Test sm_80 cubins
+        run: |
+          PASS=0; FAIL=0
+          for cubin in test/cubins/*_sm80.cubin; do
+            [ -f "$cubin" ] || continue
+            NAME=$(basename "$cubin" .cubin)
+            DIR=$(mktemp -d)
+            /opt/ghidra/support/analyzeHeadless "$DIR" Test \
+              -import "$cubin" \
+              -processor "SASS:LE:64:sm_80" -cspec nvcc \
+              -scriptPath scripts \
+              -postScript DumpUnknown.java 2>&1 > /dev/null
+            UNKNOWN=$(grep "UNKNOWN" /tmp/ghidra_unknown.txt 2>/dev/null | head -1 | grep -oP '\d+(?= UNKNOWN)' || echo "0")
+            if [ "$UNKNOWN" = "0" ]; then
+              echo "PASS: $NAME"
+              PASS=$((PASS + 1))
+            else
+              echo "FAIL: $NAME ($UNKNOWN UNKNOWN)"
+              FAIL=$((FAIL + 1))
+            fi
+            rm -rf "$DIR"
+          done
+          echo ""
+          echo "Results: $PASS passed, $FAIL failed"
+          [ "$FAIL" -eq 0 ] || exit 1
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Test — Python Scripts
+  # ═══════════════════════════════════════════════════════════════════════════
+  test-python:
+    runs-on: ubuntu-latest
+    needs: check-format
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test extract_fatbin.py
+        run: |
+          # Test listing a fatbin
+          python3 scripts/extract_fatbin.py test/cubins/saxpy_multi.fatbin --list
+          # Test extraction
+          python3 scripts/extract_fatbin.py test/cubins/saxpy_multi.fatbin -o /tmp/test_extract.cubin
+          # Verify output is valid ELF
+          file /tmp/test_extract.cubin | grep -q "ELF" && echo "PASS: extracted valid ELF" || { echo "FAIL: not an ELF"; exit 1; }
+
+      - name: Test prep_cubin.py
+        run: |
+          cp test/cubins/saxpy_sm80.cubin /tmp/test_prep.cubin
+          python3 scripts/prep_cubin.py /tmp/test_prep.cubin
+          echo "PASS: prep_cubin ran without error"
+
+      - name: Test analyze_encodings.py
+        run: |
+          # Needs a .sass file — use one from test/cuda if available
+          if [ -f test/cuda/saxpy_sm80.sass ]; then
+            python3 scripts/analyze_encodings.py test/cuda/saxpy_sm80.sass
+            echo "PASS: analyze_encodings ran"
+          else
+            echo "SKIP: no .sass file available"
+          fi

@@ -15,15 +15,15 @@ Input auto-detection (without --host):
   - Starts with ELF magic and machine type == 190 -> CUDA cubin (import directly into Ghidra)
 """
 
+import argparse
+import os
 import struct
 import sys
-import os
-import argparse
 
 FATBIN_MAGIC = 0xBA55ED50
-FATBIN_MAGIC_BYTES = b'\x50\xed\x55\xba'
-ELF_MAGIC = b'\x7fELF'
-EM_CUDA = 190   # ELF machine type for CUDA cubins
+FATBIN_MAGIC_BYTES = b"\x50\xed\x55\xba"
+ELF_MAGIC = b"\x7fELF"
+EM_CUDA = 190  # ELF machine type for CUDA cubins
 
 KIND_PTX = 1
 KIND_ELF = 2
@@ -32,6 +32,7 @@ KIND_ELF = 2
 # ---------------------------------------------------------------------------
 # Fatbin parsing
 # ---------------------------------------------------------------------------
+
 
 def parse_fatbin(data, base_offset=0):
     """Parse fatbin header and return list of entries.
@@ -42,40 +43,42 @@ def parse_fatbin(data, base_offset=0):
     if len(data) < 16:
         return []
 
-    magic = struct.unpack_from('<I', data, 0)[0]
+    magic = struct.unpack_from("<I", data, 0)[0]
     if magic != FATBIN_MAGIC:
         print(f"Error: not a fatbin (magic=0x{magic:08X})", file=sys.stderr)
         return []
 
-    version = struct.unpack_from('<H', data, 4)[0]  # noqa: F841 (kept for documentation)
-    header_size = struct.unpack_from('<H', data, 6)[0]
-    fat_size = struct.unpack_from('<Q', data, 8)[0]  # noqa: F841
+    struct.unpack_from("<H", data, 4)  # version (unused)
+    header_size = struct.unpack_from("<H", data, 6)[0]
+    struct.unpack_from("<Q", data, 8)  # fat_size (unused)
 
     entries = []
     pos = header_size
 
     while pos + 24 < len(data):
-        kind = struct.unpack_from('<H', data, pos)[0]
-        entry_header_size = struct.unpack_from('<I', data, pos + 4)[0]
-        payload_size = struct.unpack_from('<Q', data, pos + 8)[0]
+        kind = struct.unpack_from("<H", data, pos)[0]
+        entry_header_size = struct.unpack_from("<I", data, pos + 4)[0]
+        payload_size = struct.unpack_from("<Q", data, pos + 8)[0]
 
         if entry_header_size < 24 or entry_header_size > 4096:
             break
         if payload_size <= 0 or pos + entry_header_size + payload_size > len(data):
             break
 
-        sm_version = struct.unpack_from('<I', data, pos + 28)[0]
+        sm_version = struct.unpack_from("<I", data, pos + 28)[0]
         data_offset = pos + entry_header_size
 
-        kind_name = {KIND_PTX: 'PTX', KIND_ELF: 'ELF'}.get(kind, f'UNK({kind})')
+        kind_name = {KIND_PTX: "PTX", KIND_ELF: "ELF"}.get(kind, f"UNK({kind})")
 
-        entries.append({
-            'kind': kind,
-            'kind_name': kind_name,
-            'sm_version': sm_version,
-            'data_offset': data_offset + base_offset,
-            'data_size': payload_size,
-        })
+        entries.append(
+            {
+                "kind": kind,
+                "kind_name": kind_name,
+                "sm_version": sm_version,
+                "data_offset": data_offset + base_offset,
+                "data_size": payload_size,
+            }
+        )
 
         pos += entry_header_size + payload_size
         pos = (pos + 7) & ~7  # Align to 8
@@ -87,11 +90,12 @@ def parse_fatbin(data, base_offset=0):
 # Host ELF helpers
 # ---------------------------------------------------------------------------
 
+
 def elf_machine_type(data):
     """Return the e_machine field from an ELF header, or -1 if not ELF."""
     if len(data) < 20 or data[:4] != ELF_MAGIC:
         return -1
-    return struct.unpack_from('<H', data, 18)[0]
+    return struct.unpack_from("<H", data, 18)[0]
 
 
 def find_fatbins_in_elf(data):
@@ -116,24 +120,28 @@ def find_fatbins_in_elf(data):
 # Shared formatting helpers
 # ---------------------------------------------------------------------------
 
+
 def _print_entries(label, entries, data):
     """Print a human-readable listing of fatbin *entries*."""
     print(f"  {label}: {len(entries)} entries")
     for i, e in enumerate(entries):
         is_elf = ""
-        if e['kind'] == KIND_ELF and e['data_size'] > 4:
+        if e["kind"] == KIND_ELF and e["data_size"] > 4:
             # data_offset is file-absolute; slice from the full data bytes
-            slice_start = e['data_offset']
-            elf_magic = data[slice_start:slice_start + 4]
+            slice_start = e["data_offset"]
+            elf_magic = data[slice_start : slice_start + 4]
             if elf_magic == ELF_MAGIC:
                 is_elf = " [valid ELF]"
-        print(f"    [{i}] {e['kind_name']} sm_{e['sm_version']} "
-              f"offset=0x{e['data_offset']:x} size={e['data_size']}{is_elf}")
+        print(
+            f"    [{i}] {e['kind_name']} sm_{e['sm_version']} "
+            f"offset=0x{e['data_offset']:x} size={e['data_size']}{is_elf}"
+        )
 
 
 # ---------------------------------------------------------------------------
 # Main logic
 # ---------------------------------------------------------------------------
+
 
 def process_standalone_fatbin(data, args):
     """Handle a file that is itself a fatbin."""
@@ -163,7 +171,9 @@ def process_host_elf(data, args):
         for fb_idx, off in enumerate(offsets):
             slice_data = data[off:]
             entries = parse_fatbin(slice_data, base_offset=off)
-            print(f"\n  Fatbin #{fb_idx} at file offset 0x{off:x} — {len(entries)} entries")
+            print(
+                f"\n  Fatbin #{fb_idx} at file offset 0x{off:x} — {len(entries)} entries"
+            )
             _print_entries(f"fatbin #{fb_idx}", entries, data)
         sys.exit(0)
 
@@ -172,7 +182,7 @@ def process_host_elf(data, args):
     for off in offsets:
         slice_data = data[off:]
         entries = parse_fatbin(slice_data, base_offset=off)
-        all_elf_entries.extend(e for e in entries if e['kind'] == KIND_ELF)
+        all_elf_entries.extend(e for e in entries if e["kind"] == KIND_ELF)
 
     if not all_elf_entries:
         print("No ELF/cubin entries found in any embedded fatbin", file=sys.stderr)
@@ -183,51 +193,66 @@ def process_host_elf(data, args):
 
 def _extract_cubin(data, entries, args):
     """Select and write a cubin from *entries*, respecting --sm."""
-    elf_entries = [e for e in entries if e['kind'] == KIND_ELF]
+    elf_entries = [e for e in entries if e["kind"] == KIND_ELF]
     if not elf_entries:
         print("No ELF/cubin entries found in fatbin", file=sys.stderr)
         sys.exit(1)
 
     if args.sm:
-        target = [e for e in elf_entries if e['sm_version'] == args.sm]
+        target = [e for e in elf_entries if e["sm_version"] == args.sm]
         if not target:
-            available = [str(e['sm_version']) for e in elf_entries]
-            print(f"SM {args.sm} not found. Available: {', '.join(available)}", file=sys.stderr)
+            available = [str(e["sm_version"]) for e in elf_entries]
+            print(
+                f"SM {args.sm} not found. Available: {', '.join(available)}",
+                file=sys.stderr,
+            )
             sys.exit(1)
         entry = target[0]
     else:
-        entry = max(elf_entries, key=lambda e: e['sm_version'])
+        entry = max(elf_entries, key=lambda e: e["sm_version"])
 
-    off = entry['data_offset']
-    cubin_data = data[off:off + entry['data_size']]
+    off = entry["data_offset"]
+    cubin_data = data[off : off + entry["data_size"]]
 
     # Verify it's a valid ELF
     if cubin_data[:4] != ELF_MAGIC:
         print("Error: extracted data is not a valid ELF", file=sys.stderr)
         sys.exit(1)
 
-    output = args.output or os.path.splitext(args.input)[0] + f"_sm{entry['sm_version']}.cubin"
-    with open(output, 'wb') as f:
+    output = (
+        args.output
+        or os.path.splitext(args.input)[0] + f"_sm{entry['sm_version']}.cubin"
+    )
+    with open(output, "wb") as f:
         f.write(cubin_data)
 
-    print(f"Extracted sm_{entry['sm_version']} cubin: {output} ({len(cubin_data)} bytes)")
+    print(
+        f"Extracted sm_{entry['sm_version']} cubin: {output} ({len(cubin_data)} bytes)"
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Extract cubins from CUDA fatbin files or host ELF binaries',
+        description="Extract cubins from CUDA fatbin files or host ELF binaries",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    parser.add_argument('input', help='Input file (fatbin, host ELF, or cubin)')
-    parser.add_argument('--sm', type=int, help='SM version to extract (e.g., 80, 86, 90)')
-    parser.add_argument('--list', action='store_true', help='List entries without extracting')
-    parser.add_argument('-o', '--output', help='Output cubin file')
-    parser.add_argument('--host', action='store_true',
-                        help='Treat input as a host ELF binary with embedded fatbins')
+    parser.add_argument("input", help="Input file (fatbin, host ELF, or cubin)")
+    parser.add_argument(
+        "--sm", type=int, help="SM version to extract (e.g., 80, 86, 90)"
+    )
+    parser.add_argument(
+        "--list", action="store_true", help="List entries without extracting"
+    )
+    parser.add_argument("-o", "--output", help="Output cubin file")
+    parser.add_argument(
+        "--host",
+        action="store_true",
+        help="Treat input as a host ELF binary with embedded fatbins",
+    )
     args = parser.parse_args()
 
-    with open(args.input, 'rb') as f:
+    with open(args.input, "rb") as f:
         data = f.read()
 
     if args.host:
@@ -255,7 +280,7 @@ def main():
             process_host_elf(data, args)
 
     else:
-        magic_hex = ' '.join(f'{b:02x}' for b in data[:4])
+        magic_hex = " ".join(f"{b:02x}" for b in data[:4])
         print(
             f"Error: '{args.input}' is not a fatbin or ELF file "
             f"(first 4 bytes: {magic_hex})",

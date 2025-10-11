@@ -17,7 +17,7 @@ def parse_cuobjdump_sass(sass_path):
     """Parse cuobjdump -sass output to extract instruction encodings."""
     encodings = []
 
-    with open(sass_path, 'r') as f:
+    with open(sass_path, "r") as f:
         lines = f.readlines()
 
     i = 0
@@ -25,7 +25,7 @@ def parse_cuobjdump_sass(sass_path):
         line = lines[i].strip()
 
         # Match instruction line: /*offset*/ MNEMONIC operands ; /* hex */
-        m = re.match(r'/\*([0-9a-f]+)\*/\s+(.+?)\s*;\s*/\*\s*(0x[0-9a-f]+)\s*\*/', line)
+        m = re.match(r"/\*([0-9a-f]+)\*/\s+(.+?)\s*;\s*/\*\s*(0x[0-9a-f]+)\s*\*/", line)
         if m:
             offset = int(m.group(1), 16)
             text = m.group(2).strip()
@@ -34,7 +34,7 @@ def parse_cuobjdump_sass(sass_path):
             # Next line has hi64
             hi64 = 0
             if i + 1 < len(lines):
-                m2 = re.match(r'\s*/\*\s*(0x[0-9a-f]+)\s*\*/', lines[i + 1].strip())
+                m2 = re.match(r"\s*/\*\s*(0x[0-9a-f]+)\s*\*/", lines[i + 1].strip())
                 if m2:
                     hi64 = int(m2.group(1), 16)
                     i += 1
@@ -45,16 +45,18 @@ def parse_cuobjdump_sass(sass_path):
             # Split mnemonic from operands
             parts = text.split(None, 1)
             mnemonic = parts[0] if parts else text
-            operands = parts[1] if len(parts) > 1 else ''
+            operands = parts[1] if len(parts) > 1 else ""
 
-            encodings.append({
-                'offset': offset,
-                'mnemonic': mnemonic,
-                'operands': operands,
-                'lo64': lo64,
-                'hi64': hi64,
-                'opcode': opcode,
-            })
+            encodings.append(
+                {
+                    "offset": offset,
+                    "mnemonic": mnemonic,
+                    "operands": operands,
+                    "lo64": lo64,
+                    "hi64": hi64,
+                    "opcode": opcode,
+                }
+            )
 
         i += 1
 
@@ -66,17 +68,19 @@ def analyze_opcode_bits(encodings):
     by_mnemonic = defaultdict(list)
     for enc in encodings:
         # Group by base mnemonic (strip modifiers like .EQ, .E, .SYNC)
-        base = enc['mnemonic'].split('.')[0]
+        base = enc["mnemonic"].split(".")[0]
         by_mnemonic[base].append(enc)
 
-    print(f"Found {len(by_mnemonic)} unique base mnemonics "
-          f"across {len(encodings)} instructions\n")
+    print(
+        f"Found {len(by_mnemonic)} unique base mnemonics "
+        f"across {len(encodings)} instructions\n"
+    )
 
     for mnemonic, instances in sorted(by_mnemonic.items(), key=lambda x: -len(x[1])):
         print(f"{mnemonic}: {len(instances)} instances")
 
         # Find constant bits across all instances (= opcode bits)
-        all_lo = [inst['lo64'] for inst in instances]
+        all_lo = [inst["lo64"] for inst in instances]
         constant_mask = 0xFFFFFFFFFFFFFFFF
         for lo in all_lo[1:]:
             constant_mask &= ~(all_lo[0] ^ lo)
