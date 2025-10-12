@@ -1149,3 +1149,20 @@
     build pred_exec;
     rd = rs1 + rs2;
 }
+
+# IMNMX cbuf variant (opcode 0xA17)
+:IMNMX rd, rs1, cbuf_src  is pred_exec & op_full=0xA17 & rd & rs1 & cbuf_src
+                            ; hi64
+{
+    build pred_exec;
+    local val:4 = cbuf_src;
+    rd = rs1;
+}
+
+# UPRMT — Uniform Byte Permute (opcode 0x896)
+:UPRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x896 & rd & rs1 & rs2 & rs3
+                             ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}

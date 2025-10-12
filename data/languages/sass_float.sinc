@@ -938,3 +938,27 @@
     build pred_exec;
     rd = Hfma2(rs1, rs2, rs3);
 }
+
+# F2F.F16.F32 — FP32 to FP16 conversion (opcode 0x304)
+:F2F rd, rs1               is pred_exec & op_full=0x304 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# I2F.F64 cbuf variant (opcode 0xB12)
+:I2F rd, rs1               is pred_exec & op_full=0xB12 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = int2float(rs1);
+}
+
+# FSEL cbuf variant (opcode 0xA08)
+:FSEL rd, rs1, cbuf_src    is pred_exec & op_full=0xA08 & rd & rs1 & cbuf_src
+                             ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
