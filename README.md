@@ -205,4 +205,4 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 
 ## License
 
-Apache License 2.0
+[MIT License](LICENSE)
