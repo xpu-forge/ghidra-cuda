@@ -125,28 +125,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Test extract_fatbin.py
-        run: |
-          # Test listing a fatbin
-          python3 scripts/extract_fatbin.py test/cubins/saxpy_multi.fatbin --list
-          # Test extraction
-          python3 scripts/extract_fatbin.py test/cubins/saxpy_multi.fatbin -o /tmp/test_extract.cubin
-          # Verify output is valid ELF
-          file /tmp/test_extract.cubin | grep -q "ELF" && echo "PASS: extracted valid ELF" || { echo "FAIL: not an ELF"; exit 1; }
-
-      - name: Test prep_cubin.py
-        run: |
-          cp test/cubins/saxpy_sm80.cubin /tmp/test_prep.cubin
-          python3 scripts/prep_cubin.py /tmp/test_prep.cubin
-          echo "PASS: prep_cubin ran without error"
-
-      - name: Test analyze_encodings.py
-        run: |
-          # Needs a .sass file — use one from test/cuda if available
-          if [ -f test/cuda/saxpy_sm80.sass ]; then
-            python3 scripts/analyze_encodings.py test/cuda/saxpy_sm80.sass
-            echo "PASS: analyze_encodings ran"
-          else
-            echo "SKIP: no .sass file available"
-          fi
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run unit tests
+        run: pytest tests/ -v
