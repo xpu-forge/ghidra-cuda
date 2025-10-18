@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  GHIDRA_INSTALL_DIR: /opt/ghidra
+
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # Lint & Format
@@ -34,14 +37,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download Ghidra
+      - name: Download latest Ghidra
         run: |
-          GHIDRA_VERSION="11.3.1"
-          GHIDRA_DATE="20250219"
-          curl -sL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_DATE}.zip" -o /tmp/ghidra.zip
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          echo "Downloading: $GHIDRA_URL"
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
           unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_${GHIDRA_VERSION}_PUBLIC /opt/ghidra
-          echo "GHIDRA_INSTALL_DIR=/opt/ghidra" >> $GITHUB_ENV
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
 
       - name: Compile Sleigh
         run: /opt/ghidra/support/sleigh -a data/languages
@@ -69,13 +72,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download Ghidra
+      - name: Download latest Ghidra
         run: |
-          GHIDRA_VERSION="11.3.1"
-          GHIDRA_DATE="20250219"
-          curl -sL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_DATE}.zip" -o /tmp/ghidra.zip
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
           unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_${GHIDRA_VERSION}_PUBLIC /opt/ghidra
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
 
       - name: Download Extension
         uses: actions/download-artifact@v4
@@ -99,13 +102,13 @@ jobs:
               -import "$cubin" \
               -processor "SASS:LE:64:sm_80" -cspec nvcc \
               -scriptPath scripts \
-              -postScript DumpUnknown.java 2>&1 > /dev/null
-            UNKNOWN=$(grep "UNKNOWN" /tmp/ghidra_unknown.txt 2>/dev/null | head -1 | grep -oP '\d+(?= UNKNOWN)' || echo "0")
-            if [ "$UNKNOWN" = "0" ]; then
+              -postScript DumpUnknown.java 2>&1 > /dev/null || true
+            TOTAL=$(grep "Total:" /tmp/ghidra_unknown.txt 2>/dev/null | head -1)
+            if echo "$TOTAL" | grep -q "0 UNKNOWN"; then
               echo "PASS: $NAME"
               PASS=$((PASS + 1))
             else
-              echo "FAIL: $NAME ($UNKNOWN UNKNOWN)"
+              echo "FAIL: $NAME — $TOTAL"
               FAIL=$((FAIL + 1))
             fi
             rm -rf "$DIR"
