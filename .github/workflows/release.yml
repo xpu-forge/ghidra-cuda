@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  GHIDRA_INSTALL_DIR: /opt/ghidra
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download latest Ghidra
+        run: |
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          echo "Downloading: $GHIDRA_URL"
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+
+      - name: Compile Sleigh
+        run: /opt/ghidra/support/sleigh -a data/languages
+
+      - name: Build Extension
+        run: gradle buildExtension
+
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          cat > dist/sbom.cdx.json << SBOM
+          {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.5",
+            "serialNumber": "urn:uuid:$(cat /proc/sys/kernel/random/uuid)",
+            "version": 1,
+            "metadata": {
+              "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+              "tools": [{"vendor": "GitHub Actions", "name": "ghidra-sass-release", "version": "$VERSION"}],
+              "component": {
+                "type": "application",
+                "name": "ghidra-sass",
+                "version": "$VERSION",
+                "description": "Ghidra processor module for NVIDIA SASS GPU binary analysis",
+                "licenses": [{"license": {"id": "MIT"}}],
+                "supplier": {"name": "Christopher Wright"},
+                "purl": "pkg:github/cwright7101/ghidra-sass@$VERSION"
+              }
+            },
+            "components": [
+              {
+                "type": "framework",
+                "name": "Ghidra",
+                "description": "NSA Ghidra reverse engineering framework (compile-time dependency only)",
+                "scope": "required",
+                "purl": "pkg:github/NationalSecurityAgency/ghidra"
+              },
+              {
+                "type": "platform",
+                "name": "OpenJDK",
+                "version": "21",
+                "description": "Java runtime (provided by Ghidra installation)",
+                "scope": "required"
+              }
+            ],
+            "dependencies": [
+              {"ref": "pkg:github/cwright7101/ghidra-sass@$VERSION", "dependsOn": ["pkg:github/NationalSecurityAgency/ghidra"]}
+            ]
+          }
+          SBOM
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          sha256sum *.zip *.json > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/sbom.cdx.json
+            dist/SHA256SUMS
+          body: |
+            ## ghidra-sass ${{ github.ref_name }}
+
+            NVIDIA SASS processor module for Ghidra — disassembly and decompilation of CUDA GPU binaries.
+
+            ### Installation
+            1. Download the `.zip` file below
+            2. In Ghidra: **File → Install Extensions → +** → select the ZIP
+            3. Restart Ghidra
+
+            ### Supported Architectures
+            - sm_80 (Ampere: A100, RTX 30xx)
+            - sm_86 (Ampere: RTX 3060/3070/3080)
+            - sm_89 (Ada Lovelace: RTX 4090/4080)
+            - sm_90 (Hopper: H100, H200)
+            - sm_100 (Blackwell: B200, GB200)
+
+            ### Verification
+            ```bash
+            sha256sum -c SHA256SUMS
+            ```
+
+            ### Compliance Artifacts
+            - `sbom.cdx.json` — CycloneDX Software Bill of Materials
+            - Build provenance attestation attached to this release
+            - See `docs/` in the repository for STIG checklist, risk assessment, and supply chain documentation
+          generate_release_notes: true

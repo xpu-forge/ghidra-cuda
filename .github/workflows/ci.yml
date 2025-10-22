@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  security-events: write
+  id-token: write
+  attestations: write
+
 env:
   GHIDRA_INSTALL_DIR: /opt/ghidra
 
@@ -95,11 +101,69 @@ jobs:
       - name: Build Extension
         run: gradle buildExtension
 
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          EXTENSION_ZIP=$(ls dist/*.zip | head -1)
+          cat > dist/sbom.cdx.json << SBOM
+          {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.5",
+            "serialNumber": "urn:uuid:$(uuidgen || cat /proc/sys/kernel/random/uuid)",
+            "version": 1,
+            "metadata": {
+              "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+              "tools": [{"vendor": "manual", "name": "ghidra-sass-build", "version": "1.0"}],
+              "component": {
+                "type": "application",
+                "name": "ghidra-sass",
+                "version": "1.0.0",
+                "description": "Ghidra processor module for NVIDIA SASS GPU binary analysis",
+                "licenses": [{"license": {"id": "MIT"}}],
+                "supplier": {"name": "Christopher Wright"},
+                "purl": "pkg:github/cwright7101/ghidra-sass@1.0.0"
+              }
+            },
+            "components": [
+              {
+                "type": "framework",
+                "name": "Ghidra",
+                "version": "12.0.4",
+                "description": "NSA Ghidra reverse engineering framework (compile-time dependency only)",
+                "scope": "required",
+                "purl": "pkg:github/NationalSecurityAgency/ghidra"
+              },
+              {
+                "type": "platform",
+                "name": "OpenJDK",
+                "version": "21",
+                "description": "Java runtime (provided by Ghidra installation)",
+                "scope": "required"
+              }
+            ],
+            "dependencies": [
+              {"ref": "pkg:github/cwright7101/ghidra-sass@1.0.0", "dependsOn": ["pkg:github/NationalSecurityAgency/ghidra"]}
+            ]
+          }
+          SBOM
+          echo "SBOM generated: dist/sbom.cdx.json"
+
       - name: Upload Extension ZIP
         uses: actions/upload-artifact@v4
         with:
           name: ghidra-sass-extension
           path: dist/*.zip
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: dist/sbom.cdx.json
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        if: github.event_name == 'push'
+        with:
+          subject-path: dist/*.zip
 
   # ═══════════════════════════════════════════════════════════════════════════
   # Test — Decode Regression
