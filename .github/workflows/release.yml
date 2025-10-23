@@ -40,48 +40,7 @@ jobs:
         run: gradle buildExtension
 
       - name: Generate SBOM (CycloneDX)
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          cat > dist/sbom.cdx.json << SBOM
-          {
-            "bomFormat": "CycloneDX",
-            "specVersion": "1.5",
-            "serialNumber": "urn:uuid:$(cat /proc/sys/kernel/random/uuid)",
-            "version": 1,
-            "metadata": {
-              "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-              "tools": [{"vendor": "GitHub Actions", "name": "ghidra-sass-release", "version": "$VERSION"}],
-              "component": {
-                "type": "application",
-                "name": "ghidra-sass",
-                "version": "$VERSION",
-                "description": "Ghidra processor module for NVIDIA SASS GPU binary analysis",
-                "licenses": [{"license": {"id": "MIT"}}],
-                "supplier": {"name": "Christopher Wright"},
-                "purl": "pkg:github/cwright7101/ghidra-sass@$VERSION"
-              }
-            },
-            "components": [
-              {
-                "type": "framework",
-                "name": "Ghidra",
-                "description": "NSA Ghidra reverse engineering framework (compile-time dependency only)",
-                "scope": "required",
-                "purl": "pkg:github/NationalSecurityAgency/ghidra"
-              },
-              {
-                "type": "platform",
-                "name": "OpenJDK",
-                "version": "21",
-                "description": "Java runtime (provided by Ghidra installation)",
-                "scope": "required"
-              }
-            ],
-            "dependencies": [
-              {"ref": "pkg:github/cwright7101/ghidra-sass@$VERSION", "dependsOn": ["pkg:github/NationalSecurityAgency/ghidra"]}
-            ]
-          }
-          SBOM
+        run: python3 scripts/generate_sbom.py --version ${GITHUB_REF_NAME#v} -o dist/sbom.cdx.json
 
       - name: Generate SHA256 checksums
         run: |
