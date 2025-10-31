@@ -6,12 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: read
-  security-events: write
-  id-token: write
-  attestations: write
-
 env:
   GHIDRA_INSTALL_DIR: /opt/ghidra
 
@@ -117,7 +111,7 @@ jobs:
 
       - name: Generate build provenance attestation
         uses: actions/attest-build-provenance@v2
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.repository_visibility == 'public'
         with:
           subject-path: dist/*.zip
 
