@@ -201,7 +201,7 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - [NVIDIA CUDA Binary Utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/)
 - [CuAssembler](https://github.com/cloudcores/CuAssembler) — SASS encoding reference
 - [AmpItUp](https://handmade.network/p/691/ampitup/blog/p/9034-iadd3_binary_encoding_breakdown) — Ampere encoding analysis
-- [Ghidra SLEIGH Documentation](https://ghidra.re/courses/languages/html/sleigh.html)
+- [Ghidra SLEIGH Documentation](https://ghidra.re/ghidra_docs/languages/html/sleigh.html)
 
 ## License
 
