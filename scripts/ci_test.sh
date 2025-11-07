@@ -1,5 +1,5 @@
 #!/bin/bash
-# CI test script for ghidra-sass
+# CI test script for ghidra-cuda
 # Compiles test cubins via Docker, builds the extension, and runs headless tests.
 # Usage: ./scripts/ci_test.sh [GHIDRA_INSTALL_DIR]
 

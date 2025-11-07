@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for ghidra-sass tests."""
+"""Shared pytest fixtures for ghidra-cuda tests."""
 
 import os
 import shutil

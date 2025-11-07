@@ -1,8 +1,8 @@
-# ghidra-sass
+# ghidra-cuda
 
 A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) and fatbin files.
 
-Supports **sm_80** (Ampere), **sm_86** (Ampere), **sm_89** (Ada Lovelace), and **sm_90** (Hopper).
+Supports **sm_80** (Ampere), **sm_86** (Ampere), **sm_89** (Ada Lovelace), **sm_90** (Hopper), and **sm_100** (Blackwell).
 
 ## Features
 
@@ -27,7 +27,7 @@ export GHIDRA_INSTALL_DIR=/path/to/ghidra
 gradle buildExtension
 ```
 
-This produces `dist/ghidra_<version>_ghidra-sass.zip`.
+This produces `dist/ghidra_<version>_ghidra-cuda.zip`.
 
 ### Install in Ghidra
 

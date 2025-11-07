@@ -4,7 +4,7 @@
 
 | Field              | Value                                              |
 | ------------------ | -------------------------------------------------- |
-| System Name        | ghidra-sass (NVIDIA SASS Processor Module)         |
+| System Name        | ghidra-cuda (NVIDIA SASS Processor Module)         |
 | Assessor           | Christopher Wright                                 |
 | Classification     | UNCLASSIFIED                                       |
 | Overall Risk Level | **LOW**                                            |
@@ -13,7 +13,7 @@
 
 ## 1. System Description
 
-ghidra-sass is a Ghidra processor module that provides disassembly and
+ghidra-cuda is a Ghidra processor module that provides disassembly and
 decompilation support for NVIDIA GPU binaries encoded in the Streaming Assembly
 (SASS) instruction set architecture. It targets the SM 80 (Ampere) and later GPU
 architectures.
@@ -196,7 +196,7 @@ Justification:
 
 ## 8. Approval
 
-This risk assessment supports the determination that ghidra-sass is suitable
+This risk assessment supports the determination that ghidra-cuda is suitable
 for installation on systems with an existing ATO that includes Ghidra, subject
 to the system owner's approval and any site-specific security requirements.
 

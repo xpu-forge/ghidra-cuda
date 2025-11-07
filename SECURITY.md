@@ -9,13 +9,13 @@
 
 ## Reporting a Vulnerability
 
-The ghidra-sass project takes security seriously. If you discover a security
+The ghidra-cuda project takes security seriously. If you discover a security
 vulnerability, please report it responsibly using one of the following methods:
 
 ### Preferred: GitHub Security Advisories
 
 Open a draft security advisory at:
-https://github.com/xpu-forge/ghidra-cuda/security/advisories/new
+https://github.com/cwright7101/ghidra-cuda/security/advisories/new
 
 This ensures the report is private and tracked.
 

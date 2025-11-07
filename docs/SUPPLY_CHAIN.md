@@ -4,7 +4,7 @@
 
 | Field              | Value                                              |
 | ------------------ | -------------------------------------------------- |
-| System Name        | ghidra-sass (NVIDIA SASS Processor Module)         |
+| System Name        | ghidra-cuda (NVIDIA SASS Processor Module)         |
 | Author             | Christopher Wright                                 |
 | Classification     | UNCLASSIFIED                                       |
 
@@ -12,7 +12,7 @@
 
 ## 1. Build Process Overview
 
-The ghidra-sass extension is built from source using a single-step build
+The ghidra-cuda extension is built from source using a single-step build
 process with no external runtime dependencies.
 
 ```
@@ -38,7 +38,7 @@ gradle buildExtension
 
 The build produces a single artifact:
 
-- `dist/ghidra_<version>_PUBLIC_<date>_ghidra-sass.zip` -- installable
+- `dist/ghidra_<version>_PUBLIC_<date>_ghidra-cuda.zip` -- installable
   Ghidra extension archive
 
 ### Build Reproducibility
@@ -58,7 +58,7 @@ ensures consistent compilation settings across all Ghidra extensions.
 
 ### Runtime Dependencies: ZERO
 
-The ghidra-sass extension has **no runtime dependencies** beyond the Ghidra
+The ghidra-cuda extension has **no runtime dependencies** beyond the Ghidra
 platform itself. At runtime, the extension uses only:
 
 | Component       | Role                  | Source                      |
@@ -105,7 +105,7 @@ history.
 
 | Property          | Value                                          |
 | ----------------- | ---------------------------------------------- |
-| Repository        | https://github.com/xpu-forge/ghidra-cuda          |
+| Repository        | https://github.com/cwright7101/ghidra-cuda          |
 | Git submodules    | None                                           |
 | Vendored code     | None                                           |
 | Generated code    | Sleigh compiler output (generated at build time from .sinc/.slaspec sources) |
@@ -183,18 +183,18 @@ The build process targets **SLSA Level 2**:
 
 ### Verifying a Release
 
-To verify the integrity of a ghidra-sass release artifact:
+To verify the integrity of a ghidra-cuda release artifact:
 
 1. **Download** the extension ZIP and its corresponding SHA-256 checksum file
 2. **Verify checksum:**
    ```bash
-   sha256sum -c ghidra-sass-<version>.zip.sha256
+   sha256sum -c ghidra-cuda-<version>.zip.sha256
    ```
 3. **Verify provenance** (if SLSA attestation is available):
    ```bash
-   slsa-verifier verify-artifact ghidra-sass-<version>.zip \
+   slsa-verifier verify-artifact ghidra-cuda-<version>.zip \
        --provenance-path provenance.intoto.jsonl \
-       --source-uri github.com/xpu-forge/ghidra-cuda
+       --source-uri github.com/cwright7101/ghidra-cuda
    ```
 
 ### Building from Source
@@ -202,8 +202,8 @@ To verify the integrity of a ghidra-sass release artifact:
 The most authoritative verification is to build from source and compare:
 
 ```bash
-git clone https://github.com/xpu-forge/ghidra-cuda.git
-cd ghidra-sass
+git clone https://github.com/cwright7101/ghidra-cuda.git
+cd ghidra-cuda
 git checkout <release-tag>
 export GHIDRA_INSTALL_DIR=/path/to/ghidra
 gradle buildExtension

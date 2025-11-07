@@ -4,7 +4,7 @@
 
 | Field              | Value                                              |
 | ------------------ | -------------------------------------------------- |
-| System Name        | ghidra-sass (NVIDIA SASS Processor Module)         |
+| System Name        | ghidra-cuda (NVIDIA SASS Processor Module)         |
 | System Type        | Ghidra Extension (offline analysis tool)           |
 | Assessor           | Christopher Wright                                 |
 | Classification     | UNCLASSIFIED                                       |
@@ -12,7 +12,7 @@
 
 ## Executive Summary
 
-ghidra-sass is a Ghidra processor module that adds disassembly and decompilation
+ghidra-cuda is a Ghidra processor module that adds disassembly and decompilation
 support for NVIDIA GPU (SASS) binaries. It is an offline, local-only extension
 with no network capabilities, no authentication system, no database, and no web
 interface. It runs within the existing Ghidra JVM process and inherits the host
@@ -25,7 +25,7 @@ Controls that do apply are addressed below with their current compliance status.
 
 ## STIG Category: Not Applicable Controls
 
-The following STIG categories do not apply to ghidra-sass. Justification is
+The following STIG categories do not apply to ghidra-cuda. Justification is
 provided for each.
 
 ### Network and Communications
@@ -132,7 +132,7 @@ provided for each.
 
 ## Reviewer Notes
 
-This assessment reflects the security posture of the ghidra-sass extension in
+This assessment reflects the security posture of the ghidra-cuda extension in
 isolation. The host Ghidra installation and underlying operating system must have
-their own STIG assessments completed separately. The ghidra-sass extension
+their own STIG assessments completed separately. The ghidra-cuda extension
 inherits and does not weaken the security controls of the host environment.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate a CycloneDX 1.5 SBOM for ghidra-sass.
+Generate a CycloneDX 1.5 SBOM for ghidra-cuda.
 
 Enumerates all runtime, compile-time, build, test, and CI dependencies.
 Output: CycloneDX JSON to stdout or file.
@@ -187,7 +187,7 @@ def build_sbom(version="1.0.0"):
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "tools": [
                 {
-                    "vendor": "ghidra-sass",
+                    "vendor": "ghidra-cuda",
                     "name": "generate_sbom.py",
                     "version": "1.0",
                 }
@@ -195,12 +195,12 @@ def build_sbom(version="1.0.0"):
             "authors": [{"name": "Christopher Wright"}],
             "component": {
                 "type": "application",
-                "name": "ghidra-sass",
+                "name": "ghidra-cuda",
                 "version": version,
                 "description": "Ghidra processor module for NVIDIA SASS (GPU) binary disassembly and decompilation",
                 "licenses": [{"license": {"id": "MIT"}}],
                 "supplier": {"name": "Christopher Wright"},
-                "purl": f"pkg:github/cwright7101/ghidra-sass@{version}",
+                "purl": f"pkg:github/cwright7101/ghidra-cuda@{version}",
             },
         },
         "components": components,
@@ -211,7 +211,7 @@ def build_sbom(version="1.0.0"):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate CycloneDX SBOM for ghidra-sass"
+        description="Generate CycloneDX SBOM for ghidra-cuda"
     )
     parser.add_argument("-o", "--output", help="Output file (default: stdout)")
     parser.add_argument("--version", default="1.0.0", help="Version string")
