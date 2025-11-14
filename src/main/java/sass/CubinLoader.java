@@ -60,9 +60,11 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
                 if (machineType == EM_CUDA) {
                     int elfClass = reader.readUnsignedByte(4);
                     int flags = (elfClass == 2) ? reader.readInt(48) : reader.readInt(36);
-                    String variant = getSmVariant(flags & 0xFF);
-                    loadSpecs.add(new LoadSpec(this, 0,
-                        new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                    String variant = getSmVariant(extractSmCode(flags));
+                    if (variant != null) {
+                        loadSpecs.add(new LoadSpec(this, 0,
+                            new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                    }
                 }
             }
             // Check for fatbin (magic 0xBA55ED50)
@@ -70,8 +72,10 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
                 int bestSm = FatbinLoader.findBestSmVersion(reader);
                 if (bestSm > 0) {
                     String variant = getSmVariant(bestSm);
-                    loadSpecs.add(new LoadSpec(this, 0,
-                        new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                    if (variant != null) {
+                        loadSpecs.add(new LoadSpec(this, 0,
+                            new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
+                    }
                 }
             }
         } catch (Exception e) {
@@ -232,15 +236,50 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
     }
 
     /**
-     * Map SM code from ELF flags to language variant name.
-     * SM code = e_flags & 0xFF. Values: sm_80=0x50, sm_86=0x56, sm_89=0x59, sm_90=0x5A.
+     * Pull the compute-capability code out of e_flags. NVCC's layout varies:
+     *   - CUDA 11 / sm_80–sm_90: SM code in byte 0 (low), repeated in byte 2.
+     *   - CUDA 12 / sm_100+:     SM code in byte 1; byte 0 carries a sub-arch
+     *     / format version. (Observed: 0x06006402 for sm_100 cubins.)
+     *
+     * We try byte 0 first; if it doesn't map to a known SM, fall back to
+     * byte 1, then byte 2. The first byte that maps to a recognized SM
+     * (>= 0x3C / Pascal) wins.
+     */
+    static int extractSmCode(int flags) {
+        int b0 = flags & 0xFF;
+        int b1 = (flags >> 8) & 0xFF;
+        int b2 = (flags >> 16) & 0xFF;
+        // Prefer byte 0 when it's clearly a real SM; otherwise try byte 1.
+        if (b0 >= 0x3C) return b0;
+        if (b1 >= 0x3C) return b1;
+        if (b2 >= 0x3C) return b2;
+        return b0;  // surface byte 0 even if unrecognized so the rejection log makes sense
+    }
+
+    /**
+     * Map SM code from ELF flags to language variant name, or null if unsupported.
+     * SM code equals the compute capability as a hex integer (so sm_80 = 0x50 =
+     * 80 decimal, sm_75 = 0x4B, sm_100 = 0x64).
+     *
+     * Coverage:
+     *   - sm_60/61/62 (Pascal):       sass_sm60 grammar (64-bit instruction encoding)
+     *   - sm_70/72 (Volta):           sass_sm70 grammar (128-bit format)
+     *   - sm_75 (Turing):             sass_sm75 grammar (Volta + IMMA)
+     *   - sm_80/86/87/89 (Ampere):    sass_sm80 grammar
+     *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
+     *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
+     *   - sm_50/52/53 (Maxwell) and earlier: not supported.
      */
     static String getSmVariant(int smCode) {
         if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
         if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86, sm_87)
-        return "sm_80";                            // Ampere base (sm_80)
+        if (smCode >= 0x50) return "sm_80";       // Ampere base (sm_80)
+        if (smCode >= 0x4B) return "sm_75";       // Turing (sm_75)
+        if (smCode >= 0x46) return "sm_70";       // Volta (sm_70, sm_72)
+        if (smCode >= 0x3C) return "sm_60";       // Pascal (sm_60, sm_61, sm_62)
+        return null;                               // Maxwell and earlier: not supported
     }
 
     private String readString(byte[] data, int offset) {

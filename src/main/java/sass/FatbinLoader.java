@@ -85,9 +85,11 @@ public class FatbinLoader extends AbstractLibrarySupportLoader {
             int bestSm = findBestSmVersion(reader);
             if (bestSm > 0) {
                 String variant = CubinLoader.getSmVariant(bestSm);
-                LanguageCompilerSpecPair lcsp = new LanguageCompilerSpecPair(
-                    "SASS:LE:64:" + variant, "nvcc");
-                loadSpecs.add(new LoadSpec(this, 0, lcsp, true));
+                if (variant != null) {
+                    LanguageCompilerSpecPair lcsp = new LanguageCompilerSpecPair(
+                        "SASS:LE:64:" + variant, "nvcc");
+                    loadSpecs.add(new LoadSpec(this, 0, lcsp, true));
+                }
             }
         } catch (Exception e) {
             // Not a valid fatbin
