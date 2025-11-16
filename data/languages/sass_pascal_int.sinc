@@ -1,0 +1,196 @@
+# ============================================================================
+# NVIDIA SASS — Pascal Integer Instructions (sm_60 / sm_61 / sm_62)
+# ============================================================================
+#
+# Pascal integer encoding (16-bit opcode in bits [63:48]):
+#   IADD     = 0x5C10  (register-register add)
+#   IADD32I  = 0x1C00  (32-bit immediate add)
+#   IMUL     = 0x5C38
+#   IMAD     = 0x5A00  (integer multiply-add)
+#   ISETP    = 0x5B60  (integer set predicate; comparison sub-op encoded
+#                       in low 3 bits of the 16-bit opcode field)
+#   LOP      = 0x5C40  (logical: AND/OR/XOR/PASS)
+#   LOP32I   = 0x0400  (logical with 32-bit immediate)
+#   SHL      = 0x5C48
+#   SHR      = 0x5C28
+#   MOV      = 0x5C98  (register-register move)
+#   MOV32I   = 0x0100  (move 32-bit immediate)
+#   IADD3    = 0x5CC0  (3-input add — Pascal added this)
+#   PRMT     = 0x5BC0  (byte permute)
+#   POPC     = 0x5C08  (population count)
+#   FLO      = 0x5C30  (find leading one)
+#   I2I      = 0x5CE0  (integer-to-integer convert)
+#   I2F      = 0x5CB0  (integer-to-float convert)
+#
+# NOTE on comparison sub-ops: ISETP/FSETP/DSETP encode their comparison
+# operator (LT/EQ/LE/GT/NE/GE) in low bits of the 16-bit opcode field.
+# Since the bit-level mapping is undocumented for Pascal, we expose a
+# single generic ISETP constructor rather than 6 comparison-specific ones.
+# Once we have ground-truth nvdisasm output, the comparison-typed variants
+# can be added back by switching to the exact 16-bit opcode value per cmp.
+#
+# Sources: CuAssembler Pascal tables, MaxAs SM6 RE.
+
+# ============================================================================
+# MOV — Register Move
+# ============================================================================
+:MOV rd, ra        is pred_exec & op_full=0x5C98 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# MOV32I — 32-bit Immediate Move
+:MOV rd, imm32     is pred_exec & op_full=0x0100 & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+# ============================================================================
+# IADD — Integer Add (multiple opcode variants observed in real cubins)
+# ============================================================================
+# 0x5C10 = register-register
+# 0x4C10 = constant-buffer source variant
+# 0x4C12 = related variant (different bit-width / saturation modifier)
+# 0x4C98 = MOV variant
+# Confirmed via DumpUnknownArch on test/cubins/pascal_war_sm_60.cubin.
+:IADD rd, ra, rb   is pred_exec & op_full=0x5C10 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb   is pred_exec & op_full=0x4C10 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb   is pred_exec & op_full=0x4C12 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:MOV rd, ra        is pred_exec & op_full=0x4C98 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# IADD32I — Add with 32-bit immediate
+:IADD32I rd, ra, imm32 is pred_exec & op_full=0x1C00 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+# IADD3 — 3-input Add
+:IADD3 rd, ra, rb, rc  is pred_exec & op_full=0x5CC0 & rd & ra & rb & rc
+{
+    build pred_exec;
+    local tmp:4 = ra + rb;
+    rd = tmp + rc;
+}
+
+# ============================================================================
+# IMUL — Integer Multiply
+# ============================================================================
+:IMUL rd, ra, rb   is pred_exec & op_full=0x5C38 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra * rb;
+}
+
+# ============================================================================
+# IMAD — Integer Multiply-Add
+# ============================================================================
+:IMAD rd, ra, rb, rc   is pred_exec & op_full=0x5A00 & rd & ra & rb & rc
+{
+    build pred_exec;
+    local product:8 = sext(ra) * sext(rb);
+    rd = product:4 + rc;
+}
+
+# ============================================================================
+# ISETP — Integer Set Predicate (comparison op encoded in opcode low bits;
+# we expose a single generic form pending verification).
+# ============================================================================
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B60 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+# ============================================================================
+# LOP — Logical Operation (sub-op encoded in low bits — generic form)
+# ============================================================================
+:LOP rd, ra, rb    is pred_exec & op_full=0x5C40 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra & rb;
+}
+
+:LOP32I rd, ra, imm32 is pred_exec & op_full=0x0400 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra & imm32;
+}
+
+# ============================================================================
+# SHL / SHR — Shifts
+# ============================================================================
+:SHL rd, ra, rb    is pred_exec & op_full=0x5C48 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra << (rb & 0x1F);
+}
+
+:SHR rd, ra, rb    is pred_exec & op_full=0x5C28 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra s>> (rb & 0x1F);
+}
+
+# ============================================================================
+# POPC — Population Count
+# ============================================================================
+:POPC rd, ra       is pred_exec & op_full=0x5C08 & rd & ra
+{
+    build pred_exec;
+    rd = popcount(ra);
+}
+
+# ============================================================================
+# PRMT — Byte Permute
+# ============================================================================
+:PRMT rd, ra, rb, rc  is pred_exec & op_full=0x5BC0 & rd & ra & rb & rc
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# ============================================================================
+# FLO — Find Leading One
+# ============================================================================
+:FLO rd, ra        is pred_exec & op_full=0x5C30 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# ============================================================================
+# I2I / I2F — Integer Conversion
+# ============================================================================
+:I2I rd, ra        is pred_exec & op_full=0x5CE0 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+:I2F rd, ra        is pred_exec & op_full=0x5CB0 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}

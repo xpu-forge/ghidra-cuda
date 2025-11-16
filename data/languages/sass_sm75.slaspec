@@ -1,0 +1,23 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_75 (Turing)
+# Main Sleigh Specification
+# ============================================================================
+#
+# Turing extends Volta with:
+#   - IMMA (integer tensor cores, INT8/INT4/INT1)
+#   - HMMA shape variants (16x8x8, 16x16x16)
+#   - New MUFU ops
+#   - Independent thread scheduling (same as Volta)
+#
+# Format is identical to Volta and Ampere (128-bit instructions, control codes
+# in upper 64 bits). Most opcodes are shared. Turing-specific additions live
+# in sass_turing.sinc.
+
+@include "sass_base.sinc"
+@include "sass_int.sinc"
+@include "sass_float.sinc"
+@include "sass_memory.sinc"
+@include "sass_control.sinc"
+@include "sass_volta.sinc"
+@include "sass_turing.sinc"
+@include "sass_misc.sinc"

@@ -1,0 +1,27 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_100 (Blackwell) / sm_120
+# Main Sleigh Specification
+# ============================================================================
+#
+# Blackwell extends Hopper with:
+#   - 5th-generation tensor cores (UMMA / TMEM-resident accumulators)
+#   - FP8 (E4M3, E5M2), FP6, FP4 data types and conversions
+#   - tcgen05 instruction family (tensor memory generation 5)
+#   - Tensor Memory (TMEM) — new 256KB-per-SM memory hierarchy
+#   - Cluster launch control extensions
+#   - Enhanced TMA (gen2) with new modifiers
+#   - LDCU (load constant uniform, replaces ULDC at this opcode position)
+#
+# We include the sm_90 grammar (which already pulls in sm_80) and layer
+# Blackwell-specific instructions on top via sass_blackwell.sinc.
+
+@include "sass_base.sinc"
+@include "sass_int.sinc"
+@include "sass_float.sinc"
+@include "sass_memory.sinc"
+@include "sass_control.sinc"
+@include "sass_volta.sinc"
+@include "sass_turing.sinc"
+@include "sass_hopper.sinc"
+@include "sass_blackwell.sinc"
+@include "sass_misc.sinc"

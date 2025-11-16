@@ -1,0 +1,118 @@
+# ============================================================================
+# NVIDIA SASS — Pascal Float Instructions (sm_60 / sm_61 / sm_62)
+# ============================================================================
+#
+# Pascal float opcodes (16-bit):
+#   FADD     = 0x5C58  (FP32 add)
+#   FMUL     = 0x5C68  (FP32 mul)
+#   FFMA     = 0x5980  (FP32 fused multiply-add)
+#   FSETP    = 0x5BB0  (FP32 set predicate; cmp-op in opcode low bits)
+#   FCMP     = 0x5BD0  (FP32 compare-select)
+#   F2F      = 0x5CA8  (FP↔FP conversion)
+#   F2I      = 0x5CB8
+#   DFMA     = 0x5B70  (FP64 fused multiply-add)
+#   DMUL     = 0x5C80  (FP64 mul)
+#   DADD     = 0x5C70  (FP64 add)
+#   DSETP    = 0x5B80  (FP64 set predicate)
+#   MUFU     = 0x5080  (multi-function unit; sub-op in opcode low bits)
+#   HFMA2    = 0x5D00  (sm_60 only — FP16x2 SIMD, dropped in sm_61)
+#
+# Comparison sub-ops for FSETP/DSETP and MUFU sub-ops are encoded in the
+# low bits of the 16-bit opcode. We expose generic constructors pending
+# ground-truth verification of the per-comparison opcode values.
+
+# ============================================================================
+# FADD / FMUL — FP32 Add / Multiply
+# ============================================================================
+:FADD rd, ra, rb   is pred_exec & op_full=0x5C58 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra f+ rb;
+}
+
+:FMUL rd, ra, rb   is pred_exec & op_full=0x5C68 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra f* rb;
+}
+
+# ============================================================================
+# FFMA — FP32 Fused Multiply-Add
+# ============================================================================
+:FFMA rd, ra, rb, rc   is pred_exec & op_full=0x5980 & rd & ra & rb & rc
+{
+    build pred_exec;
+    rd = (ra f* rb) f+ rc;
+}
+
+# ============================================================================
+# FSETP — FP32 Set Predicate (generic — cmp-op in opcode low bits)
+# ============================================================================
+:FSETP pred_guard, ra, rb  is pred_exec & op_full=0x5BB0 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+# ============================================================================
+# DFMA / DADD / DMUL — FP64
+# ============================================================================
+:DADD rd, ra, rb       is pred_exec & op_full=0x5C70 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra f+ rb;
+}
+
+:DMUL rd, ra, rb       is pred_exec & op_full=0x5C80 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra f* rb;
+}
+
+:DFMA rd, ra, rb, rc   is pred_exec & op_full=0x5B70 & rd & ra & rb & rc
+{
+    build pred_exec;
+    rd = (ra f* rb) f+ rc;
+}
+
+# ============================================================================
+# DSETP — FP64 Set Predicate (generic)
+# ============================================================================
+:DSETP pred_guard, ra, rb  is pred_exec & op_full=0x5B80 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+# ============================================================================
+# MUFU — Multi-Function Unit (rcp, sqrt, sin, cos, log, ex2 — generic)
+# ============================================================================
+:MUFU rd, ra       is pred_exec & op_full=0x5080 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# ============================================================================
+# F2I / F2F — FP conversions
+# ============================================================================
+:F2I rd, ra            is pred_exec & op_full=0x5CB8 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+:F2F rd, ra            is pred_exec & op_full=0x5CA8 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
+# ============================================================================
+# HFMA2 — FP16x2 FMA (sm_60 only — dropped in sm_61)
+# ============================================================================
+:HFMA2 rd, ra, rb, rc  is pred_exec & op_full=0x5D00 & rd & ra & rb & rc
+{
+    build pred_exec;
+    rd = ra;
+}

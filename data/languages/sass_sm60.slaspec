@@ -1,0 +1,21 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_60 / sm_61 / sm_62 (Pascal)
+# Main Sleigh Specification
+# ============================================================================
+#
+# Pascal uses a fundamentally different instruction format from Volta+:
+#   - 64-bit instruction words (not 128-bit)
+#   - Control words interleaved every 4th word (1 ctrl + 3 instructions)
+#   - SSY/SYNC divergence model (replaced by BSSY/BSYNC in Volta)
+#   - No tensor cores, no async copy, no uniform registers
+#
+# This grammar is used for sm_60 (P100, GP100), sm_61 (GTX 10xx, P40, P4 —
+# GP102/104/106), and sm_62 (Tegra X2 / Jetson TX2). All three share the
+# same encoding; sm_61 dropped GP100's FP16 SIMD path but the SASS form is
+# the same.
+
+@include "sass_pascal_base.sinc"
+@include "sass_pascal_int.sinc"
+@include "sass_pascal_float.sinc"
+@include "sass_pascal_memory.sinc"
+@include "sass_pascal_control.sinc"

@@ -1,0 +1,27 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_90 (Hopper) / sm_90a
+# Main Sleigh Specification
+# ============================================================================
+#
+# Hopper extends Ampere with major new features:
+#   - TMA (Tensor Memory Accelerator): cp.async.bulk family, mbarriers
+#   - wgmma: warpgroup matrix multiply-accumulate (replaces HMMA at warp scale)
+#   - setmaxnreg: dynamic register allocation hints
+#   - Distributed shared memory (DSMEM) across thread block clusters
+#   - Cluster launch control (clusterlaunchcontrol family)
+#   - QSPC: query SMEM/PMEM pointer
+#   - Async transactions on shared memory
+#
+# These are encoded as new opcodes in the same 128-bit format. We include
+# the sm_80 base grammar and layer Hopper-specific instructions on top via
+# sass_hopper.sinc.
+
+@include "sass_base.sinc"
+@include "sass_int.sinc"
+@include "sass_float.sinc"
+@include "sass_memory.sinc"
+@include "sass_control.sinc"
+@include "sass_volta.sinc"
+@include "sass_turing.sinc"
+@include "sass_hopper.sinc"
+@include "sass_misc.sinc"

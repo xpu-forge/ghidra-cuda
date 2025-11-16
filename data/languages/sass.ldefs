@@ -1,6 +1,90 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <language_definitions>
 
+  <!-- ===================================================================== -->
+  <!-- Pascal family (sm_60 / sm_61 / sm_62) — 64-bit instruction encoding   -->
+  <!-- ===================================================================== -->
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_60"
+           version="1.0"
+           slafile="sass_sm60.sla"
+           processorspec="sass_pascal.pspec"
+           id="SASS:LE:64:sm_60">
+    <description>NVIDIA SASS (Pascal / sm_60) - GP100, Tesla P100 (64-bit instruction encoding)</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_61"
+           version="1.0"
+           slafile="sass_sm60.sla"
+           processorspec="sass_pascal.pspec"
+           id="SASS:LE:64:sm_61">
+    <description>NVIDIA SASS (Pascal / sm_61) - GP102/104/106, GTX 10xx, Tesla P40/P4 (uses sm_60 grammar)</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_62"
+           version="1.0"
+           slafile="sass_sm60.sla"
+           processorspec="sass_pascal.pspec"
+           id="SASS:LE:64:sm_62">
+    <description>NVIDIA SASS (Pascal / sm_62) - Jetson TX2 / Tegra X2 (uses sm_60 grammar)</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <!-- ===================================================================== -->
+  <!-- Volta / Turing (sm_70 / sm_72 / sm_75) — 128-bit Volta-format          -->
+  <!-- ===================================================================== -->
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_70"
+           version="1.0"
+           slafile="sass_sm70.sla"
+           processorspec="sass.pspec"
+           id="SASS:LE:64:sm_70">
+    <description>NVIDIA SASS (Volta / sm_70) - V100, Titan V, Quadro GV100</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_72"
+           version="1.0"
+           slafile="sass_sm70.sla"
+           processorspec="sass.pspec"
+           id="SASS:LE:64:sm_72">
+    <description>NVIDIA SASS (Volta / sm_72) - Xavier / Jetson AGX Xavier (uses sm_70 grammar)</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_75"
+           version="1.0"
+           slafile="sass_sm75.sla"
+           processorspec="sass.pspec"
+           id="SASS:LE:64:sm_75">
+    <description>NVIDIA SASS (Turing / sm_75) - RTX 20xx, GTX 16xx, Tesla T4, Quadro RTX</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <!-- ===================================================================== -->
+  <!-- Ampere (sm_80 / sm_86 / sm_87 / sm_89)                                 -->
+  <!-- ===================================================================== -->
+
   <language processor="NVIDIA SASS"
            endian="little"
            size="64"
@@ -21,7 +105,7 @@
            slafile="sass_sm80.sla"
            processorspec="sass.pspec"
            id="SASS:LE:64:sm_86">
-    <description>NVIDIA SASS (Ampere / sm_86) - RTX 3060, RTX 3070, RTX 3080, A40</description>
+    <description>NVIDIA SASS (Ampere / sm_86) - RTX 3060, RTX 3070, RTX 3080, A40 (uses sm_80 grammar)</description>
     <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
   </language>
 
@@ -33,31 +117,39 @@
            slafile="sass_sm80.sla"
            processorspec="sass.pspec"
            id="SASS:LE:64:sm_89">
-    <description>NVIDIA SASS (Ada Lovelace / sm_89) - RTX 4090, RTX 4080, RTX 4070, L40</description>
+    <description>NVIDIA SASS (Ada Lovelace / sm_89) - RTX 4090, RTX 4080, RTX 4070, L40 (uses sm_80 grammar)</description>
     <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
   </language>
+
+  <!-- ===================================================================== -->
+  <!-- Hopper (sm_90 / sm_90a) — own grammar with TMA, wgmma, mbarrier        -->
+  <!-- ===================================================================== -->
 
   <language processor="NVIDIA SASS"
            endian="little"
            size="64"
            variant="sm_90"
            version="1.0"
-           slafile="sass_sm80.sla"
+           slafile="sass_sm90.sla"
            processorspec="sass.pspec"
            id="SASS:LE:64:sm_90">
-    <description>NVIDIA SASS (Hopper / sm_90) - H100, H200</description>
+    <description>NVIDIA SASS (Hopper / sm_90) - H100, H200 (TMA / wgmma / mbarrier modeled)</description>
     <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
   </language>
+
+  <!-- ===================================================================== -->
+  <!-- Blackwell (sm_100 / sm_120) — own grammar with tcgen05, UMMA, FP8/6/4  -->
+  <!-- ===================================================================== -->
 
   <language processor="NVIDIA SASS"
            endian="little"
            size="64"
            variant="sm_100"
            version="1.0"
-           slafile="sass_sm80.sla"
+           slafile="sass_sm100.sla"
            processorspec="sass.pspec"
            id="SASS:LE:64:sm_100">
-    <description>NVIDIA SASS (Blackwell / sm_100) - B200, GB200 (experimental, untested)</description>
+    <description>NVIDIA SASS (Blackwell / sm_100) - B200, GB200 (tcgen05 / UMMA / FP8/FP6/FP4 modeled)</description>
     <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
   </language>
 

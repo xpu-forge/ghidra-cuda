@@ -1,0 +1,212 @@
+# ============================================================================
+# NVIDIA SASS — Pascal Memory Instructions (sm_60 / sm_61 / sm_62)
+# ============================================================================
+#
+# Pascal memory opcodes (top 16 bits, before cache modifiers):
+#   LDG      = 0xEED0  (global load) — cache modifier in bits [47:44]
+#   STG      = 0xEEDC  (global store)
+#   LDS      = 0xEF48  (shared load)
+#   STS      = 0xEF58  (shared store)
+#   LDL      = 0xEF40  (local load)
+#   STL      = 0xEF50  (local store)
+#   LDC      = 0xEF90  (constant load)
+#   ATOM     = 0xED00  (global atomic)
+#   ATOMS    = 0xEC00  (shared atomic)
+#   RED      = 0xEBF8  (global reduction, no return)
+#   ST       = 0xE800  (generic store, used for some legacy paths)
+#   LD       = 0xE900  (generic load)
+#
+# Address mode: register + signed 20-bit immediate offset for global/shared
+# (offset in bits [47:28]). LDC encodes constant-bank index in bits [38:34].
+#
+# Sources: CuAssembler / MaxAs Pascal tables. Bit-level encodings best-effort.
+
+# ============================================================================
+# LDG — Global Memory Load (32-bit word)
+# ============================================================================
+# LDG.E Rd, [Ra.64 + offset]
+# Pascal encodes the cache modifier (.CA, .CG, .CS, .CV, .LU, .EF) in the
+# low nibble of the 16-bit opcode. We add a constructor per observed value.
+# Confirmed via DumpUnknownArch on test/cubins/pascal_war_sm_60.cubin.
+
+:LDG rd, [ra]                      is pred_exec & op_full=0xEED0 & rd & ra & mem_offset=0
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    rd = *[global]:4 addr;
+}
+
+:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED0 & rd & ra & mem_offset
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:4);
+    local addr:8 = zext(ra) + off;
+    rd = *[global]:4 addr;
+}
+
+# LDG cache-modifier variants
+:LDG rd, [ra]                      is pred_exec & op_full=0xEED4 & rd & ra & mem_offset=0
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    rd = *[global]:4 addr;
+}
+
+:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED4 & rd & ra & mem_offset
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:4);
+    local addr:8 = zext(ra) + off;
+    rd = *[global]:4 addr;
+}
+
+:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED8 & rd & ra & mem_offset
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:4);
+    local addr:8 = zext(ra) + off;
+    rd = *[global]:4 addr;
+}
+
+# ============================================================================
+# STG — Global Memory Store
+# ============================================================================
+:STG [ra], rb                      is pred_exec & op_full=0xEEDC & ra & rb & mem_offset=0
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    *[global]:4 addr = rb;
+}
+
+:STG [ra + mem_offset], rb         is pred_exec & op_full=0xEEDC & ra & rb & mem_offset
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:4);
+    local addr:8 = zext(ra) + off;
+    *[global]:4 addr = rb;
+}
+
+# ============================================================================
+# LDS / STS — Shared Memory Load/Store
+# ============================================================================
+:LDS rd, [ra]                      is pred_exec & op_full=0xEF48 & rd & ra & mem_offset=0
+{
+    build pred_exec;
+    rd = *[shared]:4 ra;
+}
+
+:LDS rd, [ra + mem_offset]         is pred_exec & op_full=0xEF48 & rd & ra & mem_offset
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:4 = ra + off;
+    rd = *[shared]:4 addr;
+}
+
+:STS [ra], rb                      is pred_exec & op_full=0xEF58 & ra & rb & mem_offset=0
+{
+    build pred_exec;
+    *[shared]:4 ra = rb;
+}
+
+:STS [ra + mem_offset], rb         is pred_exec & op_full=0xEF58 & ra & rb & mem_offset
+{
+    build pred_exec;
+    local off:4 = mem_offset;
+    local addr:4 = ra + off;
+    *[shared]:4 addr = rb;
+}
+
+# ============================================================================
+# LDL / STL — Local Memory Load/Store (per-thread spill)
+# ============================================================================
+:LDL rd, [ra]                      is pred_exec & op_full=0xEF40 & rd & ra
+{
+    build pred_exec;
+    rd = *[local]:4 ra;
+}
+
+:STL [ra], rb                      is pred_exec & op_full=0xEF50 & ra & rb
+{
+    build pred_exec;
+    *[local]:4 ra = rb;
+}
+
+# ============================================================================
+# LDC — Constant Memory Load
+# ============================================================================
+# LDC Rd, c[bank][offset]
+:LDC rd, "c[0x0]"[ra]              is pred_exec & op_full=0xEF90 & cbuf_bank=0 & rd & ra
+{
+    build pred_exec;
+    rd = *[constmem]:4 ra;
+}
+
+# ============================================================================
+# S2R — Special Register Read (shared opcode 0xF0C8 on Pascal)
+# ============================================================================
+:S2R rd, "SR_TID.X"      is pred_exec & op_full=0xF0C8 & rd & ra=0x21
+{
+    build pred_exec;
+    rd = threadIdx_x;
+}
+
+:S2R rd, "SR_TID.Y"      is pred_exec & op_full=0xF0C8 & rd & ra=0x22
+{
+    build pred_exec;
+    rd = threadIdx_y;
+}
+
+:S2R rd, "SR_TID.Z"      is pred_exec & op_full=0xF0C8 & rd & ra=0x23
+{
+    build pred_exec;
+    rd = threadIdx_z;
+}
+
+:S2R rd, "SR_CTAID.X"    is pred_exec & op_full=0xF0C8 & rd & ra=0x25
+{
+    build pred_exec;
+    rd = blockIdx_x;
+}
+
+:S2R rd, "SR_CTAID.Y"    is pred_exec & op_full=0xF0C8 & rd & ra=0x26
+{
+    build pred_exec;
+    rd = blockIdx_y;
+}
+
+:S2R rd, "SR_CTAID.Z"    is pred_exec & op_full=0xF0C8 & rd & ra=0x27
+{
+    build pred_exec;
+    rd = blockIdx_z;
+}
+
+:S2R rd, "SR_NTID.X"     is pred_exec & op_full=0xF0C8 & rd & ra=0x29
+{
+    build pred_exec;
+    rd = blockDim_x;
+}
+
+:S2R rd, "SR_LANEID"     is pred_exec & op_full=0xF0C8 & rd & ra=0x00
+{
+    build pred_exec;
+    rd = SR_LANEID;
+}
+
+# ============================================================================
+# ATOM — Global Atomic (generic — sub-op CAS/EXCH/ADD encoded in low bits)
+# ============================================================================
+:ATOM rd, [ra], rb            is pred_exec & op_full=0xED00 & rd & ra & rb
+{
+    build pred_exec;
+    rd = AtomicExch(ra, rb);
+}
+
+# ATOMS — Shared atomic (generic)
+:ATOMS rd, [ra], rb           is pred_exec & op_full=0xEC00 & rd & ra & rb
+{
+    build pred_exec;
+    local val:4 = *[shared]:4 ra;
+    *[shared]:4 ra = val + rb;
+    rd = val;
+}

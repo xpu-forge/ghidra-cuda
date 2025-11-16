@@ -1,0 +1,142 @@
+# ============================================================================
+# NVIDIA SASS — Pascal Control-Flow Instructions (sm_60 / sm_61 / sm_62)
+# ============================================================================
+#
+# Pascal control-flow opcodes:
+#   BRA     = 0xE240   (relative branch, 24-bit signed offset in bits [43:20])
+#   EXIT    = 0xE300   (exit kernel)
+#   CALL    = 0xE220   (call subroutine, relative)
+#   RET     = 0xE320   (return from subroutine)
+#   PRET    = 0xE270   (preset return address — Maxwell/Pascal-specific)
+#   BRX     = 0xE2A0   (branch indexed)
+#   SSY     = 0xE290   (set sync point — Maxwell/Pascal divergence model;
+#                       Volta replaces this with BSSY/BSYNC)
+#   SYNC    = 0xF0F8   (synchronize at SSY point)
+#   NOP     = 0x50B0
+#   BAR     = 0xF0A8   (CTA barrier)
+#   DEPBAR  = 0xF000   (dependency barrier)
+#   MEMBAR  = 0xEF98   (memory barrier)
+#   BPT     = 0xE3A0   (breakpoint)
+#
+# Pascal uses SSY/SYNC for warp divergence rather than the BSSY/BSYNC model
+# introduced in Volta. SSY pushes a sync target onto a per-warp stack;
+# SYNC pops and waits for warp reconvergence.
+#
+# Sources: CuAssembler / MaxAs Pascal tables.
+
+# ============================================================================
+# BRA — Relative Branch
+# ============================================================================
+# BRA target — PC-relative branch with 24-bit signed offset.
+# Target = inst_next + sext(branch_imm)
+:BRA branch_imm   is pred_exec & op_full=0xE240 & branch_imm
+{
+    build pred_exec;
+    local off:8 = sext(branch_imm:4);
+    local target:8 = inst_next + off;
+    goto [target];
+}
+
+# ============================================================================
+# CALL — Call Subroutine (relative)
+# ============================================================================
+:CALL branch_imm  is pred_exec & op_full=0xE220 & branch_imm
+{
+    build pred_exec;
+    local off:8 = sext(branch_imm:4);
+    local target:8 = inst_next + off;
+    call [target];
+}
+
+# ============================================================================
+# RET — Return from Subroutine
+# ============================================================================
+:RET              is pred_exec & op_full=0xE320
+{
+    build pred_exec;
+    return [pc];
+}
+
+# ============================================================================
+# EXIT — Exit Kernel
+# ============================================================================
+:EXIT             is pred_exec & op_full=0xE300
+{
+    build pred_exec;
+    return [pc];
+}
+
+# ============================================================================
+# NOP
+# ============================================================================
+:NOP              is op_full=0x50B0 & pred_guard_raw=7 & pred_guard_neg=0
+{
+    Nop();
+}
+
+# ============================================================================
+# BAR — CTA Barrier
+# ============================================================================
+:BAR.SYNC ra      is pred_exec & op_full=0xF0A8 & ra
+{
+    build pred_exec;
+    BarrierSync(ra:4);
+}
+
+# ============================================================================
+# DEPBAR — Dependency Barrier
+# ============================================================================
+:DEPBAR           is pred_exec & op_full=0xF000
+{
+    build pred_exec;
+    DepBarrier();
+}
+
+# ============================================================================
+# MEMBAR — Memory Barrier
+# ============================================================================
+:MEMBAR           is pred_exec & op_full=0xEF98
+{
+    build pred_exec;
+    MemBar();
+}
+
+# ============================================================================
+# SSY — Set Sync Point (Pascal divergence model)
+# ============================================================================
+# SSY target — pushes the sync target onto the warp's reconvergence stack.
+# At a divergent branch, threads that don't take the branch wait at the
+# matching SYNC for the others to reach SSY again.
+:SSY branch_imm   is op_full=0xE290 & branch_imm
+{
+    # No semantic side effect modeled — purely a hint to the divergence model.
+}
+
+# ============================================================================
+# SYNC — Synchronize at SSY Point
+# ============================================================================
+:SYNC             is pred_exec & op_full=0xF0F8
+{
+    build pred_exec;
+    BarrierSync(0:4);
+}
+
+# ============================================================================
+# BPT — Breakpoint
+# ============================================================================
+:BPT              is op_full=0xE3A0
+{
+    Bpt();
+}
+
+# ============================================================================
+# Catch-all — unrecognized 64-bit instruction
+# ============================================================================
+# Ensures the disassembler always advances 8 bytes even on unknown opcodes,
+# so address mapping stays aligned with the binary. Mirrors the UNKNOWN
+# constructor in sass_misc.sinc for the 128-bit family.
+
+:UNKNOWN ifull    is ifull
+{
+    Nop();
+}

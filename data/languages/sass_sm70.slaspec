@@ -1,0 +1,31 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_70 (Volta) / sm_72 (Xavier)
+# Main Sleigh Specification
+# ============================================================================
+#
+# Volta introduced the 128-bit instruction format (16-byte instructions with
+# control codes embedded in the upper 64 bits) that Turing, Ampere, Hopper,
+# and Blackwell all extend. Most non-tensor opcodes are unchanged from sm_70
+# through sm_90.
+#
+# What sm_70 has that sm_80 lacks: nothing semantically — sm_70 is a subset.
+# What sm_70 lacks vs sm_80:
+#   - LDGSTS (async global-to-shared) — Ampere addition
+#   - HMMA.bf16 / HMMA.tf32 shape variants
+#   - REDUX.SYNC enhancements
+#   - Some MUFU TF32 ops
+#
+# We share the integer/float/memory/control/misc .sinc files with sm_80
+# because the encoding of common instructions is identical. Volta-specific
+# tensor encodings (HMMA original shapes) and any Volta-only instructions
+# are added in sass_volta.sinc.
+#
+# Catch-all UNKNOWN at the end of sass_misc.sinc covers any unmatched opcodes.
+
+@include "sass_base.sinc"
+@include "sass_int.sinc"
+@include "sass_float.sinc"
+@include "sass_memory.sinc"
+@include "sass_control.sinc"
+@include "sass_volta.sinc"
+@include "sass_misc.sinc"

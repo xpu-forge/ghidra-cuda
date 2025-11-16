@@ -331,3 +331,58 @@
     build pred_exec;
     rd = *[constmem]:4 rs1;
 }
+
+# ============================================================================
+# LDG / STG cache-modifier variants
+# ============================================================================
+# nvcc on sm_70/72/75/80+ emits the same LDG/STG operations with different
+# top-bit modifiers that select cache hints (.CA, .CG, .CS, .CV, .EF, .EL, .LU)
+# and address widths. Semantically all are global loads/stores; the cache
+# hint is performance-only and doesn't change the value transferred.
+#
+# Confirmed via DumpUnknownArch on real Volta/Turing cubins
+# (test/cubins/memcpy_sm_70.cubin and cudatest_sm_75.cubin).
+
+# LDG variants (same semantics as 0x981, different cache/width modifier bits)
+:LDG rd, [addr64]         is pred_exec & op_full=0xB81 & rd & addr64
+                          ; hi64
+{
+    build pred_exec;
+    rd = *[global]:4 addr64;
+}
+
+:LDG rd, [addr64]         is pred_exec & op_full=0xF81 & rd & addr64
+                          ; hi64
+{
+    build pred_exec;
+    rd = *[global]:4 addr64;
+}
+
+:LDG rd, [addr64]         is pred_exec & op_full=0x381 & rd & addr64
+                          ; hi64
+{
+    build pred_exec;
+    rd = *[global]:4 addr64;
+}
+
+# STG variants
+:STG [addr64], rs2        is pred_exec & op_full=0xB86 & addr64 & rs2
+                          ; hi64
+{
+    build pred_exec;
+    *[global]:4 addr64 = rs2;
+}
+
+:STG [addr64], rs2        is pred_exec & op_full=0xF86 & addr64 & rs2
+                          ; hi64
+{
+    build pred_exec;
+    *[global]:4 addr64 = rs2;
+}
+
+:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2
+                          ; hi64
+{
+    build pred_exec;
+    *[global]:4 addr64 = rs2;
+}

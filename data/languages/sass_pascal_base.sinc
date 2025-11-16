@@ -1,0 +1,277 @@
+# ============================================================================
+# NVIDIA SASS Base Definitions — Pascal (sm_60 / sm_61 / sm_62)
+# ============================================================================
+#
+# Pascal (and Maxwell before it) uses a fundamentally different instruction
+# encoding from Volta and later:
+#
+#   - Each instruction is 64 bits (8 bytes), not 128 bits.
+#   - Instructions are bundled in groups of 4 64-bit words = 32 bytes:
+#       word 0: control word (scheduling for words 1-3)
+#       words 1-3: actual instructions
+#   - The control word is identified by its top 4 bits being zero.
+#   - Each instruction's opcode lives in the upper bits of its 64-bit word
+#     (typically bits [63:48], but the exact field width varies per opcode).
+#   - Predicate guard is in bits [19:16] for most instructions.
+#   - Pascal does NOT have:
+#       * tensor cores (added in Volta)
+#       * BSSY / BSYNC convergence barriers (added in Volta)
+#       * LDGSTS async copy (added in Ampere)
+#       * uniform registers (added in Turing)
+#       * 128-bit instruction format (added in Volta)
+#
+# Sources: CuAssembler Pascal tables, MaxAs SM6 wiki, scott-gray's Maxwell/
+# Pascal reverse engineering project. Bit-level encodings are best-effort
+# and should be cross-checked against nvdisasm output on sm_60/61/62 cubins
+# (compile via test/cuda/compile_pascal.sh once a CUDA 11.x toolchain is
+# available — CUDA 12 dropped sm_60 support).
+
+# ----------------------------------------------------------------------------
+# Endianness and Alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=8;
+
+# ----------------------------------------------------------------------------
+# Address Spaces
+# ----------------------------------------------------------------------------
+define space global    type=ram_space      size=8  default;
+define space constmem  type=ram_space      size=4;
+define space shared    type=ram_space      size=4;
+define space local     type=ram_space      size=4;
+define space register  type=register_space size=4;
+
+# ----------------------------------------------------------------------------
+# Registers (256 GPRs + RZ, 7 predicates + PT, special registers)
+# ----------------------------------------------------------------------------
+
+define register offset=0x0000 size=4 [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+# 64-bit pairs for LDG/STG addressing
+define register offset=0x0000 size=8 [
+    R0_64  _r1_64  R2_64  _r3_64  R4_64  _r5_64  R6_64  _r7_64
+    R8_64  _r9_64  R10_64 _r11_64 R12_64 _r13_64 R14_64 _r15_64
+    R16_64 _r17_64 R18_64 _r19_64 R20_64 _r21_64 R22_64 _r23_64
+    R24_64 _r25_64 R26_64 _r27_64 R28_64 _r29_64 R30_64 _r31_64
+    R32_64 _r33_64 R34_64 _r35_64 R36_64 _r37_64 R38_64 _r39_64
+    R40_64 _r41_64 R42_64 _r43_64 R44_64 _r45_64 R46_64 _r47_64
+    R48_64 _r49_64 R50_64 _r51_64 R52_64 _r53_64 R54_64 _r55_64
+    R56_64 _r57_64 R58_64 _r59_64 R60_64 _r61_64 R62_64 _r63_64
+];
+
+# Predicate registers P0-P6 + PT (always-true)
+define register offset=0x0500 size=1 [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# Special registers (read via S2R)
+define register offset=0x0520 size=4 [
+    SR_LANEID SR_VIRTCFG SR_VIRTID
+    SR_PM0 SR_PM1 SR_PM2 SR_PM3 SR_PM4 SR_PM5 SR_PM6 SR_PM7
+    SR_ORDERING_TICKET SR_PRIM_ALLOC_RSPNS
+    threadIdx_x threadIdx_y threadIdx_z
+    blockIdx_x blockIdx_y blockIdx_z
+    blockDim_x blockDim_y blockDim_z
+    SR_GRIDID
+    SR_NCTAID_X SR_NCTAID_Y SR_NCTAID_Z
+    SR_SWINLO SR_SWINSZ
+    SR_SMEMSZ SR_SMEMBANKS
+    SR_LWINLO SR_LWINSZ
+    SR_LMEMLOSZ SR_LMEMHIOFF
+    SR_EQMASK SR_LTMASK SR_LEMASK SR_GTMASK SR_GEMASK
+    SR_GLOBALTIMERLO SR_GLOBALTIMRHI
+    SR_CLOCKLO SR_CLOCKHI
+    SR_WARPERR
+];
+
+define register offset=0x0600 size=8 [ pc ];
+define register offset=0x0608 size=8 [ SP ];
+define register offset=0x0610 size=1 [ CC ];
+
+# ----------------------------------------------------------------------------
+# Instruction Token (Pascal — 64-bit instructions)
+# ----------------------------------------------------------------------------
+#
+# Field layout for the common case (register-register arithmetic):
+#   [63:48]  = opcode (16 bits — top of instruction word)
+#   [47:32]  = modifier / immediate / opcode tail
+#   [31:24]  = Rc / source 3 (or part of immediate for 20-bit imm)
+#   [23:16]  = pred guard (4 bits) + Rd low bits
+#   [19:16]  = predicate guard (P0-P7 with negate at bit 19)
+#   [15:8]   = Rd (destination, 8 bits)
+#   [7:0]    = Ra (source 1, 8 bits)
+#
+# NOTE: Different Pascal opcode families use different field layouts
+# (e.g. memory ops put the immediate offset in the middle bits). The token
+# defines a superset of common fields; each constructor uses what it needs.
+#
+# A control word is identified by bits [63:60] all being zero. We carve out
+# the same field positions so a single token serves both control and
+# instruction words; the disambiguation is by op_top.
+
+define token instr64(64)
+    op_top      = (60,63)        # Top 4 bits — zero for control words
+    op_full     = (48,63)        # 16-bit opcode (top of instruction word)
+
+    # Predicate guard — bits [19:16] (3-bit reg + 1-bit negate)
+    pred_guard     = (16,18)
+    pred_guard_raw = (16,18)
+    pred_guard_neg = (19,19)
+
+    # Operand registers
+    rd          = (8,15)         # Destination
+    rd_raw      = (8,15)
+    ra          = (0,7)          # Source 1 (Ra)
+    ra_raw      = (0,7)
+    rb          = (20,27)        # Source 2 (Rb / immediate-low)
+    rc          = (39,46)        # Source 3 (Rc)
+
+    # Immediate fields
+    imm20       = (20,39) signed
+    imm20u      = (20,39)
+    imm32       = (20,51) signed
+
+    # Memory offset (signed, for LDG/STG/LDS/STS) — bits not overlapping op_full
+    mem_offset  = (28,47) signed
+
+    # Constant-buffer encoding for cbuf-source variants
+    cbuf_bank   = (34,38)
+    cbuf_offset = (20,33)
+
+    # Branch immediate (PC-relative offset, 24 bits)
+    branch_imm  = (20,43) signed
+
+    # Control word fields (when op_top == 0)
+    # Each control word holds 21 bits of scheduling info per slot, three slots
+    ctrl_slot0  = (0,20)
+    ctrl_slot1  = (21,41)
+    ctrl_slot2  = (42,62)
+
+    # Full 64-bit fallback
+    ifull       = (0,63)
+;
+
+# ----------------------------------------------------------------------------
+# Register Attach
+# ----------------------------------------------------------------------------
+
+attach variables [ rd ra rb rc ] [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+attach variables [ pred_guard ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+
+# ----------------------------------------------------------------------------
+# User-defined P-code Operations (Pascal)
+# ----------------------------------------------------------------------------
+
+define pcodeop BarrierSync;
+define pcodeop ShflSync;
+define pcodeop Vote;
+define pcodeop AtomicCAS;
+define pcodeop AtomicExch;
+define pcodeop MemBar;
+define pcodeop ReadSpecialReg;
+define pcodeop Nop;
+define pcodeop Yield;
+define pcodeop Bpt;
+define pcodeop GetPred;
+define pcodeop CacheCtl;
+define pcodeop Fchk;
+define pcodeop TexFetch;
+define pcodeop SurfLoad;
+define pcodeop SurfStore;
+define pcodeop Schedule;          # Control word — encodes scheduling, no semantic effect
+define pcodeop DepBarrier;
+define pcodeop Popc;
+
+# ----------------------------------------------------------------------------
+# Predication
+# ----------------------------------------------------------------------------
+
+pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 {
+    if (pred_guard == 0) goto inst_next;
+}
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 {
+    if (pred_guard != 0) goto inst_next;
+}
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }
+
+# ----------------------------------------------------------------------------
+# Control Word — Schedule Information (no semantic effect)
+# ----------------------------------------------------------------------------
+# Pascal interleaves a control word every 4 instructions. The control word
+# carries scheduling hints (stall counts, register reuse, dependency barriers)
+# for the next three instructions. We decode it as a no-op SCHED constructor
+# so that disassembly and addresses stay aligned with the actual binary.
+#
+# Identified by op_top == 0 (top 4 bits all zero).
+
+:SCHED  is op_top=0 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 {
+    Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
+}

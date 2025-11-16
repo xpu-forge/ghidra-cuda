@@ -362,6 +362,47 @@ define pcodeop B2r;                # B2R — barrier to register
 define pcodeop AtomShared;         # ATOMS — shared memory atomic operation
 define pcodeop Fchk;               # FCHK — float check (denormal/infinity/NaN)
 
+# Volta/Turing tensor core operations
+define pcodeop Hmma;               # HMMA — half-precision matrix multiply-accumulate (Volta+)
+define pcodeop Imma;               # IMMA — integer matrix multiply-accumulate (Turing+)
+define pcodeop Bmma;               # BMMA — binary matrix multiply (Turing INT1)
+
+# Hopper (sm_90) — Tensor Memory Accelerator (TMA) and warpgroup MMA
+define pcodeop TmaLoad;            # cp.async.bulk.*.global.shared — TMA load (gmem → smem)
+define pcodeop TmaStore;           # cp.async.bulk.*.shared.global — TMA store (smem → gmem)
+define pcodeop TmaPrefetch;        # cp.async.bulk.prefetch — TMA prefetch hint
+define pcodeop TmaCopy;            # cp.async.bulk.tensor.* — TMA tensor copy with descriptor
+define pcodeop TmaReduce;          # cp.async.bulk.tensor.reduce — TMA reduction
+define pcodeop Wgmma;              # wgmma.mma_async — warpgroup matrix multiply (replaces HMMA)
+define pcodeop WgmmaWait;          # wgmma.wait_group — wait for wgmma to complete
+define pcodeop WgmmaCommit;        # wgmma.commit_group — commit wgmma group
+define pcodeop WgmmaFence;         # wgmma.fence
+define pcodeop SetMaxNreg;         # setmaxnreg — adjust max register count for warpgroup
+define pcodeop ElectSync;          # elect.sync — elect a single thread from a warp
+define pcodeop ClusterArrive;      # barrier.cluster.arrive — thread block cluster barrier arrive
+define pcodeop ClusterWait;        # barrier.cluster.wait — thread block cluster barrier wait
+define pcodeop Bmov;               # bmov — move bit field, used for TMA descriptors
+define pcodeop Qspc;               # qspc — query SMEM/PMEM pointer space
+define pcodeop Mbarrier;           # mbarrier.* — async memory barrier
+define pcodeop MbarrierArrive;     # mbarrier.arrive
+define pcodeop MbarrierWait;       # mbarrier.try_wait / test_wait
+
+# Blackwell (sm_100/120) — 5th-gen tensor cores and Tensor Memory
+define pcodeop Umma;               # UMMA — uniform matrix multiply (Blackwell)
+define pcodeop Tcgen05Mma;         # tcgen05.mma — tensor memory MMA
+define pcodeop Tcgen05Alloc;       # tcgen05.alloc — allocate tensor memory
+define pcodeop Tcgen05Dealloc;     # tcgen05.dealloc
+define pcodeop Tcgen05Cp;          # tcgen05.cp — tensor memory copy
+define pcodeop Tcgen05Ld;          # tcgen05.ld — load from tensor memory
+define pcodeop Tcgen05St;          # tcgen05.st — store to tensor memory
+define pcodeop Tcgen05Wait;        # tcgen05.wait
+define pcodeop Tcgen05Fence;       # tcgen05.fence
+define pcodeop F2Fp8;              # F2FP8 — convert float to FP8 (E4M3/E5M2)
+define pcodeop F2Fp6;              # F2FP6 — convert float to FP6
+define pcodeop F2Fp4;              # F2FP4 — convert float to FP4
+define pcodeop Fp82F;              # FP82F — convert FP8 to float
+define pcodeop ClusterLaunchCtl;   # clusterlaunchcontrol — cluster launch query (Hopper+/Blackwell)
+
 # ----------------------------------------------------------------------------
 # Predication
 # ----------------------------------------------------------------------------

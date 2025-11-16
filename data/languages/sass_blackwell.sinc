@@ -1,0 +1,204 @@
+# ============================================================================
+# NVIDIA SASS — Blackwell-Specific Instructions (sm_100 / sm_120)
+# ============================================================================
+#
+# Blackwell adds a generation of new instruction families on top of Hopper:
+#
+#   - 5th-generation tensor cores via Tensor Memory (TMEM):
+#       tcgen05.alloc / dealloc      — manage the new on-chip Tensor Memory
+#       tcgen05.mma                  — MMA where the accumulator lives in TMEM
+#       tcgen05.cp                   — copy between regs/smem and TMEM
+#       tcgen05.ld / st              — direct TMEM access from threads
+#       tcgen05.fence / wait         — ordering for tcgen05 ops
+#
+#   - UMMA (uniform MMA, paired with tcgen05) — alternative spelling for
+#     the warp-group MMA path that targets TMEM.
+#
+#   - Narrow floating point conversions:
+#       F2FP8.E4M3 / F2FP8.E5M2     — float → 8-bit float
+#       F2FP6.E2M3 / F2FP6.E3M2     — float → 6-bit float
+#       F2FP4.E2M1                  — float → 4-bit float
+#       FP82F.*                     — 8-bit float → float
+#
+#   - LDCU (load constant uniform) — repurposes opcode 0x7AC (already defined
+#     in sass_memory.sinc, so kept in shared scope).
+#
+#   - Cluster launch control extensions and TMA gen2 modifiers (most reuse
+#     the Hopper opcodes with new modifier bits — modeled at the family
+#     level).
+#
+# Public RE coverage of Blackwell is still emerging; opcodes below are
+# best-effort from NVIDIA's PTX 8.7+ ISA documents and early Blackwell SASS
+# dumps. Bit-level encodings should be confirmed against ground-truth
+# sm_100 cubins (test/cubins/*_sm_100.cubin) once the compile pipeline runs.
+
+# ============================================================================
+# tcgen05 — 5th-generation tensor core operations on Tensor Memory
+# ============================================================================
+
+# tcgen05.alloc Rd, Rs1 — allocate Rs1 columns of TMEM, returns base in Rd
+# Opcode 0xD20 — needs verification.
+:"TCGEN05.ALLOC" rd, rs1                 is pred_exec & op_full=0xD20 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = Tcgen05Alloc(rs1);
+}
+
+# tcgen05.dealloc Rs1, Rs2 — release TMEM allocation
+# Opcode 0xD21 — needs verification.
+:"TCGEN05.DEALLOC" rs1, rs2              is pred_exec & op_full=0xD21 & rs1 & rs2
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05Dealloc(rs1, rs2);
+}
+
+# tcgen05.mma.<shape>.<types> Rd, Ra, Rb, Rc
+# Tensor-memory MMA — accumulator lives in TMEM, operands typically in smem.
+# Opcode 0xD22 — needs verification (multiple sub-variants compress to this).
+:"TCGEN05.MMA" rd, rs1, rs2, rs3         is pred_exec & op_full=0xD22
+                                            & rd & rs1 & rs2 & rs3
+                                          ; hi64
+{
+    build pred_exec;
+    rd = Tcgen05Mma(rs1, rs2, rs3);
+}
+
+# tcgen05.ld Rd, [TMEM_addr]
+# Opcode 0xD23 — needs verification.
+:"TCGEN05.LD" rd, "[" rs1 "]"           is pred_exec & op_full=0xD23 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = Tcgen05Ld(rs1);
+}
+
+# tcgen05.st [TMEM_addr], Rs2
+# Opcode 0xD24 — needs verification.
+:"TCGEN05.ST" "[" rs1 "]", rs2          is pred_exec & op_full=0xD24 & rs1 & rs2
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05St(rs1, rs2);
+}
+
+# tcgen05.cp [TMEM_addr], [smem_addr], size
+# Opcode 0xD25 — needs verification.
+:"TCGEN05.CP" "[" rs1 "]", "[" rs2 "]", rs3
+                                          is pred_exec & op_full=0xD25
+                                            & rs1 & rs2 & rs3
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05Cp(rs1, rs2, rs3);
+}
+
+# tcgen05.fence — RAW/WAR ordering for tcgen05 ops
+# Opcode 0xD26 — needs verification.
+:"TCGEN05.FENCE"                         is pred_exec & op_full=0xD26
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05Fence();
+}
+
+# tcgen05.wait — wait for outstanding tcgen05 ops
+# Opcode 0xD27 — needs verification.
+:"TCGEN05.WAIT"                          is pred_exec & op_full=0xD27
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05Wait();
+}
+
+# tcgen05.commit_group — group ordering
+# Opcode 0xD28 — needs verification.
+:"TCGEN05.COMMIT_GROUP"                  is pred_exec & op_full=0xD28
+                                          ; hi64
+{
+    build pred_exec;
+}
+
+# tcgen05.wait_group N
+# Opcode 0xD29 — needs verification.
+:"TCGEN05.WAIT_GROUP" rs1                is pred_exec & op_full=0xD29 & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    Tcgen05Wait();
+}
+
+# ============================================================================
+# UMMA — Uniform MMA targeting TMEM (Blackwell)
+# ============================================================================
+# Conceptually equivalent to wgmma but routed through Tensor Memory.
+
+# Opcode 0xD2A — needs verification.
+:"UMMA" rd, rs1, rs2, rs3                is pred_exec & op_full=0xD2A
+                                            & rd & rs1 & rs2 & rs3
+                                          ; hi64
+{
+    build pred_exec;
+    rd = Umma(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# Narrow floating-point conversions (FP8 / FP6 / FP4)
+# ============================================================================
+# Blackwell introduces hardware-accelerated quantization conversions used
+# for low-precision training and inference workloads.
+
+# F2FP8.E4M3 — float → 8-bit float, E4M3 format
+# Opcode 0x340 — needs verification.
+:"F2FP.E4M3" rd, rs1                     is pred_exec & op_full=0x340 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = F2Fp8(rs1);
+}
+
+# F2FP8.E5M2 — float → 8-bit float, E5M2 format
+# Opcode 0x341 — needs verification.
+:"F2FP.E5M2" rd, rs1                     is pred_exec & op_full=0x341 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = F2Fp8(rs1);
+}
+
+# F2FP6.E2M3 — float → 6-bit float, E2M3 format
+# Opcode 0x342 — needs verification.
+:"F2FP.E2M3" rd, rs1                     is pred_exec & op_full=0x342 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = F2Fp6(rs1);
+}
+
+# F2FP6.E3M2 — float → 6-bit float, E3M2 format
+# Opcode 0x343 — needs verification.
+:"F2FP.E3M2" rd, rs1                     is pred_exec & op_full=0x343 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = F2Fp6(rs1);
+}
+
+# F2FP4.E2M1 — float → 4-bit float, E2M1 format
+# Opcode 0x344 — needs verification.
+:"F2FP.E2M1" rd, rs1                     is pred_exec & op_full=0x344 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = F2Fp4(rs1);
+}
+
+# FP82F — 8-bit float → 32-bit float (reverse conversion)
+# Opcode 0x345 — needs verification.
+:"FP82F" rd, rs1                          is pred_exec & op_full=0x345 & rd & rs1
+                                          ; hi64
+{
+    build pred_exec;
+    rd = Fp82F(rs1);
+}
