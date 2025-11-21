@@ -119,7 +119,53 @@ jobs:
           subject-path: dist/*.zip
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # Test — Decode Regression
+  # Test — Synth grammar coverage (every constructor in every ISA)
+  # ═══════════════════════════════════════════════════════════════════════════
+  test-synth:
+    runs-on: ubuntu-latest
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        sm: [sm_60, sm_70, sm_75, sm_80, sm_90, sm_100]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download latest Ghidra
+        run: |
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+
+      - name: Download Extension
+        uses: actions/download-artifact@v4
+        with:
+          name: ghidra-cuda-extension
+          path: dist/
+
+      - name: Install Extension
+        run: |
+          EXTENSION_ZIP=$(ls dist/*.zip | head -1)
+          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+
+      - name: Run synth grammar self-test for ${{ matrix.sm }}
+        run: |
+          pip install pytest
+          pytest tests/test_synth_grammars.py -v -k "${{ matrix.sm }}"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Test — sm_80 production-cubin regression (existing fixtures, 0 UNKNOWN)
   # ═══════════════════════════════════════════════════════════════════════════
   test-decode:
     runs-on: ubuntu-latest
@@ -151,29 +197,141 @@ jobs:
           EXTENSION_ZIP=$(ls dist/*.zip | head -1)
           unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
 
-      - name: Test sm_80 cubins
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run real-cubin regression test (all sm_60 through sm_100)
+        env:
+          GHIDRA_INSTALL_DIR: /opt/ghidra
+        run: |
+          pip install pytest
+          pytest tests/test_real_cubin_decode.py -v
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Test — Decompiler snapshot regression
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Decompiles a curated set of test-kernel cubins (one per SM where we have
+  # fixtures) and asserts byte-equivalence against committed golden snapshots
+  # under tests/decompile_snapshots/. Catches regressions where a grammar
+  # change alters decompiler output even when the assembly mnemonic is right.
+  # To accept an intended change, run locally with SNAPSHOT_UPDATE=1 pytest.
+  test-decompile-snapshots:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download latest Ghidra
+        run: |
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+
+      - name: Download Extension
+        uses: actions/download-artifact@v4
+        with:
+          name: ghidra-cuda-extension
+          path: dist/
+
+      - name: Install Extension
+        run: |
+          EXTENSION_ZIP=$(ls dist/*.zip | head -1)
+          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+
+      - name: Run decompiler snapshot tests
+        env:
+          GHIDRA_INSTALL_DIR: /opt/ghidra
+        run: |
+          pip install pytest
+          pytest tests/test_decompile_snapshots.py -v
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Test — Real-cubin ground truth (compile via nvcc, 0 UNKNOWN, all ISAs)
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Compiles every test/cuda/*.cu source for every supported SM via the two
+  # CUDA Docker toolchains, then runs analyzeHeadless on each cubin and
+  # asserts 0 UNKNOWN. This is the ground-truth check that synth tests can't
+  # provide — it confirms the grammar's opcode bits actually match what nvcc
+  # emits, not just that they self-consistently round-trip through SLEIGH.
+  test-real-cubins:
+    runs-on: ubuntu-latest
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - { image: "nvidia/cuda:11.8.0-devel-ubuntu22.04", mode: "legacy" }
+          - { image: "nvidia/cuda:12.6.3-devel-ubuntu22.04", mode: "modern" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Download latest Ghidra
+        run: |
+          GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+            | grep "browser_download_url.*zip" | head -1 | cut -d'"' -f4)
+          curl -sL "$GHIDRA_URL" -o /tmp/ghidra.zip
+          unzip -q /tmp/ghidra.zip -d /opt
+          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+
+      - name: Download Extension
+        uses: actions/download-artifact@v4
+        with:
+          name: ghidra-cuda-extension
+          path: dist/
+
+      - name: Install Extension
+        run: |
+          EXTENSION_ZIP=$(ls dist/*.zip | head -1)
+          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+
+      - name: Compile real cubins (${{ matrix.toolchain.mode }})
+        run: |
+          docker run --rm \
+            -v "$(pwd)/test/cuda:/workspace" \
+            ${{ matrix.toolchain.image }} \
+            bash /workspace/compile_all.sh ${{ matrix.toolchain.mode }}
+
+      - name: Verify 0 UNKNOWN per cubin
         run: |
           PASS=0; FAIL=0
-          for cubin in test/cubins/*_sm80.cubin; do
+          for cubin in test/cuda/*.cubin; do
             [ -f "$cubin" ] || continue
-            NAME=$(basename "$cubin" .cubin)
+            BASE=$(basename "$cubin" .cubin)
+            # Pull the SM out of the filename: foo_sm_75.cubin -> sm_75
+            SM=$(echo "$BASE" | grep -oE 'sm_?[0-9]+' | head -1 | sed 's/sm/sm_/' | tr -s '_')
             DIR=$(mktemp -d)
-            /opt/ghidra/support/analyzeHeadless "$DIR" Test \
+            /opt/ghidra/support/analyzeHeadless "$DIR" T \
               -import "$cubin" \
-              -processor "SASS:LE:64:sm_80" -cspec nvcc \
+              -processor "SASS:LE:64:${SM}" -cspec nvcc \
               -scriptPath scripts \
               -postScript DumpUnknown.java 2>&1 > /dev/null || true
             TOTAL=$(grep "Total:" /tmp/ghidra_unknown.txt 2>/dev/null | head -1)
             if echo "$TOTAL" | grep -q "0 UNKNOWN"; then
-              echo "PASS: $NAME"
+              echo "PASS: $BASE"
               PASS=$((PASS + 1))
             else
-              echo "FAIL: $NAME — $TOTAL"
+              echo "FAIL: $BASE — $TOTAL"
               FAIL=$((FAIL + 1))
             fi
             rm -rf "$DIR"
           done
-          echo ""
           echo "Results: $PASS passed, $FAIL failed"
           [ "$FAIL" -eq 0 ] || exit 1
 

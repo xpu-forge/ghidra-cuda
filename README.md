@@ -2,7 +2,18 @@
 
 A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) and fatbin files.
 
-Supports **sm_80** (Ampere), **sm_86** (Ampere), **sm_89** (Ada Lovelace), **sm_90** (Hopper), and **sm_100** (Blackwell).
+**Supported architectures** (compute capabilities sm_60 through sm_120):
+
+| Family    | Compute capabilities | Grammar                |
+| --------- | -------------------- | ---------------------- |
+| Pascal    | sm_60, sm_61, sm_62  | `sass_sm60` (64-bit instruction encoding) |
+| Volta     | sm_70, sm_72         | `sass_sm70` (128-bit, Volta-format) |
+| Turing    | sm_75                | `sass_sm75` (Volta + IMMA) |
+| Ampere    | sm_80, sm_86, sm_89  | `sass_sm80` (most mature; ~160 opcodes) |
+| Hopper    | sm_90, sm_90a        | `sass_sm90` (Ampere + TMA / wgmma / mbarrier) |
+| Blackwell | sm_100, sm_120       | `sass_sm100` (Hopper + tcgen05 / UMMA / FP8/FP6/FP4) |
+
+Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Cubins for Maxwell (sm_50/52/53) and earlier are rejected rather than silently misdisassembled.
 
 ## Features
 
@@ -194,7 +205,9 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - **Fatbin requires extraction** — `.fatbin` files must be extracted to `.cubin` first via `extract_fatbin.py` or `FatbinLoader.java` (Ghidra's extension discovery doesn't auto-detect non-ELF files in headless mode; GUI import may work directly)
 - **Constant buffer offsets** — displayed as raw field values (multiply by 4 for byte offset)
 - **Decompiler types** — kernel parameters may show as `int` instead of `float*`; address casts from 32→64-bit widening are visible in decompiler output
-- **sm_100 (Blackwell)** — not yet supported (may share most opcodes with sm_90)
+- **Bit-level fidelity for non-sm_80 architectures** — Volta/Turing/Hopper/Blackwell/Pascal grammars are best-effort from public RE sources (CuAssembler, MaxAs, PTX ISA docs). Common opcodes share the sm_80 encoding and decode correctly, but architecture-specific instructions (HMMA shape variants, IMMA, TMA, wgmma, tcgen05, FP8/FP6/FP4) are marked **needs verification** in the `.sinc` files until diffed against ground-truth `nvdisasm` output. Test layers, in order of strictness: `tests/test_synth_grammars.py` (grammar self-consistency, every constructor exercised), `tests/test_real_cubin_decode.py` (regression budget on real nvcc-emitted cubins for every supported SM), `tests/test_decompile_snapshots.py` (decompiler-output golden snapshots), and the CI `test-real-cubins` matrix (compiles fresh cubins via Docker, asserts 0 UNKNOWN). Real-cubin baseline: sm_70/72/80/86/89/90/100 = 100% decode, sm_75 = 98%, sm_60 = 89.5%, sm_61 = 51.8% (Pascal grammar covers ~30 of ~60 opcodes)
+- **Pascal sub-op decoding** — ISETP/FSETP/DSETP/LOP/MUFU expose generic constructors rather than per-comparison/per-mode variants, because the bit-level mapping of the sub-op selector is undocumented for Pascal
+- **Maxwell and earlier unsupported** — sm_50/52/53 cubins are rejected by the loader (different again from Pascal's 64-bit encoding)
 
 ## References
 

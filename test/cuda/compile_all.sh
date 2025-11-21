@@ -1,28 +1,91 @@
 #!/bin/bash
-# Compile all .cu files to cubins and disassemble them
-# Runs inside the CUDA Docker container
+# Compile every .cu file in this directory to cubins for every supported SM
+# version, plus disassemble each with cuobjdump and nvdisasm.
+#
+# Run inside a CUDA Docker container that has nvcc + cuobjdump + nvdisasm.
+# Two toolchains are needed because CUDA 12 dropped Pascal (sm_60/61/62)
+# and Maxwell (sm_50/52/53) support:
+#
+#   nvidia/cuda:11.8.0-devel-ubuntu22.04   — covers sm_60..sm_86
+#   nvidia/cuda:12.6.3-devel-ubuntu22.04   — covers sm_75..sm_120
+#
+# Run pattern from the project root:
+#   docker run --rm --platform linux/amd64 \
+#       -v "$(pwd)/test/cuda:/workspace" \
+#       nvidia/cuda:12.6.3-devel-ubuntu22.04 \
+#       bash /workspace/compile_all.sh modern
+#
+#   docker run --rm --platform linux/amd64 \
+#       -v "$(pwd)/test/cuda:/workspace" \
+#       nvidia/cuda:11.8.0-devel-ubuntu22.04 \
+#       bash /workspace/compile_all.sh pascal
+#
+# Or "all" to attempt every SM with whichever nvcc is available (will skip
+# unsupported targets with a warning).
 
 set -e
 cd /workspace
 
+# Pick the SM list based on the first argument
+MODE="${1:-all}"
+case "$MODE" in
+    pascal)
+        SMS="60 61 62"
+        ;;
+    volta_turing)
+        SMS="70 72 75"
+        ;;
+    ampere)
+        SMS="80 86 89"
+        ;;
+    hopper)
+        SMS="90"
+        ;;
+    blackwell)
+        SMS="100 120"
+        ;;
+    modern)
+        SMS="75 80 86 89 90 100 120"
+        ;;
+    legacy)
+        SMS="60 61 62 70 72 75"
+        ;;
+    all)
+        SMS="60 61 62 70 72 75 80 86 89 90 100 120"
+        ;;
+    *)
+        echo "Usage: $0 {pascal|volta_turing|ampere|hopper|blackwell|modern|legacy|all}"
+        exit 1
+        ;;
+esac
+
+echo "=== Compiling for SM versions: $SMS ==="
+echo
+
 for cu in *.cu; do
     name="${cu%.cu}"
-    echo "=== Compiling $name ==="
+    echo "=== $name ==="
 
-    # Compile to cubin for sm_80
-    nvcc --cubin --gpu-architecture=sm_80 "$cu" -o "${name}_sm80.cubin"
-    echo "  Created ${name}_sm80.cubin ($(stat -c%s ${name}_sm80.cubin) bytes)"
+    for sm in $SMS; do
+        out="${name}_sm_${sm}.cubin"
+        sass="${name}_sm_${sm}.sass"
+        nvd="${name}_sm_${sm}.nvdisasm"
 
-    # Disassemble with cuobjdump -sass (hex + mnemonic pairs)
-    cuobjdump -sass "${name}_sm80.cubin" > "${name}_sm80.sass" 2>&1
-    echo "  Disassembled to ${name}_sm80.sass ($(wc -l < ${name}_sm80.sass) lines)"
+        # Compile — skip silently if this nvcc doesn't support the target
+        if ! nvcc --cubin --gpu-architecture=sm_${sm} "$cu" -o "$out" 2>/dev/null; then
+            echo "  sm_${sm}: SKIPPED (nvcc does not support this arch)"
+            continue
+        fi
 
-    # Also get raw nvdisasm output
-    nvdisasm "${name}_sm80.cubin" > "${name}_sm80.nvdisasm" 2>&1
-    echo "  nvdisasm to ${name}_sm80.nvdisasm"
+        size=$(stat -c%s "$out" 2>/dev/null || stat -f%z "$out" 2>/dev/null)
+        echo "  sm_${sm}: $out ($size bytes)"
 
-    echo ""
+        # Disassemble (best-effort — older nvdisasm may not handle newer arches)
+        cuobjdump -sass "$out" > "$sass" 2>&1 || true
+        nvdisasm "$out" > "$nvd" 2>&1 || true
+    done
+    echo
 done
 
-echo "=== All done ==="
-ls -la *.cubin *.sass *.nvdisasm 2>/dev/null
+echo "=== Done ==="
+ls -la *.cubin 2>/dev/null | tail -50 || true
