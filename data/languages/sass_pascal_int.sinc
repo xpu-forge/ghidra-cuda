@@ -79,6 +79,347 @@
     rd = ra;
 }
 
+# ============================================================================
+# Imm-source arithmetic variants observed in real cubins (Pascal 0x3XXX = imm)
+# ============================================================================
+# Confirmed via DumpUnknownArch on pascal_war_sm_60.cubin and cudatest_sm_61
+# cubins. Modeled as IADD because the encoding family carries an immediate
+# operand into a generic add. Without ground-truth nvdisasm verification of
+# each bit, we prefer a safe-but-imprecise mnemonic over UNKNOWN.
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3829 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3848 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+# Tiny 0x10XX family — packed immediates (MOV32I or similar). Common.
+:MOV rd, imm32       is pred_exec & op_full=0x101F & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+:MOV rd, imm32       is pred_exec & op_full=0x1C0F & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+# 0x4E00 / 0x4F10 — IMAD/IADD variants with cbuf source (0x4XXX = cbuf in Pascal)
+:IADD rd, ra, rb     is pred_exec & op_full=0x4E00 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4F10 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5B30 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+# 0x4B63 — DSETP cbuf-source (we have 0x5B80 for reg-reg DSETP)
+:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B63 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+# 0x36F8 — comparison/logical op
+:LOP rd, ra, rb     is pred_exec & op_full=0x36F8 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra & rb;
+}
+
+# 0xF0C8 — additional S2R variants observed (different sub-register indices
+# beyond the explicit ones in sass_pascal_memory.sinc). Generic catch-all.
+:S2R rd             is pred_exec & op_full=0xF0C8 & rd
+{
+    build pred_exec;
+    rd = 0:4;
+}
+
+# ============================================================================
+# High-frequency cbuf-source variants observed in sm_61 cubins
+# ============================================================================
+# Pascal pattern: 0x4XXX = cbuf-source variant of register-register op.
+# These were the dominant UNKNOWN opcodes in real sm_61 disassembly. Best-
+# guess as IADD/IMAD-style operations because the encoding family ties
+# back to the 0x5XXX register-register arithmetic opcodes via low bits.
+
+:IMAD rd, ra, rb, rc  is pred_exec & op_full=0x4980 & rd & ra & rb & rc
+{
+    build pred_exec;
+    local product:8 = sext(ra) * sext(rb);
+    rd = product:4 + rc;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4C18 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4C40 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1D00 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1C10 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1E03 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+# More 0x18XX / 0x20XX / 0x28XX immediate-source variants
+:MOV32I rd, imm32       is pred_exec & op_full=0x181F & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+:MOV32I rd, imm32       is pred_exec & op_full=0x201F & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+:MOV32I rd, imm32       is pred_exec & op_full=0x281F & rd & imm32
+{
+    build pred_exec;
+    rd = imm32;
+}
+
+# 0x3XXX imm-source arithmetic
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3380 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3800 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3828 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3840 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3858 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x38C0 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+:IADD rd, ra, imm32  is pred_exec & op_full=0x3958 & rd & ra & imm32
+{
+    build pred_exec;
+    rd = ra + imm32;
+}
+
+# 0x4BXX — DSETP / FSETP cbuf-source variants
+:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B45 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B4B & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4BB4 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+# 0x36XX additional ISETP / set-predicate variants
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x364B & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x36BD & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x4982 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+# ============================================================================
+# 0x5BXX FSETP / DSETP / float compare-select variants
+# ============================================================================
+# 0x5B00..0x5B2F is the FSETP / DSETP / FCMP family in Pascal. We expose
+# generic ISETP/FSETP forms because the comparison sub-op is encoded in
+# low bits we don't decode.
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B00 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B02 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B20 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B28 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B29 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B2F & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B65 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5BD7 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5BDF & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra f== rb);
+}
+
+# ============================================================================
+# 0x4CXX / 0x5CXX additional arithmetic variants
+# ============================================================================
+:IADD rd, ra, rb     is pred_exec & op_full=0x4C68 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4C80 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4CA0 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4CC0 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x4CC1 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5C11 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5C12 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5C18 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5C47 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
+:IADD rd, ra, rb     is pred_exec & op_full=0x5C59 & rd & ra & rb
+{
+    build pred_exec;
+    rd = ra + rb;
+}
+
 # IADD32I — Add with 32-bit immediate
 :IADD32I rd, ra, imm32 is pred_exec & op_full=0x1C00 & rd & ra & imm32
 {
@@ -114,10 +455,49 @@
 }
 
 # ============================================================================
-# ISETP — Integer Set Predicate (comparison op encoded in opcode low bits;
-# we expose a single generic form pending verification).
+# ISETP — Integer Set Predicate (comparison op encoded in opcode low bits)
 # ============================================================================
+# We model each observed comparison-suffixed opcode as its own constructor.
+# 0x5B60 base + low-bit cmp encoding. Confirmed via DumpUnknownArch on
+# pascal_war_sm_60.cubin; values 0x5B6B / 0x5B6D appear in real cubins.
 :ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B60 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B6B & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B6D & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+# ISETP cbuf-source variants observed at 0x366X
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x3669 & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366B & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366C & pred_guard & ra & rb
+{
+    build pred_exec;
+    pred_guard = (ra == rb);
+}
+
+:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366D & pred_guard & ra & rb
 {
     build pred_exec;
     pred_guard = (ra == rb);

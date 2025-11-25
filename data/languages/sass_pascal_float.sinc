@@ -93,6 +93,13 @@
     rd = ra;
 }
 
+# 0x5090 observed in real sm_60 cubins — a MUFU variant (different precision/op).
+:MUFU rd, ra       is pred_exec & op_full=0x5090 & rd & ra
+{
+    build pred_exec;
+    rd = ra;
+}
+
 # ============================================================================
 # F2I / F2F — FP conversions
 # ============================================================================

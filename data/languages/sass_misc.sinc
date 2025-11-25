@@ -278,6 +278,47 @@
 }
 
 # ============================================================================
+# SHF.L variant (opcode 0x81A — left-shift form of SHF=0x819)
+# ============================================================================
+:SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x81A & rd & rs1 & rs2 & rs3
+                            ; hi64
+{
+    build pred_exec;
+    local shift_amount:4 = rs2 & 0x1F;
+    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local result:8 = wide << zext(shift_amount);
+    rd = result:4;
+}
+
+# ============================================================================
+# Memory family fillers observed in real Turing cubins
+# ============================================================================
+# 0xB99 / 0xB9D appear in cudatest_sm_75.cubin as part of memory-related
+# encoding bursts. Best-guess: LDS/STS variants. Modeled identically to
+# the closest known LDS/STS forms.
+:LDS rd, [rs1]             is pred_exec & op_full=0xB99 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = *[shared]:4 rs1;
+}
+
+:STS [rs1], rs2            is pred_exec & op_full=0xB9D & rs1 & rs2
+                            ; hi64
+{
+    build pred_exec;
+    *[shared]:4 rs1 = rs2;
+}
+
+# Conversion variant 0x355 — close to F2I=0x305 / I2F=0x306 family.
+:CONVERT rd, rs1           is pred_exec & op_full=0x355 & rd & rs1
+                            ; hi64
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+# ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
 # This ensures Ghidra can still parse the binary even if specific

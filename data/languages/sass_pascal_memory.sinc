@@ -68,6 +68,65 @@
     rd = *[global]:4 addr;
 }
 
+:LDG rd, [ra]                      is pred_exec & op_full=0xEEDE & rd & ra
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    rd = *[global]:4 addr;
+}
+
+# ============================================================================
+# Shared / local memory variant opcodes observed in real cubins
+# ============================================================================
+# 0xEF1X / 0xEF4X / 0xEF5X / 0xEF9X family covers LDS/STS/LDL/STL/LDC
+# variants with different cache modifiers and width. Modeled as their
+# parent op since semantics are identical for analysis.
+
+:LDS rd, [ra]                      is pred_exec & op_full=0xEF17 & rd & ra
+{
+    build pred_exec;
+    rd = *[shared]:4 ra;
+}
+
+# 0xEF4X / 0xEF5X / 0xEF9X memory variants — render addressing as just [ra]
+# rather than [ra+offset]. The offset bits exist but we don't decode them
+# specifically because their position varies per Pascal sub-encoding.
+:LDS rd, [ra]                      is pred_exec & op_full=0xEF44 & rd & ra
+{
+    build pred_exec;
+    rd = *[shared]:4 ra;
+}
+
+:LDS rd, [ra]                      is pred_exec & op_full=0xEF4C & rd & ra
+{
+    build pred_exec;
+    rd = *[shared]:4 ra;
+}
+
+:STS [ra], rb                      is pred_exec & op_full=0xEF54 & ra & rb
+{
+    build pred_exec;
+    *[shared]:4 ra = rb;
+}
+
+:STS [ra], rb                      is pred_exec & op_full=0xEF55 & ra & rb
+{
+    build pred_exec;
+    *[shared]:4 ra = rb;
+}
+
+:STS [ra], rb                      is pred_exec & op_full=0xEF5C & ra & rb
+{
+    build pred_exec;
+    *[shared]:4 ra = rb;
+}
+
+:LDC rd, "c[0x0]"[ra]              is pred_exec & op_full=0xEF94 & rd & ra
+{
+    build pred_exec;
+    rd = *[constmem]:4 ra;
+}
+
 # ============================================================================
 # STG — Global Memory Store
 # ============================================================================

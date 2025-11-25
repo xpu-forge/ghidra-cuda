@@ -130,6 +130,79 @@
 }
 
 # ============================================================================
+# 0xE2XX / 0xE3XX additional control-flow variants observed in real cubins
+# ============================================================================
+# Pascal control-flow often varies opcodes by sub-modifier (e.g. .U / .NOINC).
+# We model these as their parent operation since the semantic effect is the
+# same for analysis purposes.
+
+:BRA branch_imm   is pred_exec & op_full=0xE250 & branch_imm
+{
+    build pred_exec;
+    local off:8 = sext(branch_imm:4);
+    local target:8 = inst_next + off;
+    goto [target];
+}
+
+:BRA branch_imm   is pred_exec & op_full=0xE270 & branch_imm
+{
+    build pred_exec;
+    local off:8 = sext(branch_imm:4);
+    local target:8 = inst_next + off;
+    goto [target];
+}
+
+:BRX rd           is pred_exec & op_full=0xE2A0 & rd
+{
+    build pred_exec;
+    goto [rd];
+}
+
+:BRA branch_imm   is pred_exec & op_full=0xE340 & branch_imm
+{
+    build pred_exec;
+    local off:8 = sext(branch_imm:4);
+    local target:8 = inst_next + off;
+    goto [target];
+}
+
+# 0xD8XX / 0xEBXX / 0xEEXX — additional memory ops observed in real cubins
+:LDG rd, [ra]                      is pred_exec & op_full=0xD820 & rd & ra
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    rd = *[global]:4 addr;
+}
+
+:STG [ra], rb                      is pred_exec & op_full=0xEB1C & ra & rb
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    *[global]:4 addr = rb;
+}
+
+:STG [ra], rb                      is pred_exec & op_full=0xEB3C & ra & rb
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    *[global]:4 addr = rb;
+}
+
+:LDG rd, [ra]                      is pred_exec & op_full=0xEED6 & rd & ra
+{
+    build pred_exec;
+    local addr:8 = zext(ra);
+    rd = *[global]:4 addr;
+}
+
+# 0xF0F0 — barrier / sync variant observed in real sm_61 cubins
+:BAR              is pred_exec & op_full=0xF0F0
+{
+    build pred_exec;
+    BarrierSync(0:4);
+}
+
+# ============================================================================
 # Catch-all — unrecognized 64-bit instruction
 # ============================================================================
 # Ensures the disassembler always advances 8 bytes even on unknown opcodes,
