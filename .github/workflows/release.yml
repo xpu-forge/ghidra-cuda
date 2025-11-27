@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (e.g. v1.1.0). Defaults to current ref."
+        required: false
 
 permissions:
   contents: write
@@ -18,6 +23,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve build tag
+        id: tag
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -40,7 +57,9 @@ jobs:
         run: gradle buildExtension
 
       - name: Generate SBOM (CycloneDX)
-        run: python3 scripts/generate_sbom.py --version ${GITHUB_REF_NAME#v} -o dist/sbom.cdx.json
+        run: python3 scripts/generate_sbom.py --version ${TAG#v} -o dist/sbom.cdx.json
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
 
       - name: Generate SHA256 checksums
         run: |
@@ -48,7 +67,12 @@ jobs:
           sha256sum *.zip *.json > SHA256SUMS
           cat SHA256SUMS
 
+      # The attest-build-provenance action only works on public repos or
+      # GHEC-org-owned private repos. Skip cleanly on user-owned private
+      # repos so the rest of the release still publishes; flip the repo to
+      # public to get attestation back.
       - name: Generate build provenance attestation
+        if: github.event.repository.private == false
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/*.zip
@@ -56,6 +80,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: ghidra-cuda ${{ steps.tag.outputs.name }}
           files: |
             dist/*.zip
             dist/sbom.cdx.json
