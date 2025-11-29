@@ -135,7 +135,7 @@ LAB_global_00000b00:
     } while (uVar7 != 0);
   }
 LAB_global_00000c00:
-  *(int **)((long)(int)((int)piVar3 * 2 + uVar1) * (long)(int)piVar3 + (ulong)param_4) = piVar13;
+  *(int **)((long)(int)((int)piVar3 * 2 + uVar1) * 4 + (ulong)param_4) = piVar13;
   return;
 }
 

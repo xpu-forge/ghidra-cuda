@@ -24,7 +24,7 @@ void warp_reduce(void)
                     /* >> DIVERGENT REGION START — warp threads may take different paths */
   uVar2 = (int)in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
   if ((int)uVar2 < param_4) {
-    in_blockIdx_x = *(float *)((long)(int)uVar2 * (long)(int)uVar2 + (ulong)param_0);
+    in_blockIdx_x = *(float *)((long)(int)uVar2 * 4 + (ulong)param_0);
   }
                     /* WARP SHUFFLE: inter-lane data exchange
                        WARP REDUCTION: sum across 5 shuffle steps (32 lanes) */

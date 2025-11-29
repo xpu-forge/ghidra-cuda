@@ -24,10 +24,10 @@ void fp64_math(void)
   float fVar9;
   int iVar10;
   float in_R23;
-  uint uVar11;
+  int iVar11;
   float in_threadIdx_x;
   int in_blockIdx_x;
-  uVar11 = 0;
+  iVar11 = 0;
   iVar10 = in_blockIdx_x * (int)_UNK_constmem_00000000 + (int)in_threadIdx_x;
   if (param_4 <= iVar10) {
     return;
@@ -45,10 +45,10 @@ void fp64_math(void)
     fVar4 = in_threadIdx_x;
     in_R23 = in_threadIdx_x;
     in_threadIdx_x = (float)FUN_global_00001050();
-    fVar8 = (float)(uVar11 * uVar11 + (int)in_threadIdx_x);
+    fVar8 = (float)(iVar11 * iVar11 + (int)in_threadIdx_x);
   }
   fVar9 = fVar7 + _UNK_constmem_00000000;
-  fVar3 = (float)(uVar11 * in_R10 + (int)in_threadIdx_x);
+  fVar3 = (float)(iVar11 * in_R10 + (int)in_threadIdx_x);
                     /* >> DIVERGENT REGION START — warp threads may take different paths */
   fVar8 = fVar7 * _UNK_constmem_00000000 + fVar8;
   fVar5 = fVar9 * _UNK_constmem_00000000 + fVar3;
@@ -60,14 +60,14 @@ void fp64_math(void)
   fVar7 = fVar3 * DAT_constmem_00000008 + fVar7;
   iVar6 = (int)fVar4 + iVar2 * 2;
   if (iVar2 <= iVar6) {
-    iVar2 = FUN_global_00001050(uVar11 * uVar11 + iVar2);
-    in_R23 = (float)(uVar11 * uVar11 + iVar2);
+    iVar2 = FUN_global_00001050(iVar11 * iVar11 + iVar2);
+    in_R23 = (float)(iVar11 * iVar11 + iVar2);
   }
                     /* >> DIVERGENT REGION START — warp threads may take different paths */
   if ((float)((int)in_R23 + (int)fVar3 + iVar6) < fVar3) {
-    iVar2 = FUN_global_000007d0((uint)in_R23 & uVar11 & uVar11);
+    iVar2 = FUN_global_000007d0(0x650);
   }
-  fVar3 = (float)(uVar11 * (int)fVar7 + uVar11 * uVar11 + uVar11 * uVar11 + iVar2);
+  fVar3 = (float)(iVar11 * (int)fVar7 + iVar11 * iVar11 + iVar11 * iVar11 + iVar2);
   *(float *)((long)iVar10 * (long)(int)fVar3 + (ulong)param_2) = fVar8 + fVar3;
   return;
 }

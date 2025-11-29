@@ -15,8 +15,8 @@ void saxpy(int *param_1)
   if (param_0 <= in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x) {
     return;
   }
-  pfVar1 = (float *)((long)*param_1 * (long)(int)param_1 + (ulong)param_4);
-  *pfVar1 = *(float *)((long)*param_1 * (long)(int)param_1 + (ulong)param_2) * ::param_1 + *pfVar1;
+  pfVar1 = (float *)((long)*param_1 * 4 + (ulong)param_4);
+  *pfVar1 = *(float *)((long)*param_1 * 4 + (ulong)param_2) * ::param_1 + *pfVar1;
   return;
 }
 

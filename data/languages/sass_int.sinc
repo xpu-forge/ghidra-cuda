@@ -11,9 +11,10 @@
 #   IADD3    = 0x810  (confirmed from nvdisasm sm_80 cubin output)
 #   IADD3    = 0x210  (alternate encoding)
 #   IADD3    = 0xA10  (cbuf variant)
-#   MOV      = 0x202
-#   MOV      = 0x802  (alternate register variant)
-#   MOV      = 0xC02  (uniform register source variant)
+#   MOV      = 0x202  (register-register)
+#   MOV      = 0x802  (32-bit immediate source — was incorrectly 0x002)
+#   MOV      = 0xA02  (constant-buffer source)
+#   MOV      = 0xC02  (uniform register source)
 #   IMAD     = 0x224
 #   IMAD     = 0xA24  (cbuf variant)
 #   IMAD     = 0x624  (register-only variant)
@@ -48,10 +49,18 @@
 # The UNKNOWN catch-all ensures Ghidra can still display unrecognized instructions.
 
 # ============================================================================
-# MOV — Move Register
+# MOV — Move
 # ============================================================================
-# MOV Rd, Rs1
-# Encoding: opcode = 0x202, Rd in bits [23:16], Rs1 in bits [31:24]
+# Encoding family (Volta+ via nvdisasm + GPU-validated assembler output):
+#   0x202 = MOV Rd, Rs            (register-register)
+#   0x802 = MOV Rd, imm32         (32-bit immediate)
+#   0xA02 = MOV Rd, c[bank][off]  (constant-buffer source)
+#   0xC02 = MOV Rd, URs           (uniform-register source)
+#
+# Earlier revisions of this file had MOV reg-reg duplicated at 0x802 and
+# MOV-imm at the bogus 0x002 — both produced bytes the GPU rejected when
+# emitted by Sleigh's assembler. Confirmed against GPU-hardware ingestion
+# (assembler test cycle).
 
 :MOV rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
                 ; hi64
@@ -60,16 +69,7 @@
     rd = rs1;
 }
 
-# MOV register variant (opcode 0x802)
-:MOV rd, rs1    is pred_exec & op_full=0x802 & rd & rs1
-                ; hi64
-{
-    build pred_exec;
-    rd = rs1;
-}
-
-# MOV from uniform register (opcode 0xC02)
-# MOV Rd, URs — source is a uniform register, modeled identically
+# MOV from uniform register (opcode 0xC02) — modeled identically to reg-reg
 :MOV rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
                 ; hi64
 {
@@ -77,14 +77,20 @@
     rd = rs1;
 }
 
-# MOV with 32-bit immediate
-:MOV rd, imm32  is pred_exec & op_full=0x002 & rd & imm32
+# MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before)
+:MOV rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
                 ; hi64
 {
     build pred_exec;
     local val:4 = imm32;
     rd = val;
 }
+
+# MOV from constant buffer at 0xA02 already lives later in this file under
+# the "Move from Constant Buffer" header — kept the original constructor
+# rather than duplicating here. Now that the bogus 0x002 imm constructor
+# is gone, Sleigh's assembler picks the correct 0xA02 form for cbank
+# operand patterns.
 
 # ============================================================================
 # IADD3 — 3-Input Integer Addition
@@ -853,19 +859,20 @@
 }
 
 # ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (opcode 0x225)
+# IMAD.U32 — Integer Multiply, U32 (opcode 0x225)
 # ============================================================================
-# IMAD.WIDE Rd, Rs1, Rs2, Rs3
-# Result: {Rd+1, Rd} = Rs1 * Rs2 + Rs3  (64-bit result)
-# Same semantics as IMAD.WIDE 0x625 — distinct opcode seen in the corpus.
-:IMAD.WIDE rd, rs1, rs2, rs3   is pred_exec & op_full=0x225 & rd & rd_raw & rs1 & rs2 & rs3
+# IMAD.U32 Rd, Rs1, Rs2
+# Result: Rd = (Rs1 * Rs2) low 32 bits — multiply only, no Rc addend.
+# Earlier revisions had this constructor labeled IMAD.WIDE on the assumption
+# that nvcc emitted 0x225 as a register-only IMAD.WIDE variant. GPU-hardware
+# ingestion (assembler test) confirmed 0x225 is in fact
+# IMAD.U32 — multiply-only, the third source operand is ignored.
+:IMAD.U32 rd, rs1, rs2         is pred_exec & op_full=0x225 & rd & rs1 & rs2
                                 ; hi64
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    local result:8 = product + sext(rs3);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
+    local product:8 = zext(rs1) * zext(rs2);
+    rd = product:4;
 }
 
 # ============================================================================

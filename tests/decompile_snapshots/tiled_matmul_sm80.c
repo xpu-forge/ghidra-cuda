@@ -50,10 +50,10 @@ void tiled_matmul(undefined4 *param_1)
       bVar13 = iVar3 < param_6;
       bVar12 = (int)fVar2 < param_7;
       if (bVar13) {
-        pfVar5 = (float *)CONCAT44((int)((ulong)pfVar5 >> 0x20),fVar2);
+        pfVar5 = (float *)CONCAT44((int)((ulong)pfVar5 >> 0x20),4);
       }
       if (bVar12) {
-        pfVar11 = (float *)CONCAT44(fVar2,(int)pfVar11);
+        pfVar11 = (float *)CONCAT44(4,(int)pfVar11);
       }
       if (bVar13) {
         pfVar5 = (float *)((long)iVar6 * (long)(int)pfVar5 + (ulong)param_0);
@@ -101,8 +101,8 @@ void tiled_matmul(undefined4 *param_1)
                                   *(undefined4 *)((int)puVar8 + 3));
                     /* SHARED MEMORY: per-block scratchpad */
       in_R96 = *(float *)((int)puVar8 + 3);
-      pfVar5 = (float *)CONCAT44(fVar2,*puVar8);
-      iVar7 = (int)fVar2 * param_7 + iVar7;
+      pfVar5 = (float *)CONCAT44(0x10,*puVar8);
+      iVar7 = param_7 * 0x10 + iVar7;
       fVar4 = in_R96 * in_R11 + fVar2;
                     /* __syncthreads() — block-level barrier */
       BarrierSync(fVar2);

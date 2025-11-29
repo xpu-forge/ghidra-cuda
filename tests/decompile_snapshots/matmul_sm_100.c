@@ -66,7 +66,7 @@ void matmul(void)
   piVar3 = (int *)((long)iVar8 * (long)iVar9 + (ulong)(uint)_UNK_constmem_00000000);
                     /* FP16x2: packed half-precision FMA (2 ops in parallel) */
   Hfma2(0,(int)piVar3,fVar5);
-  iVar12 = *(int *)((long)iVar8 * (long)(int)fVar5 + (ulong)(uint)_UNK_constmem_00000000);
+  iVar12 = *(int *)((long)iVar8 * 4 + (ulong)(uint)_UNK_constmem_00000000);
   iVar9 = *piVar3 + iVar12 + (int)fVar5;
   fVar21 = *(float *)((long)piVar6 + -1) *
            *(float *)((long)iVar8 * (long)iVar15 + (ulong)(uint)_UNK_constmem_00000000) + fVar5;

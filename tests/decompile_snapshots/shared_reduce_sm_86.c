@@ -23,7 +23,7 @@ void shared_reduce(int *param_1)
   iVar6 = *param_1;
   pfVar3 = (float *)(iVar6 * _UNK_constmem_00000000 + (int)in_threadIdx_x);
   if ((int)pfVar3 < param_4) {
-    pfVar2 = (float *)((long)(int)pfVar3 * (long)(int)param_1 + (ulong)param_0);
+    pfVar2 = (float *)((long)(int)pfVar3 * 4 + (ulong)param_0);
     pfVar3 = (float *)pfVar2;
     param_1 = (int *)*pfVar2;
   }

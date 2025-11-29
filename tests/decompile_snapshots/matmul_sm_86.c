@@ -48,7 +48,7 @@ void matmul(void)
   pfVar12 = pfVar7;
   if ((int)in_threadIdx_x <= (int)param_6) {
     iVar15 = uVar13 + param_6;
-    uVar11 = (int)pfVar7 * (int)pfVar7 + param_2;
+    uVar11 = (int)pfVar7 * 4 + param_2;
     if (0 < iVar15) {
       Plop3(pfVar7,pfVar7,pfVar7);
       if (in_R12 < iVar15) {
@@ -116,9 +116,8 @@ void matmul(void)
   }
 LAB_global_00000b00:
   if (uVar13 != 0) {
-    lVar8 = (long)((int)(iVar14 + (int)pfVar12) + (int)pfVar7) * (long)(int)pfVar7 + (ulong)param_0;
-    pfVar10 = (float *)((long)(int)((int)pfVar12 * param_6 + (int)pfVar7) * (long)(int)pfVar7 +
-                       (ulong)param_2);
+    lVar8 = (long)((int)(iVar14 + (int)pfVar12) + (int)pfVar7) * 4 + (ulong)param_0;
+    pfVar10 = (float *)((long)(int)((int)pfVar12 * param_6 + (int)pfVar7) * 4 + (ulong)param_2);
     do {
       iVar15 = (int)((ulong)lVar8 >> 0x20);
       fVar9 = *pfVar10;
@@ -129,7 +128,7 @@ LAB_global_00000b00:
     } while (uVar13 != 0);
   }
 LAB_global_00000c20:
-  *(float **)((long)((int)pfVar7 * 2 + iVar14) * (long)(int)pfVar7 + (ulong)param_4) = pfVar16;
+  *(float **)((long)((int)pfVar7 * 2 + iVar14) * 4 + (ulong)param_4) = pfVar16;
   return;
 }
 
