@@ -63,7 +63,7 @@
 # (assembler test cycle).
 
 :MOV rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
-                ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -71,7 +71,7 @@
 
 # MOV from uniform register (opcode 0xC02) — modeled identically to reg-reg
 :MOV rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
-                ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -79,7 +79,8 @@
 
 # MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before)
 :MOV rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
-                ; hi64
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     local val:4 = imm32;
@@ -100,7 +101,7 @@
 # Most common integer arithmetic instruction in SASS (confirmed encoding)
 
 :IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x810 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
@@ -109,7 +110,7 @@
 
 # IADD3 register variant (original opcode 0x210)
 :IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
@@ -119,7 +120,7 @@
 # IADD3 cbuf variant (opcode 0xA10)
 # IADD3 Rd, Rs1, c[0x0][offset], Rs3 — one source from constant buffer
 :IADD3 rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA10 & rd & rs1 & cbuf_src
-                                    ; hi_rs & hi64
+                                    & hi_rs
 {
     build pred_exec;
     local tmp:4 = rs1 + cbuf_src;
@@ -133,7 +134,7 @@
 # Result: Rd = Rs1 * Rs2 + Rs3
 
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x224 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -146,7 +147,7 @@
 # The cbuf offset index is at bits [47:40] (rs3_raw), byte offset = rs3_raw * 4.
 # The third addend register is at bits [39:32] (rs2 field).
 :IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA24 & rd & rs1 & cbuf_src
-                                    ; hi_rs & hi64
+                                    & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -156,7 +157,7 @@
 
 # IMAD.HI — Integer Multiply-Add, High 32 bits
 :IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x224 & mod_bit53=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -176,42 +177,42 @@
 # Uses ^hi_cmp for automatic mnemonic suffix display (e.g. "ISETP.GE")
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=1
 {
     build pred_exec;
     hi_pd = (rs1 s< rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=2
 {
     build pred_exec;
     hi_pd = (rs1 == rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=3
 {
     build pred_exec;
     hi_pd = (rs1 s<= rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=4
 {
     build pred_exec;
     hi_pd = (rs1 s> rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=5
 {
     build pred_exec;
     hi_pd = (rs1 != rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=6
 {
     build pred_exec;
     hi_pd = (rs1 s>= rs2);
@@ -226,7 +227,7 @@
 # For now, uses AND as a placeholder.
 
 :LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0x812 & rd & rs1 & rs2 & rs3
-                               ; hi64
+
 {
     build pred_exec;
     # Placeholder — full LOP3 decodes an 8-bit LUT for f(a,b,c)
@@ -241,7 +242,7 @@
 # TODO(Phase 2): Decode predicate operand field to select correctly.
 
 :SEL rd, rs1, rs2       is pred_exec & op_full=0x207 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     # Placeholder — full version reads predicate from encoded field
@@ -255,7 +256,7 @@
 # SHF.L Rd, Rs1, Rs2, Rs3  (shift left:  concatenate Rs3:Rs1, shift left by Rs2)
 
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x819 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -265,7 +266,7 @@
 }
 
 :SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x819 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -281,7 +282,7 @@
 # Opcode: 0xA02
 
 :MOV rd, cbuf_src          is pred_exec & op_full=0xA02 & rd & cbuf_src
-                            ; hi64
+
 {
     build pred_exec;
     rd = cbuf_src;
@@ -294,7 +295,7 @@
 # Opcode: 0xA0C — same semantics as register ISETP, source 2 from cbuf
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=1
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -302,7 +303,7 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=2
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -310,7 +311,7 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=3
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -318,7 +319,7 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=4
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -326,7 +327,7 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=5
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -334,7 +335,7 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                            & hi_pd & hi_cmp_disp & hi_cmp=6
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -348,42 +349,42 @@
 # Opcode: 0x80C — same semantics as register ISETP, source 2 is an immediate
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=1
 {
     build pred_exec;
     hi_pd = (rs1 s< rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=2
 {
     build pred_exec;
     hi_pd = (rs1 == rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=3
 {
     build pred_exec;
     hi_pd = (rs1 s<= rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=4
 {
     build pred_exec;
     hi_pd = (rs1 s> rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=5
 {
     build pred_exec;
     hi_pd = (rs1 != rs2);
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                   & hi_pd & hi_cmp_disp & hi_cmp=6
 {
     build pred_exec;
     hi_pd = (rs1 s>= rs2);
@@ -396,7 +397,7 @@
 # Result: Rd = Rs1 * Rs2 + Rs3
 
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x624 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -411,7 +412,7 @@
 # Opcode: 0x625 — multiply source in hi64[7:0], cbuf offset in rs3_raw
 
 :IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0x625 & rd & rd_raw & rs1 & cbuf_src
-                                        ; hi_rs & hi64
+                                        & hi_rs
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
@@ -429,7 +430,7 @@
 # The cbuf offset index is at bits [47:40] (rs3_raw), addend register at bits [39:32].
 
 :IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x825 & rd & rd_raw & rs1 & cbuf_src
-                                        ; hi_rs & hi64
+                                        & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -447,7 +448,7 @@
 # Opcode: 0x890
 
 :UIADD3 rd, rs1, rs2, rs3  is pred_exec & op_full=0x890 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
@@ -461,7 +462,7 @@
 # Uniform IADD3 with carry-in; modeled as plain 3-input add for now.
 
 :UIADD3.X rd, rs1, rs2, rs3   is pred_exec & op_full=0x290 & rd & rs1 & rs2 & rs3
-                                ; hi64
+
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
@@ -477,7 +478,7 @@
 # For now, uses AND as a placeholder (same approach as LOP3)
 
 :PLOP3.LUT hi_pd, rs1, rs2, rs3   is pred_exec & op_full=0x81C & rs1 & rs2 & rs3
-                                   ; hi_pd & hi64
+                                   & hi_pd
 {
     build pred_exec;
     hi_pd = Plop3(rs1, rs2, rs3);
@@ -487,29 +488,29 @@
 # ISETP — uniform register variant (opcode 0xC0C)
 # ============================================================================
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=1
 { build pred_exec; hi_pd = (rs1 s< rs2); }
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=2
 { build pred_exec; hi_pd = (rs1 == rs2); }
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=3
 { build pred_exec; hi_pd = (rs1 s<= rs2); }
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=4
 { build pred_exec; hi_pd = (rs1 s> rs2); }
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=5
 { build pred_exec; hi_pd = (rs1 != rs2); }
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=6
 { build pred_exec; hi_pd = (rs1 s>= rs2); }
 
 # ============================================================================
 # IMAD — uniform variant (opcode 0xE24)
 # ============================================================================
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0xE24 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -521,7 +522,7 @@
 # ============================================================================
 # IMAD.MOV.U32 Rd, RZ, RZ, imm — effectively a MOV from immediate
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x424 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -536,7 +537,7 @@
 # Same semantics as IMAD 0xA24 but with different cbuf layout
 
 :IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0x824 & rd & rs1 & cbuf_src
-                                    ; hi_rs & hi64
+                                    & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -550,7 +551,7 @@
 # LEA Rd, Rs1, Rs2, shift
 # Rd = Rs1 + (Rs2 << shift)
 :LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x211 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -560,7 +561,7 @@
 # LOP3.LUT — 3-Input Logical Operation (alternate opcode 0x212)
 # ============================================================================
 :LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0x212 & rd & rs1 & rs2 & rs3
-                               ; hi64
+
 {
     build pred_exec;
     rd = rs1 & rs2 & rs3;
@@ -570,7 +571,7 @@
 # LOP3.LUT — 3-Input Logical Operation (cbuf/pred variant, opcode 0xA12)
 # ============================================================================
 :LOP3.LUT rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA12 & rd & rs1 & cbuf_src
-                                      ; hi_rs & hi64
+                                      & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -581,7 +582,7 @@
 # SEL — Select (Conditional Move) (alternate opcode 0x807)
 # ============================================================================
 :SEL rd, rs1, rs2       is pred_exec & op_full=0x807 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -591,7 +592,7 @@
 # IMAD.HI.U32 — Unsigned High Multiply-Add (opcode 0x227)
 # ============================================================================
 :IMAD.HI.U32 rd, rs1, rs2, rs3 is pred_exec & op_full=0x227 & rd & rs1 & rs2 & rs3
-                                ; hi64
+
 {
     build pred_exec;
     local product:8 = zext(rs1) * zext(rs2);
@@ -603,7 +604,7 @@
 # IMNMX — Integer Min/Max (opcode 0x217)
 # ============================================================================
 :IMNMX rd, rs1, rs2    is pred_exec & op_full=0x217 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -611,7 +612,7 @@
 
 # IMNMX alternate (opcode 0x817)
 :IMNMX rd, rs1, rs2    is pred_exec & op_full=0x817 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -621,7 +622,7 @@
 # IABS — Integer Absolute Value (opcode 0x213)
 # ============================================================================
 :IABS rd, rs1           is pred_exec & op_full=0x213 & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -629,7 +630,7 @@
 
 # IABS alternate (opcode 0xA13)
 :IABS rd, rs1           is pred_exec & op_full=0xA13 & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -639,7 +640,7 @@
 # LEA — Load Effective Address (alternate opcode 0x811)
 # ============================================================================
 :LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x811 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -647,7 +648,7 @@
 
 # LEA cbuf variant (opcode 0xA11)
 :LEA rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA11 & rd & rs1 & cbuf_src
-                                   ; hi_rs & hi64
+                                   & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -658,7 +659,7 @@
 # UMOV — Uniform Move (opcode 0xC82)
 # ============================================================================
 :UMOV rd, rs1           is pred_exec & op_full=0xC82 & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -668,7 +669,7 @@
 # SHF — Funnel Shift (alternate opcode 0x219)
 # ============================================================================
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -678,7 +679,7 @@
 }
 
 :SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -694,7 +695,7 @@
 # Result: {Rd+1, Rd} = Rs1 * cbuf + Rs2  (64-bit result)
 
 :IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA25 & rd & rd_raw & rs1 & cbuf_src
-                                        ; hi_rs & hi64
+                                        & hi_rs
 {
     build pred_exec;
     local cbuf_val:4 = cbuf_src;
@@ -711,7 +712,7 @@
 # Permutes bytes from Rs1 and Rs3 based on selector Rs2
 
 :PRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x816 & rd & rs1 & rs2 & rs3
-                           ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -721,7 +722,7 @@
 # IADD3 — uniform variant (opcode 0xC10)
 # ============================================================================
 :IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0xC10 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
@@ -732,7 +733,7 @@
 # IMAD — uniform variant (opcode 0xC24)
 # ============================================================================
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0xC24 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -743,7 +744,7 @@
 # UIMAD — Uniform Integer Multiply-Add (opcode 0x2A4)
 # ============================================================================
 :UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x2A4 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -755,7 +756,7 @@
 # ============================================================================
 # Same semantics as LEA 0x211 but operates on uniform registers
 :ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x291 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -765,7 +766,7 @@
 # LOP3.LUT — 3-Input Logical Operation (uniform variant, opcode 0xC12)
 # ============================================================================
 :LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0xC12 & rd & rs1 & rs2 & rs3
-                               ; hi64
+
 {
     build pred_exec;
     rd = rs1 & rs2 & rs3;
@@ -775,7 +776,7 @@
 # P2R — Predicate to Register (opcode 0x803)
 # ============================================================================
 :P2R rd, rs1               is pred_exec & op_full=0x803 & rd & rs1
-                           ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -785,51 +786,51 @@
 # UISETP — Uniform Integer Set Predicate (opcode 0x88C)
 # ============================================================================
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=1
 { build pred_exec; hi_pd = (rs1 s< rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=2
 { build pred_exec; hi_pd = (rs1 == rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=3
 { build pred_exec; hi_pd = (rs1 s<= rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=4
 { build pred_exec; hi_pd = (rs1 s> rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=5
 { build pred_exec; hi_pd = (rs1 != rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=6
 { build pred_exec; hi_pd = (rs1 s>= rs2); }
 
 # ============================================================================
 # UISETP — Uniform Integer Set Predicate (alternate opcode 0x28C)
 # ============================================================================
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=1 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=1
 { build pred_exec; hi_pd = (rs1 s< rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=2 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=2
 { build pred_exec; hi_pd = (rs1 == rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=3 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=3
 { build pred_exec; hi_pd = (rs1 s<= rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=4 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=4
 { build pred_exec; hi_pd = (rs1 s> rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=5 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=5
 { build pred_exec; hi_pd = (rs1 != rs2); }
 :"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        ; hi_pd & hi_cmp_disp & hi_cmp=6 & hi64
+                                        & hi_pd & hi_cmp_disp & hi_cmp=6
 { build pred_exec; hi_pd = (rs1 s>= rs2); }
 
 # ============================================================================
 # UMOV — Uniform Move (opcode 0x882)
 # ============================================================================
 :UMOV rd, rs1              is pred_exec & op_full=0x882 & rd & rs1
-                           ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -841,7 +842,7 @@
 # IMAD.HI Rd, Rs1, Rs2, Rs3  (with mod_bit53 modifier)
 # Same semantics as IMAD.HI 0x224 but distinct opcode observed in the corpus.
 :IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x827 & mod_bit53=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -851,7 +852,7 @@
 
 # IMAD at opcode 0x827 without mod_bit53 (generic)
 :IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x827 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -868,7 +869,7 @@
 # ingestion (assembler test) confirmed 0x225 is in fact
 # IMAD.U32 — multiply-only, the third source operand is ignored.
 :IMAD.U32 rd, rs1, rs2         is pred_exec & op_full=0x225 & rd & rs1 & rs2
-                                ; hi64
+
 {
     build pred_exec;
     local product:8 = zext(rs1) * zext(rs2);
@@ -881,7 +882,7 @@
 # USHF.L Rd, Rs1, Rs2, Rs3
 # Uniform funnel shift left; same semantics as SHF.L 0x819.
 :USHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x299 & rd & rs1 & rs2 & rs3
-                              ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -894,7 +895,7 @@
 # SEL — Select (Conditional Move) (uniform/cbuf variant, opcode 0xC07)
 # ============================================================================
 :SEL rd, rs1, rs2       is pred_exec & op_full=0xC07 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -904,7 +905,7 @@
 # SEL — Select (Conditional Move) (alternate opcode 0xA07)
 # ============================================================================
 :SEL rd, rs1, rs2       is pred_exec & op_full=0xA07 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -914,7 +915,7 @@
 # LEA — Load Effective Address (uniform/cbuf variant, opcode 0xC11)
 # ============================================================================
 :LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0xC11 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -924,7 +925,7 @@
 # LEA — Load Effective Address (alternate opcode 0x411)
 # ============================================================================
 :LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x411 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -935,7 +936,7 @@
 # ============================================================================
 # Same pattern as IMAD.WIDE 0x625 (cbuf with hi_rs)
 :IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xC25 & rd & rd_raw & rs1 & cbuf_src
-                                        ; hi_rs & hi64
+                                        & hi_rs
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
@@ -949,7 +950,7 @@
 # IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xE25)
 # ============================================================================
 :IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xE25 & rd & rd_raw & rs1 & cbuf_src
-                                        ; hi_rs & hi64
+                                        & hi_rs
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(hi_rs);
@@ -963,7 +964,7 @@
 # UIMAD.WIDE — Uniform Integer Multiply-Add Wide (opcode 0x2A5)
 # ============================================================================
 :UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x2A5 & rd & rd_raw & rs1 & rs2 & rs3
-                                ; hi64
+
 {
     build pred_exec;
     local product:8 = zext(rs1) * zext(rs2);
@@ -977,7 +978,7 @@
 # ============================================================================
 # Same semantics as IMAD 0x224
 :UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x8A4 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -989,7 +990,7 @@
 # ============================================================================
 # Same semantics as LEA 0x211 but operates on uniform registers
 :ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x891 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -1000,7 +1001,7 @@
 # ============================================================================
 # Same semantics as LOP3 0x812: AND placeholder
 :ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x292 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 & rs2 & rs3;
@@ -1010,7 +1011,7 @@
 # ULOP3 — Uniform 3-Input Logical Operation (alternate opcode 0x892)
 # ============================================================================
 :ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x892 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1 & rs2 & rs3;
@@ -1020,7 +1021,7 @@
 # USEL — Uniform Select (Conditional Move) (opcode 0x287)
 # ============================================================================
 :USEL rd, rs1, rs2          is pred_exec & op_full=0x287 & rd & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1031,7 +1032,7 @@
 # ============================================================================
 # Same semantics as IMAD.HI 0x227
 :IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0xA27 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local product:8 = sext(rs1) * sext(rs2);
@@ -1043,7 +1044,7 @@
 # IMNMX — Integer Min/Max (alternate opcode 0xC17)
 # ============================================================================
 :IMNMX rd, rs1, rs2    is pred_exec & op_full=0xC17 & rd & rs1 & rs2
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1053,7 +1054,7 @@
 # SHF — Funnel Shift (alternate opcodes 0xC19, 0xA19, 0x619)
 # ============================================================================
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xC19 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -1063,7 +1064,7 @@
 }
 
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xA19 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -1073,7 +1074,7 @@
 }
 
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x619 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -1086,7 +1087,7 @@
 # BMSK — Bit Mask (opcode 0x21B)
 # ============================================================================
 :BMSK rd, rs1           is pred_exec & op_full=0x21B & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1096,7 +1097,7 @@
 # SGXT — Sign Extend (opcode 0x21A)
 # ============================================================================
 :SGXT rd, rs1           is pred_exec & op_full=0x21A & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1106,7 +1107,7 @@
 # BREV — Bit Reverse (opcode 0x301)
 # ============================================================================
 :BREV rd, rs1           is pred_exec & op_full=0x301 & rd & rs1
-                        ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1118,7 +1119,7 @@
 # VIADD Rd, Rs1, imm32
 # Hopper-specific instruction for integer add with 32-bit immediate.
 :VIADD rd, rs1, imm32     is pred_exec & op_full=0x836 & rd & rs1 & imm32
-                            ; hi64
+
 {
     build pred_exec;
     local immval:4 = imm32;
@@ -1129,7 +1130,7 @@
 # UIMAD.WIDE — Uniform IMAD.WIDE (Blackwell, opcode 0x8A5)
 # ============================================================================
 :UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x8A5 & rd & rd_raw & rs1 & rs2 & rs3
-                                 ; hi64
+
 {
     build pred_exec;
     local product:8 = zext(rs1) * zext(rs2);
@@ -1141,7 +1142,7 @@
 # VIMNMX — Vector Integer Min/Max (Blackwell, opcode 0x248)
 # ============================================================================
 :VIMNMX rd, rs1, rs2, rs3  is pred_exec & op_full=0x248 & rd & rs1 & rs2 & rs3
-                             ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -1151,7 +1152,7 @@
 # VIADD — Vector Integer Add with uniform reg (Blackwell, opcode 0xC36)
 # ============================================================================
 :VIADD rd, rs1, rs2        is pred_exec & op_full=0xC36 & rd & rs1 & rs2
-                             ; hi64
+
 {
     build pred_exec;
     rd = rs1 + rs2;
@@ -1159,7 +1160,7 @@
 
 # IMNMX cbuf variant (opcode 0xA17)
 :IMNMX rd, rs1, cbuf_src  is pred_exec & op_full=0xA17 & rd & rs1 & cbuf_src
-                            ; hi64
+
 {
     build pred_exec;
     local val:4 = cbuf_src;
@@ -1168,7 +1169,7 @@
 
 # UPRMT — Uniform Byte Permute (opcode 0x896)
 :UPRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x896 & rd & rs1 & rs2 & rs3
-                             ; hi64
+
 {
     build pred_exec;
     rd = rs1;

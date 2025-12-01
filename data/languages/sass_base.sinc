@@ -176,49 +176,38 @@ define register offset=0x0611 size=1 [ B0 B1 B2 B3 B4 B5 ];
 # common case for register-register instructions like IADD3, IMAD, FFMA.
 # The exact field positions must be validated per-opcode against nvdisasm output.
 
-define token instr_lo(64)
-    # Opcode field — bits [11:0] for most instructions
+# Single 128-bit token (was instr_lo(64) + instr_hi(64) — Sleigh's assembler
+# silently dropped pattern constraints on the second token, so we merge into
+# one). Hi-side bit positions are shifted by +64. Scheduling fields live at
+# bytes 12-15 of the instruction (bits 96-127), confirmed empirically against
+# nvcc's NOP scheduling word `00 c0 0f 00`.
+define token instr128(128)
+    # ---- Lower half (bits 0..63): opcode + operands ----
     op_full     = (0,11)
-
-    # Common sub-fields of the opcode
     op_lo6      = (0,5)
     op_hi6      = (6,11)
 
-    # Predicate guard encoding — bits [15:12]
     pred_guard     = (12,14)    # Attached to P0-PT for display
     pred_guard_raw = (12,14)    # Raw (unattached) copy for pattern matching
     pred_guard_neg = (15,15)
 
-    # Destination register — bits [23:16]
     rd          = (16,23)
-    rd_raw      = (16,23)    # Raw (unattached) copy for 64-bit register pair access
-
-    # Source register 1 — bits [31:24]
+    rd_raw      = (16,23)
     rs1         = (24,31)
-    rs1_raw     = (24,31)    # Raw (unattached) copy for address pair computation
-
-    # Source register 2 — bits [39:32]
+    rs1_raw     = (24,31)
     rs2         = (32,39)
-
-    # Source register 3 — bits [47:40]
     rs3         = (40,47)
-    rs3_raw     = (40,47)    # Raw (unattached) copy for cbuf offset decoding
-
-    # Predicate destination — bits [44:42] (for ISETP, FSETP, etc.)
-    # NOTE: overlaps with rs3 field — only used in set-predicate instructions
+    rs3_raw     = (40,47)
     pd          = (42,44)
 
-    # Immediate fields (various widths, instruction-dependent)
     imm20       = (32,51) signed
     imm20u      = (32,51)
     imm32       = (32,63) signed
     imm32u      = (32,63)
 
-    # Constant memory bank and offset (for LDC and cbuf operands)
     cbuf_bank   = (46,50)
     cbuf_offset = (32,45) signed
 
-    # Modifier bits (instruction-specific, in upper portion of lower word)
     mod_bit48   = (48,48)
     mod_bit49   = (49,49)
     mod_bit50   = (50,50)
@@ -236,44 +225,28 @@ define token instr_lo(64)
     mod_bit62   = (62,62)
     mod_bit63   = (63,63)
 
-    # Memory instruction offset (signed, for LDG/STG/LDS/STS)
     mem_offset  = (48,63) signed
 
-    # Full lower 64-bit value for fallback decoding
     lo64        = (0,63)
-;
 
-define token instr_hi(64)
-    # Scheduling/control information (upper 64 bits of 128-bit instruction)
-    # These don't affect instruction semantics but are part of the encoding.
-    #
-    # Layout (confirmed via MaxAs wiki and SASS control code viewer):
-    #   [3:0]    = stall count (0-15 cycles)
-    #   [4]      = yield hint
-    #   [7:5]    = write dependency barrier (1-6, 0=none)
-    #   [10:8]   = read dependency barrier (1-6, 0=none)
-    #   [16:11]  = wait barrier mask (6 bits, one per barrier)
-    #   [20:17]  = register reuse flags
-    #   [63:21]  = additional modifier bits (instruction-specific)
+    # ---- Upper half (bits 64..127): instruction-specific + scheduling ----
+    hi_rs       = (64,71)        # Register operand (addend for cbuf instructions)
+    hi_sr_idx   = (72,79)        # Special register index (used by S2R)
+    hi_cmp      = (76,78)        # Comparison type for ISETP/FSETP (raw, for constraints)
+    hi_cmp_disp = (76,78)        # Same bits, for display via attach names
+    hi_pd       = (81,83)        # Predicate destination for ISETP/FSETP/DSETP
 
-    ctrl_stall      = (0,3)
-    ctrl_yield      = (4,4)
-    ctrl_wrtdb      = (5,7)
-    ctrl_readb      = (8,10)
-    ctrl_waitb      = (11,16)
-    ctrl_reuse      = (17,20)
+    # Scheduling control word — bytes 12-15 of the instruction (bits 96-127).
+    # nvcc's NOP scheduling pattern `00 c0 0f 00` corresponds to
+    # ctrl_stall=0 & ctrl_waitb=56 & ctrl_reuse=7.
+    ctrl_stall  = (96,99)
+    ctrl_yield  = (100,100)
+    ctrl_wrtdb  = (101,103)
+    ctrl_readb  = (104,106)
+    ctrl_waitb  = (107,112)
+    ctrl_reuse  = (113,116)
 
-    # Instruction-specific fields in hi64
-    hi_rs           = (0,7)      # Register operand in hi64 (addend for cbuf instructions)
-    hi_sr_idx       = (8,15)     # Special register index (used by S2R)
-    hi_cmp          = (12,14)    # Comparison type for ISETP/FSETP (raw, for constraints)
-    hi_cmp_disp     = (12,14)    # Same bits, for display via attach names
-    hi_pd           = (17,19)    # Predicate destination for ISETP/FSETP/DSETP
-
-    hi_bits         = (21,63)
-
-    # Full upper 64-bit value
-    hi64            = (0,63)
+    hi_bits     = (117,127)
 ;
 
 # ----------------------------------------------------------------------------
@@ -436,8 +409,16 @@ pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }
 # The byte offset into the constant bank is rs3_raw * 4, where rs3_raw is
 # the unattached token field at bits [47:40] of the lower 64-bit word.
 
-cbuf_src: "c[0x0]["^rs3_raw^"]"  is rs3_raw {
-    local off:4 = rs3_raw * 4;
+# Display-only wrapper. ``export *[const]:4 rs3_raw`` references the operand
+# symbol DIRECTLY (not a local unique), so HandleTpl.fixPrintPiece clamps the
+# parent handle's size to 4 bytes. Without this wrapper the instr128 token's
+# 16-byte offset_size leaks into ``new Scalar(size*8, ...)`` in
+# SleighInstructionPrototype.addHandleObject and trips the bitLength<=64
+# invariant. AARCH64 uses the same pattern for every immediate sub-table.
+cbuf_off: rs3_raw  is rs3_raw { export *[const]:4 rs3_raw; }
+
+cbuf_src: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
+    local off:4 = cbuf_off * 4;
     export *[constmem]:4 off;
 }
 
@@ -457,6 +438,7 @@ cbuf_src: "c[0x0]["^rs3_raw^"]"  is rs3_raw {
 # Uses computed register space access to read 8 bytes (the pair {Rs1+1,Rs1}).
 # The decompiler sees this as a native 64-bit value from the register file.
 addr64: rs1".64"  is rs1 & rs1_raw {
-    local regoff:4 = rs1_raw * 4;
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
     export *[register]:8 regoff;
 }

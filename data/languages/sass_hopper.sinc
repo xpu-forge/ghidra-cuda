@@ -60,7 +60,7 @@
 :"CP.ASYNC.BULK.SHARED.GLOBAL" rd, [addr64], rs2, "[" rs3 "]"
                                           is pred_exec & op_full=0x9D0
                                             & rd & addr64 & rs2 & rs3
-                                          ; hi64
+
 {
     build pred_exec;
     TmaLoad(rd, addr64, rs2, rs3);
@@ -72,7 +72,7 @@
 :"CP.ASYNC.BULK.GLOBAL.SHARED" [addr64], rs2, rs3
                                           is pred_exec & op_full=0x9D1
                                             & addr64 & rs2 & rs3
-                                          ; hi64
+
 {
     build pred_exec;
     TmaStore(addr64, rs2, rs3);
@@ -84,7 +84,7 @@
 :"CP.ASYNC.BULK.TENSOR" rd, [addr64], rs2, "[" rs3 "]"
                                           is pred_exec & op_full=0x9D2
                                             & rd & addr64 & rs2 & rs3
-                                          ; hi64
+
 {
     build pred_exec;
     TmaCopy(rd, addr64, rs2, rs3);
@@ -95,7 +95,7 @@
 :"CP.ASYNC.BULK.TENSOR.REDUCE" [addr64], rs2, rs3
                                           is pred_exec & op_full=0x9D3
                                             & addr64 & rs2 & rs3
-                                          ; hi64
+
 {
     build pred_exec;
     TmaReduce(addr64, rs2, rs3);
@@ -105,7 +105,7 @@
 # Opcode 0x9D4 — needs verification.
 :"CP.ASYNC.BULK.PREFETCH" [addr64], rs2  is pred_exec & op_full=0x9D4
                                             & addr64 & rs2
-                                          ; hi64
+
 {
     build pred_exec;
     TmaPrefetch(addr64, rs2);
@@ -114,7 +114,7 @@
 # cp.async.bulk.commit_group — closes current bulk async group
 # Opcode 0x9D5 — needs verification.
 :"CP.ASYNC.BULK.COMMIT_GROUP"            is pred_exec & op_full=0x9D5
-                                          ; hi64
+
 {
     build pred_exec;
 }
@@ -122,7 +122,7 @@
 # cp.async.bulk.wait_group N — wait for N groups outstanding
 # Opcode 0x9D6 — needs verification.
 :"CP.ASYNC.BULK.WAIT_GROUP" rs1          is pred_exec & op_full=0x9D6 & rs1
-                                          ; hi64
+
 {
     build pred_exec;
 }
@@ -144,7 +144,7 @@
 # Opcode 0xCC8 — needs verification (multiple variants compress into this).
 :"WGMMA.MMA_ASYNC" rd, rs1, rs2, rs3     is pred_exec & op_full=0xCC8
                                             & rd & rs1 & rs2 & rs3
-                                          ; hi64
+
 {
     build pred_exec;
     rd = Wgmma(rs1, rs2, rs3);
@@ -153,7 +153,7 @@
 # wgmma.fence — RAW/WAR ordering for wgmma operands
 # Opcode 0xCC9 — needs verification.
 :"WGMMA.FENCE"                            is pred_exec & op_full=0xCC9
-                                          ; hi64
+
 {
     build pred_exec;
     WgmmaFence();
@@ -162,7 +162,7 @@
 # wgmma.commit_group — close current wgmma group
 # Opcode 0xCCA — needs verification.
 :"WGMMA.COMMIT_GROUP"                    is pred_exec & op_full=0xCCA
-                                          ; hi64
+
 {
     build pred_exec;
     WgmmaCommit();
@@ -171,7 +171,7 @@
 # wgmma.wait_group N — wait for N wgmma groups outstanding
 # Opcode 0xCCB — needs verification.
 :"WGMMA.WAIT_GROUP" rs1                  is pred_exec & op_full=0xCCB & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     WgmmaWait(rs1:4);
@@ -188,7 +188,7 @@
 # expected arrive count).
 # Opcode 0xCC4 — needs verification.
 :"MBARRIER.INIT" rs1, rs2                is pred_exec & op_full=0xCC4 & rs1 & rs2
-                                          ; hi64
+
 {
     build pred_exec;
     Mbarrier(rs1, rs2);
@@ -197,7 +197,7 @@
 # mbarrier.arrive Rd, [Ra]
 # Opcode 0xCC5 — needs verification.
 :"MBARRIER.ARRIVE" rd, "[" rs1 "]"      is pred_exec & op_full=0xCC5 & rd & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     rd = MbarrierArrive(rs1);
@@ -208,7 +208,7 @@
 :"MBARRIER.ARRIVE.EXPECT_TX" rd, "[" rs1 "]", rs2
                                           is pred_exec & op_full=0xCC6
                                             & rd & rs1 & rs2
-                                          ; hi64
+
 {
     build pred_exec;
     rd = MbarrierArrive(rs1, rs2);
@@ -219,7 +219,7 @@
 :"MBARRIER.TRY_WAIT" hi_pd, "[" rs1 "]", rs2
                                           is pred_exec & op_full=0xCC7
                                             & rs1 & rs2
-                                          ; hi_pd & hi64
+                                          & hi_pd
 {
     build pred_exec;
     hi_pd = MbarrierWait(rs1, rs2);
@@ -232,7 +232,7 @@
 # barrier.cluster.arrive
 # Opcode 0xCD0 — needs verification.
 :"BARRIER.CLUSTER.ARRIVE"                is pred_exec & op_full=0xCD0
-                                          ; hi64
+
 {
     build pred_exec;
     ClusterArrive();
@@ -241,7 +241,7 @@
 # barrier.cluster.wait
 # Opcode 0xCD1 — needs verification.
 :"BARRIER.CLUSTER.WAIT"                  is pred_exec & op_full=0xCD1
-                                          ; hi64
+
 {
     build pred_exec;
     ClusterWait();
@@ -250,7 +250,7 @@
 # clusterlaunchcontrol.try_cancel — query whether the cluster launch was cancelled
 # Opcode 0xCD2 — needs verification.
 :"CLUSTERLAUNCHCONTROL.TRY_CANCEL" rd    is pred_exec & op_full=0xCD2 & rd
-                                          ; hi64
+
 {
     build pred_exec;
     rd = ClusterLaunchCtl();
@@ -259,7 +259,7 @@
 # clusterlaunchcontrol.query_cancel — query cancel state
 # Opcode 0xCD3 — needs verification.
 :"CLUSTERLAUNCHCONTROL.QUERY_CANCEL" rd  is pred_exec & op_full=0xCD3 & rd
-                                          ; hi64
+
 {
     build pred_exec;
     rd = ClusterLaunchCtl();
@@ -272,7 +272,7 @@
 # setmaxnreg.inc — increase warpgroup max-register allocation by N
 # Opcode 0xCFE — needs verification (this matches public traces).
 :"SETMAXNREG.INC" rs1                    is pred_exec & op_full=0xCFE & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     SetMaxNreg(rs1:4);
@@ -281,7 +281,7 @@
 # setmaxnreg.dec — decrease warpgroup max-register allocation by N
 # Opcode 0xCFF — needs verification.
 :"SETMAXNREG.DEC" rs1                    is pred_exec & op_full=0xCFF & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     SetMaxNreg(rs1:4);
@@ -290,7 +290,7 @@
 # elect.sync Pd, Rd — pick one thread from a mask; Pd set on the elected thread
 # Opcode 0xCC0 — needs verification.
 :"ELECT.SYNC" hi_pd, rd                  is pred_exec & op_full=0xCC0 & rd
-                                          ; hi_pd & hi64
+                                          & hi_pd
 {
     build pred_exec;
     rd = ElectSync();
@@ -304,7 +304,7 @@
 # bmov — bit-field move (used to construct/extract TMA descriptors)
 # Opcode 0xC72 — needs verification.
 :"BMOV" rd, rs1                           is pred_exec & op_full=0xC72 & rd & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     rd = Bmov(rs1);
@@ -313,7 +313,7 @@
 # qspc Rd, Rs1 — query whether Rs1 is a generic / shared / param pointer
 # Opcode 0xC73 — needs verification.
 :"QSPC" rd, rs1                           is pred_exec & op_full=0xC73 & rd & rs1
-                                          ; hi64
+
 {
     build pred_exec;
     rd = Qspc(rs1);

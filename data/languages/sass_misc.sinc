@@ -4,7 +4,7 @@
 
 # CS2R — Move Special Register to Register (64-bit variant)
 :CS2R rd, "SR_CLOCKLO"    is pred_exec & op_full=0x805 & rs1=0x50 & rd
-                           ; hi64
+
 {
     build pred_exec;
     rd = SR_CLOCKLO;
@@ -12,7 +12,7 @@
 
 # CS2R generic — for special registers we don't have specific constructors for
 :CS2R rd, rs1              is pred_exec & op_full=0x805 & rd & rs1
-                           ; hi64
+
 {
     build pred_exec;
     rd = ReadSpecialReg(rs1);
@@ -20,14 +20,14 @@
 
 # DEPBAR — Dependency Barrier
 :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
-                          ; hi64
+
 {
     DepBarrier();
 }
 
 # WARPSYNC — Synchronize Threads in Warp
 :WARPSYNC rs1             is pred_exec & op_full=0x948 & rs1
-                          ; hi64
+
 {
     build pred_exec;
     WarpSync(rs1:4);
@@ -40,7 +40,7 @@
 # Opcode: 0x899 — modeled identically to SHF for now
 
 :USHF.R rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -50,7 +50,7 @@
 }
 
 :USHF.L rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -67,7 +67,7 @@
 # Uses existing ShflSync pcodeop defined in sass_base.sinc
 
 :SHFL rd, rs1, rs2, rs3 is pred_exec & op_full=0xF89 & rd & rs1 & rs2 & rs3
-                        ; hi64
+
 {
     build pred_exec;
     rd = ShflSync(rs1, rs2, rs3);
@@ -77,7 +77,7 @@
 # VOTEU.ANY — Uniform Warp Vote (opcode 0x886)
 # ============================================================================
 :VOTEU.ANY rd, rs1        is pred_exec & op_full=0x886 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = VoteAny(rs1);
@@ -87,7 +87,7 @@
 # VOTE.ANY — Warp Vote (opcode 0x806)
 # ============================================================================
 :VOTE.ANY rd, rs1         is pred_exec & op_full=0x806 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = VoteAny(rs1);
@@ -97,7 +97,7 @@
 # UFLO.U32 — Uniform Find Leading One (opcode 0x2BD)
 # ============================================================================
 :UFLO.U32 rd, rs1        is pred_exec & op_full=0x2BD & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -107,7 +107,7 @@
 # REDUX — Warp Reduction (opcode 0x3C4)
 # ============================================================================
 :REDUX rd, rs1            is pred_exec & op_full=0x3C4 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = Redux(rs1);
@@ -117,7 +117,7 @@
 # ATOMG.E.CAS — Atomic Compare-and-Swap (opcode 0x3A9)
 # ============================================================================
 :ATOMG.E.CAS rd, rs1, rs2, rs3  is pred_exec & op_full=0x3A9 & rd & rs1 & rs2 & rs3
-                                  ; hi64
+
 {
     build pred_exec;
     rd = AtomicCAS(rs1, rs2, rs3);
@@ -127,7 +127,7 @@
 # ATOMG.E.EXCH — Atomic Exchange (opcode 0x9A8)
 # ============================================================================
 :ATOMG.E.EXCH rd, rs1, rs2  is pred_exec & op_full=0x9A8 & rd & rs1 & rs2
-                              ; hi64
+
 {
     build pred_exec;
     rd = AtomicExch(rs1, rs2);
@@ -137,7 +137,7 @@
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
 # ============================================================================
 :RED.E.ADD rs1, rs2       is pred_exec & op_full=0x98E & rs1 & rs2
-                          ; hi64
+
 {
     build pred_exec;
     local addr:8 = zext(rs1);
@@ -148,7 +148,7 @@
 # POPC — Population Count (opcode 0x309)
 # ============================================================================
 :POPC rd, rs1             is pred_exec & op_full=0x309 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = popcount(rs1);
@@ -158,7 +158,7 @@
 # SHF.L.U64 — 64-bit Funnel Shift Left (opcode 0x419)
 # ============================================================================
 :SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x419 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -168,7 +168,7 @@
 }
 
 :SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x419 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -181,7 +181,7 @@
 # MEMBAR — Memory Barrier (opcode 0x992)
 # ============================================================================
 :MEMBAR                    is pred_exec & op_full=0x992
-                           ; hi64
+
 {
     build pred_exec;
     MemBar();
@@ -191,7 +191,7 @@
 # ERRBAR — Error Barrier (opcode 0x9AB)
 # ============================================================================
 :ERRBAR                    is pred_exec & op_full=0x9AB
-                           ; hi64
+
 {
     build pred_exec;
     ErrBar();
@@ -201,7 +201,7 @@
 # CCTL — Cache Control (opcode 0x98F)
 # ============================================================================
 :CCTL                      is pred_exec & op_full=0x98F
-                           ; hi64
+
 {
     build pred_exec;
     CacheCtl();
@@ -211,7 +211,7 @@
 # LDGSTS — Async Global-to-Shared Load (opcode 0x3C2)
 # ============================================================================
 :LDGSTS rd, rs1, rs2       is pred_exec & op_full=0x3C2 & rd & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     rd = LdgSts(rs1, rs2);
@@ -221,7 +221,7 @@
 # FLO.U32 — Find Leading One, unsigned 32-bit (opcode 0xD00)
 # ============================================================================
 :FLO.U32 rd, rs1          is pred_exec & op_full=0xD00 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -231,7 +231,7 @@
 # POPC — Population Count (alternate opcode 0xD09)
 # ============================================================================
 :POPC rd, rs1             is pred_exec & op_full=0xD09 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = popcount(rs1);
@@ -241,7 +241,7 @@
 # SHFL.IDX — Warp Shuffle Indexed (opcode 0x589)
 # ============================================================================
 :SHFL.IDX rd, rs1, rs2, rs3 is pred_exec & op_full=0x589 & rd & rs1 & rs2 & rs3
-                             ; hi64
+
 {
     build pred_exec;
     rd = ShflSync(rs1, rs2, rs3);
@@ -251,7 +251,7 @@
 # SHFL.BFLY — Warp Shuffle Butterfly (opcode 0x389)
 # ============================================================================
 :SHFL.BFLY rd, rs1, rs2, rs3 is pred_exec & op_full=0x389 & rd & rs1 & rs2 & rs3
-                              ; hi64
+
 {
     build pred_exec;
     rd = ShflSync(rs1, rs2, rs3);
@@ -261,7 +261,7 @@
 # B2R — Barrier to Register (opcode 0x31C)
 # ============================================================================
 :B2R rd, rs1              is pred_exec & op_full=0x31C & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = B2r(rs1);
@@ -271,7 +271,7 @@
 # WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
 # ============================================================================
 :WARPSYNC rs1             is pred_exec & op_full=0x348 & rs1
-                          ; hi64
+
 {
     build pred_exec;
     WarpSync(rs1:4);
@@ -281,7 +281,7 @@
 # SHF.L variant (opcode 0x81A — left-shift form of SHF=0x819)
 # ============================================================================
 :SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x81A & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     local shift_amount:4 = rs2 & 0x1F;
@@ -297,14 +297,14 @@
 # encoding bursts. Best-guess: LDS/STS variants. Modeled identically to
 # the closest known LDS/STS forms.
 :LDS rd, [rs1]             is pred_exec & op_full=0xB99 & rd & rs1
-                            ; hi64
+
 {
     build pred_exec;
     rd = *[shared]:4 rs1;
 }
 
 :STS [rs1], rs2            is pred_exec & op_full=0xB9D & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     *[shared]:4 rs1 = rs2;
@@ -312,7 +312,7 @@
 
 # Conversion variant 0x355 — close to F2I=0x305 / I2F=0x306 family.
 :CONVERT rd, rs1           is pred_exec & op_full=0x355 & rd & rs1
-                            ; hi64
+
 {
     build pred_exec;
     rd = rs1;
@@ -324,7 +324,7 @@
 # This ensures Ghidra can still parse the binary even if specific
 # instruction decoding is missing. Shows raw hex values.
 
-:UNKNOWN                  is lo64 ; hi64
+:UNKNOWN                  is lo64 & hi_bits
 {
     Nop();
 }

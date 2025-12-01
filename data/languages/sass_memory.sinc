@@ -36,7 +36,7 @@
 # register space at the base register's offset.
 
 :LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset
-                                  ; hi64
+
 {
     build pred_exec;
     local off:8 = sext(mem_offset:2);
@@ -45,7 +45,7 @@
 }
 
 :LDG rd, [addr64]               is pred_exec & op_full=0x981 & rd & addr64 & mem_offset=0
-                                  ; hi64
+
 {
     build pred_exec;
     rd = *[global]:4 addr64;
@@ -57,7 +57,7 @@
 # STG.E [Rs1.64 + offset], Rs2
 
 :STG [addr64 + mem_offset], rs2  is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset
-                                   ; hi64
+
 {
     build pred_exec;
     local off:8 = sext(mem_offset:2);
@@ -66,7 +66,7 @@
 }
 
 :STG [addr64], rs2               is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset=0
-                                   ; hi64
+
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
@@ -76,7 +76,7 @@
 # LDS — Shared Memory Load
 # ============================================================================
 :LDS rd, [rs1 + mem_offset]    is pred_exec & op_full=0x984 & rd & rs1 & mem_offset
-                                ; hi64
+
 {
     build pred_exec;
     local off:4 = mem_offset;
@@ -85,7 +85,7 @@
 }
 
 :LDS rd, [rs1]                 is pred_exec & op_full=0x984 & rd & rs1 & mem_offset=0
-                                ; hi64
+
 {
     build pred_exec;
     rd = *[shared]:4 rs1;
@@ -95,7 +95,7 @@
 # STS — Shared Memory Store
 # ============================================================================
 :STS [rs1 + mem_offset], rs2   is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset
-                                ; hi64
+
 {
     build pred_exec;
     local off:4 = mem_offset;
@@ -104,7 +104,7 @@
 }
 
 :STS [rs1], rs2                is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset=0
-                                ; hi64
+
 {
     build pred_exec;
     *[shared]:4 rs1 = rs2;
@@ -117,7 +117,7 @@
 # Loads from constant memory bank
 
 :LDC rd, "c[0x0]"[rs1]  is pred_exec & op_full=0x182 & cbuf_bank=0 & rd & rs1
-                         ; hi64
+
 {
     build pred_exec;
     rd = *[constmem]:4 rs1;
@@ -131,7 +131,7 @@
 # Opcode: 0xAB9 — modeled identically to LDC for now
 
 :ULDC rd, rs1             is pred_exec & op_full=0xAB9 & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = *[constmem]:4 rs1;
@@ -146,56 +146,56 @@
 # The special register index is encoded in hi64 bits [15:8]
 
 :S2R rd, "SR_TID.X"     is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x21 & hi64
+                         & hi_sr_idx=0x21
 {
     build pred_exec;
     rd = threadIdx_x;
 }
 
 :S2R rd, "SR_TID.Y"     is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x22 & hi64
+                         & hi_sr_idx=0x22
 {
     build pred_exec;
     rd = threadIdx_y;
 }
 
 :S2R rd, "SR_TID.Z"     is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x23 & hi64
+                         & hi_sr_idx=0x23
 {
     build pred_exec;
     rd = threadIdx_z;
 }
 
 :S2R rd, "SR_CTAID.X"   is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x25 & hi64
+                         & hi_sr_idx=0x25
 {
     build pred_exec;
     rd = blockIdx_x;
 }
 
 :S2R rd, "SR_CTAID.Y"   is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x26 & hi64
+                         & hi_sr_idx=0x26
 {
     build pred_exec;
     rd = blockIdx_y;
 }
 
 :S2R rd, "SR_CTAID.Z"   is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x27 & hi64
+                         & hi_sr_idx=0x27
 {
     build pred_exec;
     rd = blockIdx_z;
 }
 
 :S2R rd, "SR_NTID.X"    is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x29 & hi64
+                         & hi_sr_idx=0x29
 {
     build pred_exec;
     rd = blockDim_x;
 }
 
 :S2R rd, "SR_LANEID"    is pred_exec & op_full=0x919 & rd
-                         ; hi_sr_idx=0x00 & hi64
+                         & hi_sr_idx=0x00
 {
     build pred_exec;
     rd = SR_LANEID;
@@ -206,7 +206,7 @@
 # ============================================================================
 # S2UR Rd, Rs1 — reads a special register into a uniform register
 :S2UR rd, rs1              is pred_exec & op_full=0x9C3 & rd & rs1
-                            ; hi64
+
 {
     build pred_exec;
     rd = ReadSpecialReg(rs1);
@@ -218,7 +218,7 @@
 # LDL Rd, [Rs1]
 # Loads a 32-bit word from per-thread local (spill) memory.
 :LDL rd, [rs1]             is pred_exec & op_full=0x983 & rd & rs1
-                            ; hi64
+
 {
     build pred_exec;
     rd = *[local]:4 rs1;
@@ -230,7 +230,7 @@
 # STL [Rs1], Rs2
 # Stores a 32-bit word to per-thread local (spill) memory.
 :STL [rs1], rs2            is pred_exec & op_full=0x387 & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     *[local]:4 rs1 = rs2;
@@ -242,7 +242,7 @@
 # LD.E Rd, [Rs1.64 + offset]
 # Generic extended-addressing load; treated as a global memory load.
 :LD rd, [addr64]           is pred_exec & op_full=0x980 & rd & addr64
-                            ; hi64
+
 {
     build pred_exec;
     rd = *[global]:4 addr64;
@@ -254,7 +254,7 @@
 # ST.E [Rs1.64], Rs2
 # Generic extended-addressing store; treated as a global memory store.
 :ST [addr64], rs2          is pred_exec & op_full=0x985 & addr64 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
@@ -266,7 +266,7 @@
 # STS [Rs1], Rs2
 # Alternate opcode for shared memory store (distinct from 0x388).
 :STS [rs1], rs2            is pred_exec & op_full=0x988 & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     *[shared]:4 rs1 = rs2;
@@ -279,7 +279,7 @@
 # Rd = ShflSync(Rs1, Rs2, Rs3) — shuffles data across warp lanes (upward)
 # Uses existing ShflSync pcodeop defined in sass_base.sinc
 :SHFL.UP rd, rs1, rs2, rs3 is pred_exec & op_full=0x989 & rd & rs1 & rs2 & rs3
-                            ; hi64
+
 {
     build pred_exec;
     rd = ShflSync(rs1, rs2, rs3);
@@ -291,7 +291,7 @@
 # LDC Rd, c[0x0][Rs1]
 # Alternate opcode for constant memory load (distinct from 0x182).
 :LDC rd, rs1               is pred_exec & op_full=0xB82 & rd & rs1
-                            ; hi64
+
 {
     build pred_exec;
     rd = *[constmem]:4 rs1;
@@ -303,7 +303,7 @@
 # ATOMS Rd, [Rs1], Rs2
 # Performs an atomic operation on shared memory.
 :ATOMS rd, [rs1], rs2      is pred_exec & op_full=0xF8C & rd & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     rd = AtomShared(rs1, rs2);
@@ -315,7 +315,7 @@
 # ATOMS.ADD Rd, [Rs1], Rs2
 # Performs an atomic add on shared memory.
 :ATOMS.ADD rd, [rs1], rs2  is pred_exec & op_full=0x38C & rd & rs1 & rs2
-                            ; hi64
+
 {
     build pred_exec;
     rd = AtomShared(rs1, rs2);
@@ -326,7 +326,7 @@
 # ============================================================================
 # Replaces ULDC on Blackwell. Loads from constant memory into uniform register.
 :LDCU rd, rs1             is pred_exec & op_full=0x7AC & rd & rs1
-                          ; hi64
+
 {
     build pred_exec;
     rd = *[constmem]:4 rs1;
@@ -345,21 +345,21 @@
 
 # LDG variants (same semantics as 0x981, different cache/width modifier bits)
 :LDG rd, [addr64]         is pred_exec & op_full=0xB81 & rd & addr64
-                          ; hi64
+
 {
     build pred_exec;
     rd = *[global]:4 addr64;
 }
 
 :LDG rd, [addr64]         is pred_exec & op_full=0xF81 & rd & addr64
-                          ; hi64
+
 {
     build pred_exec;
     rd = *[global]:4 addr64;
 }
 
 :LDG rd, [addr64]         is pred_exec & op_full=0x381 & rd & addr64
-                          ; hi64
+
 {
     build pred_exec;
     rd = *[global]:4 addr64;
@@ -367,21 +367,21 @@
 
 # STG variants
 :STG [addr64], rs2        is pred_exec & op_full=0xB86 & addr64 & rs2
-                          ; hi64
+
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
 }
 
 :STG [addr64], rs2        is pred_exec & op_full=0xF86 & addr64 & rs2
-                          ; hi64
+
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
 }
 
 :STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2
-                          ; hi64
+
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
