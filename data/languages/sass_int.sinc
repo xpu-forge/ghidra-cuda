@@ -108,13 +108,20 @@
     rd = tmp + rs3;
 }
 
-# IADD3 register variant (original opcode 0x210)
-:IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & rs3
-
+# IADD3 register variant (opcode 0x210). Third source register lives in
+# bits 64-71 (hi_rs), NOT bits 40-47 — verified empirically against
+# nvcc's `IADD3 R29, P1, R23, R4, RZ` (byte 8 = 0xff = RZ). The carry-out
+# predicates default to PT (=7) so plain IADD3 doesn't clobber P0:
+# bits 81-83 (Pd1), 84-86 (Pd2), 88-90 (Pacc) → 7,7,7 matches nvcc's
+# byte 10 = 0xf3 / byte 11 = 0x07 pattern (Pd1 overridden when explicit).
+:IADD3 rd, rs1, rs2, hi_rs   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & hi_rs
+                              & hi_pd=7 & hi_pd2=7 & hi_pacc=7
+                              & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                              & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     local tmp:4 = rs1 + rs2;
-    rd = tmp + rs3;
+    rd = tmp + hi_rs;
 }
 
 # IADD3 cbuf variant (opcode 0xA10)
@@ -178,6 +185,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=1
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 s< rs2);
@@ -185,6 +195,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=2
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 == rs2);
@@ -192,6 +205,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=3
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 s<= rs2);
@@ -199,6 +215,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=4
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 s> rs2);
@@ -206,6 +225,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=5
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 != rs2);
@@ -213,6 +235,9 @@
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
                                    & hi_pd & hi_cmp_disp & hi_cmp=6
+                                   & hi_pd2=7 & hi_pacc=7
+                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     hi_pd = (rs1 s>= rs2);

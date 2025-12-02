@@ -230,11 +230,16 @@ define token instr128(128)
     lo64        = (0,63)
 
     # ---- Upper half (bits 64..127): instruction-specific + scheduling ----
-    hi_rs       = (64,71)        # Register operand (addend for cbuf instructions)
+    hi_rs       = (64,71)        # Register operand (addend / 3rd source for cbuf + reg-reg instructions)
     hi_sr_idx   = (72,79)        # Special register index (used by S2R)
     hi_cmp      = (76,78)        # Comparison type for ISETP/FSETP (raw, for constraints)
     hi_cmp_disp = (76,78)        # Same bits, for display via attach names
-    hi_pd       = (81,83)        # Predicate destination for ISETP/FSETP/DSETP
+    hi_pd       = (81,83)        # Predicate destination Pd1 (ISETP/IADD3 carry-out)
+    # Secondary predicate-out / accumulator fields. nvcc plain IADD3 sets
+    # bits 84-90 = 0x7F: Pd2 = PT (84-86), bit 87 = 1, Pacc = PT (88-90).
+    # Verified against `IADD3 R29, P1, R23, R4, RZ` (byte 10=0xf3, byte 11=0x07).
+    hi_pd2      = (84,86)        # Secondary predicate destination (overflow)
+    hi_pacc     = (88,90)        # Predicate accumulator (ISETP src / IADD3.X carry-in)
 
     # Scheduling control word — bytes 12-15 of the instruction (bits 96-127).
     # nvcc's NOP scheduling pattern `00 c0 0f 00` corresponds to
@@ -288,7 +293,7 @@ attach variables [ rd rs1 rs2 rs3 hi_rs ] [
     R248 R249 R250 R251 R252 R253 R254 RZ
 ];
 
-attach variables [ pd pred_guard hi_pd ] [
+attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
 
