@@ -63,7 +63,10 @@
 # (assembler test cycle).
 
 :MOV rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
-
+                & pred_guard_raw=7 & pred_guard_neg=0
+                & mov_lanemask=0xf
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     rd = rs1;
@@ -71,14 +74,20 @@
 
 # MOV from uniform register (opcode 0xC02) — modeled identically to reg-reg
 :MOV rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
-
+                & pred_guard_raw=7 & pred_guard_neg=0
+                & mov_lanemask=0xf
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     rd = rs1;
 }
 
-# MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before)
+# MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before).
+# Lane mask 0xF is required: a 0 mask makes the instruction a no-op on T4.
 :MOV rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
+                & pred_guard_raw=7 & pred_guard_neg=0
+                & mov_lanemask=0xf
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                 & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -100,22 +109,35 @@
 # Result: Rd = Rs1 + Rs2 + Rs3
 # Most common integer arithmetic instruction in SASS (confirmed encoding)
 
-:IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x810 & rd & rs1 & rs2 & rs3
-
+# IADD3 with 32-bit immediate (opcode 0x810). nvcc emits this as
+# `IADD3 Rd, Pd_carry, Rs1, imm32, Rs3` — verified against nvdisasm on
+# `IADD3 R6, P1, R5, 0x200, RZ`. The immediate occupies bits 32-63
+# (full imm32 field), and Rs3 is in hi_rs (byte 8). The carry-out
+# predicate Pd defaults to PT (=7) when the caller doesn't capture it.
+:IADD3 rd, hi_pd, rs1, imm32, hi_rs   is pred_exec & op_full=0x810
+                                       & rd & rs1 & imm32 & hi_pd & hi_rs
+                                       & pred_guard_raw=7 & pred_guard_neg=0
+                                       & hi_pd2=7
+                                       & hi_bit87=1 & hi_xtra_lo=7
+                                       & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                                       & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + rs3;
+    local tmp:4 = rs1 + imm32;
+    rd = tmp + hi_rs;
 }
 
 # IADD3 register variant (opcode 0x210). Third source register lives in
 # bits 64-71 (hi_rs), NOT bits 40-47 — verified empirically against
-# nvcc's `IADD3 R29, P1, R23, R4, RZ` (byte 8 = 0xff = RZ). The carry-out
-# predicates default to PT (=7) so plain IADD3 doesn't clobber P0:
-# bits 81-83 (Pd1), 84-86 (Pd2), 88-90 (Pacc) → 7,7,7 matches nvcc's
-# byte 10 = 0xf3 / byte 11 = 0x07 pattern (Pd1 overridden when explicit).
+# nvcc's `IADD3 R29, P1, R23, R4, RZ` (byte 8 = 0xff = RZ). nvcc's plain
+# IADD3 byte 10/11 pattern: 0xf3 / 0x07. Maps to:
+#   Pd1=caller (hi_pd), Pd2=PT (hi_pd2=7), bit87=1 (hi_bit87),
+#   xtra_lo=7 (hi_xtra_lo). Discarding all carry/predicate output
+#   defaults Pd1=PT (=7) so plain IADD3 doesn't clobber a real predicate.
 :IADD3 rd, rs1, rs2, hi_rs   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & hi_rs
-                              & hi_pd=7 & hi_pd2=7 & hi_pacc=7
+                              & pred_guard_raw=7 & pred_guard_neg=0
+                              & hi_pd=7 & hi_pd2=7
+                              & hi_bit87=1 & hi_xtra_lo=7
                               & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                               & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -184,8 +206,10 @@
 # Uses ^hi_cmp for automatic mnemonic suffix display (e.g. "ISETP.GE")
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=1
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -194,8 +218,10 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=2
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -204,8 +230,10 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=3
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -214,8 +242,10 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=4
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -224,8 +254,10 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=5
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -234,8 +266,10 @@
 }
 
 :"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
+                                   & pred_guard_raw=7 & pred_guard_neg=0
                                    & hi_pd & hi_cmp_disp & hi_cmp=6
-                                   & hi_pd2=7 & hi_pacc=7
+                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
+                                   & hi_bit87=1 & hi_xtra_lo=3
                                    & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                                    & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
@@ -307,7 +341,10 @@
 # Opcode: 0xA02
 
 :MOV rd, cbuf_src          is pred_exec & op_full=0xA02 & rd & cbuf_src
-
+                            & pred_guard_raw=7 & pred_guard_neg=0
+                            & mov_lanemask=0xf
+                            & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                            & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     rd = cbuf_src;
@@ -373,47 +410,12 @@
 # ISETP.cmp Pd, Rs1, imm
 # Opcode: 0x80C — same semantics as register ISETP, source 2 is an immediate
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=1
-{
-    build pred_exec;
-    hi_pd = (rs1 s< rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=2
-{
-    build pred_exec;
-    hi_pd = (rs1 == rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=3
-{
-    build pred_exec;
-    hi_pd = (rs1 s<= rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=4
-{
-    build pred_exec;
-    hi_pd = (rs1 s> rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=5
-{
-    build pred_exec;
-    hi_pd = (rs1 != rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x80C & rs1 & rs2
-                                   & hi_pd & hi_cmp_disp & hi_cmp=6
-{
-    build pred_exec;
-    hi_pd = (rs1 s>= rs2);
-}
+# ISETP op=0x80C is the immediate-source form (`ISETP.cmp Pd, Pd2, Rs1, imm32, Pacc`)
+# and was previously modeled with `rs1 & rs2` — display syntax identical to
+# the 0x20C reg-reg form, which made Sleigh's assembler ambiguously pick
+# 0x80C for input meant to be 0x20C (and emit GPU-rejected bytes because
+# this entry has no scheduling / predicate defaults). Removed pending a
+# correct imm32-source model.
 
 # ============================================================================
 # IMAD — Integer Multiply-Add (register-only variant, opcode 0x624)
@@ -509,27 +511,10 @@
     hi_pd = Plop3(rs1, rs2, rs3);
 }
 
-# ============================================================================
-# ISETP — uniform register variant (opcode 0xC0C)
-# ============================================================================
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=1
-{ build pred_exec; hi_pd = (rs1 s< rs2); }
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=2
-{ build pred_exec; hi_pd = (rs1 == rs2); }
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=3
-{ build pred_exec; hi_pd = (rs1 s<= rs2); }
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=4
-{ build pred_exec; hi_pd = (rs1 s> rs2); }
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=5
-{ build pred_exec; hi_pd = (rs1 != rs2); }
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0xC0C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=6
-{ build pred_exec; hi_pd = (rs1 s>= rs2); }
+# ISETP op=0xC0C (uniform-register variant) intentionally not modeled
+# until we have a UR-typed display: same competing-display issue as the
+# 0x80C entries — Sleigh's assembler would pick this entry over the
+# 0x20C reg-reg form for `ISETP.GE P3, R2, R8` and emit unscheduled bytes.
 
 # ============================================================================
 # IMAD — uniform variant (opcode 0xE24)
@@ -743,16 +728,14 @@
     rd = rs1;
 }
 
-# ============================================================================
-# IADD3 — uniform variant (opcode 0xC10)
-# ============================================================================
-:IADD3 rd, rs1, rs2, rs3   is pred_exec & op_full=0xC10 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + rs3;
-}
+# IADD3 op=0xC10 (uniform-register source) intentionally not modeled:
+# nvcc emits `IADD3 Rd, Pd, Rs1, URn, Rs3` — the third operand is a
+# uniform register (UR-prefixed), which we don't model with the right
+# attach table. A previous .sinc entry treated it as a plain reg-reg
+# variant, but its display syntax then collided with the 0x210 form
+# above and the assembler picked it (with no scheduling / predicate
+# defaults), producing GPU-rejected bytes. Disassembly of nvcc 0xC10
+# instances will fall through to :UNKNOWN until properly modeled.
 
 # ============================================================================
 # IMAD — uniform variant (opcode 0xC24)

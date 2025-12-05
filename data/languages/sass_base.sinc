@@ -231,15 +231,33 @@ define token instr128(128)
 
     # ---- Upper half (bits 64..127): instruction-specific + scheduling ----
     hi_rs       = (64,71)        # Register operand (addend / 3rd source for cbuf + reg-reg instructions)
+    # Predicate-accumulator input — used by ISETP boolean chains and IADD3.X
+    # carry-in. nvcc plain ISETP sets bits 68-70=7 (PT), bit 71=0 (no neg).
+    # Verified against `ISETP.GE.AND P0, PT, R0, R7, PT` (byte 8 = 0x70).
+    hi_pacc     = (68,70)        # Predicate accumulator input (3 bits, PT=7)
+    hi_pacc_neg = (71,71)        # Negate the accumulator predicate
     hi_sr_idx   = (72,79)        # Special register index (used by S2R)
+    # MOV-family lane mask. nvcc unconditionally sets bits 72-75 to 0xF
+    # (select all 4 bytes from Rs/imm). Lane mask 0 → "select no bytes",
+    # which is what Sleigh emits when unconstrained — and what makes
+    # MOV-imm execute as a no-op on hardware.
+    mov_lanemask = (72,75)
+    hi_signbit  = (73,73)        # ISETP signed-mode flag (1 = signed, 0 = .U32)
     hi_cmp      = (76,78)        # Comparison type for ISETP/FSETP (raw, for constraints)
     hi_cmp_disp = (76,78)        # Same bits, for display via attach names
-    hi_pd       = (81,83)        # Predicate destination Pd1 (ISETP/IADD3 carry-out)
-    # Secondary predicate-out / accumulator fields. nvcc plain IADD3 sets
-    # bits 84-90 = 0x7F: Pd2 = PT (84-86), bit 87 = 1, Pacc = PT (88-90).
-    # Verified against `IADD3 R29, P1, R23, R4, RZ` (byte 10=0xf3, byte 11=0x07).
+    hi_pd       = (81,83)        # Predicate destination Pd1 (ISETP / IADD3 carry-out)
     hi_pd2      = (84,86)        # Secondary predicate destination (overflow)
-    hi_pacc     = (88,90)        # Predicate accumulator (ISETP src / IADD3.X carry-in)
+    # bit 87 — instruction-format selector that nvcc always sets to 1 for
+    # plain (non-.EX) ISETP and plain IADD3. Empirically derived from
+    # IADD3 byte 10 = 0xf3 and ISETP byte 10 = 0xf0 (both have bit 87 = 1).
+    hi_bit87    = (87,87)
+    # Bits 88-90: the meaning depends on the surface mnemonic.
+    # - Plain IADD3 (no .X): bits 88-90 = 7 (matches nvcc byte 11 = 0x07).
+    # - Plain ISETP boolean op (.AND/.OR/.XOR): bits 88-89 = 3 (.AND),
+    #   bit 90 = 0 (matches nvcc byte 11 = 0x03).
+    # We model both as a single 3-bit field; constructors pin it to the
+    # right value per opcode family.
+    hi_xtra_lo  = (88,90)
 
     # Scheduling control word — bytes 12-15 of the instruction (bits 96-127).
     # nvcc's NOP scheduling pattern `00 c0 0f 00` corresponds to
@@ -296,6 +314,9 @@ attach variables [ rd rs1 rs2 rs3 hi_rs ] [
 attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
+# hi_xtra_lo is a raw 3-bit field that ISETP and IADD3 use with different
+# meanings; do not attach to register names so the constraint values stay
+# numeric.
 
 # Comparison type names for ISETP/FSETP (hi64 bits [14:12])
 # 0=F(false) 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T(true)
@@ -404,8 +425,13 @@ pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_ne
 pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 {
     if (pred_guard != 0) goto inst_next;
 }
+# Unconditional — pred_guard=PT (=7), pred_neg=0. The neg=1/PT-raw pairing
+# (which encodes "@!PT" = "execute if false" = never) used to be modelled
+# here too, but Sleigh's assembler would silently pick it for empty input
+# and emit pred_guard=0+neg=1 → @!P0, which made every "unconditional"
+# probe MOV depend on whatever P0 held at kernel entry. Single rule means
+# the assembler must pin pred_guard_raw=7 & pred_guard_neg=0.
 pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
-pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=1 { }
 
 # ----------------------------------------------------------------------------
 # Constant Buffer Operand Sub-Table
