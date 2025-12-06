@@ -237,6 +237,12 @@ define token instr128(128)
     hi_pacc     = (68,70)        # Predicate accumulator input (3 bits, PT=7)
     hi_pacc_neg = (71,71)        # Negate the accumulator predicate
     hi_sr_idx   = (72,79)        # Special register index (used by S2R)
+    # STG modifier flags — nvcc plain STG.E.SYS has byte 9 = 0xe9 and bit 84
+    # = 1. Without these, our Sleigh-emitted STG decodes as
+    # `.EF.U8.INVALID0.CTA` and traps at execution. Empirically derived
+    # from `STG.E.SYS [R4], R7` (op=0x386, byte 9 = 0xe9, byte 10 = 0x10).
+    hi_stg_flags_lo  = (72,79)
+    hi_stg_flag_bit84 = (84,84)
     # MOV-family lane mask. nvcc unconditionally sets bits 72-75 to 0xF
     # (select all 4 bytes from Rs/imm). Lane mask 0 → "select no bytes",
     # which is what Sleigh emits when unconstrained — and what makes

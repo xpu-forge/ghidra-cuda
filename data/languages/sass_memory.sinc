@@ -56,21 +56,11 @@
 # ============================================================================
 # STG.E [Rs1.64 + offset], Rs2
 
-:STG [addr64 + mem_offset], rs2  is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset
-
-{
-    build pred_exec;
-    local off:8 = sext(mem_offset:2);
-    local addr:8 = addr64 + off;
-    *[global]:4 addr = rs2;
-}
-
-:STG [addr64], rs2               is pred_exec & op_full=0x986 & addr64 & rs2 & mem_offset=0
-
-{
-    build pred_exec;
-    *[global]:4 addr64 = rs2;
-}
+# Old op=0x986 STG variants removed: empirical evidence (saxpy_sm75
+# `STG.E.SYS [R4], R7` byte 1 = 0x73, byte 0 = 0x86) shows nvcc actually
+# emits op_full=0x386 for the global STG.E.SYS form. Keeping the 0x986
+# entries here would compete for the `STG [Rn.64], Rs` mnemonic during
+# assembly and produce un-flagged bytes the GPU rejects.
 
 # ============================================================================
 # LDS — Shared Memory Load
@@ -365,23 +355,15 @@
     rd = *[global]:4 addr64;
 }
 
-# STG variants
-:STG [addr64], rs2        is pred_exec & op_full=0xB86 & addr64 & rs2
-
-{
-    build pred_exec;
-    *[global]:4 addr64 = rs2;
-}
-
-:STG [addr64], rs2        is pred_exec & op_full=0xF86 & addr64 & rs2
-
-{
-    build pred_exec;
-    *[global]:4 addr64 = rs2;
-}
+# Removed bogus 0xB86 / 0xF86 STG entries — they had display
+# syntax identical to the 0x386 form (which is the encoding nvcc
+# actually emits for STG.E.SYS) and lacked the modifier-flag and
+# scheduling-word constraints the GPU requires. Their presence
+# made Sleigh's assembler ambiguously prefer them and produce
+# bytes that traps illegal-instruction at runtime.
 
 :STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2
-
+                           & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;

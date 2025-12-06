@@ -109,12 +109,16 @@
 # ============================================================================
 # BSSY — Set Convergence Barrier
 # ============================================================================
+# Sets a convergence point. Threads in a warp that diverge will
+# reconverge at this address. Need an explicit pcodeop call so
+# Ghidra's auto-analyzer treats it as a normal fall-through
+# instruction; an empty body is interpreted as "flow undefined"
+# and disassembly stops at the BSSY.
 :BSSY imm32     is pred_exec & op_full=0x945 & imm32
 
 {
     build pred_exec;
-    # Sets a convergence point — threads in a warp that diverge
-    # will reconverge at this address
+    BarrierSync(imm32:4);
 }
 
 # ============================================================================
@@ -124,7 +128,7 @@
 
 {
     build pred_exec;
-    # Wait for all threads in warp to reach this point
+    BarrierSync(0:4);
 }
 
 # ============================================================================
