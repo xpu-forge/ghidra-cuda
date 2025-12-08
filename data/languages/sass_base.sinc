@@ -225,7 +225,13 @@ define token instr128(128)
     mod_bit62   = (62,62)
     mod_bit63   = (63,63)
 
-    mem_offset  = (48,63) signed
+    # Memory-instruction offset (LDG/STG/LDS/STS) — 16-bit signed,
+    # bits 40-55. nvcc plain `STG.E.SYS [Rn+0x4], Rd` has byte 5 = 0x04
+    # (low byte of offset) and byte 6 = 0x00, confirming the field
+    # spans bits 40-55. (Earlier (48,63) declaration was wrong; STGs
+    # written through Sleigh's assembler had the offset shifted left
+    # by 8 bits, which the GPU then read as 0x400 instead of 0x4.)
+    mem_offset  = (40,55) signed
 
     lo64        = (0,63)
 

@@ -362,9 +362,22 @@
 # made Sleigh's assembler ambiguously prefer them and produce
 # bytes that traps illegal-instruction at runtime.
 
-:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2
+:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
                            & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
+}
+
+# STG with a positive 16-bit byte offset (bits 48-63 signed). Used by
+# the multi-counter shadow-slot epilogue to write counter[i] to
+# &buf[n] + 4*i without re-computing the base pointer for each
+# counter. Same modifier-flag pin as the offset=0 form.
+:STG [addr64 + mem_offset], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset
+                                  & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:2);
+    local addr:8 = addr64 + off;
+    *[global]:4 addr = rs2;
 }
