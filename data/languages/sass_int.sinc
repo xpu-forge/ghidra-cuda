@@ -528,15 +528,31 @@
 }
 
 # ============================================================================
-# IMAD.MOV — Integer Move via IMAD (opcode 0x424)
+# IMAD with imm32 source — opcode 0x424
 # ============================================================================
-# IMAD.MOV.U32 Rd, RZ, RZ, imm — effectively a MOV from immediate
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x424 & rd & rs1 & rs2 & rs3
-
+# IMAD Rd, Rs1, imm32, Rs3
+# Bytes 4-7 hold the 32-bit signed immediate (Rs2 slot); the third
+# source register lives at byte 8 (hi_rs), NOT byte 5 (rs3).  Verified
+# against an example
+# `IMAD R22, R0, -2, R5` whose byte stream is
+# `24 74 16 00 fe ff ff ff 05 02 8e 07 00 e4 0f 00`:
+# byte 4 = 0xfe is the low byte of imm = -2, NOT a register id.
+# Pre-fix, the constructor declared `& rs2 & rs3` so SLEIGH read
+# byte 4 as `rs2` and emitted R254 — a phantom register that broke
+# downstream liveness analysis (bumped a downstream tool's apparent register
+# count to 256 and blocked above-budget allocation for the
+# instrumentation of large cubins).
+#
+# Subsumes the IMAD.MOV.U32 register-copy form (`IMAD Rd, RZ, RZ, Rs`):
+# when rs1 = RZ, sext(RZ) * imm = 0 regardless of the imm value, so
+# Rd = 0 + hi_rs = hi_rs — a clean copy.  Same constructor handles
+# both shapes.
+:IMAD rd, rs1, imm32, hi_rs    is pred_exec & op_full=0x424 & rd & rs1 & imm32 & hi_rs
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
+    local immval:4 = imm32;
+    local product:8 = sext(rs1) * sext(immval);
+    rd = product:4 + hi_rs;
 }
 
 # ============================================================================
