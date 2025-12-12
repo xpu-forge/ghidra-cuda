@@ -19,6 +19,7 @@ Coverage:
 
 Skipped when GHIDRA_INSTALL_DIR is unset, like the synth tests.
 """
+
 from __future__ import annotations
 
 import os
@@ -27,7 +28,6 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = REPO_ROOT / "tests" / "synth"

@@ -29,23 +29,27 @@ Important constraints/limits:
 from __future__ import annotations
 
 import json
-import os
 import re
 import struct
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
-
 
 # ---------------------------------------------------------------------------
 # Architecture metadata — which SM code / format width / pspec each variant uses
 # ---------------------------------------------------------------------------
 SM_CODES = {
-    "sm_60": 0x3C, "sm_61": 0x3D, "sm_62": 0x3E,
-    "sm_70": 0x46, "sm_72": 0x48, "sm_75": 0x4B,
-    "sm_80": 0x50, "sm_86": 0x56, "sm_89": 0x59,
-    "sm_90": 0x5A, "sm_100": 0x64,
+    "sm_60": 0x3C,
+    "sm_61": 0x3D,
+    "sm_62": 0x3E,
+    "sm_70": 0x46,
+    "sm_72": 0x48,
+    "sm_75": 0x4B,
+    "sm_80": 0x50,
+    "sm_86": 0x56,
+    "sm_89": 0x59,
+    "sm_90": 0x5A,
+    "sm_100": 0x64,
 }
 
 # SM variants whose grammar uses the 64-bit (Pascal) instruction encoding
@@ -57,15 +61,19 @@ PASCAL_VARIANTS = {"sm_60", "sm_61", "sm_62"}
 # ---------------------------------------------------------------------------
 @dataclass
 class Constructor:
-    mnemonic: str               # static prefix expected from the disassembler
-    op_full: int                # primary opcode value
+    mnemonic: str  # static prefix expected from the disassembler
+    op_full: int  # primary opcode value
     constraints: dict[str, int] = field(default_factory=dict)
-    source: str = ""            # "sass_int.sinc:96" — for diagnostics
-    reg_operand_count: int = 0  # # of register fields in the `is` clause (rd/rs1/rs2/rs3/ra/rb/rc/hi_rs)
-    pred_operand_count: int = 0 # # of predicate fields (hi_pd / pd)
-    addr64_count: int = 0       # # of `& addr64` sub-table refs (each renders as "RZ.64")
-    expects_pcode: bool = False # body has assignment / call → expect >= 1 p-code op
-    expected_pcode_op: str = "" # spot-check: substring expected somewhere in p-code dump
+    source: str = ""  # "sass_int.sinc:96" — for diagnostics
+    reg_operand_count: int = (
+        0  # # of register fields in the `is` clause (rd/rs1/rs2/rs3/ra/rb/rc/hi_rs)
+    )
+    pred_operand_count: int = 0  # # of predicate fields (hi_pd / pd)
+    addr64_count: int = 0  # # of `& addr64` sub-table refs (each renders as "RZ.64")
+    expects_pcode: bool = False  # body has assignment / call → expect >= 1 p-code op
+    expected_pcode_op: str = (
+        ""  # spot-check: substring expected somewhere in p-code dump
+    )
 
 
 # Capture every constructor between `:` (start of header) and the body `{`.
@@ -87,7 +95,7 @@ _CTOR_FULL_RE = re.compile(
 _CONSTRAINT_RE = re.compile(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)")
 _INCLUDE_RE = re.compile(r'^\s*@include\s+"([^"]+)"', re.MULTILINE)
 # Detect `^hi_cmp_disp` etc — strips the dynamic suffix to leave just the static prefix
-_DYNAMIC_TAIL_RE = re.compile(r'\^[A-Za-z_]\w*$')
+_DYNAMIC_TAIL_RE = re.compile(r"\^[A-Za-z_]\w*$")
 
 # Field references in the `is` clause that bind a register operand. We count
 # `& field` occurrences to know how many register names should appear in the
@@ -101,31 +109,31 @@ _FIELD_REF_RE = re.compile(r"&\s*(\w+)\b")
 # instructions. Verifier searches the dumped p-code for this substring as a
 # sanity check that the semantic body actually fired. Empty string = no check.
 _SPOT_CHECKS = {
-    "MOV":   "COPY",
+    "MOV": "COPY",
     "IADD3": "INT_ADD",
-    "IADD":  "INT_ADD",
+    "IADD": "INT_ADD",
     "IADD32I": "INT_ADD",
-    "IMUL":  "INT_MULT",
-    "IMAD":  "INT_ADD",       # IMAD compiles to MULT + ADD; ADD is enough
-    "FADD":  "FLOAT_ADD",
-    "FMUL":  "FLOAT_MULT",
-    "FFMA":  "FLOAT_ADD",
-    "DADD":  "FLOAT_ADD",
-    "DMUL":  "FLOAT_MULT",
-    "DFMA":  "FLOAT_ADD",
-    "LDG":   "LOAD",
-    "STG":   "STORE",
-    "LDS":   "LOAD",
-    "STS":   "STORE",
-    "LDC":   "LOAD",
-    "LDL":   "LOAD",
-    "STL":   "STORE",
-    "BRA":   "BRANCH",
-    "EXIT":  "RETURN",
-    "RET":   "RETURN",
-    "POPC":  "POPCOUNT",
-    "SHL":   "INT_LEFT",
-    "SHR":   "INT_SRIGHT",
+    "IMUL": "INT_MULT",
+    "IMAD": "INT_ADD",  # IMAD compiles to MULT + ADD; ADD is enough
+    "FADD": "FLOAT_ADD",
+    "FMUL": "FLOAT_MULT",
+    "FFMA": "FLOAT_ADD",
+    "DADD": "FLOAT_ADD",
+    "DMUL": "FLOAT_MULT",
+    "DFMA": "FLOAT_ADD",
+    "LDG": "LOAD",
+    "STG": "STORE",
+    "LDS": "LOAD",
+    "STS": "STORE",
+    "LDC": "LOAD",
+    "LDL": "LOAD",
+    "STL": "STORE",
+    "BRA": "BRANCH",
+    "EXIT": "RETURN",
+    "RET": "RETURN",
+    "POPC": "POPCOUNT",
+    "SHL": "INT_LEFT",
+    "SHR": "INT_SRIGHT",
 }
 
 
@@ -165,9 +173,7 @@ def _body_expects_pcode(body: str) -> bool:
     if not cleaned:
         return False
     # Look for assignment, goto, return, call, or a function-style pcodeop call
-    return bool(
-        re.search(r"=|goto|return\b|call\b|\b\w+\s*\(", cleaned)
-    )
+    return bool(re.search(r"=|goto|return\b|call\b|\b\w+\s*\(", cleaned))
 
 
 def parse_sinc(sinc_path: Path) -> list[Constructor]:
@@ -221,9 +227,7 @@ def parse_sinc(sinc_path: Path) -> list[Constructor]:
 def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
     """Resolve the slaspec to its included .sinc files and parse each."""
     text = slaspec_path.read_text()
-    sinc_paths = [
-        slaspec_path.parent / inc for inc in _INCLUDE_RE.findall(text)
-    ]
+    sinc_paths = [slaspec_path.parent / inc for inc in _INCLUDE_RE.findall(text)]
     constructors: list[Constructor] = []
     for sp in sinc_paths:
         if not sp.exists():
@@ -332,19 +336,19 @@ def build_cubin(sm_code: int, text_bytes: bytes) -> bytes:
     e_ident = b"\x7FELF\x02\x01\x01" + b"\x00" * 9  # ELFCLASS64, LSB, EV_CURRENT
     header = e_ident + struct.pack(
         "<HHIQQQIHHHHHH",
-        2,                      # e_type = ET_EXEC
-        190,                    # e_machine = EM_CUDA
-        1,                      # e_version
-        0,                      # e_entry
-        0,                      # e_phoff (no program headers)
-        sh_offset,              # e_shoff
-        sm_code & 0xFF,         # e_flags = SM code in low byte
-        64,                     # e_ehsize
-        0,                      # e_phentsize
-        0,                      # e_phnum
-        64,                     # e_shentsize
-        3,                      # e_shnum
-        1,                      # e_shstrndx (.shstrtab is section index 1)
+        2,  # e_type = ET_EXEC
+        190,  # e_machine = EM_CUDA
+        1,  # e_version
+        0,  # e_entry
+        0,  # e_phoff (no program headers)
+        sh_offset,  # e_shoff
+        sm_code & 0xFF,  # e_flags = SM code in low byte
+        64,  # e_ehsize
+        0,  # e_phentsize
+        0,  # e_phnum
+        64,  # e_shentsize
+        3,  # e_shnum
+        1,  # e_shstrndx (.shstrtab is section index 1)
     )
 
     sh0 = b"\x00" * 64
@@ -354,21 +358,28 @@ def build_cubin(sm_code: int, text_bytes: bytes) -> bytes:
     sh1 = struct.pack(
         "<IIQQQQIIQQ",
         name_shstrtab,
-        3,                      # SHT_STRTAB
-        0, 0,
+        3,  # SHT_STRTAB
+        0,
+        0,
         shstrtab_offset,
         len(shstrtab),
-        0, 0, 1, 0,
+        0,
+        0,
+        1,
+        0,
     )
     sh2 = struct.pack(
         "<IIQQQQIIQQ",
         name_text,
-        1,                      # SHT_PROGBITS
-        6,                      # SHF_ALLOC | SHF_EXECINSTR
+        1,  # SHT_PROGBITS
+        6,  # SHF_ALLOC | SHF_EXECINSTR
         0,
         text_offset,
         len(text_bytes),
-        0, 0, 16, 0,
+        0,
+        0,
+        16,
+        0,
     )
 
     return header + text_bytes + shstrtab + sh0 + sh1 + sh2

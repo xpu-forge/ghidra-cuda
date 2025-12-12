@@ -17,18 +17,17 @@ against `nvdisasm` output.
 Requires GHIDRA_INSTALL_DIR to be set; tests are skipped otherwise so the
 existing `test-python` CI job (which has no Ghidra) keeps passing.
 """
+
 from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = REPO_ROOT / "tests" / "synth" / "generate_synth_cubin.py"
@@ -136,8 +135,7 @@ def test_grammar_decodes_every_constructor(
     failures = summary.get("failures", [])
     assert summary["failed"] == 0, (
         f"{variant}: {summary['failed']} of {summary['total']} constructors "
-        f"failed mnemonic check. First few:\n  "
-        + "\n  ".join(failures[:5])
+        f"failed mnemonic check. First few:\n  " + "\n  ".join(failures[:5])
     )
     assert summary["passed"] == summary["total"]
 

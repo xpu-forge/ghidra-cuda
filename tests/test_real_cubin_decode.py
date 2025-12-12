@@ -14,6 +14,7 @@ The sm_80+ cubins are compiled in-house via test/cuda/compile_all.sh.
 
 Skipped without GHIDRA_INSTALL_DIR.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,7 +25,6 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = REPO_ROOT / "tests" / "synth"
