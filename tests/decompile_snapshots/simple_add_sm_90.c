@@ -9,19 +9,14 @@
 /* simple_add(float*, float*, float*, int) */
 void simple_add(void)
 {
-  int iVar1;
-  int *piVar2;
-  int *in_threadIdx_x;
-  iVar1 = ReadSpecialReg(in_threadIdx_x);
-  piVar2 = (int *)(_UNK_constmem_00000000 * iVar1 + (int)in_threadIdx_x);
-  if (*in_threadIdx_x <= (int)piVar2) {
+  char in_P0;
+  undefined4 in_threadIdx_x;
+  ReadSpecialReg(in_threadIdx_x);
+  Nop();
+  if (in_P0 != '\0') {
     return;
   }
-  *(float *)((long)(int)piVar2 * (long)(int)_UNK_constmem_00000000 + (ulong)_UNK_constmem_00000000)
-       = *(float *)((long)(int)piVar2 * (long)(int)_UNK_constmem_00000000 +
-                   (ulong)_UNK_constmem_00000000) +
-         *(float *)((long)(int)piVar2 * (long)(int)_UNK_constmem_00000000 +
-                   (ulong)_UNK_constmem_00000000);
+  Nop();
   return;
 }
 

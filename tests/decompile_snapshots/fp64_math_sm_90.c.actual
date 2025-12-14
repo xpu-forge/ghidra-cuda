@@ -1,0 +1,45 @@
+// program: fp64_math_sm_90.cubin
+// language: SASS:LE:64:sm_90
+// functions: 1
+
+// === fp64_math ===
+
+/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000010 */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* WARNING: Restarted to delay deadcode elimination for space: register */
+/* fp64_math(double const*, double*, int) */
+void fp64_math(undefined4 param_1)
+{
+  float *pfVar1;
+  float *pfVar2;
+  float fVar3;
+  int iVar4;
+  float fVar5;
+  float fVar6;
+  iVar4 = ReadSpecialReg(param_1);
+  pfVar2 = (float *)((int)_UNK_constmem_00000000 * iVar4 + (int)_UNK_constmem_00000000);
+  if (pfVar2 == (float *)*pfVar2) {
+    return;
+  }
+  pfVar1 = (float *)((long)(int)pfVar2 * (long)(int)_UNK_constmem_00000000 + (ulong)(uint)*pfVar2);
+  iVar4 = (int)((ulong)pfVar1 >> 0x20);
+  fVar5 = *pfVar1;
+  BarrierSync(0x180);
+  fVar3 = (float)(iVar4 + -0x3500000);
+  fVar6 = fVar5 * _UNK_constmem_00000000 + fVar3 * fVar3;
+  fVar6 = fVar5 * ((fVar6 * _UNK_constmem_00000000 + 0.0) * fVar3 * fVar6 + (float)pfVar2);
+  (*(code *)0x23c)(pfVar2,_UNK_constmem_00000000,fVar3,1.0 / (float)pfVar2,fVar5,iVar4,
+                   (fVar6 * fVar6 + (float)pfVar2) * (float)pfVar2 + (float)pfVar2);
+  BarrierSync(0);
+  BarrierSync(0x110);
+  (*(code *)0x3b4)();
+  BarrierSync(0);
+  BarrierSync(0x170);
+  (*(code *)0x588)();
+  BarrierSync(0);
+  BarrierSync(0xc0);
+  (*(code *)0x690)();
+  BarrierSync(0);
+  return;
+}
+

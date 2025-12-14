@@ -11,52 +11,47 @@
 void atomic_histogram(void)
 {
   int iVar1;
-  int iVar2;
-  int iVar3;
-  int in_R10;
-  int in_R95;
-  int in_R233;
-  int iVar4;
-  int in_SR_LANEID;
+  undefined4 uVar2;
+  char in_P1;
   int in_threadIdx_x;
   int in_blockIdx_x;
-  iVar4 = 0;
-  iVar2 = in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
-  if (param_6 <= iVar2) {
+  iVar1 = in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
+  if (iVar1 < _UNK_constmem_00000178) {
+    uVar2 = *(undefined4 *)(ulong)_UNK_constmem_00000160;
+    VoteAny(0);
+    Nop();
+    Nop();
+    Nop();
+    BarrierSync(0x1a0);
+    Redux(uVar2);
+    Nop();
+    Nop();
+    Nop();
+    Nop();
+    Nop();
+    Nop();
+    Nop();
+    Nop();
+    *(undefined4 *)(ulong)_UNK_constmem_00000168 = 0;
+    if (in_P1 != '\0') {
+      _atomic_histogram = 0;
+    }
+    if (_UNK_constmem_0000017c != 0) {
+      Nop();
+      AtomicCAS(_UNK_constmem_00000168,0,0);
+    }
+    BarrierSync(0);
+    Redux(uVar2);
+    VoteAny(0);
+    Nop();
+    Nop();
+    Nop();
+    AtomicExch(_UNK_constmem_00000168,iVar1);
+    Nop();
+    if (_UNK_constmem_0000017c != 0) {
+      *(undefined4 *)(ulong)_UNK_constmem_00000168 = 0;
+    }
     return;
-  }
-  iVar3 = *(int *)((long)iVar2 * (long)in_threadIdx_x + (ulong)param_0);
-  VoteAny(in_threadIdx_x);
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  Redux(iVar3);
-  iVar1 = in_threadIdx_x * in_threadIdx_x + in_threadIdx_x;
-  if (in_threadIdx_x <= iVar1) {
-    iVar1 = iVar1 + in_threadIdx_x * 2;
-  }
-  if (in_threadIdx_x <= iVar1) {
-    iVar1 = iVar1 * _UNK_constmem_00000000 + in_threadIdx_x;
-  }
-  if (iVar3 < 0) {
-    iVar1 = iVar1 + in_threadIdx_x;
-  }
-  if (param_7 == 0) {
-    iVar1 = 0;
-  }
-  *(int *)(ulong)(iVar1 * in_threadIdx_x + param_2) = in_threadIdx_x;
-  if (in_SR_LANEID == in_threadIdx_x) {
-    *(int *)(ulong)param_4 = in_threadIdx_x;
-  }
-  if (in_R233 <= iVar3) {
-    iVar4 = AtomicCAS(in_threadIdx_x * in_R95 + param_2,in_threadIdx_x,in_threadIdx_x);
-    iVar1 = in_threadIdx_x;
-  }
-  Redux(iVar3);
-  VoteAny(in_threadIdx_x);
-  iVar4 = iVar4 * in_threadIdx_x + in_R95;
-  AtomicExch((iVar4 + in_R10 + in_threadIdx_x) * in_threadIdx_x + param_2,iVar2);
-  if (in_SR_LANEID == in_threadIdx_x) {
-    *(int *)((long)(iVar4 + iVar1 + in_threadIdx_x) * (long)in_threadIdx_x + (ulong)param_2 &
-            0xffffffff) = in_threadIdx_x;
   }
   return;
 }

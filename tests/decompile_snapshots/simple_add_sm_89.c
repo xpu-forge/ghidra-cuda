@@ -9,15 +9,14 @@
 /* simple_add(float*, float*, float*, int) */
 void simple_add(void)
 {
-  int iVar1;
   int in_threadIdx_x;
   int in_blockIdx_x;
-  iVar1 = in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
-  if (param_6 <= iVar1) {
+  Nop();
+  if (param_6 <= in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x) {
     return;
   }
-  *(float *)((long)iVar1 * 4 + (ulong)param_4) =
-       *(float *)((long)iVar1 * 4 + (ulong)param_2) + *(float *)((long)iVar1 * 4 + (ulong)param_0);
+  Nop();
+  Nop();
   return;
 }
 

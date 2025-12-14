@@ -10,49 +10,40 @@
 /* warp_reduce(float*, float*, int) */
 void warp_reduce(void)
 {
-  float *pfVar1;
-  uint uVar2;
+  uint uVar1;
+  float fVar2;
+  int in_R3;
   float fVar3;
-  float fVar4;
-  float fVar5;
-  float fVar6;
   uint in_R31;
-  int iVar7;
   char in_P1;
   uint in_threadIdx_x;
   float in_blockIdx_x;
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  uVar2 = (int)in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
-  if ((int)uVar2 < param_4) {
-    in_blockIdx_x = *(float *)((long)(int)uVar2 * 4 + (ulong)param_0);
+  BarrierSync(0x90);
+  uVar1 = (int)in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
+  if ((int)uVar1 < _UNK_constmem_00000170) {
+    Nop();
+    in_blockIdx_x = *(float *)((long)(int)uVar1 * (long)in_R3 + (ulong)_UNK_constmem_00000160);
   }
-                    /* WARP SHUFFLE: inter-lane data exchange
-                       WARP REDUCTION: sum across 5 shuffle steps (32 lanes) */
-  fVar3 = (float)ShflSync(in_blockIdx_x,uVar2,in_R31);
-                    /* WARP SHUFFLE: inter-lane data exchange */
-  fVar4 = (float)ShflSync(fVar3 + in_blockIdx_x,uVar2,in_R31);
-  fVar4 = fVar3 + in_blockIdx_x + fVar4;
-                    /* WARP SHUFFLE: inter-lane data exchange */
-  fVar3 = (float)ShflSync(fVar4,uVar2,in_R31);
-  fVar3 = fVar4 + fVar3;
-                    /* WARP SHUFFLE: inter-lane data exchange */
-  fVar5 = (float)ShflSync(fVar3,uVar2,in_R31);
-                    /* WARP SHUFFLE: inter-lane data exchange */
-  fVar6 = (float)ShflSync(fVar3 + fVar5,uVar2,in_R31);
-  fVar6 = fVar3 + fVar5 + fVar6;
-  VoteAny(uVar2);
-  iVar7 = VoteAny(uVar2);
+  BarrierSync(0);
+  fVar2 = (float)ShflSync(in_blockIdx_x,uVar1,in_R31);
+  fVar3 = (float)ShflSync(fVar2 + in_blockIdx_x,uVar1,in_R31);
+  fVar3 = fVar2 + in_blockIdx_x + fVar3;
+  fVar2 = (float)ShflSync(fVar3,uVar1,in_R31);
+  fVar3 = fVar3 + fVar2;
+  fVar2 = (float)ShflSync(fVar3,uVar1,in_R31);
+  fVar3 = fVar3 + fVar2;
+  fVar2 = (float)ShflSync(fVar3,uVar1,in_R31);
+  VoteAny(uVar1);
+  VoteAny(uVar1);
   if (in_P1 != '\0') {
     return;
   }
-  pfVar1 = (float *)((long)(int)(CONCAT44(uVar2,iVar7) >> ((uint)fVar3 & 0x1f)) *
-                     (long)(int)(iVar7 * (int)fVar4 + uVar2) + (ulong)param_2);
-  *pfVar1 = fVar6;
-  if (fVar6 == (float)(in_threadIdx_x & in_R31 & uVar2)) {
+  Nop();
+  if (fVar3 + fVar2 == (float)(in_threadIdx_x & in_R31 & uVar1)) {
     return;
   }
-  *(float *)((long)(int)(CONCAT44(POPCOUNT(uVar2),iVar7) >> ((uint)fVar3 & 0x1f)) *
-             (long)_UNK_constmem_00000000 + ((ulong)pfVar1 & 0xffffffff)) = (float)POPCOUNT(uVar2);
+  Nop();
+  Nop();
   return;
 }
 

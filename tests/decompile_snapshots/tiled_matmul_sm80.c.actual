@@ -1,0 +1,91 @@
+// program: tiled_matmul_sm80.cubin
+// language: SASS:LE:64:sm_80
+// functions: 1
+
+// === tiled_matmul ===
+
+/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000018 */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* WARNING: Restarted to delay deadcode elimination for space: register */
+/* tiled_matmul(float const*, float const*, float*, int, int, int) */
+void tiled_matmul(undefined4 *param_1)
+{
+  int iVar1;
+  float fVar2;
+  int iVar3;
+  float *pfVar4;
+  int iVar5;
+  int iVar6;
+  float *pfVar7;
+  float fVar8;
+  undefined4 in_R24;
+  float *pfVar9;
+  undefined4 in_R25;
+  float fVar10;
+  float in_R96;
+  bool bVar11;
+  bool bVar12;
+  int in_threadIdx_x;
+  int in_threadIdx_y;
+  int in_blockIdx_x;
+  int in_blockIdx_y;
+  pfVar9 = (float *)CONCAT44(in_R25,in_R24);
+  pfVar4 = (float *)CONCAT44(in_blockIdx_x,*param_1);
+  Hfma2(0,param_1,param_1);
+  fVar2 = (float)(in_blockIdx_x + in_threadIdx_x);
+  iVar3 = in_blockIdx_y + in_threadIdx_y;
+  if (in_R96 == 1.4013e-45) {
+    Nop();
+    iVar6 = in_threadIdx_x + (int)fVar2;
+    iVar5 = in_blockIdx_x + in_threadIdx_y * _UNK_constmem_0000017c + in_threadIdx_x;
+    pfVar7 = (float *)(in_threadIdx_x * _UNK_constmem_00000000 +
+                      in_threadIdx_y * _UNK_constmem_00000000);
+    in_R96 = fVar2;
+    do {
+      fVar10 = (float)Hfma2(0,fVar2,fVar2);
+      bVar12 = iVar3 < _UNK_constmem_00000178;
+      bVar11 = (int)fVar2 < _UNK_constmem_0000017c;
+      if (bVar12) {
+        pfVar4 = (float *)CONCAT44((int)((ulong)pfVar4 >> 0x20),4);
+      }
+      if (bVar11) {
+        pfVar9 = (float *)CONCAT44(4,(int)pfVar9);
+      }
+      if (bVar12) {
+        pfVar4 = (float *)((long)(iVar3 * _UNK_constmem_00000180 + in_threadIdx_x) *
+                           (long)(int)pfVar4 + (ulong)_UNK_constmem_00000160);
+      }
+      if (bVar11) {
+        pfVar9 = (float *)((long)iVar5 * (long)(int)((ulong)pfVar9 >> 0x20) +
+                          (ulong)_UNK_constmem_00000168);
+      }
+      fVar8 = fVar2;
+      if (bVar12) {
+        fVar8 = *pfVar4;
+      }
+      if (bVar11) {
+        fVar10 = *pfVar9;
+      }
+      iVar1 = (int)in_R96 + _UNK_constmem_00000028;
+      Nop();
+      Nop();
+      Nop();
+      *pfVar7 = fVar8;
+      pfVar7[0x100] = fVar10;
+      BarrierSync(fVar2);
+      pfVar9 = (float *)CONCAT44(*(float *)(iVar6 + 0x200) *
+                                 *(float *)(in_threadIdx_y * _UNK_constmem_00000000 + 0x20) + fVar2,
+                                 *(undefined4 *)(iVar6 + 0x340));
+      in_R96 = *(float *)(iVar6 + 0x3c0);
+      pfVar4 = (float *)CONCAT44(0x10,*(undefined4 *)(iVar6 + 0x80));
+      iVar5 = _UNK_constmem_0000017c * 0x10 + iVar5;
+      BarrierSync(fVar2);
+    } while ((int)(((ulong)(uint)fVar2 << 0x20) >> ((uint)fVar2 & 0x1f)) != iVar1 + (int)fVar2);
+  }
+  if (_UNK_constmem_00000178 <= iVar3) {
+    return;
+  }
+  Hfma2(0,in_R96,fVar2);
+  return;
+}
+

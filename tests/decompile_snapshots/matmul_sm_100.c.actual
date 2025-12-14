@@ -1,0 +1,71 @@
+// program: matmul_sm_100.cubin
+// language: SASS:LE:64:sm_100
+// functions: 1
+
+// === matmul ===
+
+/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000008 */
+/* WARNING: Instruction at (global,0x00000144) overlaps instruction at (global,0x00000140)
+    */
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* WARNING: Restarted to delay deadcode elimination for space: register */
+/* matmul(float*, float*, float*, int) */
+void matmul(void)
+{
+  long lVar1;
+  float fVar2;
+  int iVar3;
+  int iVar4;
+  int iVar5;
+  uint uVar6;
+  int in_R16;
+  char cVar7;
+  int in_threadIdx_y;
+  iVar3 = ReadSpecialReg(in_threadIdx_y);
+  iVar4 = ReadSpecialReg(in_threadIdx_y);
+  uVar6 = _UNK_constmem_00000000 * iVar3 + in_threadIdx_y;
+  fVar2 = (float)(_UNK_constmem_00000000 * iVar4 + in_threadIdx_y);
+  if (uVar6 == _UNK_constmem_00000000) {
+    return;
+  }
+  Hfma2(0,fVar2,fVar2);
+  cVar7 = Plop3(fVar2,fVar2,fVar2);
+  if (cVar7 == '\0') {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  lVar1 = (long)(int)(uVar6 * _UNK_constmem_00000000 + (int)fVar2) *
+          (long)(int)_UNK_constmem_00000000 + (ulong)(uint)fVar2;
+  Nop();
+  iVar3 = _UNK_constmem_00000000 * (_UNK_constmem_00000000 * in_R16 + (int)fVar2) + (int)fVar2;
+  Nop();
+  iVar5 = Hfma2(0,fVar2,fVar2);
+  iVar4 = Hfma2(0,fVar2,fVar2);
+  Hfma2(0,iVar3 * iVar4 + _UNK_constmem_00000000,fVar2);
+  Nop();
+  Nop();
+  if (*(int *)(lVar1 + 0xc) + *(int *)((long)iVar3 * 4 + (ulong)_UNK_constmem_00000000) + (int)fVar2
+      == 0) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  if (((uint)(*(float *)(lVar1 + -0xc) *
+              *(float *)((long)iVar3 * (long)iVar5 + (ulong)_UNK_constmem_00000000) + fVar2) &
+       (uint)fVar2 & (uint)fVar2) != 0) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  Plop3(fVar2,fVar2,fVar2);
+  Nop();
+  Nop();
+  Nop();
+  Plop3(fVar2,fVar2,fVar2);
+  Plop3(fVar2,fVar2,fVar2);
+  Nop();
+  Nop();
+  Nop();
+  Nop();
+  return;
+}
+

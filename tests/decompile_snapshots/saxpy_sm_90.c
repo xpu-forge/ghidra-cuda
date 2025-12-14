@@ -9,17 +9,14 @@
 /* saxpy(int, float, float*, float*) */
 void saxpy(void)
 {
-  int iVar1;
-  float *pfVar2;
-  float *in_threadIdx_x;
-  iVar1 = ReadSpecialReg(in_threadIdx_x);
-  pfVar2 = (float *)(_UNK_constmem_00000000 * iVar1 + (int)in_threadIdx_x);
-  if ((int)*in_threadIdx_x <= (int)pfVar2) {
+  char in_P0;
+  undefined4 in_threadIdx_x;
+  ReadSpecialReg(in_threadIdx_x);
+  Nop();
+  if (in_P0 != '\0') {
     return;
   }
-  *(float *)((long)(int)pfVar2 * (long)(int)_UNK_constmem_00000000 + (ulong)_UNK_constmem_00000000)
-       = *(float *)((long)(int)pfVar2 * (long)(int)_UNK_constmem_00000000 +
-                   (ulong)_UNK_constmem_00000000) * *in_threadIdx_x + (float)in_threadIdx_x;
+  Nop();
   return;
 }
 

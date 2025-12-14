@@ -42,11 +42,19 @@ public class DumpUnknownArch extends GhidraScript {
             if (!"UNKNOWN".equals(instr.getMnemonicString())) continue;
             unknown++;
             try {
-                int len = isPascal ? 8 : 16;
-                byte[] bytes = new byte[len];
+                // Read only the LOW 64 bits of the instruction. The opcode
+                // lives in bits [11:0] (Volta+) or [63:48] (Pascal); both
+                // fit inside the low 8 bytes. Reading past byte 7 is wrong
+                // because Java's long shift uses (count & 63), so
+                // ``bytes[8] << 64`` becomes ``<< 0`` and wraps bytes 8-15
+                // into the low bytes — corrupting the extracted opcode
+                // (e.g. a real 0xA02 reading as 0xF02, a real 0x80C as
+                // 0xA7C). The previous loop ran i=0..15 which triggered
+                // exactly that bug on every Volta+ instruction.
+                byte[] bytes = new byte[8];
                 memory.getBytes(instr.getAddress(), bytes);
                 long word = 0;
-                for (int i = 0; i < len; i++) {
+                for (int i = 0; i < 8; i++) {
                     word |= (((long) bytes[i]) & 0xFF) << (8 * i);
                 }
                 int opcode;

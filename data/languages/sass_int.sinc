@@ -1198,3 +1198,89 @@
     build pred_exec;
     rd = rs1;
 }
+
+# ============================================================================
+# Lax-decode fallbacks — match any scheduling word
+# ============================================================================
+# The strict constructors above pin pred_guard / mov_lanemask / ctrl_*
+# fields to the canonical "PT, all-active, default scheduling" pattern so
+# that Sleigh's ASSEMBLER produces nvcc-byte-compatible output for input
+# like `MOV R5, R6` or `IADD3 R10, R11, R12, RZ`.  The cost: real
+# compiler-generated cubins use varied scheduling words (data-dependent waitb,
+# read/write barriers, reuse hints) that don't match the strict pinned
+# pattern, so decoding those instructions falls through to UNKNOWN.
+#
+# Each fallback below has a UNIQUE display mnemonic (suffix `.NS` for
+# "non-standard scheduling") so it never competes with the canonical
+# constructor during ASSEMBLY — Sleigh picks the strict form for plain
+# `MOV/IADD3/ISETP` text inputs.  During DECODE, the strict form wins
+# when bits match exactly; otherwise this fallback catches the
+# instruction so it doesn't end up UNKNOWN.
+
+:"MOV.NS" rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+:"MOV.NS" rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
+{
+    build pred_exec;
+    rd = rs1;
+}
+
+:"MOV.NS" rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
+{
+    build pred_exec;
+    local val:4 = imm32;
+    rd = val;
+}
+
+:"MOV.NS" rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
+{
+    build pred_exec;
+    rd = cbuf_src;
+}
+
+# ISETP reg-reg lax fallback (op 0x20C). The 6 strict cmp variants
+# above (lines 208-275) pin canonical scheduling, so cubins with
+# data-dependent waitb / barrier-id values fall through to UNKNOWN.
+# Same `.NS` suffix pattern as the MOV fallbacks: never wins assembly
+# for plain `ISETP.GE` input, but catches every non-canonical decode.
+:"ISETP.NS" hi_pd, rs1, rs2   is pred_exec & op_full=0x20C & rs1 & rs2 & hi_pd
+{
+    build pred_exec;
+    hi_pd = (rs1 == rs2);
+}
+
+# ISETP imm-source variant (op 0x80C). The strict reg-reg form at op
+# 0x20C was previously matched by Sleigh's assembler for plain
+# `ISETP.cmp` text input — adding a same-display imm form caused
+# encoding ambiguity (commit 9577f39 removed the imm form for that
+# reason). Using the `.IMM` mnemonic suffix prevents the ambiguity:
+# Sleigh will never pick `:"ISETP.IMM."^...` for plain `ISETP.GE`
+# input, but the decoder still reports it for instructions with op
+# 0x80C in real cubins.
+:"ISETPI.NS" hi_pd, rs1, imm32   is pred_exec & op_full=0x80C & rs1 & imm32 & hi_pd
+{
+    build pred_exec;
+    hi_pd = (rs1 == imm32);
+}
+
+# ISETP uniform-register variant (op 0xC0C) — same display-conflict
+# rationale as 0x80C; uses `.UR` mnemonic suffix to disambiguate from
+# the canonical reg-reg ISETP.
+:"ISETPU.NS" hi_pd, rs1, rs2   is pred_exec & op_full=0xC0C & rs1 & rs2 & hi_pd
+{
+    build pred_exec;
+    hi_pd = (rs1 == rs2);
+}
+
+# Memory-store variant (op 0x986) — appears as a tail instruction in
+# many sm_80+ cubins.  Best-effort decode; real semantics depend on
+# size / address-mode bits we don't currently model.  Distinct from
+# the existing 0x386 STG / 0x388 STS / 0x984 LDS forms.
+:"STG.NS" rs1, hi_rs   is pred_exec & op_full=0x986 & rs1 & hi_rs
+{
+    build pred_exec;
+}

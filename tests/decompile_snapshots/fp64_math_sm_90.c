@@ -1,6 +1,6 @@
 // program: fp64_math_sm_90.cubin
 // language: SASS:LE:64:sm_90
-// functions: 2
+// functions: 1
 
 // === fp64_math ===
 
@@ -10,40 +10,48 @@
 /* fp64_math(double const*, double*, int) */
 void fp64_math(undefined4 param_1)
 {
-  int *piVar1;
-  float fVar2;
-  int iVar3;
-  uint *puVar4;
-  puVar4 = (uint *)0x0;
-  iVar3 = ReadSpecialReg(param_1);
-  piVar1 = (int *)(_UNK_constmem_00000000 * iVar3 + _UNK_constmem_00000000);
-  if (*piVar1 <= (int)piVar1) {
+  float *pfVar1;
+  uint *puVar2;
+  float fVar3;
+  int iVar4;
+  float fVar5;
+  float fVar6;
+  char in_P0;
+  iVar4 = ReadSpecialReg(param_1);
+  puVar2 = (uint *)((int)_UNK_constmem_00000000 * iVar4 + (int)_UNK_constmem_00000000);
+  Nop();
+  if (in_P0 == '\0') {
+    pfVar1 = (float *)((long)(int)puVar2 * (long)(int)_UNK_constmem_00000000 + (ulong)*puVar2);
+    iVar4 = (int)((ulong)pfVar1 >> 0x20);
+    fVar5 = *pfVar1;
+    BarrierSync(0x180);
+    fVar3 = (float)(iVar4 + -0x3500000);
+    Nop();
+    fVar6 = fVar5 * _UNK_constmem_00000000 + fVar3 * fVar3;
+    fVar6 = fVar5 * ((fVar6 * _UNK_constmem_00000000 + 0.0) * fVar3 * fVar6 + (float)puVar2);
+    Nop();
+    Nop();
+    (*(code *)0x23c)(puVar2,_UNK_constmem_00000000,fVar3,1.0 / (float)puVar2,fVar5,iVar4,
+                     (fVar6 * fVar6 + (float)puVar2) * (float)puVar2 + (float)puVar2);
+    BarrierSync(0);
+    BarrierSync(0x110);
+    Nop();
+    (*(code *)0x3b4)();
+    BarrierSync(0);
+    BarrierSync(0x170);
+    Nop();
+    Nop();
+    Nop();
+    (*(code *)0x588)();
+    BarrierSync(0);
+    BarrierSync(0xc0);
+    Nop();
+    (*(code *)0x690)();
+    BarrierSync(0);
+    Nop();
+    Nop();
     return;
   }
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  (*(code *)&LAB_global_00000230_12)();
-                    /* << RECONVERGENCE POINT — all warp threads rejoin */
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  (*(code *)&LAB_global_000003b0_4)();
-                    /* << RECONVERGENCE POINT — all warp threads rejoin */
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  (*(code *)&LAB_global_00000580_8)();
-                    /* << RECONVERGENCE POINT — all warp threads rejoin */
-                    /* >> DIVERGENT REGION START — warp threads may take different paths */
-  fVar2 = (float)FUN_global_00000690();
-  *(float *)((long)(int)fVar2 * (long)_UNK_constmem_00000000 + (ulong)*puVar4) =
-       (float)((int)puVar4 * (int)puVar4 + (int)fVar2) + fVar2;
-  return;
-}
-
-// === FUN_global_00000690 ===
-
-/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
-/* WARNING: Restarted to delay deadcode elimination for space: register */
-void FUN_global_00000690(float param_1)
-{
-  *(float *)((long)(int)param_1 * (long)(int)_UNK_constmem_00000000 + (ulong)_UNK_constmem_00000000)
-       = param_1 + param_1;
   return;
 }
 

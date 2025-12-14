@@ -1,0 +1,73 @@
+// program: tiled_matmul_sm_90.cubin
+// language: SASS:LE:64:sm_90
+// functions: 1
+
+// === tiled_matmul ===
+
+/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000018 */
+/* WARNING: Instruction at (global,0x000000c4) overlaps instruction at (global,0x000000c0)
+    */
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* WARNING: Restarted to delay deadcode elimination for space: register */
+/* tiled_matmul(float const*, float const*, float*, int, int, int) */
+void tiled_matmul(undefined4 param_1)
+{
+  uint *puVar1;
+  uint uVar2;
+  uint uVar3;
+  uint uVar4;
+  int iVar5;
+  undefined4 *puVar6;
+  uint *puVar7;
+  undefined4 uVar8;
+  bool bVar9;
+  int in_threadIdx_x;
+  uint *in_threadIdx_y;
+  int in_blockIdx_x;
+  int in_blockIdx_y;
+  Hfma2(0,param_1,param_1);
+  uVar2 = in_blockIdx_y + (int)in_threadIdx_y;
+  if (_UNK_constmem_00000000 != 1) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  iVar5 = ReadSpecialReg(in_threadIdx_y);
+  uVar3 = (int)in_threadIdx_y + iVar5 + (int)(in_threadIdx_y + 8);
+  puVar6 = (undefined4 *)(in_threadIdx_x + uVar3);
+  uVar4 = *in_threadIdx_y;
+  uVar8 = Hfma2(0,in_threadIdx_y,in_threadIdx_y);
+  bVar9 = in_blockIdx_x + in_threadIdx_x != 1;
+  if (uVar2 != *in_threadIdx_y) {
+    uVar4 = 1;
+  }
+  if (bVar9) {
+    uVar3 = 1;
+  }
+  puVar7 = in_threadIdx_y;
+  if (uVar2 != *in_threadIdx_y) {
+    puVar7 = *(uint **)((long)(int)(uVar2 + (int)in_threadIdx_y) + (ulong)uVar4);
+  }
+  if (bVar9) {
+    uVar8 = *(undefined4 *)
+             ((long)((int)(in_threadIdx_y + 8) +
+                    (int)((int)in_threadIdx_y * *in_threadIdx_y + (int)in_threadIdx_y)) +
+             (ulong)uVar3);
+  }
+  puVar1 = in_threadIdx_y + 4;
+  Nop();
+  Nop();
+  *(uint **)((int)in_threadIdx_y + in_threadIdx_x + iVar5 + 0x10) = puVar7;
+  *puVar6 = uVar8;
+  BarrierSync(puVar1);
+  BarrierSync(puVar1);
+  if ((int)((ZEXT48(in_threadIdx_y) << 0x20) >> 0x10) != uVar3 + 1 + (int)in_threadIdx_y) {
+                    /* WARNING: Bad instruction - Truncating control flow here */
+    halt_baddata();
+  }
+  if (uVar2 == *puVar1) {
+    return;
+  }
+  return;
+}
+

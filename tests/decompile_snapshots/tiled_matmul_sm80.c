@@ -4,116 +4,88 @@
 
 // === tiled_matmul ===
 
-/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000008 */
+/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000060 */
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* WARNING: Restarted to delay deadcode elimination for space: register */
 /* tiled_matmul(float const*, float const*, float*, int, int, int) */
 void tiled_matmul(undefined4 *param_1)
 {
-  int iVar1;
-  float fVar2;
-  int iVar3;
-  float fVar4;
-  float *pfVar5;
-  float in_R11;
+  float fVar1;
+  int iVar2;
+  float *pfVar3;
+  int iVar4;
+  int iVar5;
   int iVar6;
-  int iVar7;
-  undefined4 *puVar8;
-  float *pfVar9;
-  float fVar10;
+  float *pfVar7;
+  float fVar8;
   undefined4 in_R24;
-  float *pfVar11;
+  float *pfVar9;
   undefined4 in_R25;
-  float in_R96;
-  bool bVar12;
-  bool bVar13;
+  float fVar10;
+  undefined4 in_R96;
+  bool bVar11;
+  char in_P1;
   int in_threadIdx_x;
   int in_threadIdx_y;
   int in_blockIdx_x;
   int in_blockIdx_y;
-  pfVar11 = (float *)CONCAT44(in_R25,in_R24);
-  pfVar5 = (float *)CONCAT44(in_blockIdx_x,*param_1);
-                    /* FP16x2: packed half-precision FMA (2 ops in parallel) */
-  fVar4 = (float)Hfma2(0,param_1,param_1);
-  fVar2 = (float)(in_blockIdx_x + in_threadIdx_x);
-  iVar3 = in_blockIdx_y + in_threadIdx_y;
-  if (DAT_constmem_00000028 <= (int)in_R96) {
-    puVar8 = (undefined4 *)(in_threadIdx_x + (int)fVar2);
-    iVar6 = iVar3 * param_8 + in_threadIdx_x;
-    iVar7 = in_blockIdx_x + in_threadIdx_y * param_7 + in_threadIdx_x;
-    pfVar9 = (float *)(in_threadIdx_x * _UNK_constmem_00000000 +
+  pfVar9 = (float *)CONCAT44(in_R25,in_R24);
+  Nop();
+  pfVar3 = (float *)CONCAT44(in_blockIdx_x,*param_1);
+  Hfma2(0,param_1,param_1);
+  Nop();
+  fVar1 = (float)(in_blockIdx_x + in_threadIdx_x);
+  iVar2 = in_blockIdx_y + in_threadIdx_y;
+  if (in_P1 != '\0') {
+    Nop();
+    iVar6 = in_threadIdx_x + (int)fVar1;
+    iVar5 = in_blockIdx_x + in_threadIdx_y * _UNK_constmem_0000017c + in_threadIdx_x;
+    pfVar7 = (float *)(in_threadIdx_x * _UNK_constmem_00000000 +
                       in_threadIdx_y * _UNK_constmem_00000000);
-    in_R96 = fVar2;
+    Nop();
     do {
-                    /* FP16x2: packed half-precision FMA (2 ops in parallel) */
-      fVar4 = (float)Hfma2(0,fVar2,fVar2);
-      bVar13 = iVar3 < param_6;
-      bVar12 = (int)fVar2 < param_7;
-      if (bVar13) {
-        pfVar5 = (float *)CONCAT44((int)((ulong)pfVar5 >> 0x20),4);
+      fVar10 = (float)Hfma2(0,fVar1,fVar1);
+      bVar11 = (int)fVar1 < _UNK_constmem_0000017c;
+      Nop();
+      Nop();
+      if (iVar2 < _UNK_constmem_00000178) {
+        pfVar3 = (float *)((long)(iVar2 * _UNK_constmem_00000180 + in_threadIdx_x) *
+                           (long)(int)pfVar3 + (ulong)_UNK_constmem_00000160);
       }
-      if (bVar12) {
-        pfVar11 = (float *)CONCAT44(4,(int)pfVar11);
+      if (bVar11) {
+        pfVar9 = (float *)((long)iVar5 * (long)(int)((ulong)pfVar9 >> 0x20) +
+                          (ulong)_UNK_constmem_00000168);
       }
-      if (bVar13) {
-        pfVar5 = (float *)((long)iVar6 * (long)(int)pfVar5 + (ulong)param_0);
+      iVar4 = (int)((ulong)pfVar3 >> 0x20);
+      fVar8 = fVar1;
+      if (iVar2 < _UNK_constmem_00000178) {
+        fVar8 = *pfVar3;
       }
-      if (bVar12) {
-        pfVar11 = (float *)((long)iVar7 * (long)(int)((ulong)pfVar11 >> 0x20) + (ulong)param_2);
+      if (bVar11) {
+        fVar10 = *pfVar9;
       }
-      fVar10 = fVar2;
-      if (bVar13) {
-        fVar10 = *pfVar5;
-      }
-      if (bVar12) {
-        fVar4 = *pfVar11;
-      }
-      iVar1 = (int)in_R96 + DAT_constmem_00000028;
-      in_threadIdx_x = in_threadIdx_x * 2 + (int)fVar2;
-      iVar6 = iVar6 + in_threadIdx_x + (int)fVar2;
-                    /* SHARED MEMORY: per-block scratchpad */
-      *pfVar9 = fVar10;
-                    /* SHARED MEMORY: per-block scratchpad */
-      pfVar9[1] = fVar4;
-                    /* __syncthreads() — block-level barrier */
-      BarrierSync(fVar2);
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-                    /* SHARED MEMORY: per-block scratchpad */
-      pfVar11 = (float *)CONCAT44(*(float *)((int)puVar8 + 2) *
-                                  *(float *)(in_threadIdx_y * _UNK_constmem_00000000) + fVar2,
-                                  *(undefined4 *)((int)puVar8 + 3));
-                    /* SHARED MEMORY: per-block scratchpad */
-      in_R96 = *(float *)((int)puVar8 + 3);
-      pfVar5 = (float *)CONCAT44(0x10,*puVar8);
-      iVar7 = param_7 * 0x10 + iVar7;
-      fVar4 = in_R96 * in_R11 + fVar2;
-                    /* __syncthreads() — block-level barrier */
-      BarrierSync(fVar2);
-    } while (iVar1 + (int)fVar2 < (int)(((ulong)(uint)fVar2 << 0x20) >> ((uint)fVar2 & 0x1f)));
+      Nop();
+      Nop();
+      Nop();
+      Nop();
+      *pfVar7 = fVar8;
+      pfVar7[0x100] = fVar10;
+      BarrierSync(fVar1);
+      pfVar3 = (float *)CONCAT44(iVar4,*(undefined4 *)(iVar6 + 0x80));
+      pfVar9 = (float *)CONCAT44(*(float *)(iVar6 + 0x200) *
+                                 *(float *)(in_threadIdx_y * _UNK_constmem_00000000 + 0x20) + fVar1,
+                                 *(undefined4 *)(iVar6 + 0x340));
+      in_R96 = *(undefined4 *)(iVar6 + 0x3c0);
+      Nop();
+      iVar5 = iVar4 * _UNK_constmem_0000017c + iVar5;
+      BarrierSync(fVar1);
+    } while (bVar11);
   }
-  if (param_6 <= iVar3) {
+  if (_UNK_constmem_00000178 <= iVar2) {
     return;
   }
-                    /* FP16x2: packed half-precision FMA (2 ops in parallel) */
-  iVar6 = Hfma2(0,in_R96,fVar2);
-  *(float *)((long)(iVar3 * param_7 + (int)fVar2) * (long)iVar6 + (ulong)param_4) = fVar4;
+  Hfma2(0,in_R96,fVar1);
+  Nop();
   return;
 }
 
