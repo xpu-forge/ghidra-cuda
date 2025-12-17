@@ -34,7 +34,51 @@
 # Loads from global memory. The .E modifier means 64-bit addressing via
 # register pair {Rs1+1, Rs1}. We model this by reading 8 bytes from the
 # register space at the base register's offset.
+#
+# Two opcodes ship for the same operation depending on SM generation:
+#   * sm_70/72/75 (Volta/Turing): op_full=0x381 (LDG.E.SYS spelling)
+#   * sm_80+      (Ampere/Hopper/Blackwell): op_full=0x981 (LDG.E)
+# Both must round-trip through Sleigh: 0x381 for assembly emission
+# targeting Turing-class instrumentation (binary-rewriter prologues)
+# AND for disassembly of any Volta+Turing cubin; 0x981 for disassembly
+# of sm_80+ cubins.
+#
+# The 0x381 form is listed first below so the assembler picks it when
+# a binary rewriter asks for `LDG R{}, [R{}.64 + offset]` — emitting
+# 0x981 there produces bytes the T4 sm_75 driver rejects as
+# illegal-instruction at launch.
+#
+# nvcc on sm_75 plain LDG.E.SYS pins byte 9 = 0xe9 (hi_stg_flags_lo —
+# same value STG uses) and byte 10 = 0x1e (bits 81-84 = hi_pd=7 +
+# hi_pd2_lo=1: "no predicate destination" + the LDG-specific format
+# bit). The 0x1e value is empirically derived from
+# `LDG.E.SYS R2, [R2]` at base saxpy_sm75 offset 0x90 (full bytes
+# `81 73 02 02 00 00 00 00 00 e9 1e 00 00 a8 0e 00`). Without these
+# pins Sleigh leaves byte 9-10 unconstrained and emits zeros that
+# nvdisasm decodes as `.EF.U8.INVALID0.CTA`-style garbage the T4
+# driver traps illegal-instruction at launch.
+#
+# Mirrors the STG 0x386 fix at lines below.
 
+:LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x381 & rd & addr64 & mem_offset
+                                 & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
+
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset:2);
+    local addr:8 = addr64 + off;
+    rd = *[global]:4 addr;
+}
+
+:LDG rd, [addr64]               is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
+                                 & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
+
+{
+    build pred_exec;
+    rd = *[global]:4 addr64;
+}
+
+# sm_80+ form — kept for disassembly of Ampere/Hopper/Blackwell cubins.
 :LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset
 
 {
@@ -342,13 +386,6 @@
 }
 
 :LDG rd, [addr64]         is pred_exec & op_full=0xF81 & rd & addr64
-
-{
-    build pred_exec;
-    rd = *[global]:4 addr64;
-}
-
-:LDG rd, [addr64]         is pred_exec & op_full=0x381 & rd & addr64
 
 {
     build pred_exec;
