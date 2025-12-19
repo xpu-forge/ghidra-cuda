@@ -105,7 +105,7 @@ history.
 
 | Property          | Value                                          |
 | ----------------- | ---------------------------------------------- |
-| Repository        | https://github.com/cwright7101/ghidra-cuda          |
+| Repository        | https://github.com/xpu-forge/ghidra-cuda          |
 | Git submodules    | None                                           |
 | Vendored code     | None                                           |
 | Generated code    | Sleigh compiler output (generated at build time from .sinc/.slaspec sources) |
@@ -194,7 +194,7 @@ To verify the integrity of a ghidra-cuda release artifact:
    ```bash
    slsa-verifier verify-artifact ghidra-cuda-<version>.zip \
        --provenance-path provenance.intoto.jsonl \
-       --source-uri github.com/cwright7101/ghidra-cuda
+       --source-uri github.com/xpu-forge/ghidra-cuda
    ```
 
 ### Building from Source
@@ -202,7 +202,7 @@ To verify the integrity of a ghidra-cuda release artifact:
 The most authoritative verification is to build from source and compare:
 
 ```bash
-git clone https://github.com/cwright7101/ghidra-cuda.git
+git clone https://github.com/xpu-forge/ghidra-cuda.git
 cd ghidra-cuda
 git checkout <release-tag>
 export GHIDRA_INSTALL_DIR=/path/to/ghidra
