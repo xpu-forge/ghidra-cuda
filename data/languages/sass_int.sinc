@@ -85,14 +85,14 @@
 
 # MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before).
 # Lane mask 0xF is required: a 0 mask makes the instruction a no-op on T4.
-:MOV rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
+:MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                 & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
-    local val:4 = imm32;
+    local val:4 = imm32_disp;
     rd = val;
 }
 
@@ -114,8 +114,8 @@
 # `IADD3 R6, P1, R5, 0x200, RZ`. The immediate occupies bits 32-63
 # (full imm32 field), and Rs3 is in hi_rs (byte 8). The carry-out
 # predicate Pd defaults to PT (=7) when the caller doesn't capture it.
-:IADD3 rd, hi_pd, rs1, imm32, hi_rs   is pred_exec & op_full=0x810
-                                       & rd & rs1 & imm32 & hi_pd & hi_rs
+:IADD3 rd, hi_pd, rs1, imm32_disp, hi_rs   is pred_exec & op_full=0x810
+                                       & rd & rs1 & imm32_disp & hi_pd & hi_rs
                                        & pred_guard_raw=7 & pred_guard_neg=0
                                        & hi_pd2=7
                                        & hi_bit87=1 & hi_xtra_lo=7
@@ -123,7 +123,7 @@
                                        & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
-    local tmp:4 = rs1 + imm32;
+    local tmp:4 = rs1 + imm32_disp;
     rd = tmp + hi_rs;
 }
 
@@ -547,10 +547,10 @@
 # when rs1 = RZ, sext(RZ) * imm = 0 regardless of the imm value, so
 # Rd = 0 + hi_rs = hi_rs — a clean copy.  Same constructor handles
 # both shapes.
-:IMAD rd, rs1, imm32, hi_rs    is pred_exec & op_full=0x424 & rd & rs1 & imm32 & hi_rs
+:IMAD rd, rs1, imm32_disp, hi_rs    is pred_exec & op_full=0x424 & rd & rs1 & imm32_disp & hi_rs
 {
     build pred_exec;
-    local immval:4 = imm32;
+    local immval:4 = imm32_disp;
     local product:8 = sext(rs1) * sext(immval);
     rd = product:4 + hi_rs;
 }
@@ -1142,11 +1142,11 @@
 # ============================================================================
 # VIADD Rd, Rs1, imm32
 # Hopper-specific instruction for integer add with 32-bit immediate.
-:VIADD rd, rs1, imm32     is pred_exec & op_full=0x836 & rd & rs1 & imm32
+:VIADD rd, rs1, imm32_disp     is pred_exec & op_full=0x836 & rd & rs1 & imm32_disp
 
 {
     build pred_exec;
-    local immval:4 = imm32;
+    local immval:4 = imm32_disp;
     rd = rs1 + immval;
 }
 
@@ -1229,10 +1229,10 @@
     rd = rs1;
 }
 
-:"MOV.NS" rd, imm32  is pred_exec & op_full=0x802 & rd & imm32
+:"MOV.NS" rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
 {
     build pred_exec;
-    local val:4 = imm32;
+    local val:4 = imm32_disp;
     rd = val;
 }
 
@@ -1261,10 +1261,10 @@
 # Sleigh will never pick `:"ISETP.IMM."^...` for plain `ISETP.GE`
 # input, but the decoder still reports it for instructions with op
 # 0x80C in real cubins.
-:"ISETPI.NS" hi_pd, rs1, imm32   is pred_exec & op_full=0x80C & rs1 & imm32 & hi_pd
+:"ISETPI.NS" hi_pd, rs1, imm32_disp   is pred_exec & op_full=0x80C & rs1 & imm32_disp & hi_pd
 {
     build pred_exec;
-    hi_pd = (rs1 == imm32);
+    hi_pd = (rs1 == imm32_disp);
 }
 
 # ISETP uniform-register variant (op 0xC0C) — same display-conflict
@@ -1284,3 +1284,30 @@
 {
     build pred_exec;
 }
+
+# IADD3 lax-decode fallbacks. The strict forms above (lines 117, 137) pin
+# canonical nvcc scheduling (ctrl_waitb=56, ctrl_reuse=7, hi_bit87=1,
+# hi_xtra_lo=7) so the assembler picks them for plain `IADD3` text input.
+# Real cubins (nvcc-emitted matmul, for example) use data-dependent
+# scheduling values that don't match the strict pin — those decoded as
+# UNKNOWN before. These `.NS` fallbacks have the same RZ-rendering and
+# fall-through semantics, but no scheduling-field constraints.
+:"IADD3.NS" rd, hi_pd, rs1, imm32_disp, hi_rs   is pred_exec & op_full=0x810
+                                       & rd & rs1 & imm32_disp & hi_pd & hi_rs
+{
+    build pred_exec;
+    local tmp:4 = rs1 + imm32_disp;
+    rd = tmp + hi_rs;
+}
+
+:"IADD3.NS" rd, rs1, rs2, hi_rs   is pred_exec & op_full=0x210
+                                   & rd & rs1 & rs2 & hi_rs
+{
+    build pred_exec;
+    local tmp:4 = rs1 + rs2;
+    rd = tmp + hi_rs;
+}
+
+# Note: no .NS fallback for IADD3 cbuf (0xA10) — the strict form at
+# line 151 already has the minimal "& cbuf_src" pattern without
+# scheduling pins, so it matches any cubin's bytes.

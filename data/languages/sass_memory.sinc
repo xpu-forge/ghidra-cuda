@@ -60,12 +60,12 @@
 #
 # Mirrors the STG 0x386 fix at lines below.
 
-:LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x381 & rd & addr64 & mem_offset
+:LDG rd, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x381 & rd & addr64 & mem_offset_disp
                                  & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
 
 {
     build pred_exec;
-    local off:8 = sext(mem_offset:2);
+    local off:8 = sext(mem_offset_disp);
     local addr:8 = addr64 + off;
     rd = *[global]:4 addr;
 }
@@ -79,11 +79,11 @@
 }
 
 # sm_80+ form — kept for disassembly of Ampere/Hopper/Blackwell cubins.
-:LDG rd, [addr64 + mem_offset]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset
+:LDG rd, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset_disp
 
 {
     build pred_exec;
-    local off:8 = sext(mem_offset:2);
+    local off:8 = sext(mem_offset_disp);
     local addr:8 = addr64 + off;
     rd = *[global]:4 addr;
 }
@@ -109,11 +109,11 @@
 # ============================================================================
 # LDS — Shared Memory Load
 # ============================================================================
-:LDS rd, [rs1 + mem_offset]    is pred_exec & op_full=0x984 & rd & rs1 & mem_offset
+:LDS rd, [rs1 + mem_offset_disp]    is pred_exec & op_full=0x984 & rd & rs1 & mem_offset_disp
 
 {
     build pred_exec;
-    local off:4 = mem_offset;
+    local off:4 = sext(mem_offset_disp);
     local addr:4 = rs1 + off;
     rd = *[shared]:4 addr;
 }
@@ -128,11 +128,11 @@
 # ============================================================================
 # STS — Shared Memory Store
 # ============================================================================
-:STS [rs1 + mem_offset], rs2   is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset
+:STS [rs1 + mem_offset_disp], rs2   is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset_disp
 
 {
     build pred_exec;
-    local off:4 = mem_offset;
+    local off:4 = sext(mem_offset_disp);
     local addr:4 = rs1 + off;
     *[shared]:4 addr = rs2;
 }
@@ -410,11 +410,11 @@
 # the multi-counter shadow-slot epilogue to write counter[i] to
 # &buf[n] + 4*i without re-computing the base pointer for each
 # counter. Same modifier-flag pin as the offset=0 form.
-:STG [addr64 + mem_offset], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset
+:STG [addr64 + mem_offset_disp], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset_disp
                                   & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
 {
     build pred_exec;
-    local off:8 = sext(mem_offset:2);
+    local off:8 = sext(mem_offset_disp);
     local addr:8 = addr64 + off;
     *[global]:4 addr = rs2;
 }

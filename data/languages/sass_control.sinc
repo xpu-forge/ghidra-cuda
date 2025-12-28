@@ -23,11 +23,11 @@
 # relative to inst_next (inst_start + 16).
 # Target = (inst_start + 16) + sext(bits[63:32])
 
-:BRA imm32      is pred_exec & op_full=0x947 & imm32
+:BRA imm32_disp      is pred_exec & op_full=0x947 & imm32_disp
 
 {
     build pred_exec;
-    local offval:4 = imm32;
+    local offval:4 = imm32_disp;
     local off:8 = sext(offval);
     local target:8 = inst_next + off;
     goto [target];
@@ -48,11 +48,11 @@
 # ============================================================================
 # CALL — Call Subroutine (relative)
 # ============================================================================
-:CALL imm32     is pred_exec & op_full=0x943 & imm32
+:CALL imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
 
 {
     build pred_exec;
-    local offval:4 = imm32;
+    local offval:4 = imm32_disp;
     local off:8 = sext(offval);
     local target:8 = inst_next + off;
     call [target];
@@ -62,11 +62,11 @@
 # CALL.REL.NOINC — Call Subroutine (variant, opcode 0x944)
 # ============================================================================
 # Same semantics as CALL (0x943): PC-relative call using imm32 offset
-:CALL imm32     is pred_exec & op_full=0x944 & imm32
+:CALL imm32_disp     is pred_exec & op_full=0x944 & imm32_disp
 
 {
     build pred_exec;
-    local offval:4 = imm32;
+    local offval:4 = imm32_disp;
     local off:8 = sext(offval);
     local target:8 = inst_next + off;
     call [target];
@@ -114,11 +114,16 @@
 # Ghidra's auto-analyzer treats it as a normal fall-through
 # instruction; an empty body is interpreted as "flow undefined"
 # and disassembly stops at the BSSY.
-:BSSY imm32     is pred_exec & op_full=0x945 & imm32
+#
+# The display operand is `imm32_disp` (the print-only sub-table from
+# sass_base.sinc that clamps the operand handle to 4 bytes); a bare
+# `imm32` token reference here would trip the
+# Sleigh-instr128 Scalar.<init> bit-length crash at decode time.
+:BSSY imm32_disp     is pred_exec & op_full=0x945 & imm32_disp
 
 {
     build pred_exec;
-    BarrierSync(imm32:4);
+    BarrierSync(imm32_disp);
 }
 
 # ============================================================================

@@ -466,6 +466,31 @@ cbuf_src: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
 }
 
 # ----------------------------------------------------------------------------
+# Immediate / Memory-Offset Display Wrappers
+# ----------------------------------------------------------------------------
+# Same root cause as the cbuf_off wrapper above: a 32-bit `imm32` token field
+# referenced DIRECTLY in a constructor's display position (e.g.
+# `:MOV rd, imm32 is ... & imm32`) makes Sleigh's `getOpRepresentationList`
+# clamp the operand handle to the parent instr128 token's 16-byte size,
+# tripping `new Scalar(size*8, ...)`'s `bit length <= 64` invariant.
+#
+# Wrapping the token field in a print-only sub-table that exports
+# `*[const]:4` clamps the handle size to 4 bytes. Constructors below
+# reference these wrappers (`imm32_disp`, `mem_offset_disp`) instead of
+# the raw token when they want the value to appear in the disassembled
+# operand list; the bare `imm32` / `mem_offset` token still works inside
+# constructor bodies (sext/local/etc) where Sleigh's body path is well-
+# behaved and doesn't go through addHandleObject.
+# The display piece is the bare token-field reference; same pattern as
+# cbuf_off above. The crucial part is `export *[const]:N <field>` which
+# clamps the operand handle's size to N bytes so SleighInstructionPrototype.
+# addHandleObject doesn't propagate the parent instr128's 128-bit size
+# into `new Scalar(size*8, ...)` (which trips the bitLength<=64 invariant).
+imm32_disp:      imm32  is imm32  { export *[const]:4 imm32; }
+imm32u_disp:     imm32u is imm32u { export *[const]:4 imm32u; }
+mem_offset_disp: mem_offset is mem_offset { export *[const]:2 mem_offset; }
+
+# ----------------------------------------------------------------------------
 # 64-bit Address Sub-Table (for LDG.E / STG.E)
 # ----------------------------------------------------------------------------
 # SASS LDG.E uses a register pair for 64-bit addressing: R2.64 = {R3, R2}.
