@@ -159,7 +159,16 @@ def _body_expects_pcode(body: str) -> bool:
 
     Bodies that only `build pred_exec;` or contain comments expect 0 p-code ops
     when matched with PT (always-true) predicate. Anything with an assignment,
-    a goto, a return, or a pcodeop call should produce >= 1 p-code op.
+    a goto, or a return statement should produce >= 1 p-code op.
+
+    Note: void pcodeop calls with all-constant args (e.g. BSSY's
+    `BarrierSync(imm32:4)`, BSYNC's `BarrierSync(0:4)`) get elided by
+    Sleigh's optimizer and produce 0 p-code at runtime. We deliberately
+    do NOT treat a bare `name(args);` call as "expects p-code" — the
+    register-reading variants like BAR.SYNC's `BarrierSync(rs1:4)` show
+    up because rs1 is a register READ, which Sleigh always materializes
+    (the read is what survives, not the call). Use `=` (any assignment)
+    as the canonical "this body emits work" signal.
     """
     if not body:
         return False
@@ -172,8 +181,10 @@ def _body_expects_pcode(body: str) -> bool:
     cleaned = re.sub(r"build\s+\w+\s*;", "", cleaned).strip()
     if not cleaned:
         return False
-    # Look for assignment, goto, return, call, or a function-style pcodeop call
-    return bool(re.search(r"=|goto|return\b|call\b|\b\w+\s*\(", cleaned))
+    # An explicit assignment (=, including += -= etc), a goto, or a return
+    # are guaranteed to materialize at least one p-code op. Pure void
+    # pcodeop calls aren't a reliable signal.
+    return bool(re.search(r"=|goto|return\b", cleaned))
 
 
 def parse_sinc(sinc_path: Path) -> list[Constructor]:
@@ -225,7 +236,22 @@ def parse_sinc(sinc_path: Path) -> list[Constructor]:
 
 
 def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
-    """Resolve the slaspec to its included .sinc files and parse each."""
+    """Resolve the slaspec to its included .sinc files and parse each.
+
+    The lax-decode fallback constructors (mnemonic suffix `.NS` —
+    sass_int.sinc:1219+) intentionally share opcodes with the strict
+    canonical-bytes variants higher in the file. They only win the
+    decoder's decision tree when the strict variant's extra `ctrl_*` /
+    `hi_*` constraints don't match — and now that synth_volta stamps
+    every constraint the parser captured (including `mov_lanemask`,
+    `ctrl_waitb`, etc.), the strict form always wins. Skip the .NS
+    form when its opcode is already covered by a strict variant so the
+    verifier expects the strict mnemonic (MOV, not MOV.NS).
+
+    A few .NS constructors live at *unique* opcodes (ISETPI/ISETPU at
+    0x80C/0xC0C, STG at 0x986) — keep those: they're the only
+    constructor for that opcode, so they're what synth must verify.
+    """
     text = slaspec_path.read_text()
     sinc_paths = [slaspec_path.parent / inc for inc in _INCLUDE_RE.findall(text)]
     constructors: list[Constructor] = []
@@ -234,14 +260,61 @@ def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
             print(f"warning: included file not found: {sp}", file=sys.stderr)
             continue
         constructors.extend(parse_sinc(sp))
-    return constructors
+
+    strict_opcodes = {c.op_full for c in constructors if ".NS" not in c.mnemonic}
+    return [
+        c
+        for c in constructors
+        if ".NS" not in c.mnemonic or c.op_full not in strict_opcodes
+    ]
 
 
 # ---------------------------------------------------------------------------
 # Instruction synthesis
 # ---------------------------------------------------------------------------
+# Map from instr128 token field name -> (lo_or_hi, bit_offset_within_half, width).
+# Lifted from sass_base.sinc's `define token instr128(128)` declaration.
+# Register fields (rd, rs1, rs2, rs3, hi_rs) get their own RZ default below.
+_VOLTA_FIELD_BITS = {
+    "mov_lanemask": ("hi", 8, 4),
+    "hi_signbit":   ("hi", 9, 1),
+    "hi_cmp":       ("hi", 12, 3),
+    "hi_cmp_disp":  ("hi", 12, 3),
+    "hi_pacc":      ("hi", 4, 3),     # bits 68-70 → hi-half bits 4-6
+    "hi_pacc_neg":  ("hi", 7, 1),
+    "hi_sr_idx":    ("hi", 8, 8),
+    "hi_stg_flags_lo":  ("hi", 8, 8),
+    "hi_stg_flag_bit84": ("hi", 20, 1),
+    "hi_pd":        ("hi", 17, 3),
+    "hi_pd2":       ("hi", 20, 3),
+    "hi_bit87":     ("hi", 23, 1),
+    "hi_xtra_lo":   ("hi", 24, 3),
+    "ctrl_stall":   ("hi", 32, 4),
+    "ctrl_yield":   ("hi", 36, 1),
+    "ctrl_wrtdb":   ("hi", 37, 3),
+    "ctrl_readb":   ("hi", 40, 3),
+    "ctrl_waitb":   ("hi", 43, 6),
+    "ctrl_reuse":   ("hi", 49, 4),
+    "cbuf_bank":    ("lo", 46, 5),
+    "cbuf_offset":  ("lo", 32, 14),
+}
+
+# Lower-half scalar fields (32-bit immediates / offsets). These overlay the
+# rs2/rs3 byte slots, so if the constructor binds imm32 we leave the default
+# 0xFFFF... pattern from rs2/rs3 alone — the immediate gets stamped by the
+# explicit constraint path or stays 0xFF...FF (which is what the verifier
+# tolerates for "no register here, immediate is RZ-shaped").
+
+
 def synth_volta(c: Constructor) -> bytes:
-    """Build a 16-byte Volta+ instruction (lo64 + hi64) for a constructor."""
+    """Build a 16-byte Volta+ instruction (lo64 + hi64) for a constructor.
+
+    Stamps every constraint the constructor's `is` clause pins, plus RZ
+    defaults for the rd/rs1/rs2/rs3/hi_rs register slots. Without the hi_rs
+    default the hi-side third-source operand would render as R0 (the byte
+    is zero) instead of RZ, breaking the operand-count check for every
+    constructor that takes a `cbuf_src + hi_rs` triple.
+    """
     lo = 0
     # op_full at bits [11:0]
     lo |= c.op_full & 0xFFF
@@ -264,27 +337,31 @@ def synth_volta(c: Constructor) -> bytes:
                 lo |= 1 << bit
             else:
                 lo &= ~(1 << bit)
-    # cbuf_bank (bits 46-50) for cbuf-source variants
-    if "cbuf_bank" in c.constraints:
-        cb = c.constraints["cbuf_bank"] & 0x1F
-        lo &= ~(0x1F << 46)
-        lo |= cb << 46
-    # mem_offset constraints (signed bits 48-63) — usually =0 for no-offset variants
+    # mem_offset constraints (signed bits 40-55) — usually =0 for no-offset
+    # variants. Apply BEFORE rs3 default would otherwise leak through.
     if "mem_offset" in c.constraints:
         mo = c.constraints["mem_offset"] & 0xFFFF
-        lo &= ~(0xFFFF << 48)
-        lo |= mo << 48
+        lo &= ~(0xFFFF << 40)
+        lo |= mo << 40
 
     hi = 0
-    # hi_cmp at bits 12-14
-    if "hi_cmp" in c.constraints:
-        hi |= (c.constraints["hi_cmp"] & 0x7) << 12
-    # hi_sr_idx at bits 8-15
-    if "hi_sr_idx" in c.constraints:
-        hi |= (c.constraints["hi_sr_idx"] & 0xFF) << 8
-    # hi_pd at bits 17-19
-    if "hi_pd" in c.constraints:
-        hi |= (c.constraints["hi_pd"] & 0x7) << 17
+    # hi_rs default: RZ (0xFF) so the third register slot renders as RZ
+    # rather than R0 when not explicitly constrained.
+    hi |= (c.constraints.get("hi_rs", 0xFF) & 0xFF) << 0
+
+    # Stamp every other constraint the parser captured.
+    for key, val in c.constraints.items():
+        if key in _VOLTA_FIELD_BITS:
+            half, off, width = _VOLTA_FIELD_BITS[key]
+            mask = (1 << width) - 1
+            v = int(val) & mask
+            if half == "lo":
+                lo &= ~(mask << off)
+                lo |= v << off
+            else:
+                hi &= ~(mask << off)
+                hi |= v << off
+
     return struct.pack("<QQ", lo & 0xFFFFFFFFFFFFFFFF, hi & 0xFFFFFFFFFFFFFFFF)
 
 

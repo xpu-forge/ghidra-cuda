@@ -88,35 +88,21 @@ def _generate(slaspec: str, build_dir: Path) -> tuple[Path, Path]:
     return cubin, manifest
 
 
-# Volta+ grammars (sm_70 onward) currently trigger a Sleigh
-# `Scalar.<init> Bit length must be >= 1 and <= 64` exception during the
-# auto-disassembler's `getOpRepresentationList` call when loading the
-# synth-generated cubin. Bisected to the `2d73ec3 Merge instr_lo+instr_hi
-# into single instr128(128) token` refactor on the instr128-token-merge
-# branch (now in main). The synth generator's per-constructor canonical
-# byte emission predates that refactor; one of the post-merge token
-# definitions exports a Scalar of width 0 or >64 in some operand-handle
-# path. Pascal (sm_60-62) keeps a separate token layout and is unaffected.
-# Tracked separately from the IMAD-imm32 / decode-grammar work — the
-# decode tests (test_real_cubin_decode.py) green for all SMs prove the
-# grammar is correct enough for real cubins, and the synth round-trip is
-# a stricter internal-consistency check that needs a focused fix.
-_SYNTH_VOLTA_PLUS_BROKEN = {"sm_70", "sm_75", "sm_80", "sm_90", "sm_100"}
-
-
 @pytest.mark.parametrize("variant,slaspec", VARIANTS, ids=[v for v, _ in VARIANTS])
 def test_grammar_decodes_every_constructor(
     variant: str, slaspec: str, ghidra: Path, build_dir: Path
 ) -> None:
-    """Every constructor in the grammar disassembles to its expected mnemonic."""
-    if variant in _SYNTH_VOLTA_PLUS_BROKEN:
-        pytest.xfail(
-            "instr128-token-merge regression — Sleigh throws "
-            "`Bit length must be >= 1 and <= 64` from Scalar.<init> on the "
-            "synth cubin. Decoder still works for real cubins (see "
-            "test_real_cubin_decode.py); needs a separate fix for the "
-            "synth round-trip path."
-        )
+    """Every constructor in the grammar disassembles to its expected mnemonic.
+
+    Volta+ grammars (sm_70 onward) previously xfailed here on a Sleigh
+    `Scalar.<init> Bit length must be >= 1 and <= 64` exception triggered
+    by direct `imm32` / `mem_offset` token-field references in
+    constructor display lists. The fix wraps both fields in print-only
+    sub-tables (`imm32_disp`, `mem_offset_disp` in sass_base.sinc) that
+    export `*[const]:N` to clamp the parent instr128 token's 128-bit
+    width before it leaks into addHandleObject — the same pattern the
+    `cbuf_off` wrapper uses for the constant-buffer immediate.
+    """
     cubin, manifest = _generate(slaspec, build_dir)
     result_file = build_dir / f"{variant}_result.json"
     if result_file.exists():

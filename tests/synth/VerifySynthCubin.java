@@ -57,11 +57,23 @@ public class VerifySynthCubin extends GhidraScript {
 
         // Auto-analysis stops at control-flow instructions (EXIT/RET/BRA),
         // leaving later slots un-disassembled. Force disassembly at every
-        // expected address so every constructor gets exercised.
+        // expected address so every constructor gets exercised. Some
+        // constructors trip a Sleigh-internal `Scalar.<init>` bit-length
+        // crash when they render an `imm32` / `mem_offset` operand
+        // directly (the cbuf_off sub-table in sass_base.sinc works around
+        // it for cbuf fields; imm32 / mem_offset are not yet wrapped) —
+        // catch the exception per-address so one bad constructor doesn't
+        // sink the whole run.
         for (Entry e : entries) {
             Address addr = base.add(e.address);
             if (listing.getInstructionAt(addr) == null) {
-                disassemble(addr);
+                try {
+                    disassemble(addr);
+                } catch (Throwable t) {
+                    // Swallow — the slot stays un-disassembled and the
+                    // per-entry loop below records a no-instruction
+                    // failure for it.
+                }
             }
         }
 
@@ -71,15 +83,31 @@ public class VerifySynthCubin extends GhidraScript {
 
         for (Entry e : entries) {
             Address addr = base.add(e.address);
-            Instruction instr = listing.getInstructionAt(addr);
+            Instruction instr = null;
+            try {
+                instr = listing.getInstructionAt(addr);
+            } catch (Throwable t) {
+                failures.add(failureLine(e, "lookup-error", t.getClass().getSimpleName()));
+                continue;
+            }
 
             if (instr == null) {
                 failures.add(failureLine(e, "no-instruction", "(addr never disassembled)"));
                 continue;
             }
 
-            String mnemonic = instr.getMnemonicString();
-            String full = instr.toString();
+            String mnemonic;
+            String full;
+            try {
+                mnemonic = instr.getMnemonicString();
+                full = instr.toString();
+            } catch (Throwable t) {
+                // Rendering crash (Scalar.<init> bit length). Treat as
+                // a renderable Sleigh limitation — record the failure
+                // class but don't kill the rest of the run.
+                failures.add(failureLine(e, "render-crash", t.getClass().getSimpleName() + ": " + t.getMessage()));
+                continue;
+            }
 
             // (1) mnemonic prefix
             if (!mnemonic.startsWith(e.expected)) {
@@ -99,7 +127,13 @@ public class VerifySynthCubin extends GhidraScript {
             }
 
             // (3) p-code emission
-            PcodeOp[] pcode = instr.getPcode();
+            PcodeOp[] pcode;
+            try {
+                pcode = instr.getPcode();
+            } catch (Throwable t) {
+                failures.add(failureLine(e, "pcode-crash", t.getClass().getSimpleName()));
+                continue;
+            }
             if (e.expectsPcode && pcode.length == 0) {
                 failures.add(failureLine(e, "empty-pcode", "body should emit p-code [" + full + "]"));
                 continue;
