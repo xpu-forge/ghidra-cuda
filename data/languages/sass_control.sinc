@@ -87,11 +87,18 @@
 # ============================================================================
 # Default scheduling word matches nvcc's NOP pattern (`00 c0 0f 00`):
 # ctrl_stall=0, ctrl_waitb=56 (wait on all 6 barriers), ctrl_reuse=7.
+#
+# Body is intentionally empty — the prior ``Nop();`` pcodeop made the
+# decompiler emit ``Nop();`` at every NOP site, polluting the
+# C-level pseudocode. nvcc inserts NOPs liberally for scheduling
+# alignment; an analyst reading the decomp gets dozens of ``Nop();``
+# lines per function in large cubins. Empty body
+# lets the decompiler elide the instruction entirely.
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                 & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
-    Nop();
+    # no semantics — this is a scheduling no-op
 }
 
 # ============================================================================

@@ -508,6 +508,18 @@
                                    & hi_pd
 {
     build pred_exec;
+    # TODO: replace ``Plop3()`` opaque pcodeop with proper Sleigh
+    # semantics. Two problems to solve:
+    #   1. The LUT byte (bits 64..71 of the 128-bit word) isn't yet
+    #      a decoded token; needs a ``plop3_lut = (64,71)`` field.
+    #   2. The rs1/rs2/rs3 operand tokens here are register-index
+    #      byte slots, not the underlying P-register bit-values —
+    #      raw bitwise ops on them produce Sleigh size-mismatch
+    #      errors. Need an ``attach variables`` rule that surfaces
+    #      the predicate-register cells (P0..P6, PT) as 1-bit
+    #      operands. The straightforward AND approximation
+    #      ``hi_pd = rs1 & rs2 & rs3`` for the common LUT=0x80
+    #      case won't compile until that's wired.
     hi_pd = Plop3(rs1, rs2, rs3);
 }
 

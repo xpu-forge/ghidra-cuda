@@ -321,10 +321,24 @@
 # ============================================================================
 # Catch-all for unrecognized instructions
 # ============================================================================
-# This ensures Ghidra can still parse the binary even if specific
-# instruction decoding is missing. Shows raw hex values.
+# Ensures Ghidra can still parse the binary even if specific instruction
+# decoding is missing. The grammar can't recognize every opcode nvcc
+# emits, especially the long tail of sm_80+ arithmetic / tensor-core /
+# warp-async instructions.
+#
+# Body is intentionally empty — the prior ``Nop();`` pcodeop made the
+# decompiler emit ``Nop();`` at every unrecognized-instruction site,
+# polluting the C-level pseudocode. On dense linear-algebra cubins
+# (large cubins) the unrecognized-opcode rate is high enough that the
+# decomp output became unreadable ``Nop(); Plop3(...); Nop(); ...``.
+# Empty body lets the decompiler elide the unknown instruction — the
+# downside is the analyst loses any chance of inferring its semantics
+# from neighboring context, but ``Nop();`` was no help either.
+#
+# Long-term fix: extend the grammar to recognize more opcodes; this
+# catch-all should fire rarely if at all.
 
 :UNKNOWN                  is lo64 & hi_bits
 {
-    Nop();
+    # no semantics — opcode wasn't recognized; decompiler may elide
 }
