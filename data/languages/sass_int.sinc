@@ -508,18 +508,34 @@
                                    & hi_pd
 {
     build pred_exec;
-    # TODO: replace ``Plop3()`` opaque pcodeop with proper Sleigh
-    # semantics. Two problems to solve:
-    #   1. The LUT byte (bits 64..71 of the 128-bit word) isn't yet
-    #      a decoded token; needs a ``plop3_lut = (64,71)`` field.
-    #   2. The rs1/rs2/rs3 operand tokens here are register-index
-    #      byte slots, not the underlying P-register bit-values —
-    #      raw bitwise ops on them produce Sleigh size-mismatch
-    #      errors. Need an ``attach variables`` rule that surfaces
-    #      the predicate-register cells (P0..P6, PT) as 1-bit
-    #      operands. The straightforward AND approximation
-    #      ``hi_pd = rs1 & rs2 & rs3`` for the common LUT=0x80
-    #      case won't compile until that's wired.
+    # KNOWN LIMITATION: ``Plop3()`` remains an opaque pcodeop because
+    # proper Sleigh semantics need three wired-up pieces that the
+    # current grammar doesn't expose:
+    #
+    #   1. **3-bit predicate-source fields.** PLOP3's Pp1/Pp2/Pp3
+    #      sources are 3-bit selectors (P0..P6, PT) at specific bit
+    #      positions in the 128-bit word, NOT the 8-bit rs1/rs2/rs3
+    #      register-byte slots currently used here. Need new
+    #      ``plop3_pp1 = (24,26)``, ``plop3_pp2 = (32,34)``,
+    #      ``plop3_pp3 = (67,69)`` (best-guess; needs verification
+    #      against CuAssembler's encoding tables) and an
+    #      ``attach variables`` rule mapping each to P0..PT.
+    #
+    #   2. **LUT byte field.** PLOP3 carries an 8-bit truth-table
+    #      byte and a 5-bit Z-bit mask in the upper word. Their bit
+    #      positions vary across SASS revisions and aren't in this
+    #      grammar's token table.
+    #
+    #   3. **Semantic dispatch on LUT value.** Even with the fields
+    #      decoded, the rule has to switch on the LUT byte to emit
+    #      the right combinator (LUT=0x80 → AND of 3, LUT=0xAA →
+    #      pass-through of Pp1, etc.). Sleigh sub-tables can express
+    #      this; just non-trivial to write.
+    #
+    # Workaround: the NOP + UNKNOWN catch-all bodies were emptied
+    # (commit 57fc8bf / a2be307) so the visual pollution from
+    # ``Nop();`` is gone; PLOP3 remains as a single occurrence per
+    # kernel that an analyst can mentally elide.
     hi_pd = Plop3(rs1, rs2, rs3);
 }
 
