@@ -177,62 +177,29 @@
 # S2R Rd, SR_xxx
 # Reads a special GPU register (thread ID, block ID, etc.)
 # Opcode: 0x919
-# The special register index is encoded in hi64 bits [15:8]
+# The special register index is encoded in hi64 bits [15:8] (hi_sr_idx).
+#
+# The special register is modeled as a real numbered OPERAND via the
+# ``sr_src`` sub-table (it used to be a display-only string literal,
+# which left getNumOperands()==1 and hid the SR from any consumer that
+# walks operands — e.g. a uniformity analysis, which needs to
+# tell per-lane SR_TID from warp-uniform SR_CTAID/SR_NTID). Each entry
+# pins ``hi_sr_idx`` and exports the corresponding launch-config
+# register so the P-code semantics are unchanged from the previous
+# eight separate constructors.
+sr_src: "SR_LANEID"   is hi_sr_idx=0x00 { export SR_LANEID; }
+sr_src: "SR_TID.X"    is hi_sr_idx=0x21 { export threadIdx_x; }
+sr_src: "SR_TID.Y"    is hi_sr_idx=0x22 { export threadIdx_y; }
+sr_src: "SR_TID.Z"    is hi_sr_idx=0x23 { export threadIdx_z; }
+sr_src: "SR_CTAID.X"  is hi_sr_idx=0x25 { export blockIdx_x; }
+sr_src: "SR_CTAID.Y"  is hi_sr_idx=0x26 { export blockIdx_y; }
+sr_src: "SR_CTAID.Z"  is hi_sr_idx=0x27 { export blockIdx_z; }
+sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
 
-:S2R rd, "SR_TID.X"     is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x21
+:S2R rd, sr_src         is pred_exec & op_full=0x919 & rd & sr_src
 {
     build pred_exec;
-    rd = threadIdx_x;
-}
-
-:S2R rd, "SR_TID.Y"     is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x22
-{
-    build pred_exec;
-    rd = threadIdx_y;
-}
-
-:S2R rd, "SR_TID.Z"     is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x23
-{
-    build pred_exec;
-    rd = threadIdx_z;
-}
-
-:S2R rd, "SR_CTAID.X"   is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x25
-{
-    build pred_exec;
-    rd = blockIdx_x;
-}
-
-:S2R rd, "SR_CTAID.Y"   is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x26
-{
-    build pred_exec;
-    rd = blockIdx_y;
-}
-
-:S2R rd, "SR_CTAID.Z"   is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x27
-{
-    build pred_exec;
-    rd = blockIdx_z;
-}
-
-:S2R rd, "SR_NTID.X"    is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x29
-{
-    build pred_exec;
-    rd = blockDim_x;
-}
-
-:S2R rd, "SR_LANEID"    is pred_exec & op_full=0x919 & rd
-                         & hi_sr_idx=0x00
-{
-    build pred_exec;
-    rd = SR_LANEID;
+    rd = sr_src;
 }
 
 # ============================================================================
