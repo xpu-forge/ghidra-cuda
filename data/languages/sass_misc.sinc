@@ -39,24 +39,24 @@
 # USHF.R/L Rd, Rs1, Rs2, Rs3
 # Opcode: 0x899 — modeled identically to SHF for now
 
-:USHF.R rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=0 & rd & rs1 & rs2 & rs3
+:USHF.R ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x899 & mod_bit48=0 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local shift_amount:4 = ureg_s2 & 0x1F;
+    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
     local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
+    ureg_d = result:4;
 }
 
-:USHF.L rd, rs1, rs2, rs3  is pred_exec & op_full=0x899 & mod_bit48=1 & rd & rs1 & rs2 & rs3
+:USHF.L ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x899 & mod_bit48=1 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local shift_amount:4 = ureg_s2 & 0x1F;
+    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
     local result:8 = wide << zext(shift_amount);
-    rd = result:4;
+    ureg_d = result:4;
 }
 
 # ============================================================================
@@ -76,11 +76,11 @@
 # ============================================================================
 # VOTEU.ANY — Uniform Warp Vote (opcode 0x886)
 # ============================================================================
-:VOTEU.ANY rd, rs1        is pred_exec & op_full=0x886 & rd & rs1
+:VOTEU.ANY ureg_d, rs1    is pred_exec & op_full=0x886 & ureg_d & rs1
 
 {
     build pred_exec;
-    rd = VoteAny(rs1);
+    ureg_d = VoteAny(rs1);
 }
 
 # ============================================================================
@@ -96,11 +96,11 @@
 # ============================================================================
 # UFLO.U32 — Uniform Find Leading One (opcode 0x2BD)
 # ============================================================================
-:UFLO.U32 rd, rs1        is pred_exec & op_full=0x2BD & rd & rs1
+:UFLO.U32 ureg_d, ureg_s1    is pred_exec & op_full=0x2BD & ureg_d & ureg_s1
 
 {
     build pred_exec;
-    rd = rs1;
+    ureg_d = ureg_s1;
 }
 
 # ============================================================================

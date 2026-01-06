@@ -160,15 +160,17 @@
 # ============================================================================
 # ULDC — Uniform Load from Constant Memory
 # ============================================================================
-# ULDC Rd, c[bank][offset]
-# Loads from constant memory into a uniform register
-# Opcode: 0xAB9 — modeled identically to LDC for now
-
-:ULDC rd, rs1             is pred_exec & op_full=0xAB9 & rd & rs1
+# ULDC URd, c[0x0][offset]
+# Loads from constant memory into a uniform register. Destination is a
+# uniform register (ureg_d); source is a real constant-bank operand
+# (cbuf_src, offset in rs3_raw). The old `rd, rs1` stub dropped the
+# constmem offset and placed the dest in the general register file,
+# erasing the kernel-param provenance carried through UR.
+:ULDC ureg_d, cbuf_src    is pred_exec & op_full=0xAB9 & ureg_d & cbuf_src
 
 {
     build pred_exec;
-    rd = *[constmem]:4 rs1;
+    ureg_d = cbuf_src;
 }
 
 # ============================================================================
@@ -205,12 +207,13 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
 # ============================================================================
 # S2UR — Special Register to Uniform Register (opcode 0x9C3)
 # ============================================================================
-# S2UR Rd, Rs1 — reads a special register into a uniform register
-:S2UR rd, rs1              is pred_exec & op_full=0x9C3 & rd & rs1
+# S2UR URd, SR — reads a special register into a uniform register.
+# Mirrors the S2R fix: source is the SR sub-table (sr_src), dest is UR.
+:S2UR ureg_d, sr_src       is pred_exec & op_full=0x9C3 & ureg_d & sr_src
 
 {
     build pred_exec;
-    rd = ReadSpecialReg(rs1);
+    ureg_d = sr_src;
 }
 
 # ============================================================================
@@ -326,11 +329,11 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
 # LDCU — Load Constant Uniform (Blackwell/sm_100, opcode 0x7AC)
 # ============================================================================
 # Replaces ULDC on Blackwell. Loads from constant memory into uniform register.
-:LDCU rd, rs1             is pred_exec & op_full=0x7AC & rd & rs1
+:LDCU ureg_d, cbuf_src    is pred_exec & op_full=0x7AC & ureg_d & cbuf_src
 
 {
     build pred_exec;
-    rd = *[constmem]:4 rs1;
+    ureg_d = cbuf_src;
 }
 
 # ============================================================================

@@ -474,12 +474,12 @@
 # Operates on uniform registers; modeled identically to IADD3 for now
 # Opcode: 0x890
 
-:UIADD3 rd, rs1, rs2, rs3  is pred_exec & op_full=0x890 & rd & rs1 & rs2 & rs3
+:UIADD3 ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x890 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + rs3;
+    local tmp:4 = ureg_s1 + ureg_s2;
+    ureg_d = tmp + ureg_s3;
 }
 
 # ============================================================================
@@ -488,12 +488,12 @@
 # UIADD3.X Rd, Rs1, Rs2, Rs3
 # Uniform IADD3 with carry-in; modeled as plain 3-input add for now.
 
-:UIADD3.X rd, rs1, rs2, rs3   is pred_exec & op_full=0x290 & rd & rs1 & rs2 & rs3
+:UIADD3.X ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x290 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + rs3;
+    local tmp:4 = ureg_s1 + ureg_s2;
+    ureg_d = tmp + ureg_s3;
 }
 
 # ============================================================================
@@ -545,13 +545,13 @@
 # 0x20C reg-reg form for `ISETP.GE P3, R2, R8` and emit unscheduled bytes.
 
 # ============================================================================
-# IMAD — uniform variant (opcode 0xE24)
+# IMAD — uniform variant (opcode 0xE24): rs2 slot holds a UR source.
 # ============================================================================
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0xE24 & rd & rs1 & rs2 & rs3
+:IMAD rd, rs1, ureg_s2, rs3    is pred_exec & op_full=0xE24 & rd & rs1 & ureg_s2 & rs3
 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
+    local product:8 = sext(rs1) * sext(ureg_s2);
     rd = product:4 + rs3;
 }
 
@@ -712,11 +712,11 @@
 # ============================================================================
 # UMOV — Uniform Move (opcode 0xC82)
 # ============================================================================
-:UMOV rd, rs1           is pred_exec & op_full=0xC82 & rd & rs1
+:UMOV ureg_d, ureg_s1   is pred_exec & op_full=0xC82 & ureg_d & ureg_s1
 
 {
     build pred_exec;
-    rd = rs1;
+    ureg_d = ureg_s1;
 }
 
 # ============================================================================
@@ -784,34 +784,34 @@
 # ============================================================================
 # IMAD — uniform variant (opcode 0xC24)
 # ============================================================================
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0xC24 & rd & rs1 & rs2 & rs3
+:IMAD rd, rs1, ureg_s2, rs3    is pred_exec & op_full=0xC24 & rd & rs1 & ureg_s2 & rs3
 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
+    local product:8 = sext(rs1) * sext(ureg_s2);
     rd = product:4 + rs3;
 }
 
 # ============================================================================
 # UIMAD — Uniform Integer Multiply-Add (opcode 0x2A4)
 # ============================================================================
-:UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x2A4 & rd & rs1 & rs2 & rs3
+:UIMAD ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x2A4 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
+    local product:8 = sext(ureg_s1) * sext(ureg_s2);
+    ureg_d = product:4 + ureg_s3;
 }
 
 # ============================================================================
 # ULEA — Uniform Load Effective Address (opcode 0x291)
 # ============================================================================
 # Same semantics as LEA 0x211 but operates on uniform registers
-:ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x291 & rd & rs1 & rs2 & rs3
+:ULEA ureg_d, ureg_s1, ureg_s2, ureg_s3    is pred_exec & op_full=0x291 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    ureg_d = ureg_s1 + ureg_s2;
 }
 
 # ============================================================================
@@ -881,11 +881,11 @@
 # ============================================================================
 # UMOV — Uniform Move (opcode 0x882)
 # ============================================================================
-:UMOV rd, rs1              is pred_exec & op_full=0x882 & rd & rs1
+:UMOV ureg_d, ureg_s1      is pred_exec & op_full=0x882 & ureg_d & ureg_s1
 
 {
     build pred_exec;
-    rd = rs1;
+    ureg_d = ureg_s1;
 }
 
 # ============================================================================
@@ -933,14 +933,14 @@
 # ============================================================================
 # USHF.L Rd, Rs1, Rs2, Rs3
 # Uniform funnel shift left; same semantics as SHF.L 0x819.
-:USHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x299 & rd & rs1 & rs2 & rs3
+:USHF.L ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x299 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
+    local shift_amount:4 = ureg_s2 & 0x1F;
+    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
     local result:8 = wide << zext(shift_amount);
-    rd = result:4;
+    ureg_d = result:4;
 }
 
 # ============================================================================
@@ -1015,68 +1015,66 @@
 # ============================================================================
 # UIMAD.WIDE — Uniform Integer Multiply-Add Wide (opcode 0x2A5)
 # ============================================================================
-:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x2A5 & rd & rd_raw & rs1 & rs2 & rs3
+:UIMAD.WIDE ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x2A5 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local product:8 = zext(rs1) * zext(rs2);
-    local result:8 = product + zext(rs3);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
+    local product:8 = zext(ureg_s1) * zext(ureg_s2);
+    ureg_d = product:4 + ureg_s3;
 }
 
 # ============================================================================
 # UIMAD — Uniform Integer Multiply-Add (opcode 0x8A4)
 # ============================================================================
 # Same semantics as IMAD 0x224
-:UIMAD rd, rs1, rs2, rs3   is pred_exec & op_full=0x8A4 & rd & rs1 & rs2 & rs3
+:UIMAD ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x8A4 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
+    local product:8 = sext(ureg_s1) * sext(ureg_s2);
+    ureg_d = product:4 + ureg_s3;
 }
 
 # ============================================================================
 # ULEA — Uniform Load Effective Address (opcode 0x891)
 # ============================================================================
 # Same semantics as LEA 0x211 but operates on uniform registers
-:ULEA rd, rs1, rs2, rs3    is pred_exec & op_full=0x891 & rd & rs1 & rs2 & rs3
+:ULEA ureg_d, ureg_s1, ureg_s2, ureg_s3    is pred_exec & op_full=0x891 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    ureg_d = ureg_s1 + ureg_s2;
 }
 
 # ============================================================================
 # ULOP3 — Uniform 3-Input Logical Operation (opcode 0x292)
 # ============================================================================
 # Same semantics as LOP3 0x812: AND placeholder
-:ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x292 & rd & rs1 & rs2 & rs3
+:ULOP3 ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x292 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    rd = rs1 & rs2 & rs3;
+    ureg_d = ureg_s1 & ureg_s2 & ureg_s3;
 }
 
 # ============================================================================
 # ULOP3 — Uniform 3-Input Logical Operation (alternate opcode 0x892)
 # ============================================================================
-:ULOP3 rd, rs1, rs2, rs3   is pred_exec & op_full=0x892 & rd & rs1 & rs2 & rs3
+:ULOP3 ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x892 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    rd = rs1 & rs2 & rs3;
+    ureg_d = ureg_s1 & ureg_s2 & ureg_s3;
 }
 
 # ============================================================================
 # USEL — Uniform Select (Conditional Move) (opcode 0x287)
 # ============================================================================
-:USEL rd, rs1, rs2          is pred_exec & op_full=0x287 & rd & rs1 & rs2
+:USEL ureg_d, ureg_s1, ureg_s2          is pred_exec & op_full=0x287 & ureg_d & ureg_s1 & ureg_s2
 
 {
     build pred_exec;
-    rd = rs1;
+    ureg_d = ureg_s1;
 }
 
 # ============================================================================
@@ -1181,13 +1179,12 @@
 # ============================================================================
 # UIMAD.WIDE — Uniform IMAD.WIDE (Blackwell, opcode 0x8A5)
 # ============================================================================
-:UIMAD.WIDE rd, rs1, rs2, rs3  is pred_exec & op_full=0x8A5 & rd & rd_raw & rs1 & rs2 & rs3
+:UIMAD.WIDE ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x8A5 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    local product:8 = zext(rs1) * zext(rs2);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = product + zext(rs3);
+    local product:8 = zext(ureg_s1) * zext(ureg_s2);
+    ureg_d = product:4 + ureg_s3;
 }
 
 # ============================================================================
@@ -1220,11 +1217,11 @@
 }
 
 # UPRMT — Uniform Byte Permute (opcode 0x896)
-:UPRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x896 & rd & rs1 & rs2 & rs3
+:UPRMT ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x896 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
 
 {
     build pred_exec;
-    rd = rs1;
+    ureg_d = ureg_s1;
 }
 
 # ============================================================================

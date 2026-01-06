@@ -200,6 +200,18 @@ define token instr128(128)
     rs3_raw     = (40,47)
     pd          = (42,44)
 
+    # Uniform-register operand fields. Same bit positions as the general
+    # rd/rs1/rs2/rs3 slots, but 6 bits wide (UR0-UR63) and attached to the
+    # uniform register file. Used by the uniform datapath (ULDC / UIADD3 /
+    # ULEA / etc.) and by regular ALU ops whose form bits (op_full[11:9] in
+    # {6,7}) select a uniform-register source (e.g. IMAD op_full=0xC24:
+    # `IMAD Rd, Ra, URb, Rc`). Without these, uniform operands mis-decode to
+    # general registers (UR4 -> R4), erasing uniform-stride provenance.
+    ureg_d      = (16,21)
+    ureg_s1     = (24,29)
+    ureg_s2     = (32,37)
+    ureg_s3     = (40,45)
+
     imm20       = (32,51) signed
     imm20u      = (32,51)
     imm32       = (32,63) signed
@@ -325,6 +337,19 @@ attach variables [ rd rs1 rs2 rs3 hi_rs ] [
 
 attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# Uniform register file (UR0-UR63; UR63 is URZ, the constant-zero uniform
+# register). 6-bit fields => exactly 64 entries, no padding.
+attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
 ];
 # hi_xtra_lo is a raw 3-bit field that ISETP and IADD3 use with different
 # meanings; do not attach to register names so the constraint values stay
