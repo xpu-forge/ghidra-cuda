@@ -63,8 +63,9 @@ def ghidra() -> Path:
     # GHIDRA_INSTALL_DIR for its sleigh-compile pass doesn't trip on
     # snapshot rot. Set RUN_DECOMPILE_SNAPSHOTS=1 or SNAPSHOT_UPDATE=1
     # to run them explicitly.
-    if not (os.environ.get("RUN_DECOMPILE_SNAPSHOTS")
-            or os.environ.get("SNAPSHOT_UPDATE")):
+    if not (
+        os.environ.get("RUN_DECOMPILE_SNAPSHOTS") or os.environ.get("SNAPSHOT_UPDATE")
+    ):
         pytest.skip(
             "Decompile snapshot tests are opt-in. Set "
             "RUN_DECOMPILE_SNAPSHOTS=1 to run, or SNAPSHOT_UPDATE=1 to "

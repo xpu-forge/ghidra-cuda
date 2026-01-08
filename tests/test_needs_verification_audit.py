@@ -29,17 +29,16 @@ LANG_DIR = REPO_ROOT / "data" / "languages"
 # Tighten these (smaller numbers) as constructors get nvdisasm-validated
 # and the "needs verification" comment is removed in the same edit.
 EXPECTED = {
-    "sass_volta.sinc":     3,
-    "sass_turing.sinc":    2,
-    "sass_hopper.sinc":   25,
+    "sass_volta.sinc": 3,
+    "sass_turing.sinc": 2,
+    "sass_hopper.sinc": 25,
     "sass_blackwell.sinc": 17,
 }
 
 
 def _count_needs_verification(path: Path) -> int:
     text = path.read_text(errors="replace")
-    return sum(1 for line in text.splitlines()
-               if "needs verification" in line.lower())
+    return sum(1 for line in text.splitlines() if "needs verification" in line.lower())
 
 
 def test_baseline_unverified_counts_match():
@@ -80,9 +79,15 @@ def test_total_unverified_is_audit_47():
 def test_no_unverified_in_pascal_or_ampere_layers():
     """Per the audit, only Volta+ has unverified ctors. The mainline
     sm_60-86 .sinc files should be clean."""
-    clean_files = ["sass_base.sinc", "sass_int.sinc", "sass_float.sinc",
-                   "sass_memory.sinc", "sass_control.sinc", "sass_misc.sinc",
-                   "sass_pascal.sinc"]
+    clean_files = [
+        "sass_base.sinc",
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_misc.sinc",
+        "sass_pascal.sinc",
+    ]
     for name in clean_files:
         path = LANG_DIR / name
         if not path.exists():
