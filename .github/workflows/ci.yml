@@ -31,6 +31,11 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      # trufflehog calls the workflow-runs API for telemetry and to
+      # determine the diff base on PRs; without ``actions: read`` it
+      # fails with "Resource not accessible by integration" before any
+      # secret scanning happens. See trufflesecurity/trufflehog#3232.
+      actions: read
     steps:
       - uses: actions/checkout@v4
 
@@ -60,7 +65,10 @@ jobs:
         name: Bandit security scan
 
       - name: Check for secrets
-        uses: trufflesecurity/trufflehog@main
+        # Pinned to v3.95.3 commit SHA — using ``@main`` is a supply-chain
+        # risk (and trufflehog itself flags floating refs on third-party
+        # actions). Bump deliberately when reviewing release notes.
+        uses: trufflesecurity/trufflehog@37b77001d0174ebec2fcca2bd83ff83a6d45a3ab  # v3.95.3
         with:
           path: .
           extra_args: --only-verified
