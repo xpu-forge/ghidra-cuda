@@ -52,6 +52,12 @@ jobs:
       - name: Upload Trivy results to GitHub Security
         uses: github/codeql-action/upload-sarif@v4
         if: always() && hashFiles('trivy-results.sarif') != ''
+        # Best-effort: requires Code Scanning to be enabled in the repo
+        # settings. When disabled the upload errors out with "Code
+        # Security must be enabled" — don't let that mask the actual
+        # scanner results (trivy/bandit/trufflehog above already
+        # gated this job and fail it on a real finding).
+        continue-on-error: true
         with:
           sarif_file: trivy-results.sarif
 
