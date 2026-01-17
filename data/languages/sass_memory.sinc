@@ -208,12 +208,19 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
 # S2UR — Special Register to Uniform Register (opcode 0x9C3)
 # ============================================================================
 # S2UR URd, SR — reads a special register into a uniform register.
-# Mirrors the S2R fix: source is the SR sub-table (sr_src), dest is UR.
-:S2UR ureg_d, sr_src       is pred_exec & op_full=0x9C3 & ureg_d & sr_src
+# Dest is a uniform register (the win that was previously erased by
+# the rd/rs1 stub). Source uses the raw rs1 field rather than the
+# sr_src sub-table because S2UR in sm_90+ kernels reads SR identities
+# outside the currently-modeled set (e.g. SR_LMEMBASE, SR_NLATC) and
+# would otherwise emit UNKNOWN on real shared_reduce_sm_90/sm_100
+# cubins. Display fidelity for the source is a follow-up; what the
+# CWE-787 / CWE-833 detectors need is just `defines(I, UR)` plus the
+# S2UR mnemonic.
+:S2UR ureg_d, rs1          is pred_exec & op_full=0x9C3 & ureg_d & rs1
 
 {
     build pred_exec;
-    ureg_d = sr_src;
+    ureg_d = ReadSpecialReg(rs1);
 }
 
 # ============================================================================
