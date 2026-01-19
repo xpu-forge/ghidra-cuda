@@ -346,6 +346,10 @@ jobs:
               PASS=$((PASS + 1))
             else
               echo "FAIL: $BASE — $TOTAL"
+              # Surface the per-cubin UNKNOWN opcodes so regressions
+              # can be triaged without re-running the matrix.
+              sed -n '/^UNKNOWN opcodes:/,/^$/p' /tmp/ghidra_unknown.txt 2>/dev/null \
+                | sed 's/^/    /'
               FAIL=$((FAIL + 1))
             fi
             rm -rf "$DIR"
