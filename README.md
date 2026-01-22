@@ -1,3 +1,4 @@
+<!-- Copyright 2026 Christopher Wright; SPDX-License-Identifier: AGPL-3.0-or-later -->
 # ghidra-cuda
 
 A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) and fatbin files.
@@ -225,6 +226,19 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - [AmpItUp](https://handmade.network/p/691/ampitup/blog/p/9034-iadd3_binary_encoding_breakdown) — Ampere encoding analysis
 - [Ghidra SLEIGH Documentation](https://ghidra.re/ghidra_docs/languages/html/sleigh.html)
 
-## License
+## Licence
 
-[MIT License](LICENSE)
+AGPL-3.0-or-later. Copyright (c) 2026 Christopher Wright.
+
+Free for academic, personal, and open-source use: use it, modify it, and
+redistribute it, provided you release your changes under the same licence.
+This includes running it as a network service — the AGPL's section 13 applies.
+
+If you cannot or do not wish to comply with the AGPL — for example, to use
+this module inside a proprietary product — a separate commercial licence is
+available. Contact the copyright holder at cwright7101@gmail.com or via
+https://github.com/cwright7101.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Note that
+contributors are asked to grant an additional licensing right so that the
+commercial option above can continue to be offered.
