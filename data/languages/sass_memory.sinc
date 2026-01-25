@@ -383,6 +383,52 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
     *[global]:4 addr64 = rs2;
 }
 
+# ----------------------------------------------------------------------------
+# 64-bit (.64) global access -- Volta/Turing.
+#
+# hi_stg_flags_lo selects the access width: 0xe9 is the 32-bit form handled
+# above, 0xeb is the 64-bit one. Verified against nvcc -arch=sm_75 output:
+#   LDG.E.SYS    R2, [R2]  ->  81 73 02 02 00 00 00 00 00 e9 1e ...
+#   LDG.E.64.SYS R2, [R2]  ->  81 73 02 02 00 00 00 00 00 eb 1e ...
+# a single width bit (73) apart.
+#
+# These carry distinct .64 mnemonics on purpose: reusing the bare LDG/STG
+# spelling would make them compete with the 32-bit constructors when
+# assembling, which is how the emitted bytes get the wrong width.
+# ----------------------------------------------------------------------------
+
+:LDG.64 rd64, [addr64]    is pred_exec & op_full=0x381 & rd64 & addr64 & mem_offset=0
+                           & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    rd64 = *[global]:8 addr64;
+}
+
+:LDG.64 rd64, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x381 & rd64 & addr64
+                           & mem_offset_disp & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset_disp);
+    local addr:8 = addr64 + off;
+    rd64 = *[global]:8 addr;
+}
+
+:STG.64 [addr64], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64 & mem_offset=0
+                           & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    *[global]:8 addr64 = rs2_64;
+}
+
+:STG.64 [addr64 + mem_offset_disp], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64
+                           & mem_offset_disp & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset_disp);
+    local addr:8 = addr64 + off;
+    *[global]:8 addr = rs2_64;
+}
+
 # STG with a positive 16-bit byte offset (bits 48-63 signed). Used by
 # the multi-counter shadow-slot epilogue to write counter[i] to
 # &buf[n] + 4*i without re-computing the base pointer for each

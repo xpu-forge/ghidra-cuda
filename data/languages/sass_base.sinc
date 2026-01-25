@@ -196,6 +196,7 @@ define token instr128(128)
     rs1         = (24,31)
     rs1_raw     = (24,31)
     rs2         = (32,39)
+    rs2_raw     = (32,39)
     rs3         = (40,47)
     rs3_raw     = (40,47)
     pd          = (42,44)
@@ -532,6 +533,21 @@ mem_offset_disp: mem_offset is mem_offset { export *[const]:2 mem_offset; }
 # The decompiler sees this as a native 64-bit value from the register file.
 addr64: rs1".64"  is rs1 & rs1_raw {
     local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# Register-pair views of rd / rs2, for the .64 memory forms. nvcc emits
+# LDG.E.64 / STG.E.64 whenever it moves a double or a 64-bit integer, so
+# without these any fp64 kernel decodes with UNKNOWN opcodes.
+rd64: rd".64"  is rd & rd_raw {
+    local raw:1 = rd_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+rs2_64: rs2".64"  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:8 regoff;
 }
