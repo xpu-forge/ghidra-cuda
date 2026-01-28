@@ -1336,3 +1336,17 @@
 # Note: no .NS fallback for IADD3 cbuf (0xA10) — the strict form at
 # line 151 already has the minimal "& cbuf_src" pattern without
 # scheduling pins, so it matches any cubin's bytes.
+
+# ============================================================================
+# IADD3 with a uniform-register source (opcode 0xC10)
+# ============================================================================
+# op_full[11:9] == 6 selects a uniform-register operand in the rs2 slot, as
+# documented for IMAD 0xC24 in sass_base.sinc. Verified against
+# `IADD3 R13, R2, UR4, RZ` on sm_90: 10 7c 0d 02 04 ... with rd=R13 (byte 2),
+# rs1=R2 (byte 3), ureg_s2=UR4 (bits 32-37) and the third source in hi_rs.
+:IADD3 rd, rs1, ureg_s2, hi_rs  is pred_exec & op_full=0xC10 & rd & rs1 & ureg_s2 & hi_rs
+
+{
+    build pred_exec;
+    rd = rs1 + ureg_s2 + hi_rs;
+}

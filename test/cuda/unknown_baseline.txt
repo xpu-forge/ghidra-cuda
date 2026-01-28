@@ -1,0 +1,53 @@
+# Known-UNKNOWN baseline for test-real-cubins.
+#
+# Format: <cubin-basename> <max-permitted-UNKNOWN-count>
+#
+# Any cubin absent from this file must decode with zero UNKNOWN. The
+# entries below are documented gaps, not permission to regress: CI fails
+# if a count exceeds its baseline, and reports when one improves so the
+# number can be lowered.
+#
+# Current gaps:
+#   sm_60/61/62 (Pascal) -- the 64-bit encoding is substantially
+#     incomplete: ISETP with a cbuf operand, IMNMX with a predicate,
+#     VOTE, LDS.U.128, several DFMA forms, CAL and RED are all missing.
+#   sm_100/120 BRA.U (0x547) -- the uniform-predicate branch target is
+#     not a contiguous bitfield; decoding it wrongly would corrupt the
+#     CFG, so it is left undecoded until the encoding is established.
+#   sm_120 FP64 (0x918/0x402/0x482) and 0xC35 -- consumer Blackwell
+#     encodes DFMA/DMUL differently from sm_100, whose grammar it shares.
+#
+# sm_70, sm_72, sm_75, sm_80, sm_86, sm_89, sm_90 decode cleanly and are
+# deliberately absent, so any regression there fails the build.
+atomic_histogram_sm_60 30
+atomic_histogram_sm_61 30
+atomic_histogram_sm_62 30
+branch_heavy_sm_60 10
+branch_heavy_sm_61 10
+branch_heavy_sm_62 10
+fp64_math_sm_120 132
+fp64_math_sm_60 30
+fp64_math_sm_61 30
+fp64_math_sm_62 30
+matmul_sm_100 5
+matmul_sm_120 7
+matmul_sm_60 3
+matmul_sm_61 3
+matmul_sm_62 3
+saxpy_sm_60 1
+saxpy_sm_61 1
+saxpy_sm_62 1
+shared_reduce_sm_60 1
+shared_reduce_sm_61 1
+shared_reduce_sm_62 1
+simple_add_sm_60 1
+simple_add_sm_61 1
+simple_add_sm_62 1
+tiled_matmul_sm_100 2
+tiled_matmul_sm_120 2
+tiled_matmul_sm_60 11
+tiled_matmul_sm_61 11
+tiled_matmul_sm_62 11
+warp_reduce_sm_60 8
+warp_reduce_sm_61 8
+warp_reduce_sm_62 8

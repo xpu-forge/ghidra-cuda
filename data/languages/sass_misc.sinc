@@ -133,6 +133,39 @@
     rd = AtomicExch(rs1, rs2);
 }
 
+# Volta/Turing spelling of the same operation. nvcc emits 0x3A8 for
+# `ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R4], R3` on sm_70/72/75, where sm_80+
+# uses 0x9A8 above; without this every kernel doing an atomic exchange
+# decodes with UNKNOWN.
+:ATOMG.E.EXCH rd, rs1, rs2  is pred_exec & op_full=0x3A8 & rd & rs1 & rs2
+
+{
+    build pred_exec;
+    rd = AtomicExch(rs1, rs2);
+}
+
+# ============================================================================
+# CREDUX — Cross-lane reduction into a uniform register (opcode 0x2CC)
+# ============================================================================
+# Blackwell (sm_100/sm_120). The MAX and MIN forms differ only in bits 72-79:
+#   CREDUX.MAX.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 02 ...
+#   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
+:CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
+                              & hi_redux_mode=0x02
+
+{
+    build pred_exec;
+    ureg_d = Redux(rs1);
+}
+
+:CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
+                              & hi_redux_mode=0x82
+
+{
+    build pred_exec;
+    ureg_d = Redux(rs1);
+}
+
 # ============================================================================
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
 # ============================================================================

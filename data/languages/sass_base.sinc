@@ -261,6 +261,7 @@ define token instr128(128)
     # `.EF.U8.INVALID0.CTA` and traps at execution. Empirically derived
     # from `STG.E.SYS [R4], R7` (op=0x386, byte 9 = 0xe9, byte 10 = 0x10).
     hi_stg_flags_lo  = (72,79)
+    hi_redux_mode    = (72,79)   # CREDUX MAX/MIN selector (0x02 / 0x82)
     hi_stg_flag_bit84 = (84,84)
     # MOV-family lane mask. nvcc unconditionally sets bits 72-75 to 0xF
     # (select all 4 bytes from Rs/imm). Lane mask 0 → "select no bytes",

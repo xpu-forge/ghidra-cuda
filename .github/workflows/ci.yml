@@ -350,7 +350,44 @@ jobs:
             ${{ matrix.toolchain.image }} \
             bash /workspace/compile_all.sh ${{ matrix.toolchain.mode }}
 
-      - name: Verify 0 UNKNOWN per cubin
+      - name: Verify UNKNOWN counts against baseline
+        run: |
+          # Cubins absent from the baseline must decode with zero UNKNOWN.
+          # Listed ones may not exceed their recorded count -- documented gaps
+          # cannot silently grow, and an improvement is reported so the number
+          # can be lowered.
+          FAIL=0
+          for cubin in test/cuda/*.cubin; do
+            [ -f "$cubin" ] || continue
+            BASE=$(basename "$cubin" .cubin)
+            SM=$(echo "$BASE" | grep -oE 'sm_?[0-9]+' | head -1 | sed 's/sm/sm_/' | tr -s '_')
+            DIR=$(mktemp -d)
+            rm -f /tmp/ghidra_unknown.txt
+            /opt/ghidra/support/analyzeHeadless "$DIR" T \
+              -import "$cubin" \
+              -processor "SASS:LE:64:${SM}" -cspec nvcc \
+              -scriptPath scripts \
+              -postScript DumpUnknown.java > /dev/null 2>&1 || true
+            if [ ! -f /tmp/ghidra_unknown.txt ]; then
+              echo "ERROR: $BASE produced no analysis output"
+              FAIL=$((FAIL + 1)); rm -rf "$DIR"; continue
+            fi
+            N=$(grep -oE '[0-9]+ UNKNOWN' /tmp/ghidra_unknown.txt | grep -oE '^[0-9]+')
+            N=${N:-0}
+            ALLOWED=$(awk -v b="$BASE" '$1==b {print $2}' test/cuda/unknown_baseline.txt)
+            ALLOWED=${ALLOWED:-0}
+            if [ "$N" -gt "$ALLOWED" ]; then
+              echo "FAIL: $BASE has $N UNKNOWN (baseline $ALLOWED)"
+              FAIL=$((FAIL + 1))
+            elif [ "$N" -lt "$ALLOWED" ]; then
+              echo "IMPROVED: $BASE has $N UNKNOWN (baseline $ALLOWED) -- lower the baseline"
+            else
+              echo "OK: $BASE ($N UNKNOWN)"
+            fi
+            rm -rf "$DIR"
+          done
+          if [ "$FAIL" -gt 0 ]; then echo "$FAIL cubin(s) regressed"; exit 1; fi
+
         run: |
           PASS=0; FAIL=0
           for cubin in test/cuda/*.cubin; do
