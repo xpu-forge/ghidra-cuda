@@ -388,35 +388,6 @@ jobs:
           done
           if [ "$FAIL" -gt 0 ]; then echo "$FAIL cubin(s) regressed"; exit 1; fi
 
-        run: |
-          PASS=0; FAIL=0
-          for cubin in test/cuda/*.cubin; do
-            [ -f "$cubin" ] || continue
-            BASE=$(basename "$cubin" .cubin)
-            # Pull the SM out of the filename: foo_sm_75.cubin -> sm_75
-            SM=$(echo "$BASE" | grep -oE 'sm_?[0-9]+' | head -1 | sed 's/sm/sm_/' | tr -s '_')
-            DIR=$(mktemp -d)
-            /opt/ghidra/support/analyzeHeadless "$DIR" T \
-              -import "$cubin" \
-              -processor "SASS:LE:64:${SM}" -cspec nvcc \
-              -scriptPath scripts \
-              -postScript DumpUnknown.java 2>&1 > /dev/null || true
-            TOTAL=$(grep "Total:" /tmp/ghidra_unknown.txt 2>/dev/null | head -1)
-            if echo "$TOTAL" | grep -q "0 UNKNOWN"; then
-              echo "PASS: $BASE"
-              PASS=$((PASS + 1))
-            else
-              echo "FAIL: $BASE — $TOTAL"
-              # Surface the per-cubin UNKNOWN opcodes so regressions
-              # can be triaged without re-running the matrix.
-              sed -n '/^UNKNOWN opcodes:/,/^$/p' /tmp/ghidra_unknown.txt 2>/dev/null \
-                | sed 's/^/    /'
-              FAIL=$((FAIL + 1))
-            fi
-            rm -rf "$DIR"
-          done
-          echo "Results: $PASS passed, $FAIL failed"
-          [ "$FAIL" -eq 0 ] || exit 1
 
   # ═══════════════════════════════════════════════════════════════════════════
   # Test — Python Scripts
