@@ -284,6 +284,7 @@ _VOLTA_FIELD_BITS = {
     "hi_pacc_neg": ("hi", 7, 1),
     "hi_sr_idx": ("hi", 8, 8),
     "hi_stg_flags_lo": ("hi", 8, 8),
+    "hi_redux_mode": ("hi", 8, 8),
     "hi_stg_flag_bit84": ("hi", 20, 1),
     "hi_pd": ("hi", 17, 3),
     "hi_pd2": ("hi", 20, 3),
