@@ -472,6 +472,21 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_ne
 # the assembler must pin pred_guard_raw=7 & pred_guard_neg=0.
 pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
 
+# "@!PT" -- guard PT with the negate bit set, i.e. "execute if false" = never.
+# nvcc emits it as a scheduling/padding idiom, and it appears as the SECOND
+# instruction of every sm_70/sm_72 kernel. Leaving it unmodelled did not just
+# lose that one instruction: no constructor matched, so disassembly halted at
+# that address and the rest of the section was never decoded at all. That is
+# why sm_70/sm_72 cubins reported "1 instruction, 0 UNKNOWN".
+#
+# It was removed previously because Sleigh's assembler could pick it for input
+# with no predicate prefix. That is avoided here by giving it non-empty display
+# text ("@!PT") while the unconditional variant above stays empty, so the two
+# are distinguishable when assembling.
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg=1 {
+    goto inst_next;
+}
+
 # ----------------------------------------------------------------------------
 # Constant Buffer Operand Sub-Table
 # ----------------------------------------------------------------------------
