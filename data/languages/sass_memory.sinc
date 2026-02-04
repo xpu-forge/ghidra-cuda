@@ -429,6 +429,48 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
     *[global]:8 addr = rs2_64;
 }
 
+# ----------------------------------------------------------------------------
+# Remaining global access widths -- Volta/Turing.
+#
+# hi_stg_flags_lo carries the access width in bits [75:73] on NVIDIA's usual
+# table (0=U8, 1=S8, 2=U16, 3=S16, 4=32-bit, 5=64-bit, 6=128-bit), which shows
+# up in byte 9 as:
+#     0xe1  .U8     0xe9  32-bit (above)     0xeb  .64 (above)     0xed  .128
+# All four verified against nvdisasm:
+#     LDG.E.U8.SYS  R5, [R4]  -> 81 73 05 04 00 00 00 00 00 e1 1e ...
+#     LDG.E.128.SYS R4, [R2]  -> 81 73 04 02 00 00 00 00 00 ed 1e ...
+# The signed and 16-bit widths (0xe3/0xe5/0xe7) do not occur in any available
+# cubin, so they are deliberately left undecoded rather than guessed.
+# ----------------------------------------------------------------------------
+
+:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
+                           & hi_stg_flags_lo=0xe1 & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    rd = zext(*[global]:1 addr64);
+}
+
+:STG.U8 [addr64], rs2     is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
+                           & hi_stg_flags_lo=0xe1 & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    *[global]:1 addr64 = rs2:1;
+}
+
+:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_offset=0
+                           & hi_stg_flags_lo=0xed & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    rd128 = *[global]:16 addr64;
+}
+
+:STG.128 [addr64], rs2_128  is pred_exec & op_full=0x386 & addr64 & rs2_128 & mem_offset=0
+                             & hi_stg_flags_lo=0xed & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    *[global]:16 addr64 = rs2_128;
+}
+
 # STG with a positive 16-bit byte offset (bits 48-63 signed). Used by
 # the multi-counter shadow-slot epilogue to write counter[i] to
 # &buf[n] + 4*i without re-computing the base pointer for each

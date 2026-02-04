@@ -296,6 +296,58 @@ define token instr128(128)
     ctrl_reuse  = (113,116)
 
     hi_bits     = (117,127)
+
+    # ------------------------------------------------------------------
+    # --- fields ---
+    # Added for the Blackwell (sm_100 / sm_120) constructors in
+    # sass_blackwell.sinc. All bit positions below were derived
+    # empirically by diffing nvcc-emitted cubins against `nvdisasm -c`
+    # (see the provenance notes on each constructor).
+    #
+    # MOV.64 (0x402) / UMOV.64 (0x482) carry a full 64-bit immediate that
+    # starts at the Ra byte slot and runs into the hi word: instruction
+    # bits [87:24], i.e. bytes 3..10 read little-endian. Verified against
+    # 54 samples (every MOV.64/UMOV.64 in fp64_math_sm_120,
+    # matmul_sm_120 and a purpose-built fp64/int64 kernel).
+    imm64        = (24,87)
+    # Byte at bits [95:88] separates the two: 0x00 = MOV.64 (general
+    # register pair), 0x08 = UMOV.64 (uniform register pair). Constant
+    # across every sample.
+    mov64_mod    = (88,95)
+
+    # BRA.U (0x547) — branch on a UNIFORM predicate. The branch offset is
+    # SPLIT, which is why a contiguous-field search never finds it:
+    #     delta[9:2]   = instruction bits [23:16]   (ubra_lo)
+    #     delta[55:10] = instruction bits [79:34]   (ubra_hi, signed)
+    #     delta[1:0]   = 0 (implicit)
+    #     target       = inst_next + delta
+    # Bits [33:32] are a constant 0b01 tag (ubra_tag) sitting between the
+    # two halves. Verified against all 34 BRA.U instructions in six
+    # sm_100/sm_120 cubins — 34/34 exact target matches.
+    upred_idx    = (24,26)   # uniform predicate register UP0-UPT
+    upred_neg    = (27,27)   # 1 = branch when the predicate is FALSE
+    ubra_lo      = (16,23)
+    ubra_tag     = (32,33)
+    ubra_hi      = (34,79) signed
+
+    # Raw (unattached) copies of the uniform-register operand slots, so the
+    # 64-bit uniform pair sub-tables can compute a register-space offset the
+    # same way addr64 does for the general register file.
+    ureg_d_raw   = (16,21)
+    ureg_s2_raw  = (32,37)
+
+    # VIMNMX / VIADDMNMX modifier bits (Hopper sm_90 and Blackwell). Derived
+    # by diffing nvcc output for min()/max() over signed and unsigned ints
+    # against `nvdisasm -c` (12 VIMNMX + 7 VIADDMNMX samples, sm_90/100/120):
+    #   bit 72 : 1 = .S32 (signed), 0 = .U32
+    #   bit 75 : negate the hi_rs operand (the "-Rb" in VIADDMNMX 0x446)
+    #   bit 90 : the trailing PT/!PT operand -- 0 = PT = MIN, 1 = !PT = MAX.
+    #            Confirmed against C source: min(x,k) always emits PT and
+    #            max(x,k) always emits !PT, for both signednesses.
+    vi_signed    = (72,72)
+    vi_negb      = (75,75)
+    vi_minmax    = (90,90)
+    # --- end fields ---
 ;
 
 # ----------------------------------------------------------------------------
@@ -340,6 +392,13 @@ attach variables [ rd rs1 rs2 rs3 hi_rs ] [
 attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
+
+# --- fields --- (attach)
+# BRA.U's uniform-predicate operand renders as UP0-UP6 / UPT.
+attach variables [ upred_idx ] [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+# --- end fields ---
 
 # Uniform register file (UR0-UR63; UR63 is URZ, the constant-zero uniform
 # register). 6-bit fields => exactly 64 entries, no padding.
@@ -472,6 +531,21 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_ne
 # the assembler must pin pred_guard_raw=7 & pred_guard_neg=0.
 pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
 
+# "@!PT" -- guard PT with the negate bit set, i.e. "execute if false" = never.
+# nvcc emits it as a scheduling/padding idiom, and it appears as the SECOND
+# instruction of every sm_70/sm_72 kernel. Leaving it unmodelled did not just
+# lose that one instruction: no constructor matched, so disassembly halted at
+# that address and the rest of the section was never decoded at all. That is
+# why sm_70/sm_72 cubins reported "1 instruction, 0 UNKNOWN".
+#
+# It was removed previously because Sleigh's assembler could pick it for input
+# with no predicate prefix. That is avoided here by giving it non-empty display
+# text ("@!PT") while the unconditional variant above stays empty, so the two
+# are distinguishable when assembling.
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg=1 {
+    goto inst_next;
+}
+
 # ----------------------------------------------------------------------------
 # Constant Buffer Operand Sub-Table
 # ----------------------------------------------------------------------------
@@ -551,4 +625,17 @@ rs2_64: rs2".64"  is rs2 & rs2_raw {
     local raw:1 = rs2_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:8 regoff;
+}
+
+# Register-quad views, for the .128 memory forms (four consecutive registers).
+rd128: rd".128"  is rd & rd_raw {
+    local raw:1 = rd_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:16 regoff;
+}
+
+rs2_128: rs2".128"  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:16 regoff;
 }
