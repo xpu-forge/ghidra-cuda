@@ -1,271 +1,549 @@
 # ============================================================================
-# NVIDIA SASS — Pascal Memory Instructions (sm_60 / sm_61 / sm_62)
+# NVIDIA SASS - Pascal Memory Instructions (sm_60 / sm_61 / sm_62)
 # ============================================================================
 #
-# Pascal memory opcodes (top 16 bits, before cache modifiers):
-#   LDG      = 0xEED0  (global load) — cache modifier in bits [47:44]
-#   STG      = 0xEEDC  (global store)
-#   LDS      = 0xEF48  (shared load)
-#   STS      = 0xEF58  (shared store)
-#   LDL      = 0xEF40  (local load)
-#   STL      = 0xEF50  (local store)
-#   LDC      = 0xEF90  (constant load)
-#   ATOM     = 0xED00  (global atomic)
-#   ATOMS    = 0xEC00  (shared atomic)
-#   RED      = 0xEBF8  (global reduction, no return)
-#   ST       = 0xE800  (generic store, used for some legacy paths)
-#   LD       = 0xE900  (generic load)
+# All encodings below were derived empirically: raw 64-bit words were pulled
+# out of the .text sections of the sm_60/61/62 cubins in the legacy corpus and
+# out of test/cubins/{cudatest_sm_61,pascal_war_sm_60}.cubin, and correlated
+# against CUDA-11.8 `nvdisasm -c` listings of the same files. Constructors
+# use the `pinstr64b` token declared in sass_pascal_float.sinc, which fixes
+# the Rd/Ra transposition in sass_pascal_base.sinc (see the long comment
+# there).
 #
-# Address mode: register + signed 20-bit immediate offset for global/shared
-# (offset in bits [47:28]). LDC encodes constant-bank index in bits [38:34].
+# ---------------------------------------------------------------------------
+# Load / store opcode structure  (bits [63:48])
+# ---------------------------------------------------------------------------
+# Global (LDG/STG), base 0xEED0:
+#     [51]     0 = load, 1 = store
+#     [50:48]  access width
+#     [45]     ".E"  - the address operand is a 64-bit register PAIR
+#   observed: EED4 LDG.E      EED5 LDG.E.64                (fp64_math, matmul)
+#             EEDC STG.E      EEDD STG.E.64  EEDE STG.E.128
 #
-# Sources: CuAssembler / MaxAs Pascal tables. Bit-level encodings best-effort.
-
+# Shared / local (LDS/STS/LDL/STL), base 0xEF40:
+#     [52]     0 = load, 1 = store
+#     [51]     0 = local (.L), 1 = shared (.S)
+#     [50:48]  access width
+#     [44]     ".U" (only ever set on LDS in this corpus)
+#   observed: EF44 LDL        EF4C LDS.U.32  EF4E LDS.U.128
+#             EF54 STL        EF55 STL.64    EF5C STS
+#
+# The width field [50:48] is confirmed at three values by direct observation:
+#     4 -> 32 bit   (LDG.E,   STG.E,   LDS.U.32, LDL,  STL)
+#     5 -> 64 bit   (LDG.E.64, STG.E.64, STL.64)
+#     6 -> 128 bit  (STG.E.128, LDS.U.128)
+# Values 0..3 (the sub-word U8/S8/U16/S16 forms) are NOT decoded here: no
+# instance appears in any cubin available, so the exact mapping would be a
+# guess and a wrong load width silently corrupts analysis. The 12 constructors
+# below are the 4/5/6 matrix filled in for all six load/store families.
+#
+# ---------------------------------------------------------------------------
+# Address offset field
+# ---------------------------------------------------------------------------
+# A signed 24-bit byte offset at [43:20], shared by all six families.
+# Confirmed directly on:
+#     ef440fffff800a06  @P0 LDL R6, [R10+-0x8]     field = 0xFFFFF8 = -8
+#     ef55000002070102      STL.64 [R1+0x20], R2   field = 0x000020
+#     ef4c10003c07100a      LDS.U.32 R10, [R16+0x3c0]
+#     ef5c000040071217      STS [R18+0x400], R23
+# Every LDG/STG instance in the corpus has offset 0, so for the *global*
+# families the field position is carried over from the shared/local families
+# (identical instruction layout) rather than independently confirmed.
+#
+# ---------------------------------------------------------------------------
+# The previous revision of this file is largely superseded
+# ---------------------------------------------------------------------------
+# It read Rd and Ra from the wrong bytes (so `LDG.E R0, [R4]` rendered as
+# `LDG R4, [R0 + 0x20000]`), took the offset from [47:28] (which overlaps the
+# ".E" flag, hence the phantom 0x20000), and carried several opcodes that are
+# now known to be something else entirely:
+#     0xEED8 / 0xEED0  decoded as LDG - they are the sub-word STG / LDG forms
+#     0xEEDE           decoded as LDG - it is STG.E.128
+#     0xEF17           decoded as LDS - it is SHFL.UP
+#                      (ef177f8050170007 = `SHFL.UP PT, R7, R0, 0x1, RZ`)
+#     0xEF40 / 0xEF50  decoded as LDL/STL - those are the U8 widths; the
+#                      32-bit forms nvcc actually emits are 0xEF44 / 0xEF54
+#     0xEF48 / 0xEF58  decoded as LDS/STS - again the U8 widths
+#     0xEF90           decoded as LDC - LDC is 0xEF94 (width 4 = 32 bit)
+#     0xED00 / 0xEC00  generic ATOM / ATOMS - neither value is emitted; the
+#                      real atomics in this corpus are 0xED81 and 0xEEF1
+# Those constructors are gone. SHFL is not a memory instruction and is left
+# for the integer/control files.
 # ============================================================================
-# LDG — Global Memory Load (32-bit word)
-# ============================================================================
-# LDG.E Rd, [Ra.64 + offset]
-# Pascal encodes the cache modifier (.CA, .CG, .CS, .CV, .LU, .EF) in the
-# low nibble of the 16-bit opcode. We add a constructor per observed value.
-# Confirmed via DumpUnknownArch on test/cubins/pascal_war_sm_60.cubin.
 
-:LDG rd, [ra]                      is pred_exec & op_full=0xEED0 & rd & ra & mem_offset=0
+# ----------------------------------------------------------------------------
+# LDG - global memory load
+# ----------------------------------------------------------------------------
+:"LDG"^".E" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
 {
-    build pred_exec;
-    local addr:8 = zext(ra);
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    pb_rd = *[global]:4 a;
 }
 
-:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED0 & rd & ra & mem_offset
+:"LDG"^".E" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
 {
-    build pred_exec;
-    local off:8 = sext(mem_offset:4);
-    local addr:8 = zext(ra) + off;
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    pb_rd = *[global]:4 a;
 }
 
-# LDG cache-modifier variants
-:LDG rd, [ra]                      is pred_exec & op_full=0xEED4 & rd & ra & mem_offset=0
+:"LDG"^".E.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
-    build pred_exec;
-    local addr:8 = zext(ra);
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    pb_rd_p = *[global]:8 a;
 }
 
-:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED4 & rd & ra & mem_offset
+:"LDG"^".E.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
-    build pred_exec;
-    local off:8 = sext(mem_offset:4);
-    local addr:8 = zext(ra) + off;
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    pb_rd_p = *[global]:8 a;
 }
 
-:LDG rd, [ra + mem_offset]         is pred_exec & op_full=0xEED8 & rd & ra & mem_offset
+:"LDG"^".E.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
-    build pred_exec;
-    local off:8 = sext(mem_offset:4);
-    local addr:8 = zext(ra) + off;
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    pb_rd_q = *[global]:16 a;
 }
 
-:LDG rd, [ra]                      is pred_exec & op_full=0xEEDE & rd & ra
+:"LDG"^".E.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
-    build pred_exec;
-    local addr:8 = zext(ra);
-    rd = *[global]:4 addr;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    pb_rd_q = *[global]:16 a;
 }
 
-# ============================================================================
-# Shared / local memory variant opcodes observed in real cubins
-# ============================================================================
-# 0xEF1X / 0xEF4X / 0xEF5X / 0xEF9X family covers LDS/STS/LDL/STL/LDC
-# variants with different cache modifiers and width. Modeled as their
-# parent op since semantics are identical for analysis.
-
-:LDS rd, [ra]                      is pred_exec & op_full=0xEF17 & rd & ra
+# ----------------------------------------------------------------------------
+# STG - global memory store
+# ----------------------------------------------------------------------------
+:"STG"^".E" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
 {
-    build pred_exec;
-    rd = *[shared]:4 ra;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:4 a = pb_rd;
 }
 
-# 0xEF4X / 0xEF5X / 0xEF9X memory variants — render addressing as just [ra]
-# rather than [ra+offset]. The offset bits exist but we don't decode them
-# specifically because their position varies per Pascal sub-encoding.
-:LDS rd, [ra]                      is pred_exec & op_full=0xEF44 & rd & ra
+:"STG"^".E" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
 {
-    build pred_exec;
-    rd = *[shared]:4 ra;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:4 a = pb_rd;
 }
 
-:LDS rd, [ra]                      is pred_exec & op_full=0xEF4C & rd & ra
+:"STG"^".E.64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
-    build pred_exec;
-    rd = *[shared]:4 ra;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:8 a = pb_rd_p;
 }
 
-:STS [ra], rb                      is pred_exec & op_full=0xEF54 & ra & rb
+:"STG"^".E.64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
-    build pred_exec;
-    *[shared]:4 ra = rb;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:8 a = pb_rd_p;
 }
 
-:STS [ra], rb                      is pred_exec & op_full=0xEF55 & ra & rb
+:"STG"^".E.128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
-    build pred_exec;
-    *[shared]:4 ra = rb;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:16 a = pb_rd_q;
 }
 
-:STS [ra], rb                      is pred_exec & op_full=0xEF5C & ra & rb
+:"STG"^".E.128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
-    build pred_exec;
-    *[shared]:4 ra = rb;
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:16 a = pb_rd_q;
 }
 
-:LDC rd, "c[0x0]"[ra]              is pred_exec & op_full=0xEF94 & rd & ra
+# ----------------------------------------------------------------------------
+# LDS - shared memory load
+# ----------------------------------------------------------------------------
+:"LDS"^".U.32" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    rd = *[constmem]:4 ra;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd = *[shared]:4 a;
 }
 
-# ============================================================================
-# STG — Global Memory Store
-# ============================================================================
-:STG [ra], rb                      is pred_exec & op_full=0xEEDC & ra & rb & mem_offset=0
+:"LDS"^".U.32" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    local addr:8 = zext(ra);
-    *[global]:4 addr = rb;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd = *[shared]:4 a;
 }
 
-:STG [ra + mem_offset], rb         is pred_exec & op_full=0xEEDC & ra & rb & mem_offset
+:"LDS"^".U.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    local off:8 = sext(mem_offset:4);
-    local addr:8 = zext(ra) + off;
-    *[global]:4 addr = rb;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd_p = *[shared]:8 a;
 }
 
-# ============================================================================
-# LDS / STS — Shared Memory Load/Store
-# ============================================================================
-:LDS rd, [ra]                      is pred_exec & op_full=0xEF48 & rd & ra & mem_offset=0
+:"LDS"^".U.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    rd = *[shared]:4 ra;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd_p = *[shared]:8 a;
 }
 
-:LDS rd, [ra + mem_offset]         is pred_exec & op_full=0xEF48 & rd & ra & mem_offset
+:"LDS"^".U.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    local off:4 = mem_offset;
-    local addr:4 = ra + off;
-    rd = *[shared]:4 addr;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd_q = *[shared]:16 a;
 }
 
-:STS [ra], rb                      is pred_exec & op_full=0xEF58 & ra & rb & mem_offset=0
+:"LDS"^".U.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    *[shared]:4 ra = rb;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd_q = *[shared]:16 a;
 }
 
-:STS [ra + mem_offset], rb         is pred_exec & op_full=0xEF58 & ra & rb & mem_offset
+# ----------------------------------------------------------------------------
+# STS - shared memory store
+# ----------------------------------------------------------------------------
+:STS [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    local off:4 = mem_offset;
-    local addr:4 = ra + off;
-    *[shared]:4 addr = rb;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:4 a = pb_rd;
 }
 
-# ============================================================================
-# LDL / STL — Local Memory Load/Store (per-thread spill)
-# ============================================================================
-:LDL rd, [ra]                      is pred_exec & op_full=0xEF40 & rd & ra
+:STS [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    rd = *[local]:4 ra;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:4 a = pb_rd;
 }
 
-:STL [ra], rb                      is pred_exec & op_full=0xEF50 & ra & rb
+:"STS"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    *[local]:4 ra = rb;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:8 a = pb_rd_p;
 }
 
-# ============================================================================
-# LDC — Constant Memory Load
-# ============================================================================
-# LDC Rd, c[bank][offset]
-:LDC rd, "c[0x0]"[ra]              is pred_exec & op_full=0xEF90 & cbuf_bank=0 & rd & ra
+:"STS"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    rd = *[constmem]:4 ra;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:8 a = pb_rd_p;
 }
 
-# ============================================================================
-# S2R — Special Register Read (shared opcode 0xF0C8 on Pascal)
-# ============================================================================
-:S2R rd, "SR_TID.X"      is pred_exec & op_full=0xF0C8 & rd & ra=0x21
+:"STS"^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    rd = threadIdx_x;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:16 a = pb_rd_q;
 }
 
-:S2R rd, "SR_TID.Y"      is pred_exec & op_full=0xF0C8 & rd & ra=0x22
+:"STS"^".128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    rd = threadIdx_y;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:16 a = pb_rd_q;
 }
 
-:S2R rd, "SR_TID.Z"      is pred_exec & op_full=0xF0C8 & rd & ra=0x23
+# ----------------------------------------------------------------------------
+# LDL - local memory load
+# ----------------------------------------------------------------------------
+:LDL pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    rd = threadIdx_z;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd = *[local]:4 a;
 }
 
-:S2R rd, "SR_CTAID.X"    is pred_exec & op_full=0xF0C8 & rd & ra=0x25
+:LDL pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    rd = blockIdx_x;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd = *[local]:4 a;
 }
 
-:S2R rd, "SR_CTAID.Y"    is pred_exec & op_full=0xF0C8 & rd & ra=0x26
+:"LDL"^".64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF45 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    rd = blockIdx_y;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd_p = *[local]:8 a;
 }
 
-:S2R rd, "SR_CTAID.Z"    is pred_exec & op_full=0xF0C8 & rd & ra=0x27
+:"LDL"^".64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF45 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p
 {
-    build pred_exec;
-    rd = blockIdx_z;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd_p = *[local]:8 a;
 }
 
-:S2R rd, "SR_NTID.X"     is pred_exec & op_full=0xF0C8 & rd & ra=0x29
+:"LDL"^".128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF46 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    rd = blockDim_x;
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    pb_rd_q = *[local]:16 a;
 }
 
-:S2R rd, "SR_LANEID"     is pred_exec & op_full=0xF0C8 & rd & ra=0x00
+:"LDL"^".128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF46 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q
 {
-    build pred_exec;
-    rd = SR_LANEID;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    pb_rd_q = *[local]:16 a;
 }
 
-# ============================================================================
-# ATOM — Global Atomic (generic — sub-op CAS/EXCH/ADD encoded in low bits)
-# ============================================================================
-:ATOM rd, [ra], rb            is pred_exec & op_full=0xED00 & rd & ra & rb
+# ----------------------------------------------------------------------------
+# STL - local memory store
+# ----------------------------------------------------------------------------
+:STL [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    rd = AtomicExch(ra, rb);
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:4 a = pb_rd;
 }
 
-# ATOMS — Shared atomic (generic)
-:ATOMS rd, [ra], rb           is pred_exec & op_full=0xEC00 & rd & ra & rb
+:STL [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
 {
-    build pred_exec;
-    local val:4 = *[shared]:4 ra;
-    *[shared]:4 ra = val + rb;
-    rd = val;
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:4 a = pb_rd;
 }
+
+:"STL"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_p
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:8 a = pb_rd_p;
+}
+
+:"STL"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_p
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:8 a = pb_rd_p;
+}
+
+:"STL"^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF56 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_rd_q
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:16 a = pb_rd_q;
+}
+
+:"STL"^".128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF56 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra & pb_rd_q
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:16 a = pb_rd_q;
+}
+
+# ----------------------------------------------------------------------------
+# LDC - constant-bank load with a register index
+# ----------------------------------------------------------------------------
+# ef94002000070002      LDC R2, c[0x2][R0]         bank [40:36] = 2, off = 0
+# ef94003000000806  @P0 LDC R6, c[0x3][R8]         bank [40:36] = 3, off = 0
+# ef94003002c7080a      LDC R10, c[0x3][R8+0x2c]   bank [40:36] = 3, off = 0x2c
+# Note this is a *different* bank/offset layout from the ALU constant-bank
+# operand (`pb_cb_bank`/`pb_cb_off`, [38:34]/[33:20]): the LDC immediate is a
+# plain BYTE offset at [35:20], not a word index. Only the one non-zero
+# offset above is available, so the field is treated as unsigned - a negative
+# constant-bank displacement would decode as a large positive one.
+:LDC pb_rd, "c["^pb_ldc_bank^"]["^pb_ra^"]"  is pb_pred_exec & pb_op=0xEF94
+                              & pb_ldc_off=0 & pb_ldc_bank & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ldc_bank * 0x10000 + pb_ra;
+    pb_rd = *[constmem]:4 a;
+}
+
+:LDC pb_rd, "c["^pb_ldc_bank^"]["^pb_ra^"+"^pb_ldc_off^"]"  is pb_pred_exec & pb_op=0xEF94
+                              & pb_ldc_off & pb_ldc_bank & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ldc_bank * 0x10000 + pb_ra + pb_ldc_off;
+    pb_rd = *[constmem]:4 a;
+}
+
+# ----------------------------------------------------------------------------
+# RED - reduction to global memory (no result register)
+# ----------------------------------------------------------------------------
+# The value operand lives in the Rd slot [7:0] (like a store); the address is
+# a 64-bit register pair in Ra. The operation and data type are NOT in the
+# opcode - all three observed forms share op 0xEBF9 - they are two small
+# fields in the bits a normal global op would use for its offset:
+#     [22:20]  data type   0 = U32, 1 = S32
+#     [26:23]  operation   0 = ADD, 1 = MIN, 2 = MAX
+# Evidence (atomic_histogram_sm_6x):
+#     ebf9000000070402       RED.E.ADD     [R4], R2   [27:20] = 0x00
+#     ebf9000000980600  @!P0 RED.E.MIN.S32 [R6], R0   [27:20] = 0x09
+#     ebf9000001190600  @!P1 RED.E.MAX.S32 [R6], R0   [27:20] = 0x11
+# ADD/U32, MIN/S32 and MAX/S32 are the three combinations actually observed;
+# the U32 forms of MIN/MAX and the S32 form of ADD below are the same two
+# fields recombined and are INFERRED, not observed.
+# [43:27] is required to be zero. Those bits are where a global offset would
+# live and their meaning for RED is unknown, so rather than silently dropping
+# a non-zero value the instruction is left undecoded in that case.
+
+:"RED"^".E.ADD" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=0 & pb_red_op=0 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    *[global]:4 a = v + pb_rd;
+}
+
+:"RED"^".E.ADD.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=1 & pb_red_op=0 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    *[global]:4 a = v + pb_rd;
+}
+
+:"RED"^".E.MIN" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=0 & pb_red_op=1 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    local x:4 = pb_rd;
+    if (x < v) goto <upd>;
+    goto <done>;
+  <upd>
+    *[global]:4 a = x;
+  <done>
+}
+
+:"RED"^".E.MIN.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=1 & pb_red_op=1 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    local x:4 = pb_rd;
+    if (x s< v) goto <upd>;
+    goto <done>;
+  <upd>
+    *[global]:4 a = x;
+  <done>
+}
+
+:"RED"^".E.MAX" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=0 & pb_red_op=2 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    local x:4 = pb_rd;
+    if (x > v) goto <upd>;
+    goto <done>;
+  <upd>
+    *[global]:4 a = x;
+  <done>
+}
+
+:"RED"^".E.MAX.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
+                              & pb_red_type=1 & pb_red_op=2 & pb_red_rsvd=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:4 = *[global]:4 a;
+    local x:4 = pb_rd;
+    if (x s> v) goto <upd>;
+    goto <done>;
+  <upd>
+    *[global]:4 a = x;
+  <done>
+}
+
+# ----------------------------------------------------------------------------
+# ATOM - global atomics
+# ----------------------------------------------------------------------------
+# ed810000003704ff  ATOM.E.EXCH RZ, [R4], R3
+# eef10000002704ff  ATOM.E.CAS  RZ, [R4], R2, R3
+# Destination in Rd [7:0], 64-bit address pair in Ra, value in Rb [27:20].
+# EXCH is modelled exactly. CAS is left as an opaque AtomicCAS() call: its
+# second source is the register pair starting at Rb (nvdisasm prints it as
+# "R2, R3"), but which half is the comparand and which the swap value is not
+# established from the single instance available, so no store is claimed.
+:"ATOM.E.EXCH" pb_rd, [pb_ra], pb_rb  is pb_pred_exec & pb_op=0xED81
+                              & pb_rd & pb_ra & pb_rb & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    pb_rd = *[global]:4 a;
+    *[global]:4 a = pb_rb;
+}
+
+:"ATOM.E.CAS" pb_rd, [pb_ra], pb_rb  is pb_pred_exec & pb_op=0xEEF1
+                              & pb_rd & pb_ra & pb_rb & pb_ra_p & pb_rb_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    pb_rd = AtomicCAS(a, pb_rb_p);
+}
+
+# ----------------------------------------------------------------------------
+# Deliberately NOT decoded here
+# ----------------------------------------------------------------------------
+# S2R (0xF0C8)
+#   The previous revision carried eight S2R constructors in this file that
+#   matched on the *destination* byte ([7:0]) instead of the special-register
+#   index, so they never fired for the code nvcc emits and would have printed
+#   the wrong special register if they had. They are removed; sass_pascal_int.
+#   sinc already has a generic S2R at the same opcode. For whoever fixes it:
+#   the SR index is in the Rb slot [27:20] -
+#     f0c8000002170000 = `S2R R0, SR_TID.X`    -> 0x21
+#     f0c8000002570000 = `S2R R0, SR_CTAID.X`  -> 0x25
+#     f0c8000000070009 = `S2R R9, SR_LANEID`   -> 0x00
+# ATOMS / shared atomics
+#   No instance in any available cubin; the previous generic 0xEC00
+#   constructor never matched and has been dropped.

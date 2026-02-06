@@ -49,6 +49,44 @@
 }
 
 # ============================================================================
+# CAL — Call Subroutine, PC-relative   (evidence-derived)
+# ============================================================================
+# Opcode 0xE260. The 24-bit signed displacement lives in bits [43:20] — the
+# same `branch_imm` field BRA uses — and the target is
+#
+#     target = <address of this instruction> + 8 + sext(branch_imm)
+#
+# i.e. relative to the next 8-byte slot, counting Pascal's interleaved control
+# words as slots. Verified against nvdisasm on fp64_math_sm_60/61/62, where
+# three CALs resolve to the entry points of the three compiler-emitted
+# subroutines in the same section:
+#
+#   @0x0178  0xe260000085000040  disp=0x850  ->  0x180+0x850 = 0x9d0
+#   @0x0350  0xe260000067800040  disp=0x678  ->  0x358+0x678 = 0x9d0
+#            (both are `CAL $..._dsqrt_rn_f64_mediumpath_v1`, which starts at
+#             0x9d0 — two different displacements landing on the same symbol
+#             is what pins the "+8" and rules out an off-by-one slot)
+#   @0x0268  0xe26000003a800040  disp=0x3a8  ->  0x270+0x3a8 = 0x618
+#            (`$..._div_f64_slowpath_v2`, which starts at 0x618)
+#   @0x03f8  0xe260000007000040  disp=0x070  ->  0x400+0x070 = 0x470
+#            (`$..._dblrcp_rn_slowpath_v3`, which starts at 0x470)
+#
+# Bits [7:0] are 0x40 and bits [19:16] are 0 in every observed CAL, so unlike
+# BRA this form carries neither a guard predicate nor a condition-code test;
+# it is modelled as unconditional. The target is exported as a direct address
+# (not `call [reg]`) so Ghidra sees a real call edge.
+
+p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
+{
+    export *:8 tgt;
+}
+
+:CAL p_calltgt    is op_full=0xE260 & p_calltgt
+{
+    call p_calltgt;
+}
+
+# ============================================================================
 # RET — Return from Subroutine
 # ============================================================================
 :RET              is pred_exec & op_full=0xE320
