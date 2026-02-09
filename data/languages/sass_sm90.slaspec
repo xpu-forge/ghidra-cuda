@@ -16,6 +16,10 @@
 # the sm_80 base grammar and layer Hopper-specific instructions on top via
 # sass_hopper.sinc.
 
+# Hopper/Blackwell use the split, 4-byte-scaled PC-relative displacement for
+# BRA and CALL (see the SPLIT_BRANCH_OFFSET block in sass_control.sinc).
+@define SPLIT_BRANCH_OFFSET "1"
+
 @include "sass_base.sinc"
 @include "sass_int.sinc"
 @include "sass_float.sinc"

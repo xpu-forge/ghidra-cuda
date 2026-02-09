@@ -23,6 +23,56 @@
 # relative to inst_next (inst_start + 16).
 # Target = (inst_start + 16) + sext(bits[63:32])
 
+# --- Hopper/Blackwell re-encoded this displacement ---------------
+#
+# From sm_90 onward the PC-relative displacement of BRA and CALL is no longer
+# the 32-bit field at bits [63:32]. It is a SPLIT field, scaled by 4:
+#
+#     delta[9:2]   = instruction bits [23:16]   (ubra_lo, unsigned)
+#     delta[55:10] = instruction bits [79:34]   (ubra_hi, SIGNED)
+#     delta[1:0]   = 0
+#     target       = inst_next + delta
+#
+# Bits [33:32] sit between the two halves and select the predicate class:
+# 0b00 for these (guarded by the normal @Px predicate), 0b01 for the
+# uniform-predicate BRA.U (0x547) in sass_blackwell.sinc.
+#
+# Measured over the whole corpus, decoding `nvdisasm -c` label targets:
+#     sm_80          BRA:  imm32 correct, split wrong
+#     sm_90          BRA:  imm32  0/45 correct, split 45/45
+#     sm_100/sm_120  BRA:  imm32  0/51 correct, split 51/51
+# i.e. reading bits [63:32] on Hopper/Blackwell yields 0 for almost every
+# branch, so every BRA silently became "jump to the next instruction" and the
+# reconstructed CFG was wrong. CALL (0x943/0x944) changed the same way.
+#
+# BSSY (0x945) did NOT change — it still uses imm32 on every architecture
+# (24/24 correct on sm_100/sm_120), so it stays outside this guard.
+#
+# The two encodings are not distinguishable from the instruction word alone
+# (sm_80 displacements are multiples of 16, so bits [33:32] are 0 there too),
+# hence the preprocessor guard rather than a pattern constraint. Architectures
+# that need it set SPLIT_BRANCH_OFFSET in their .slaspec.
+
+@ifdef SPLIT_BRANCH_OFFSET
+
+# Shared displacement sub-table: exports the resolved target address so
+# Ghidra renders a real label and builds the correct flow reference.
+# sass_blackwell.sinc's BRA.U reuses it.
+bra_target: reloc  is ubra_lo & ubra_hi
+    [ reloc = inst_next + (ubra_hi * 0x400) + (ubra_lo * 4); ]
+{
+    export *:8 reloc;
+}
+
+:BRA bra_target      is pred_exec & op_full=0x947 & ubra_tag=0 & bra_target
+
+{
+    build pred_exec;
+    goto bra_target;
+}
+
+@else
+
 :BRA imm32_disp      is pred_exec & op_full=0x947 & imm32_disp
 
 {
@@ -32,6 +82,8 @@
     local target:8 = inst_next + off;
     goto [target];
 }
+
+@endif
 
 # ============================================================================
 # EXIT — Exit Kernel
@@ -48,6 +100,17 @@
 # ============================================================================
 # CALL — Call Subroutine (relative)
 # ============================================================================
+@ifdef SPLIT_BRANCH_OFFSET
+
+:CALL bra_target     is pred_exec & op_full=0x943 & ubra_tag=0 & bra_target
+
+{
+    build pred_exec;
+    call bra_target;
+}
+
+@else
+
 :CALL imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
 
 {
@@ -58,10 +121,23 @@
     call [target];
 }
 
+@endif
+
 # ============================================================================
 # CALL.REL.NOINC — Call Subroutine (variant, opcode 0x944)
 # ============================================================================
 # Same semantics as CALL (0x943): PC-relative call using imm32 offset
+@ifdef SPLIT_BRANCH_OFFSET
+
+:CALL bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+
+{
+    build pred_exec;
+    call bra_target;
+}
+
+@else
+
 :CALL imm32_disp     is pred_exec & op_full=0x944 & imm32_disp
 
 {
@@ -71,6 +147,8 @@
     local target:8 = inst_next + off;
     call [target];
 }
+
+@endif
 
 # ============================================================================
 # RET — Return from Subroutine
@@ -97,6 +175,25 @@
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                 & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+{
+    # no semantics — this is a scheduling no-op
+}
+
+# The constructor above pins the whole scheduling control word, which is the
+# canonical form Sleigh's ASSEMBLER emits (nvcc's `00 c0 0f 00`: stall 0,
+# wait on all six barriers, reuse 7) — injected NOPs must keep that
+# conservative wait mask. But nvcc DECODES a much wider range: consumer
+# Blackwell (sm_120) pads its low-rate FP64 pipeline with NOPs carrying ten
+# distinct control words (`00 de 0f 00` x195, `00 c8 0f 00` x51, ... in
+# fp64_math_sm_120.cubin), and only the `00 c0 0f 00` ones matched. That left
+# 127 of the 269 NOPs in that one kernel UNKNOWN.
+#
+# So: a second, scheduling-agnostic NOP. It is strictly less specific than
+# the constructor above, so Sleigh's decision tree still prefers the
+# canonical form when the control word matches, and the assembler keeps
+# emitting canonical bytes. Semantics are identical (empty) either way, so
+# which one wins can never change the meaning of a decoded NOP.
+:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
 {
     # no semantics — this is a scheduling no-op
 }
