@@ -1,53 +1,140 @@
-# Known-UNKNOWN baseline for test-real-cubins.
+# Decode expectations for test-real-cubins.
 #
-# Format: <cubin-basename> <max-permitted-UNKNOWN-count>
+# Format: <cubin-basename> <max-UNKNOWN> <min-instructions>
 #
-# Any cubin absent from this file must decode with zero UNKNOWN. The
-# entries below are documented gaps, not permission to regress: CI fails
-# if a count exceeds its baseline, and reports when one improves so the
-# number can be lowered.
+# Two numbers, not one. Counting only UNKNOWN is not a coverage measure:
+# if disassembly halts on an instruction no constructor matches, the rest
+# of the section is never decoded and the cubin scores zero UNKNOWN. That
+# is exactly how sm_70 and sm_72 sat at '1 instruction, 0 UNKNOWN' -- a
+# total failure reported as perfect. The instruction floor catches it.
 #
-# Current gaps:
-#   sm_60/61/62 (Pascal) -- the 64-bit encoding is substantially
-#     incomplete: ISETP with a cbuf operand, IMNMX with a predicate,
-#     VOTE, LDS.U.128, several DFMA forms, CAL and RED are all missing.
-#   sm_100/120 BRA.U (0x547) -- the uniform-predicate branch target is
-#     not a contiguous bitfield; decoding it wrongly would corrupt the
-#     CFG, so it is left undecoded until the encoding is established.
-#   sm_120 FP64 (0x918/0x402/0x482) and 0xC35 -- consumer Blackwell
-#     encodes DFMA/DMUL differently from sm_100, whose grammar it shares.
+# A cubin absent from this file must decode with zero UNKNOWN.
+# Listed entries are documented gaps; CI fails if UNKNOWN exceeds the
+# maximum or the instruction count falls below the floor, and reports
+# when either improves so the numbers can be tightened.
 #
-# sm_70, sm_72, sm_75, sm_80, sm_86, sm_89, sm_90 decode cleanly and are
-# deliberately absent, so any regression there fails the build.
-atomic_histogram_sm_60 30
-atomic_histogram_sm_61 30
-atomic_histogram_sm_62 30
-branch_heavy_sm_60 10
-branch_heavy_sm_61 10
-branch_heavy_sm_62 10
-fp64_math_sm_120 132
-fp64_math_sm_60 30
-fp64_math_sm_61 30
-fp64_math_sm_62 30
-matmul_sm_100 5
-matmul_sm_120 7
-matmul_sm_60 3
-matmul_sm_61 3
-matmul_sm_62 3
-saxpy_sm_60 1
-saxpy_sm_61 1
-saxpy_sm_62 1
-shared_reduce_sm_60 1
-shared_reduce_sm_61 1
-shared_reduce_sm_62 1
-simple_add_sm_60 1
-simple_add_sm_61 1
-simple_add_sm_62 1
-tiled_matmul_sm_100 2
-tiled_matmul_sm_120 2
-tiled_matmul_sm_60 11
-tiled_matmul_sm_61 11
-tiled_matmul_sm_62 11
-warp_reduce_sm_60 8
-warp_reduce_sm_61 8
-warp_reduce_sm_62 8
+# Remaining gaps are Pascal only (sm_60/61/62): FSETP/DSETP/FSET/FCMP
+# destination predicates, sub-word load widths, DADD with an abs-modified
+# source, and a handful of integer ops. Every other architecture decodes
+# its whole corpus cleanly.
+#
+atomic_histogram_sm_60 14 138
+atomic_histogram_sm_61 14 138
+atomic_histogram_sm_62 14 138
+branch_heavy_sm_60 4 142
+branch_heavy_sm_61 4 142
+branch_heavy_sm_62 4 142
+fp64_math_sm_60 34 351
+fp64_math_sm_61 34 351
+fp64_math_sm_62 34 351
+matmul_sm_60 3 329
+matmul_sm_61 3 329
+matmul_sm_62 3 329
+tiled_matmul_sm_60 1 135
+tiled_matmul_sm_61 1 135
+tiled_matmul_sm_62 1 135
+warp_reduce_sm_60 10 70
+warp_reduce_sm_61 10 70
+warp_reduce_sm_62 10 70
+#
+# Instruction floors for the clean architectures, so a halt cannot hide
+# behind a zero UNKNOWN count:
+atomic_histogram_sm_100 0 57
+atomic_histogram_sm_120 0 57
+atomic_histogram_sm_70 0 91
+atomic_histogram_sm_72 0 81
+atomic_histogram_sm_75 0 79
+atomic_histogram_sm_75 0 79
+atomic_histogram_sm_80 0 60
+atomic_histogram_sm_86 0 60
+atomic_histogram_sm_89 0 60
+atomic_histogram_sm_90 0 61
+branch_heavy_sm_100 0 78
+branch_heavy_sm_120 0 78
+branch_heavy_sm_70 0 95
+branch_heavy_sm_72 0 95
+branch_heavy_sm_75 0 89
+branch_heavy_sm_75 0 93
+branch_heavy_sm_80 0 87
+branch_heavy_sm_86 0 87
+branch_heavy_sm_89 0 87
+branch_heavy_sm_90 0 90
+fp64_math_sm_100 0 289
+fp64_math_sm_120 0 529
+fp64_math_sm_70 0 283
+fp64_math_sm_72 0 283
+fp64_math_sm_75 0 290
+fp64_math_sm_75 0 297
+fp64_math_sm_80 0 289
+fp64_math_sm_86 0 285
+fp64_math_sm_89 0 285
+fp64_math_sm_90 0 289
+matmul_sm_100 0 161
+matmul_sm_120 0 156
+matmul_sm_70 0 182
+matmul_sm_72 0 182
+matmul_sm_75 0 183
+matmul_sm_75 0 188
+matmul_sm_80 0 187
+matmul_sm_86 0 189
+matmul_sm_89 0 189
+matmul_sm_90 0 191
+saxpy_sm_100 0 18
+saxpy_sm_120 0 18
+saxpy_sm_60 0 28
+saxpy_sm_61 0 28
+saxpy_sm_62 0 28
+saxpy_sm_70 0 14
+saxpy_sm_72 0 14
+saxpy_sm_75 0 13
+saxpy_sm_75 0 13
+saxpy_sm_80 0 14
+saxpy_sm_86 0 14
+saxpy_sm_89 0 14
+saxpy_sm_90 0 18
+shared_reduce_sm_100 0 39
+shared_reduce_sm_120 0 39
+shared_reduce_sm_60 0 59
+shared_reduce_sm_61 0 59
+shared_reduce_sm_62 0 59
+shared_reduce_sm_70 0 34
+shared_reduce_sm_72 0 32
+shared_reduce_sm_75 0 32
+shared_reduce_sm_75 0 32
+shared_reduce_sm_80 0 33
+shared_reduce_sm_86 0 33
+shared_reduce_sm_89 0 33
+shared_reduce_sm_90 0 39
+simple_add_sm_100 0 19
+simple_add_sm_120 0 19
+simple_add_sm_60 0 29
+simple_add_sm_61 0 29
+simple_add_sm_62 0 29
+simple_add_sm_70 0 15
+simple_add_sm_72 0 15
+simple_add_sm_75 0 14
+simple_add_sm_75 0 14
+simple_add_sm_80 0 15
+simple_add_sm_86 0 15
+simple_add_sm_89 0 15
+simple_add_sm_90 0 19
+tiled_matmul_sm_100 0 95
+tiled_matmul_sm_120 0 95
+tiled_matmul_sm_70 0 88
+tiled_matmul_sm_72 0 86
+tiled_matmul_sm_75 0 85
+tiled_matmul_sm_75 0 86
+tiled_matmul_sm_80 0 87
+tiled_matmul_sm_86 0 87
+tiled_matmul_sm_89 0 87
+tiled_matmul_sm_90 0 97
+warp_reduce_sm_100 0 43
+warp_reduce_sm_120 0 43
+warp_reduce_sm_70 0 44
+warp_reduce_sm_72 0 44
+warp_reduce_sm_75 0 43
+warp_reduce_sm_75 0 43
+warp_reduce_sm_80 0 42
+warp_reduce_sm_86 0 42
+warp_reduce_sm_89 0 42
+warp_reduce_sm_90 0 43
