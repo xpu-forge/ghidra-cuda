@@ -1197,6 +1197,120 @@
     rd = rs1;
 }
 
+# ----------------------------------------------------------------------------
+# --- VIMNMX immediate form (0x848) and VIADDMNMX (0x446) ---
+# ----------------------------------------------------------------------------
+# These two were invisible until the Hopper/Blackwell BRA displacement fix
+# (see sass_control.sinc) let Ghidra reach the CUDA math-library subroutines
+# that fp64 kernels call into; they sit inside
+# `$__internal_*_$__cuda_sm20_*` bodies past the first CALL.
+#
+# Shared trailing operand: a predicate that selects the operation.
+#     ..., PT   -> MIN      (bit 90 = 0)
+#     ..., !PT  -> MAX      (bit 90 = 1)
+# and bit 72 selects .S32 (1) vs .U32 (0). Both confirmed against C source:
+# every `min(a,b)` compiles to the PT form and every `max(a,b)` to the !PT
+# form, over 12 VIMNMX and 7 VIADDMNMX samples on sm_90 / sm_100 / sm_120.
+#
+#   VIMNMX     Rd, Ra, imm32, PT|!PT          opcode 0x848
+#     [23:16] Rd   [31:24] Ra   [63:32] imm32
+#     e.g. 48 78 06 06 20 a1 07 00 00 00 fe 03 ...
+#            -> VIMNMX.U32 R6, R6, 0x7a120, PT   (= min(ux+uy, 500000u))
+#
+#   VIADDMNMX  Rd, Ra, [-]Rb, imm32, PT|!PT    opcode 0x446
+#     [23:16] Rd   [31:24] Ra   [63:32] imm32   [71:64] Rb   bit 75 = negate Rb
+#     e.g. 46 74 00 0d ff ff 07 00 0c 09 80 03 ...
+#            -> VIADDMNMX R0, R13, -R12, 0x7ffff, PT  (= min(R13 - R12, 0x7ffff))
+#
+# Only the .S32 form of 0x446 is modeled — every VIADDMNMX in the corpus has
+# bit 72 set. A hypothetical .U32 form stays UNKNOWN rather than being
+# decoded with the wrong comparison.
+#
+# The register-source forms (VIMNMX 0x248 above, VIADDMNMX 0x246) are left as
+# they are; 0x246 is not modeled at all and stays UNKNOWN.
+
+# Second source of VIADDMNMX 0x446: hi_rs, optionally negated by bit 75.
+vi_rb: hi_rs      is hi_rs & vi_negb=0 { export hi_rs; }
+vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
+
+:"VIMNMX.S32" rd, rs1, imm32_disp, "PT"    is pred_exec & op_full=0x848
+                                              & vi_signed=1 & vi_minmax=0
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r s< v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.S32" rd, rs1, imm32_disp, "!PT"   is pred_exec & op_full=0x848
+                                              & vi_signed=1 & vi_minmax=1
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r s> v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, rs1, imm32_disp, "PT"    is pred_exec & op_full=0x848
+                                              & vi_signed=0 & vi_minmax=0
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r < v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, rs1, imm32_disp, "!PT"   is pred_exec & op_full=0x848
+                                              & vi_signed=0 & vi_minmax=1
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r > v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32_disp, "PT"   is pred_exec & op_full=0x446
+                                                       & vi_signed=1 & vi_minmax=0
+                                                       & rd & rs1 & vi_rb & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1 + vi_rb;
+    if (r s< v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32_disp, "!PT"  is pred_exec & op_full=0x446
+                                                       & vi_signed=1 & vi_minmax=1
+                                                       & rd & rs1 & vi_rb & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1 + vi_rb;
+    if (r s> v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
 # ============================================================================
 # VIADD — Vector Integer Add with uniform reg (Blackwell, opcode 0xC36)
 # ============================================================================

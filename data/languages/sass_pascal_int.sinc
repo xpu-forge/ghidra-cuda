@@ -22,12 +22,11 @@
 #   I2I      = 0x5CE0  (integer-to-integer convert)
 #   I2F      = 0x5CB0  (integer-to-float convert)
 #
-# NOTE on comparison sub-ops: ISETP/FSETP/DSETP encode their comparison
-# operator (LT/EQ/LE/GT/NE/GE) in low bits of the 16-bit opcode field.
-# Since the bit-level mapping is undocumented for Pascal, we expose a
-# single generic ISETP constructor rather than 6 comparison-specific ones.
-# Once we have ground-truth nvdisasm output, the comparison-typed variants
-# can be added back by switching to the exact 16-bit opcode value per cmp.
+# NOTE on comparison sub-ops: ISET/ISETP/FSETP/DSETP encode their comparison
+# operator in bits [51:49] and the signed/unsigned flag in bit 48. That
+# mapping is now established from nvdisasm ground truth — see the
+# "Compare family" section at the bottom of this file. FSETP/DSETP are still
+# modelled with per-opcode guesses; ISET/ISETP are exact.
 #
 # Sources: CuAssembler Pascal tables, MaxAs SM6 RE.
 
@@ -128,13 +127,6 @@
 {
     build pred_exec;
     rd = ra + rb;
-}
-
-# 0x4B63 — DSETP cbuf-source (we have 0x5B80 for reg-reg DSETP)
-:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B63 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
 }
 
 # 0x36F8 — comparison/logical op
@@ -339,12 +331,6 @@
     pred_guard = (ra f== rb);
 }
 
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B65 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
 :FSETP pred_guard, ra, rb is pred_exec & op_full=0x5BD7 & pred_guard & ra & rb
 {
     build pred_exec;
@@ -455,55 +441,6 @@
 }
 
 # ============================================================================
-# ISETP — Integer Set Predicate (comparison op encoded in opcode low bits)
-# ============================================================================
-# We model each observed comparison-suffixed opcode as its own constructor.
-# 0x5B60 base + low-bit cmp encoding. Confirmed via DumpUnknownArch on
-# pascal_war_sm_60.cubin; values 0x5B6B / 0x5B6D appear in real cubins.
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B60 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B6B & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x5B6D & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-# ISETP cbuf-source variants observed at 0x366X
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x3669 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366B & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366C & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x366D & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-# ============================================================================
 # LOP — Logical Operation (sub-op encoded in low bits — generic form)
 # ============================================================================
 :LOP rd, ra, rb    is pred_exec & op_full=0x5C40 & rd & ra & rb
@@ -573,4 +510,416 @@
 {
     build pred_exec;
     rd = ra;
+}
+
+# ============================================================================
+# Compare / select family — ISET, ISETP, IMNMX   (evidence-derived)
+# ============================================================================
+#
+# All bit positions below were derived empirically by diffing raw 64-bit
+# instruction words against nvdisasm ground truth (CUDA 11.8 nvdisasm -c) for
+# sm_60/61/62 cubins:
+#   * tests/../legacy corpus: atomic_histogram, branch_heavy, fp64_math,
+#     matmul, saxpy, shared_reduce, simple_add, tiled_matmul, warp_reduce
+#   * purpose-built probe kernels covering every comparison operator, both
+#     signednesses, all three source forms and all three boolean combiners.
+#
+# Shared Maxwell/Pascal ALU layout (differs from the legacy rd/ra fields at
+# the top of sass_pascal_base.sinc, which have Rd and Ra transposed):
+#
+#   [7:0]    Rd            destination GPR
+#   [15:8]   Ra            source-A GPR
+#   [19:16]  guard pred    (bit 19 = negate)  -> pred_exec
+#   [27:20]  Rb            source-B GPR              (register form)
+#   [33:20]  cbuf offset   in 32-bit words           (constant-bank form)
+#   [38:34]  cbuf bank                               (constant-bank form)
+#   [38:20]  imm[18:0]     20-bit immediate, low part (immediate form)
+#   [41:39]  Pp            source predicate operand
+#   [42]     !Pp           source predicate negate
+#   [46:45]  bool          0 = .AND, 1 = .OR, 2 = .XOR
+#   [48]     signedness    1 = signed, 0 = .U32
+#   [51:49]  cmp selector  bit0 = "less", bit1 = "equal", bit2 = "greater"
+#                          => 0=F 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T
+#   [55:52]  operation     2 = IMNMX, 5 = ISET, 6 = ISETP
+#   [56]     imm[19]       sign bit of the 20-bit immediate (immediate form)
+#   [63:56]  source form   0x5X = register, 0x4X = constant bank
+#   [63:57]  source form   0x1B/0x1C = immediate (0x3X top nibble)
+#
+# Worked example (atomic_histogram_sm_60 @0x0048):
+#   0x4b6d038005670307  ->  ISETP.GE.AND P0, PT, R3, c[0x0][0x158], PT
+#     [63:56]=0x4B  constant-bank source form
+#     [55:52]=6     ISETP
+#     [51:49]=6     GE          [48]=1 signed
+#     [46:45]=0     .AND
+#     [41:39]=7     Pp = PT     [42]=0  not negated
+#     [38:34]=0     bank 0      [33:20]=0x56 -> byte offset 0x56*4 = 0x158
+#     [15:8]=0x03   Ra = R3
+#     [5:3]=0       Pd = P0     [2:0]=7  Pu = PT
+#
+# Cross-check on the same encoding with a register source
+# (atomic_histogram_sm_60 @0x01b8):
+#   0x5b68038000270907  ->  ISETP.GT.U32.AND P0, PT, R9, R2, PT
+#     [63:56]=0x5B register form, [51:49]=4 GT, [48]=0 .U32, [27:20]=0x02 = R2
+#
+# ...and with a negative immediate (probe kernel, forced via nvcc 11.8):
+#   0x376903ffffd7021f  ->  ISETP.GT.AND P3, PT, R2, -0x3, PT
+#     [63:57]=0x1B immediate form, [56]=1 -> imm = 0x80000|0x7FFFD = -3
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Operand sub-tables
+# ----------------------------------------------------------------------------
+
+# Source predicate operand, bits [42:39]. PT / !PT collapse to constants so
+# that consumers never read the (never-initialised) PT register.
+p_psrc: "PT"        is p_ps_neg=0 & p_ps_raw=7                 { local v:1 = 1; export v; }
+p_psrc: "!PT"       is p_ps_neg=1 & p_ps_raw=7                 { local v:1 = 0; export v; }
+p_psrc: p_ps        is p_ps_neg=0 & p_ps_raw!=7 & p_ps         { export p_ps; }
+p_psrc: "!"^p_ps    is p_ps_neg=1 & p_ps_raw!=7 & p_ps         { local v:1 = p_ps == 0; export v; }
+
+# Constant-bank operand `c[bank][byte_offset]`. The encoded offset counts
+# 32-bit words, so the printed/dereferenced byte offset is offset*4. Banks are
+# mapped to disjoint 64 KiB windows of `constmem` so bank 2 never aliases the
+# kernel-parameter bank 0.
+p_cbuf: "c["^cbuf_bank^"]["^cbufb^"]"   is cbuf_bank & cbuf_offset
+        [ cbufb = cbuf_offset << 2; ]
+{
+    local cbufa:4 = (cbuf_bank << 16) + cbufb;
+    export *[constmem]:4 cbufa;
+}
+
+# 20-bit signed immediate: bits [38:20] plus the sign bit at [56].
+# (the `- p_imm_sign*0x80000` form both sign-extends and keeps the defining
+#  expression non-trivial, which Sleigh requires for a disassembly-time local)
+p_imm: pimm         is p_imm19 & p_imm_sign
+        [ pimm = p_imm19 - (p_imm_sign * 0x80000); ]
+{
+    export *[const]:4 pimm;
+}
+
+# Destination GPR of an ISET, with the optional `.CC` (write condition code)
+# suffix carried in bit 47. nvdisasm renders that flag on the register, not the
+# mnemonic (`ISET.LT.AND RZ.CC, R3, ...`). Evidence: branch_heavy_sm_60 @0x0408
+# has bit 47 set and prints `RZ.CC`, @0x0238 has it clear and prints `R5`; the
+# same bit carries `.CC` for ISCADD (@0x0078) and LEA (@0x0448) in that kernel.
+# The condition-code side effect itself is NOT modelled — this module does not
+# model CC anywhere — so the suffix is display-only.
+p_rdcc: p_rd            is p_wrcc=0 & p_rd    { export p_rd; }
+p_rdcc: p_rd^".CC"      is p_wrcc=1 & p_rd    { export p_rd; }
+
+# Source-B of the ISET / ISETP family. The three alternatives are selected by
+# the opcode's top byte, which is what distinguishes the register, constant
+# bank and immediate encodings of the same operation.
+cmp_srcb: rb        is p_op5663=0x5B & rb        { export rb; }
+cmp_srcb: p_cbuf    is p_op5663=0x4B & p_cbuf    { export p_cbuf; }
+cmp_srcb: p_imm     is p_op5763=0x1B & p_imm     { export p_imm; }
+
+# ----------------------------------------------------------------------------
+# Helper macros
+# ----------------------------------------------------------------------------
+# `cc` is the 3-bit comparison selector treated as an (LT, EQ, GT) mask; the
+# result is exact for all eight encodings including 0 (never) and 7 (always).
+macro pas_a_cmp_s(res, cc, a, b) {
+    local lt:1 = a s< b;
+    local eq:1 = a == b;
+    local gt:1 = a s> b;
+    res = ((cc & 1) & lt) | (((cc >> 1) & 1) & eq) | (((cc >> 2) & 1) & gt);
+}
+
+macro pas_a_cmp_u(res, cc, a, b) {
+    local lt:1 = a < b;
+    local eq:1 = a == b;
+    local gt:1 = a > b;
+    res = ((cc & 1) & lt) | (((cc >> 1) & 1) & eq) | (((cc >> 2) & 1) & gt);
+}
+
+# IMNMX: `sel` true selects the minimum, false the maximum (so `PT` is MIN and
+# `!PT` is MAX, matching nvcc's codegen for min()/max()).
+macro pas_a_minmax_s(dst, a, b, sel) {
+    local altb:1 = a s< b;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:4 = -zext(takea);
+    dst = (a & m) | (b & ~m);
+}
+
+macro pas_a_minmax_u(dst, a, b, sel) {
+    local altb:1 = a < b;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:4 = -zext(takea);
+    dst = (a & m) | (b & ~m);
+}
+
+# ----------------------------------------------------------------------------
+# ISETP — Integer Set Predicate
+# ----------------------------------------------------------------------------
+# ISETP.<cmp>[.U32].<bool> Pd, Pu, Ra, srcB, Pp
+#   Pd = (Ra <cmp> srcB) <bool> Pp
+#   Pu = !(Ra <cmp> srcB) <bool> Pp
+
+:"ISETP."^p_cmp_disp^".AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=0
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c & pv;
+    p_pu = (c ^ 1) & pv;
+}
+
+:"ISETP."^p_cmp_disp^".OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=1
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c | pv;
+    p_pu = (c ^ 1) | pv;
+}
+
+:"ISETP."^p_cmp_disp^".XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=2
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c ^ pv;
+    p_pu = (c ^ 1) ^ pv;
+}
+
+:"ISETP."^p_cmp_disp^".U32.AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=0
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c & pv;
+    p_pu = (c ^ 1) & pv;
+}
+
+:"ISETP."^p_cmp_disp^".U32.OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=1
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c | pv;
+    p_pu = (c ^ 1) | pv;
+}
+
+:"ISETP."^p_cmp_disp^".U32.XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=2
+         & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local pv:1 = p_psrc;
+    p_pd = c ^ pv;
+    p_pu = (c ^ 1) ^ pv;
+}
+
+# ----------------------------------------------------------------------------
+# ISET — Integer Set (predicate result written to a GPR)
+# ----------------------------------------------------------------------------
+# ISET.<cmp>[.U32].<bool> Rd, Ra, srcB, Pp
+#   Rd = ((Ra <cmp> srcB) <bool> Pp) ? 0xFFFFFFFF : 0
+# Confirmed by nvcc's `(a < b) ? 1 : 0` codegen, which follows every ISET with
+# `LOP32I.AND Rd, Rd, 0x1` to squash the all-ones result down to 1.
+
+:"ISET."^p_cmp_disp^".AND" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=0
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local r:1 = c & p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+:"ISET."^p_cmp_disp^".OR" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=1
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local r:1 = c | p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+:"ISET."^p_cmp_disp^".XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=2
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_s(c, cc, p_ra, cmp_srcb);
+    local r:1 = c ^ p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+:"ISET."^p_cmp_disp^".U32.AND" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=0
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local r:1 = c & p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+:"ISET."^p_cmp_disp^".U32.OR" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=1
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local r:1 = c | p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+:"ISET."^p_cmp_disp^".U32.XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=2
+         & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    pas_a_cmp_u(c, cc, p_ra, cmp_srcb);
+    local r:1 = c ^ p_psrc;
+    local z:4 = zext(r);
+    p_rdcc = -z;
+}
+
+# ----------------------------------------------------------------------------
+# IMNMX — Integer Min/Max
+# ----------------------------------------------------------------------------
+# IMNMX[.U32] Rd, Ra, srcB, Pp   ->   Rd = Pp ? min(Ra, srcB) : max(Ra, srcB)
+# Opcodes (all observed directly in nvdisasm output):
+#   register      0x5C21 signed / 0x5C20 .U32
+#   constant bank 0x4C21 signed / 0x4C20 .U32
+#   immediate     0x3821 / 0x3921 signed, 0x3820 / 0x3920 .U32
+#     (0x39xx vs 0x38xx is bit 56 = the immediate's sign bit, not an opcode
+#      difference — hence the two constructors per signedness.)
+
+:IMNMX p_rd, p_ra, rb, p_psrc      is pred_exec & op_full=0x5C21 & p_rd & p_ra & rb & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_s(p_rd, p_ra, rb, p_psrc);
+}
+
+:"IMNMX.U32" p_rd, p_ra, rb, p_psrc is pred_exec & op_full=0x5C20 & p_rd & p_ra & rb & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_u(p_rd, p_ra, rb, p_psrc);
+}
+
+:IMNMX p_rd, p_ra, p_cbuf, p_psrc  is pred_exec & op_full=0x4C21 & p_rd & p_ra & p_cbuf & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_s(p_rd, p_ra, p_cbuf, p_psrc);
+}
+
+:"IMNMX.U32" p_rd, p_ra, p_cbuf, p_psrc is pred_exec & op_full=0x4C20 & p_rd & p_ra & p_cbuf & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_u(p_rd, p_ra, p_cbuf, p_psrc);
+}
+
+:IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3821 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
+}
+
+:IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3921 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
+}
+
+:"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3820 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_u(p_rd, p_ra, p_imm, p_psrc);
+}
+
+:"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3920 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_a_minmax_u(p_rd, p_ra, p_imm, p_psrc);
+}
+
+# ----------------------------------------------------------------------------
+# VOTE — Warp Vote
+# ----------------------------------------------------------------------------
+# VOTE.<mode> Rd, Pd, Ps
+#   Rd = warp ballot of Ps (one bit per lane)
+#   Pd = the mode's reduction over the warp
+# Opcodes: 0x50D8 = .ALL, 0x50D9 = .ANY, 0x50DA = .EQ (bits [49:48] = mode).
+# Only .ANY appears in the corpus; .ALL / .EQ were forced out of nvcc 11.8
+# with inline `vote.all.pred` / `vote.uni.pred` PTX to pin their opcodes.
+# Ps sits in the same [42:39] predicate slot as the compare family, and the
+# destination predicate is at [47:45]; Rd is the usual [7:0] slot (RZ when
+# nvdisasm elides it).
+
+:"VOTE.ALL" p_rd, p_vote_pd, p_psrc  is pred_exec & op_full=0x50D8 & p_rd & p_vote_pd & p_psrc
+{
+    build pred_exec;
+    local pv:1 = p_psrc;
+    local pv4:4 = zext(pv);
+    local m:4 = Vote(pv4);
+    p_rd = m;
+    local red:4 = Vote(pv4, 0:4);
+    p_vote_pd = red != 0;
+}
+
+:"VOTE.ANY" p_rd, p_vote_pd, p_psrc  is pred_exec & op_full=0x50D9 & p_rd & p_vote_pd & p_psrc
+{
+    build pred_exec;
+    local pv:1 = p_psrc;
+    local pv4:4 = zext(pv);
+    local m:4 = Vote(pv4);
+    p_rd = m;
+    p_vote_pd = m != 0;
+}
+
+:"VOTE.EQ" p_rd, p_vote_pd, p_psrc   is pred_exec & op_full=0x50DA & p_rd & p_vote_pd & p_psrc
+{
+    build pred_exec;
+    local pv:1 = p_psrc;
+    local pv4:4 = zext(pv);
+    local m:4 = Vote(pv4);
+    p_rd = m;
+    local red:4 = Vote(pv4, 2:4);
+    p_vote_pd = red != 0;
 }

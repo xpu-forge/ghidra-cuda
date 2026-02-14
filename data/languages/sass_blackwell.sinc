@@ -202,3 +202,177 @@
     build pred_exec;
     rd = Fp82F(rs1);
 }
+
+# ============================================================================
+# Empirically-derived Blackwell encodings
+# ============================================================================
+#
+# Everything below this line was reverse-engineered by diffing nvcc-emitted
+# cubins against `nvdisasm -c` ground truth, not guessed from PTX docs. Each
+# constructor carries the sample count its bit fields were confirmed against.
+#
+# Corpus: modern/{fp64_math,matmul,tiled_matmul,...}_sm_{100,120}.cubin plus
+# purpose-built kernels compiled with CUDA 13.0 nvcc for sm_100 and sm_120.
+#
+# NOTE on sm_120 vs sm_100: sm_120 shares this grammar (see sass.ldefs). The
+# opcodes added here (0x402 / 0x482 / 0x235 / 0xC35) do not appear in ANY
+# sm_100 cubin in the corpus, and none of them is claimed by another
+# constructor in the shared sm_70..sm_100 grammar, so there is no collision —
+# consumer Blackwell simply has instructions datacenter Blackwell lacks
+# (nvcc lowers the same C to IADD3/IADD3.X carry chains and 32-bit MOV pairs
+# on sm_100). Sharing one grammar is therefore safe.
+
+# ----------------------------------------------------------------------------
+# Operand sub-tables
+# ----------------------------------------------------------------------------
+
+# 64-bit immediate, print-only wrapper. Same rationale as imm32_disp in
+# sass_base.sinc: exporting `*[const]:8` clamps the operand handle to 8 bytes
+# so the parent instr128 token's 16-byte size never reaches
+# SleighInstructionPrototype.addHandleObject (which asserts bitLength <= 64).
+imm64_disp: imm64  is imm64 { export *[const]:8 imm64; }
+
+# Register-pair view of the Ra slot ({Rs1+1, Rs1}), mirroring addr64/rs2_64
+# in sass_base.sinc but named for arithmetic rather than addressing use.
+rs1_64: rs1".64"  is rs1 & rs1_raw {
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# Uniform register-pair views. UR0 lives at register-space offset 0x400
+# (sass_base.sinc), 4 bytes apart, so URn.64 = 8 bytes at 0x400 + n*4.
+ureg_d64: ureg_d".64"  is ureg_d & ureg_d_raw {
+    local raw:1 = ureg_d_raw;
+    local regoff:4 = 0x400 + zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
+    local raw:1 = ureg_s2_raw;
+    local regoff:4 = 0x400 + zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# ============================================================================
+# MOV.64 / UMOV.64 — 64-bit immediate into a register pair (opcode 0x402/0x482)
+# ============================================================================
+# nvcc emits these on sm_120 wherever it materializes a double constant or a
+# 64-bit integer literal; sm_100 uses two 32-bit MOV/UMOVs instead.
+#
+# Encoding (confirmed against 54 samples, 0 mismatches):
+#   [11:0]  opcode          0x402 = MOV.64, 0x482 = UMOV.64
+#   [23:16] destination     Rd (0x402) / URd, 6 bits (0x482)
+#   [87:24] imm64           the full 64-bit literal, bytes 3..10 LE
+#   [95:88] mov64_mod       0x00 for MOV.64, 0x08 for UMOV.64
+# e.g.  02 74 06 00 00 00 00 00 00 d8 3f 00 00 e4 0f 00
+#         -> MOV.64 R6, 0x3fd8000000000000   (bytes 3..10 = 00*6 d8 3f)
+# and   82 74 06 18 2d 44 54 fb 21 09 40 08 00 e2 0f 00
+#         -> UMOV.64 UR6, 0x400921fb54442d18 (bytes 3..10 = 18 2d 44 54 fb 21 09 40)
+#
+# mov64_mod is pinned so a future third form at either opcode decodes as
+# UNKNOWN rather than silently rendering with the wrong destination file.
+
+:"MOV.64" rd64, imm64_disp    is pred_exec & op_full=0x402 & mov64_mod=0x00
+                                 & rd64 & imm64_disp
+{
+    build pred_exec;
+    rd64 = imm64_disp;
+}
+
+:"UMOV.64" ureg_d64, imm64_disp  is pred_exec & op_full=0x482 & mov64_mod=0x08
+                                    & ureg_d64 & imm64_disp
+{
+    build pred_exec;
+    ureg_d64 = imm64_disp;
+}
+
+# ============================================================================
+# IADD.64 — native 64-bit integer add (opcode 0x?35)
+# ============================================================================
+# sm_120 has a single-instruction 64-bit add; sm_100 (and every earlier arch)
+# lowers the same source to an IADD3 / IADD3.X carry pair. Operand class is
+# selected by op_full[11:9], the same convention IMAD 0xC24 uses (see
+# sass_base.sinc): 1 = register, 6 = uniform register.
+#
+#   0x235  IADD.64 Rd, Ra, Rb     — [23:16] Rd, [31:24] Ra, [39:32] Rb
+#   0xC35  IADD.64 Rd, Ra, URb    — [23:16] Rd, [31:24] Ra, [37:32] URb
+#
+# Confirmed against nvdisasm on sm_120 builds of a pointer-arithmetic and an
+# int64-arithmetic kernel, plus the two 0xC35 in matmul_sm_120.cubin. Semantics
+# checked against source: `r += 0x7fffffff00000001LL` compiles to
+# `UMOV.64 UR6, 0x7fffffff00000001` followed by `IADD.64 R4, R4, UR6`.
+#
+# The immediate form (0x835, `IADD.64 Rd, Ra, imm32`) is NOT modeled here: the
+# shared sass_float.sinc already claims 0x835 for a speculative "alternate"
+# HFMA2 encoding. HFMA2's real opcodes are 0x435 (sm_70..sm_90) and 0x431
+# (Blackwell), both already present, so that 0x835 entry is dead — but
+# removing it is a shared-grammar change outside this file's scope. Until
+# then 0x835 stays as-is rather than colliding.
+
+:"IADD.64" rd64, rs1_64, rs2_64      is pred_exec & op_full=0x235
+                                        & rd64 & rs1_64 & rs2_64
+{
+    build pred_exec;
+    rd64 = rs1_64 + rs2_64;
+}
+
+:"IADD.64" rd64, rs1_64, ureg_s2_64  is pred_exec & op_full=0xC35
+                                        & rd64 & rs1_64 & ureg_s2_64
+{
+    build pred_exec;
+    rd64 = rs1_64 + ureg_s2_64;
+}
+
+# ============================================================================
+# BRA.U — branch on a uniform predicate (opcode 0x547)
+# ============================================================================
+# `BRA.U UP0, (.L_x_1)` / `BRA.U !UP0, (.L_x_0)`. Present on both sm_100 and
+# sm_120; absent from every sm_75/sm_80/sm_90 cubin in the corpus.
+#
+# The branch offset is SPLIT — which is why searching for a contiguous field
+# (against inst_start or inst_next, scaled by 1 or 16) finds nothing:
+#
+#   delta[9:2]   = instruction bits [23:16]        (ubra_lo, unsigned)
+#   delta[55:10] = instruction bits [79:34]        (ubra_hi, SIGNED)
+#   delta[1:0]   = 0 (implicit — the encoded unit is 4 bytes)
+#   target       = inst_next + delta
+#
+#   bits [26:24] = uniform predicate index (UP0-UPT)
+#   bit  [27]    = negate (1 = "branch if the predicate is false")
+#   bits [31:28] = 0 in every sample
+#   bits [33:32] = constant 0b01 tag, sitting BETWEEN the two offset halves
+#
+# Worked example — matmul_sm_120.cubin @0x0510, target .L_x_2 = 0xa00:
+#   47 75 38 08 05 00 00 00 00 00 80 0b 00 ea 0f 00
+#   ubra_lo = 0x38 = 56, bits[39:32] = 0x05 = 0b00000101 -> tag = 0b01,
+#   ubra_hi = 1  =>  delta = (1 << 10) | (56 << 2) = 0x4e0
+#   inst_next 0x520 + 0x4e0 = 0xa00.
+#
+# Validated on ALL 34 BRA.U instructions across six cubins
+# (matmul/tiled_matmul sm_100+sm_120 and two purpose-built branch-heavy
+# kernels): 34/34 exact target matches against inst_next, 0/34 against
+# inst_start. Coverage includes UP0/UP1/UP2, both polarities, negative
+# offsets (ubra_hi = -1) and ubra_hi up to 10.
+#
+# ubra_tag is pinned to 1 deliberately: if NVIDIA ever ships a 0x547 form
+# with a different tag, it decodes as UNKNOWN instead of producing a bogus
+# branch target and a silently corrupted CFG.
+
+# The displacement sub-table `bra_target` lives in sass_control.sinc (under
+# the SPLIT_BRANCH_OFFSET guard) because plain BRA / CALL use the identical
+# split field on Hopper and Blackwell — only the [33:32] tag differs.
+
+:"BRA.U" upred_idx, bra_target        is pred_exec & op_full=0x547 & ubra_tag=1
+                                         & upred_neg=0 & upred_idx & bra_target
+{
+    build pred_exec;
+    if (upred_idx != 0) goto bra_target;
+}
+
+:"BRA.U" "!"^upred_idx, bra_target    is pred_exec & op_full=0x547 & ubra_tag=1
+                                         & upred_neg=1 & upred_idx & bra_target
+{
+    build pred_exec;
+    if (upred_idx == 0) goto bra_target;
+}

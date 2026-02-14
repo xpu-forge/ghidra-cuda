@@ -101,7 +101,12 @@ _DYNAMIC_TAIL_RE = re.compile(r"\^[A-Za-z_]\w*$")
 # `& field` occurrences to know how many register names should appear in the
 # disassembled text. Sub-table refs like `addr64` and `cbuf_src` aren't
 # registers themselves but expand to register-bearing forms (`RZ.64`, etc).
-_REG_FIELDS = ("rd", "rs1", "rs2", "rs3", "ra", "rb", "rc", "hi_rs")
+_REG_FIELDS = (
+    "rd", "rs1", "rs2", "rs3", "ra", "rb", "rc", "hi_rs",
+    # Pascal float/memory constructors use the `pinstr64b` token overlay
+    # declared in sass_pascal_float.sinc (correct Rd/Ra byte positions).
+    "pb_rd", "pb_ra", "pb_rb", "pb_rc",
+)
 _PRED_FIELDS = ("hi_pd", "pd")
 _FIELD_REF_RE = re.compile(r"&\s*(\w+)\b")
 
@@ -187,9 +192,46 @@ def _body_expects_pcode(body: str) -> bool:
     return bool(re.search(r"=|goto|return\b", cleaned))
 
 
-def parse_sinc(sinc_path: Path) -> list[Constructor]:
+_DEFINE_RE = re.compile(r'^\s*@define\s+(\w+)', re.MULTILINE)
+_PP_RE = re.compile(r"^\s*@(ifdef|ifndef|else|endif)(?:\s+(\w+))?\s*$")
+
+
+def apply_preprocessor(text: str, defines: set[str]) -> str:
+    """Resolve @ifdef / @ifndef / @else / @endif against `defines`.
+
+    SLEIGH's own preprocessor runs before the compiler, so the constructor
+    parser has to do the same or it will pick up constructors that are
+    compiled out for this architecture (e.g. the split-displacement BRA that
+    only sm_90+ enables). Excluded lines are blanked rather than deleted so
+    reported line numbers stay accurate.
+    """
+    out: list[str] = []
+    stack: list[tuple[bool, bool]] = []  # (this_branch_active, any_branch_taken)
+    for line in text.splitlines():
+        m = _PP_RE.match(line)
+        if m:
+            kind, name = m.group(1), m.group(2)
+            if kind in ("ifdef", "ifndef"):
+                cond = (name in defines) if kind == "ifdef" else (name not in defines)
+                parent = all(a for a, _ in stack)
+                stack.append((cond and parent, cond))
+            elif kind == "else":
+                if stack:
+                    _, taken = stack.pop()
+                    parent = all(a for a, _ in stack)
+                    stack.append((not taken and parent, True))
+            elif kind == "endif":
+                if stack:
+                    stack.pop()
+            out.append("")
+            continue
+        out.append(line if all(a for a, _ in stack) else "")
+    return "\n".join(out)
+
+
+def parse_sinc(sinc_path: Path, defines: set[str] | None = None) -> list[Constructor]:
     """Walk a .sinc file and return all constructors that bind a concrete opcode."""
-    text = sinc_path.read_text()
+    text = apply_preprocessor(sinc_path.read_text(), defines or set())
     out: list[Constructor] = []
     for header_match in _CTOR_FULL_RE.finditer(text):
         head = header_match.group("head")
@@ -199,6 +241,10 @@ def parse_sinc(sinc_path: Path) -> list[Constructor]:
             k: int(v, 16) if v.startswith("0x") else int(v)
             for k, v in _CONSTRAINT_RE.findall(is_clause)
         }
+        # `pb_op` is the pinstr64b-token spelling of `op_full` (same bits
+        # [63:48], different token) used by the Pascal float/memory grammar.
+        if "pb_op" in constraints and "op_full" not in constraints:
+            constraints["op_full"] = constraints.pop("pb_op")
         if "op_full" not in constraints:
             # Catch-all, sub-table, or pred_exec sub-constructor — skip.
             continue
@@ -253,13 +299,14 @@ def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
     constructor for that opcode, so they're what synth must verify.
     """
     text = slaspec_path.read_text()
+    defines = set(_DEFINE_RE.findall(text))
     sinc_paths = [slaspec_path.parent / inc for inc in _INCLUDE_RE.findall(text)]
     constructors: list[Constructor] = []
     for sp in sinc_paths:
         if not sp.exists():
             print(f"warning: included file not found: {sp}", file=sys.stderr)
             continue
-        constructors.extend(parse_sinc(sp))
+        constructors.extend(parse_sinc(sp, defines))
 
     strict_opcodes = {c.op_full for c in constructors if ".NS" not in c.mnemonic}
     return [
@@ -298,6 +345,13 @@ _VOLTA_FIELD_BITS = {
     "ctrl_reuse": ("hi", 49, 4),
     "cbuf_bank": ("lo", 46, 5),
     "cbuf_offset": ("lo", 32, 14),
+    # --- fields (see the matching block in sass_base.sinc) ---
+    "upred_neg": ("lo", 27, 1),  # bit 27  — BRA.U predicate negate
+    "ubra_tag": ("lo", 32, 2),  # bits 32-33 — branch-displacement tag
+    "vi_signed": ("hi", 8, 1),  # bit 72  — VIMNMX .S32 / .U32
+    "vi_negb": ("hi", 11, 1),  # bit 75  — VIADDMNMX negate Rb
+    "mov64_mod": ("hi", 24, 8),  # bits 88-95 — MOV.64 vs UMOV.64
+    "vi_minmax": ("hi", 26, 1),  # bit 90  — VIMNMX/VIADDMNMX MIN vs MAX
 }
 
 # Lower-half scalar fields (32-bit immediates / offsets). These overlay the
@@ -366,6 +420,23 @@ def synth_volta(c: Constructor) -> bytes:
     return struct.pack("<QQ", lo & 0xFFFFFFFFFFFFFFFF, hi & 0xFFFFFFFFFFFFFFFF)
 
 
+# Map from pinstr64b token field name -> (bit_offset, width). Lifted from the
+# `define token pinstr64b(64)` declaration in sass_pascal_float.sinc. Only
+# fields that constructors actually pin to a value need to be listed.
+_PASCAL_FIELD_BITS = {
+    "pb_moff24": (20, 24),
+    "pb_red_type": (20, 3),
+    "pb_red_op": (23, 4),
+    "pb_red_rsvd": (27, 17),
+    "pb_ldc_off": (20, 16),
+    "pb_ldc_bank": (36, 5),
+    "pb_u_bit": (44, 1),
+    "pb_e_bit": (45, 1),
+    "pb_cb_off": (20, 14),
+    "pb_cb_bank": (34, 5),
+}
+
+
 def synth_pascal(c: Constructor) -> bytes:
     """Build an 8-byte Pascal instruction (instr64) for a constructor.
 
@@ -386,6 +457,14 @@ def synth_pascal(c: Constructor) -> bytes:
     if "mem_offset" in c.constraints:
         mo = c.constraints["mem_offset"] & 0xFFFFF
         val |= mo << 28
+    # Fields of the `pinstr64b` overlay token (sass_pascal_float.sinc). Stamped
+    # last so they win over the RZ/PT defaults above, which they overlap.
+    for key, v in c.constraints.items():
+        if key in _PASCAL_FIELD_BITS:
+            off, width = _PASCAL_FIELD_BITS[key]
+            mask = (1 << width) - 1
+            val &= ~(mask << off)
+            val |= (int(v) & mask) << off
     return struct.pack("<Q", val & 0xFFFFFFFFFFFFFFFF)
 
 

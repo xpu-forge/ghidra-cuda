@@ -57,7 +57,7 @@
       "sm": "sm_89"
     },
     "fp64_math_sm_90.cubin": {
-      "total": 128,
+      "total": 305,
       "unknown_max": 0,
       "sm": "sm_90"
     },
@@ -78,12 +78,12 @@
     },
     "matmul_sm_90.cubin": {
       "total": 202,
-      "unknown_max": 1,
+      "unknown_max": 0,
       "sm": "sm_90"
     },
     "matmul_sm_100.cubin": {
       "total": 182,
-      "unknown_max": 4,
+      "unknown_max": 0,
       "sm": "sm_100"
     },
     "saxpy_sm80.cubin": {
@@ -208,15 +208,15 @@
     },
     "pascal_war_sm_60.cubin": {
       "total": 391,
-      "unknown_max": 0,
+      "unknown_max": 3,
       "sm": "sm_60",
-      "note": "Pascal cache modifiers + ISETP cmp variants need verification \u2014 see decode-rate notes in README"
+      "note": "3 UNKNOWN = PSETP.AND.AND (opcode 0x5090, e.g. 50900380e0077007 = 'PSETP.AND.AND P0, PT, PT, PT, PT'). This used to decode as MUFU because sass_pascal_float.sinc guessed 0x5090 was a MUFU variant; that fabricated constructor was removed rather than left in place. PSETP is predicate logic and belongs in the integer/predicate grammar. Derived layout: dest predicates at [5:3] and [2:0], sources at [14:12]+neg[15], [31:29]+neg[28], [41:39]+neg[42]."
     },
     "cudatest_sm_61.cubin": {
       "total": 514,
-      "unknown_max": 0,
+      "unknown_max": 4,
       "sm": "sm_61",
-      "note": "Pascal grammar covers ~30 of ~60 opcodes; further opcodes require ground-truth nvdisasm verification"
+      "note": "4 UNKNOWN: 3x I2F (opcode 0x5CB8, e.g. 5cb8000000472a09 = 'I2F.F32.S32 R9, R4'; source register is in the Rb slot [27:20] and [15:8] is a conversion-type descriptor) and 1x SHFL (opcode 0xEF17, e.g. ef177f8050170007 = 'SHFL.UP PT, R7, R0, 0x1, RZ'; Rd [7:0], Ra [15:8], b operand [27:20], mode [31:30] 0=IDX 1=UP 2=DOWN 3=BFLY, immediate-operand flags [29:28], c operand [39:34] imm or [46:39] reg, dest predicate [50:48]). Both used to decode under wrong mnemonics in sass_pascal_float.sinc / sass_pascal_memory.sinc (0x5CB8 as F2I, 0xEF17 as LDS - i.e. a warp shuffle was being reported as a shared-memory load). Those fabricated constructors were removed; neither instruction is a float or memory op, so they are left for the integer/control grammar to pick up."
     },
     "memcpy_sm_70.cubin": {
       "total": 3,
@@ -230,9 +230,9 @@
     },
     "cudatest_sm_75.cubin": {
       "total": 344,
-      "unknown_max": 7,
+      "unknown_max": 5,
       "sm": "sm_75",
-      "note": "remaining 7 unknowns are isolated rare opcodes (0x355, 0x81A, 0xB99, 0xB9D, 0xBFF, 0xFFF) \u2014 likely padding or pseudo-instructions"
+      "note": "remaining 5 unknowns are isolated rare opcodes (0x344, 0x381, 0x386, 0xB60) \u2014 likely padding or pseudo-instructions"
     }
   }
 }

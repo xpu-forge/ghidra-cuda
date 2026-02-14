@@ -355,12 +355,12 @@ jobs:
             ${{ matrix.toolchain.image }} \
             bash /workspace/compile_all.sh ${{ matrix.toolchain.mode }}
 
-      - name: Verify UNKNOWN counts against baseline
+      - name: Verify decode against baseline
         run: |
-          # Cubins absent from the baseline must decode with zero UNKNOWN.
-          # Listed ones may not exceed their recorded count -- documented gaps
-          # cannot silently grow, and an improvement is reported so the number
-          # can be lowered.
+          # Two checks per cubin: UNKNOWN must not exceed its baseline, and the
+          # decoded instruction count must not fall below its floor. The floor
+          # matters because a halt on an unmatched instruction leaves the rest
+          # of the section undecoded and yields a misleading zero UNKNOWN.
           FAIL=0
           for cubin in test/cuda/*.cubin; do
             [ -f "$cubin" ] || continue
@@ -377,17 +377,22 @@ jobs:
               echo "ERROR: $BASE produced no analysis output"
               FAIL=$((FAIL + 1)); rm -rf "$DIR"; continue
             fi
-            N=$(grep -oE '[0-9]+ UNKNOWN' /tmp/ghidra_unknown.txt | grep -oE '^[0-9]+')
-            N=${N:-0}
-            ALLOWED=$(awk -v b="$BASE" '$1==b {print $2}' test/cuda/unknown_baseline.txt)
-            ALLOWED=${ALLOWED:-0}
-            if [ "$N" -gt "$ALLOWED" ]; then
-              echo "FAIL: $BASE has $N UNKNOWN (baseline $ALLOWED)"
+            LINE=$(grep 'Total:' /tmp/ghidra_unknown.txt | head -1)
+            TOTAL=$(echo "$LINE" | grep -oE 'Total: [0-9]+' | grep -oE '[0-9]+')
+            N=$(echo "$LINE" | grep -oE '[0-9]+ UNKNOWN' | grep -oE '^[0-9]+')
+            TOTAL=${TOTAL:-0}; N=${N:-0}
+            MAXU=$(awk -v b="$BASE" '$1==b {print $2}' test/cuda/unknown_baseline.txt)
+            MINI=$(awk -v b="$BASE" '$1==b {print $3}' test/cuda/unknown_baseline.txt)
+            MAXU=${MAXU:-0}; MINI=${MINI:-0}
+            if [ "$N" -gt "$MAXU" ]; then
+              echo "FAIL: $BASE has $N UNKNOWN (max $MAXU)"; FAIL=$((FAIL + 1))
+            elif [ "$TOTAL" -lt "$MINI" ]; then
+              echo "FAIL: $BASE decoded only $TOTAL instructions (floor $MINI) -- disassembly likely halted"
               FAIL=$((FAIL + 1))
-            elif [ "$N" -lt "$ALLOWED" ]; then
-              echo "IMPROVED: $BASE has $N UNKNOWN (baseline $ALLOWED) -- lower the baseline"
+            elif [ "$N" -lt "$MAXU" ]; then
+              echo "IMPROVED: $BASE $N UNKNOWN (max $MAXU) -- tighten the baseline"
             else
-              echo "OK: $BASE ($N UNKNOWN)"
+              echo "OK: $BASE ($TOTAL instructions, $N UNKNOWN)"
             fi
             rm -rf "$DIR"
           done

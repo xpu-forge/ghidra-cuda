@@ -217,17 +217,14 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - **Decompiler types** — kernel parameters may show as `int` instead of `float*`; address casts from 32→64-bit widening are visible in decompiler output
 - **Bit-level fidelity for non-sm_80 architectures** — Volta/Turing/Hopper/Blackwell/Pascal grammars are best-effort from public RE sources (CuAssembler, MaxAs, PTX ISA docs). Common opcodes share the sm_80 encoding and decode correctly, but architecture-specific instructions (HMMA shape variants, IMMA, TMA, wgmma, tcgen05, FP8/FP6/FP4) are marked **needs verification** in the `.sinc` files until diffed against ground-truth `nvdisasm` output. Test layers, in order of strictness: `tests/test_synth_grammars.py` (grammar self-consistency, every constructor exercised), `tests/test_real_cubin_decode.py` (regression budget on real nvcc-emitted cubins for every supported SM), `tests/test_decompile_snapshots.py` (decompiler-output golden snapshots), and the CI `test-real-cubins` matrix (compiles fresh cubins via Docker, asserts 0 UNKNOWN). **Real-cubin decode rates**: sm_60/61/70/72/80/86/89/90/100 = 100%; sm_75 = 99.1% (3 instructions per cubin are anomalous bit patterns 0xBFF/0xFFF that don't correspond to documented opcodes — accepted as locked-in baseline)
 - **Pascal sub-op decoding** — ISETP/FSETP/DSETP/LOP/MUFU expose generic constructors rather than per-comparison/per-mode variants, because the bit-level mapping of the sub-op selector is undocumented for Pascal
-- **Pascal (sm_60/61/62) decode coverage is partial** — roughly 95 UNKNOWN
-  instructions across the nine test kernels. ISETP with a constant-bank
-  operand, IMNMX with a predicate operand, VOTE, LDS.U.128, several DFMA
-  forms, CAL and RED are not yet modelled. `test/cuda/unknown_baseline.txt`
-  records the current counts so they cannot grow unnoticed.
-- **sm_120 shares the sm_100 grammar**, which is correct for integer and
-  memory code but not for FP64: consumer Blackwell encodes DFMA/DMUL
-  differently (opcodes 0x918/0x402/0x482).
-- **`BRA.U` (0x547) on sm_100/120 is left undecoded** — its uniform-predicate
-  branch target is not a contiguous bitfield, and emitting a wrong target
-  would corrupt the CFG.
+- **Pascal (sm_60/61/62) decode coverage is partial** — 66 UNKNOWN across the
+  nine test kernels per architecture, down from 95. What remains is the
+  FSETP/DSETP/FSET/FCMP destination predicates, the sub-word load widths, and
+  DADD with an abs-modified source; the derived bit layouts are recorded in
+  comments in the grammar. `test/cuda/unknown_baseline.txt` pins the counts.
+- **Everything from Volta onward decodes its whole corpus cleanly** — sm_70,
+  sm_72, sm_75, sm_80, sm_86, sm_89, sm_90, sm_100 and sm_120 all reach zero
+  UNKNOWN across every test kernel.
 - **Maxwell and earlier unsupported** — sm_50/52/53 cubins are rejected by the loader (different again from Pascal's 64-bit encoding)
 
 ## References
