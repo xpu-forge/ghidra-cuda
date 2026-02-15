@@ -102,10 +102,20 @@ _DYNAMIC_TAIL_RE = re.compile(r"\^[A-Za-z_]\w*$")
 # disassembled text. Sub-table refs like `addr64` and `cbuf_src` aren't
 # registers themselves but expand to register-bearing forms (`RZ.64`, etc).
 _REG_FIELDS = (
-    "rd", "rs1", "rs2", "rs3", "ra", "rb", "rc", "hi_rs",
+    "rd",
+    "rs1",
+    "rs2",
+    "rs3",
+    "ra",
+    "rb",
+    "rc",
+    "hi_rs",
     # Pascal float/memory constructors use the `pinstr64b` token overlay
     # declared in sass_pascal_float.sinc (correct Rd/Ra byte positions).
-    "pb_rd", "pb_ra", "pb_rb", "pb_rc",
+    "pb_rd",
+    "pb_ra",
+    "pb_rb",
+    "pb_rc",
 )
 _PRED_FIELDS = ("hi_pd", "pd")
 _FIELD_REF_RE = re.compile(r"&\s*(\w+)\b")
@@ -192,7 +202,7 @@ def _body_expects_pcode(body: str) -> bool:
     return bool(re.search(r"=|goto|return\b", cleaned))
 
 
-_DEFINE_RE = re.compile(r'^\s*@define\s+(\w+)', re.MULTILINE)
+_DEFINE_RE = re.compile(r"^\s*@define\s+(\w+)", re.MULTILINE)
 _PP_RE = re.compile(r"^\s*@(ifdef|ifndef|else|endif)(?:\s+(\w+))?\s*$")
 
 
