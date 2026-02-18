@@ -251,3 +251,42 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 {
     Nop();
 }
+
+# ============================================================================
+# SHFL — Warp Shuffle (opcode 0xEF17)
+# ============================================================================
+# Mode is [31:30] (0=IDX, 1=UP, 2=DOWN, 3=BFLY) and the operand-form flags at
+# [29:28] say whether b and c are immediates. Every SHFL in the available
+# cubins uses the immediate/immediate form (flags=3), so only that form is
+# modelled here; the register-operand variants are left undecoded rather than
+# guessed. Verified against nvdisasm, e.g.
+#   ef17007cf0170002 = "SHFL.BFLY PT, R2, R0, 0x1, 0x1f"
+#   ef17007cf0270204 = "SHFL.BFLY PT, R4, R2, 0x2, 0x1f"
+#
+# This used to decode as LDS -- a warp shuffle reported as a shared-memory
+# load -- until that fabricated constructor was withdrawn.
+:"SHFL."^c_shfl_mode c_shfl_pd, c_rd, c_ra, c_shfl_b, c_shfl_cimm
+        is c_op=0xEF17 & c_shfl_mode & c_shfl_flags=3 & c_shfl_pd & c_rd & c_ra
+         & c_shfl_b & c_shfl_cimm
+{
+    c_rd = ShflSync(c_ra:4, c_shfl_b:4, c_shfl_cimm:4);
+    c_shfl_pd = 1:1;
+}
+
+# ============================================================================
+# PSETP — Predicate Set-and-Combine (opcode 0x5090)
+# ============================================================================
+# Two destination predicates at [5:3] and [2:0]; three source predicates at
+# [14:12], [31:29] and [41:39], each with its own negate bit ([15], [28],
+# [42]). Verified against nvdisasm:
+#   50900380e007f007 = "PSETP.AND.AND P0, PT, !PT, PT, PT"
+# The two combiners are fixed to AND here because no other combination occurs
+# in the corpus; other encodings stay UNKNOWN rather than being assumed.
+:PSETP.AND.AND c_ps_pd, c_ps_pu, c_ps_a, c_ps_b, c_ps_c
+        is c_op=0x5090 & c_ps_pd & c_ps_pu & c_ps_a & c_ps_a_neg=1
+         & c_ps_b & c_ps_b_neg=0 & c_ps_c & c_ps_c_neg=0
+{
+    local a:1 = !c_ps_a;
+    c_ps_pd = (a && c_ps_b) && c_ps_c;
+    c_ps_pu = (!(a && c_ps_b)) && c_ps_c;
+}
