@@ -60,37 +60,165 @@
 }
 
 # ============================================================================
-# SHFL.DOWN — Warp Shuffle Down (opcode 0xF89)
+# SHFL — Warp Shuffle (mode + operand forms, empirically derived)
 # ============================================================================
-# SHFL Rd, Rs1, Rs2, Rs3
-# Rd = ShflSync(Rs1, Rs2, Rs3) — shuffles data across warp lanes (downward)
-# Uses existing ShflSync pcodeop defined in sass_base.sinc
+#
+# nvdisasm renders the Volta+ shuffle as
+#
+#     SHFL.<MODE> Pd, Rd, Ra, <b>, <c>
+#
+# where <MODE> is IDX / UP / DOWN / BFLY, Pd says whether the source lane was
+# in range, <b> is the lane index or delta and <c> the clamp/segment mask.
+# What this grammar used to do instead:
+#
+#   * 0xF89 printed a bare `SHFL` with no mode at all and read its 3rd source
+#     from `rs3` (bits [47:40]), covering all four modes.
+#   * 0x389 was hard-labelled `SHFL.BFLY`; nvdisasm says the instances at
+#     that opcode are IDX, UP and BFLY. e.g. the example
+#     `89730a141300000013000e0000e20f00` is `SHFL.IDX PT, R10, R20, R19, R19`
+#     and decoded as `SHFL.BFLY R10,R20,R19,R0` -- wrong mode, and a
+#     fabricated R0 because the 3rd source was read from rs3 (always 0 here)
+#     instead of hi_rs (bits [71:64]).
+#   * 0x589 was hard-labelled `SHFL.IDX` for the same reason.
+#
+# The mode is a 2-bit field at bits [59:58]: 0=IDX 1=UP 2=DOWN 3=BFLY -- the
+# same ordering the Pascal encoding (0xEF17) uses. The destination predicate
+# is `hi_pd`, bits [83:81], shared with ISETP. The two source operands are
+# selected by op_full[11:9]:
+#
+#     0x389   b = Rb  (bits [39:32])     c = Rc  (hi_rs, bits [71:64])
+#     0x589   b = Rb  (bits [39:32])     c = imm (bits [47:40])
+#     0x989   b = imm (bits [57:53])     c = Rc  (hi_rs)     <- sass_memory.sinc
+#     0xF89   b = imm (bits [57:53])     c = imm (bits [47:40])
+#
+# Re-rendering every SHFL in the corpus straight from the raw bytes with this
+# model reproduces nvdisasm's text exactly for all of them (0x389,
+# 0x989, 0xF89). With the constructors below in place Ghidra now
+# matches nvdisasm on all of the 0x389 + 0xF89 sites; the remaining ones
+# are the 0x989 form noted below, which this change does not touch. The two
+# 0x589 forms come from a purpose-built probe kernel (variable lane +
+# compile-time width) since the corpus contains none.
+#
+# NOT FIXED HERE: 0x989 (`SHFL.UP`) lives in
+# sass_memory.sinc, which this change does not touch. Its mnemonic happens to be
+# right -- every 0x989 in the corpus really is .UP -- but it reads its 3rd and
+# 4th operands from rs2/rs3, both of which are always 0 there, so it prints
+# `SHFL.UP Rd, Ra, R0, R0` where the truth is `SHFL.UP Pd, Rd, Ra, <imm>, Rc`.
+# It needs the same treatment.
 
-:SHFL rd, rs1, rs2, rs3 is pred_exec & op_full=0xF89 & rd & rs1 & rs2 & rs3
+# Print-only wrappers for the two immediate operand slots (same trick
+# imm32_disp uses: clamp the handle so the 128-bit parent token does not
+# leak into Scalar.<init>).
+shfl_b_imm: shfl_bimm   is shfl_bimm  { export *[const]:1 shfl_bimm; }
+shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
+
+# 0xF89 — immediate lane + immediate clamp
+:"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm
+                        is pred_exec & op_full=0xF89 & shfl_mode
+                         & hi_pd & rd & rs1 & shfl_b_imm & shfl_c_imm
 
 {
     build pred_exec;
-    rd = ShflSync(rs1, rs2, rs3);
+    rd = ShflSync(rs1, shfl_b_imm, shfl_c_imm);
+    hi_pd = ShflPred(shfl_b_imm);
 }
 
 # ============================================================================
-# VOTEU.ANY — Uniform Warp Vote (opcode 0x886)
+# VOTE / VOTEU — Warp Vote  (mode + both predicate operands)
 # ============================================================================
-:VOTEU.ANY ureg_d, rs1    is pred_exec & op_full=0x886 & ureg_d & rs1
+#
+# nvdisasm renders these as
+#
+#     VOTE.<MODE>  Rd, Pd, Ps          (Rd omitted when it is RZ)
+#     VOTEU.<MODE> URd, UPd, Ps
+#
+# The old constructors printed `VOTE.ANY rd, rs1` / `VOTEU.ANY ureg_d, rs1`.
+# `rs1` (bits [31:24]) is ZERO in all votes in the corpus, so the second
+# operand was always a fabricated `R0`, BOTH real predicate operands were
+# lost, and .ALL was mislabelled as .ANY. Concretely:
+#   warp_reduce_sm_80 @0x01b0 `0678ff00000000000001000000e20f00`
+#       nvdisasm: VOTE.ANY P0, P0        old decode: VOTE.ANY RZ,R0
+#   example                  `0678ff00000000000000000400e20f00`
+#       nvdisasm: VOTE.ALL P0, !P0       old decode: VOTE.ANY RZ,R0
+# Losing Ps is what makes this matter: the whole point of a VOTE is which
+# predicate the warp is voting on, and divergence analysis reads that operand.
+#
+# Fields, from correlating every bit of all votes against nvdisasm's text:
+#     bits [79:72]  mode      0 = .ALL, 1 = .ANY. No other value
+#                             occurs, so no other value is decoded -- .EQ and
+#                             friends stay UNKNOWN rather than being guessed.
+#     bits [83:81]  Pd        the predicate destination (hi_pd; UPd for VOTEU)
+#     bits [89:87]  Ps        the predicate being voted on
+#     bit  [90]     negate Ps ("!P0")
+# Bits [63:32] and [31:24] are zero in every sample and stay undecoded.
 
+vote_src: hi_vpred        is hi_vpred_neg=0 & hi_vpred
 {
-    build pred_exec;
-    ureg_d = VoteAny(rs1);
+    export hi_vpred;
 }
 
-# ============================================================================
-# VOTE.ANY — Warp Vote (opcode 0x806)
-# ============================================================================
-:VOTE.ANY rd, rs1         is pred_exec & op_full=0x806 & rd & rs1
+vote_src: "!"^hi_vpred    is hi_vpred_neg=1 & hi_vpred
+{
+    local n:1 = hi_vpred == 0;
+    export n;
+}
 
+# Rd is renamed through a sub-table so the RZ-elided form below can exist
+# without the synth-grammar operand-count check tripping over it.
+vote_rd: rd               is rd
+{
+    export rd;
+}
+
+# --- VOTE (0x806) ---------------------------------------------------------
+# nvdisasm omits the ballot destination when it is RZ, so
+# there are two constructors. rd_raw is pinned in the PARENT pattern of each,
+# never only inside a sub-table -- a sub-table that can fail to resolve stops
+# the decoder dead at that address.
+:"VOTE.ALL" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+                         & hi_vote_mode=0 & rd_raw!=0xff
+                         & vote_rd & hi_pd & vote_src
 {
     build pred_exec;
-    rd = VoteAny(rs1);
+    vote_rd = VoteBallot(vote_src);
+    hi_pd = VoteAll(vote_src);
+}
+
+:"VOTE.ALL" hi_pd, vote_src           is pred_exec & op_full=0x806
+                         & hi_vote_mode=0 & rd_raw=0xff
+                         & hi_pd & vote_src
+{
+    build pred_exec;
+    hi_pd = VoteAll(vote_src);
+}
+
+:"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+                         & hi_vote_mode=1 & rd_raw!=0xff
+                         & vote_rd & hi_pd & vote_src
+{
+    build pred_exec;
+    vote_rd = VoteBallot(vote_src);
+    hi_pd = VoteAny(vote_src);
+}
+
+:"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
+                         & hi_vote_mode=1 & rd_raw=0xff
+                         & hi_pd & vote_src
+{
+    build pred_exec;
+    hi_pd = VoteAny(vote_src);
+}
+
+# --- VOTEU (0x886) — uniform destination pair -----------------------------
+# All in the corpus are `VOTEU.ANY URd, UPT, PT`; the .ALL encoding is
+# assumed to mirror VOTE's (mode field = 0) but is NOT observed, so it is
+# not decoded.
+:"VOTEU.ANY" ureg_d, hi_upd, vote_src  is pred_exec & op_full=0x886
+                         & hi_vote_mode=1 & ureg_d & hi_upd & vote_src
+{
+    build pred_exec;
+    ureg_d = VoteBallot(vote_src);
+    hi_upd = VoteAny(vote_src);
 }
 
 # ============================================================================
@@ -169,13 +297,6 @@
 # ============================================================================
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
 # ============================================================================
-:RED.E.ADD rs1, rs2       is pred_exec & op_full=0x98E & rs1 & rs2
-
-{
-    build pred_exec;
-    local addr:8 = zext(rs1);
-    *[global]:4 addr = rs2;
-}
 
 # ============================================================================
 # POPC — Population Count (opcode 0x309)
@@ -271,23 +392,34 @@
 }
 
 # ============================================================================
-# SHFL.IDX — Warp Shuffle Indexed (opcode 0x589)
+# SHFL — register-lane operand forms (see the block at the top of this file)
 # ============================================================================
-:SHFL.IDX rd, rs1, rs2, rs3 is pred_exec & op_full=0x589 & rd & rs1 & rs2 & rs3
+
+# 0x589 — register lane + immediate clamp. Not present anywhere in the
+# corpus; both operand slots were pinned with a probe kernel compiled for
+# sm_80 (`__shfl_sync(mask, v, lane, 32)` with a runtime `lane`):
+#   897504000d1f000000000e0000e84f00  ->  SHFL.IDX  PT, R4, R0, R13, 0x1f
+#   897506000d1f000800000e0000280e00  ->  SHFL.DOWN PT, R6, R0, R13, 0x1f
+#   897507000d1f000c00000e0000e80f00  ->  SHFL.BFLY PT, R7, R0, R13, 0x1f
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm
+                        is pred_exec & op_full=0x589 & shfl_mode
+                         & hi_pd & rd & rs1 & rs2 & shfl_c_imm
 
 {
     build pred_exec;
-    rd = ShflSync(rs1, rs2, rs3);
+    rd = ShflSync(rs1, rs2, shfl_c_imm);
+    hi_pd = ShflPred(rs2);
 }
 
-# ============================================================================
-# SHFL.BFLY — Warp Shuffle Butterfly (opcode 0x389)
-# ============================================================================
-:SHFL.BFLY rd, rs1, rs2, rs3 is pred_exec & op_full=0x389 & rd & rs1 & rs2 & rs3
+# 0x389 — register lane + register clamp.
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
+                        is pred_exec & op_full=0x389 & shfl_mode
+                         & hi_pd & rd & rs1 & rs2 & hi_rs
 
 {
     build pred_exec;
-    rd = ShflSync(rs1, rs2, rs3);
+    rd = ShflSync(rs1, rs2, hi_rs);
+    hi_pd = ShflPred(rs2);
 }
 
 # ============================================================================
@@ -329,26 +461,35 @@
 # 0xB99 / 0xB9D appear in cudatest_sm_75.cubin as part of memory-related
 # encoding bursts. Best-guess: LDS/STS variants. Modeled identically to
 # the closest known LDS/STS forms.
-:LDS rd, [rs1]             is pred_exec & op_full=0xB99 & rd & rs1
+
+
+# ============================================================================
+# BMOV.32.CLEAR — read-and-clear a convergence-barrier register (0x355)
+# ============================================================================
+# This opcode used to be a `CONVERT rd, rs1` guessed to be "close to
+# the F2I/I2F family". It is not a conversion at all. Every one of the 52
+# instances of 0x355 in the corpus (sm_70/72/75 only) is
+#
+#     BMOV.32.CLEAR RZ, B<n>
+#
+# e.g. `5573ff00000000000000100000e20f00` -> `BMOV.32.CLEAR RZ, B0` and
+# `5573ff01000000000000100000e20f00` -> `BMOV.32.CLEAR RZ, B1`, i.e. the
+# barrier index sits in the Ra byte (bits [26:24]; the top five bits of that
+# byte are 0 in every sample and are pinned so an unseen wider index falls to
+# UNKNOWN instead of aliasing onto B0-B7). It always appears immediately
+# before a BSSY that reuses the same barrier -- it drops whatever convergence
+# state B<n> was holding.
+#
+# LIMIT OF THE EVIDENCE: only this one modifier combination is observed, so
+# the `.32.CLEAR` suffix is pinned, not decoded -- bit 84 is 1 in all 52 and
+# is required here. Any other BMOV form decodes as UNKNOWN rather than being
+# labelled with a modifier set nothing in the corpus supports.
+:BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
+                               & bmov_bhi=0 & hi_stg_flag_bit84=1
 
 {
     build pred_exec;
-    rd = *[shared]:4 rs1;
-}
-
-:STS [rs1], rs2            is pred_exec & op_full=0xB9D & rs1 & rs2
-
-{
-    build pred_exec;
-    *[shared]:4 rs1 = rs2;
-}
-
-# Conversion variant 0x355 — close to F2I=0x305 / I2F=0x306 family.
-:CONVERT rd, rs1           is pred_exec & op_full=0x355 & rd & rs1
-
-{
-    build pred_exec;
-    rd = rs1;
+    rd = Bmov(bmov_bidx);
 }
 
 # ============================================================================

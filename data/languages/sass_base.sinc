@@ -348,6 +348,278 @@ define token instr128(128)
     vi_negb      = (75,75)
     vi_minmax    = (90,90)
     # --- end fields ---
+
+    # ------------------------------------------------------------------
+    # --- fields ---
+    # Float-pipe operand and modifier fields for Volta+ (sm_70..sm_120),
+    # consumed by sass_float.sinc.  Every position below was derived
+    # empirically: candidate fields were fitted against
+    # nvdisasm-decoded instructions from the corpus cubins, then confirmed by
+    # single-bit / single-field perturbation of real instruction words fed
+    # back through `nvdisasm --binary SM80` (raw-word decode), which shows
+    # exactly which printed operand each bit range drives.
+    #
+    # Operand-slot modifiers (A = Ra bits[31:24], B = Rb bits[39:32],
+    # C = Rc bits[71:64] -- the slot the old grammar mistook for rs3):
+    hf_nega     = (72,72)    # negate the A operand
+    hf_absa     = (73,73)    # |A|
+    hf_negb     = (63,63)    # negate B (this bit IS the sign bit of a 32-bit
+                             # float immediate, which is why the two agree)
+    hf_absb     = (62,62)    # |B|
+    hf_negc     = (75,75)    # negate C
+    hf_absc     = (74,74)    # |C|
+    hf_negc2    = (84,84)    # negate C -- HFMA2 only (verified on 0x431/0x435)
+    hf_c_raw    = (64,71)    # unattached copy of hi_rs, for FP64 register pairs
+
+    hf_round    = (78,79)    # 0 RN (unprinted), 1 RM, 2 RP, 3 RZ
+                             # (FRND/F2I spell these FLOOR / CEIL / TRUNC)
+    hf_ftz      = (80,80)    # .FTZ (FP32 pipe)
+
+    # FSETP / DSETP.  cmp is FOUR bits, not three: an (LT,EQ,GT,unordered)
+    # bitmask.  The old 3-bit hi_cmp lost the unordered bit, which is why
+    # NEU/GEU/GTU/NAN all decoded as their ordered counterparts and why
+    # DSETP.NAN came out as DSETP.F.
+    hf_cmp      = (76,79)
+    hf_cmpf     = (76,79)    # display names, FSETP spelling
+    hf_cmpd     = (76,79)    # display names, DSETP spelling (0=MIN, 15=MAX)
+    hf_bop      = (74,75)    # 0 AND, 1 OR, 2 XOR
+    hf_pd0r     = (81,83)    # unattached copy of hi_pd  (Pd0)
+    hf_pd1r     = (84,86)    # unattached copy of hi_pd2 (Pd1)
+    hf_psrc     = (87,89)    # source predicate (SETP accumulator, FSEL/FMNMX sel)
+    hf_pneg     = (90,90)    # negate that source predicate
+
+    # MUFU transcendental selector: 0 COS 1 SIN 2 EX2 3 LG2 4 RCP 5 RSQ
+    # 6 RCP64H 7 RSQ64H 8 SQRT 9 TANH.  Confirmed against ptxas-generated
+    # probes covering all ten.
+    hf_mufu     = (74,77)
+    hf_mufud    = (74,77)    # display names
+
+    # Constant-bank operand as the float pipe encodes it: 16-bit SIGNED byte
+    # offset at [53:38] and 5-bit bank at [58:54].  (The shared cbuf_src
+    # sub-table renders bits[47:40] = offset/4 truncated to 8 bits with the
+    # bank hard-wired to 0, so c[0x2][0x10] printed as c[0x0][0x4].)
+    hf_cbank    = (54,58)
+    hf_coff     = (38,53) signed
+
+    # Packed FP16x2 immediate halves (HFMA2 immediate forms).  nvdisasm
+    # prints h1 first, then h0.
+    hf_himm0    = (32,47)
+    hf_himm1    = (48,63)
+
+    # Conversion-op signedness.  F2I carries it at bit 72, I2F at bit 74
+    # (both verified by flipping the bit through the raw decoder: the .U32
+    # suffix appears/disappears and nothing else changes).
+    hf_f2is     = (72,72)
+    hf_i2fs     = (74,74)
+    hf_flosh    = (74,74)    # FLO .SH modifier
+
+    # FP16x2 half-lane selectors (HADD2 / HFMA2): A-operand lane at bits
+    # [75:74], B-operand lane at bits [61:60].  0 = no suffix, 1 = .F32,
+    # 2 = .H0_H0, 3 = .H1_H1.
+    hf_lanea    = (74,75)
+    hf_laneb    = (60,61)
+    hf_h2f32    = (78,78)    # HADD2 .F32 accumulate
+
+    hf_ntz      = (77,77)    # F2I .NTZ
+    hf_bf16     = (76,76)    # F2FP .BF16 source type
+    hf_f2fp_merge = (78,78)  # F2FP .MERGE_C (vs .PACK_AB)
+    # --- end fields ---
+    # --- fields ---
+    # Every bit position below was derived by diffing raw cubin bytes
+    # against `nvdisasm -c`, over the whole corpus (modern/, legacy/,
+    # test/cubins/, test/cuda/).
+    #
+    # BRA / CALL.REL.NOINC PC-relative displacement, sm_70..sm_89 ONLY
+    # (Hopper+ uses the split ubra_lo/ubra_hi form above). The field is
+    # bits [63:34], SIGNED, scaled by 4 -- bits [33:32] are the branch-class
+    # tag `ubra_tag`, NOT displacement bits:
+    #     target = inst_next + sext(bra_disp) * 4
+    # All pre-Hopper BRA label targets and CALL.REL.NOINC
+    # symbol targets reproduce exactly. See sass_control.sinc.
+    bra_disp     = (34,63) signed
+    # BRA.DIV / BRA.CONV carry a uniform-register lane mask in the Ra byte:
+    # bits [29:24] are the UR index (reuses `ureg_s1`) and bit 30 asks for
+    # its complement -- `~URZ` (0x7f) and `UR4` (0x04).
+    bra_uneg     = (30,30)
+
+    # SHFL (warp shuffle), Volta+ 128-bit form. The mode is a 2-bit field
+    # at bits [59:58] -- 0=IDX 1=UP 2=DOWN 3=BFLY, the same ordering the
+    # Pascal encoding uses. All shuffles in the corpus render exactly
+    # with this decode (see sass_misc.sinc for the operand forms).
+    shfl_mode    = (58,59)
+    shfl_bimm    = (53,57)       # immediate lane delta / index (5 bits)
+    shfl_cimm    = (40,47)       # immediate clamp/segment mask (0x1f, 0x20)
+
+    # VOTE (0x806) / VOTEU (0x886). All in the corpus match.
+    hi_vote_mode = (72,79)       # 0 = .ALL, 1 = .ANY (only these observed)
+    hi_vpred     = (87,89)       # source (warp-mask) predicate Ps
+    hi_vpred_neg = (90,90)       # 1 = !Ps
+    hi_upd       = (81,83)       # uniform predicate destination (VOTEU)
+
+    # BMOV (0x355) -- convergence-barrier state move. The B register lives
+    # in the Ra byte: B0 (x43) / B1 (x9) observed, high bits always 0.
+    bmov_bidx    = (24,26)
+    bmov_bhi     = (27,31)
+
+    # Blackwell/Hopper .RECONVERGENT flag on BSSY / BSYNC: bit 73 is 1 for
+    # all 25 BSSY.RECONVERGENT and all 25 BSYNC.RECONVERGENT in the corpus
+    # and 0 for every plain BSSY / BSYNC.
+    hi_reconv    = (73,73)
+
+    # BSSY / BSYNC / BREAK convergence-barrier register, in the Rd byte.
+    # B0..B7 all observed across the corpus (B6/B7 only on sm_80).
+    bar_bidx     = (16,18)
+    bar_bhi      = (19,23)
+    # --- end fields ---
+    # --- fields ---
+    # Memory-instruction encoding (Volta+ 0x38x / 0x98x families, plus
+    # LDC/ULDC/LDCU/RED/ATOMS/SULD/SUST). Every position below was derived
+    # by single-bit differential probing of real instruction words against
+    # `nvdisasm -b SM80/SM75/SM90/SM100` (see the provenance block at the
+    # top of sass_memory.sinc for the byte evidence).
+
+    # Access width — THE field the module used to drop, which is why
+    # LDG.E.64 decoded as a 4-byte load. Identical position and encoding on
+    # every load/store/atomic/const-load opcode:
+    #   0=U8 1=S8 2=U16 3=S16 4=32-bit 5=64-bit 6=128-bit 7=invalid
+    # Verified against the corpus instructions with zero exceptions.
+    mem_width   = (73,75)
+    # `.E` extended (64-bit) addressing flag. 1 on LDG/STG/LD/ST/RED/ATOMG,
+    # 0 on LDS/STS/LDL/STL. Clearing it makes nvdisasm print `.???0`.
+    mem_e       = (72,72)
+    # Byte displacement. 24-bit SIGNED, bits [63:40] — not the 16-bit
+    # (40,55) `mem_offset` the older constructors use.
+    mem_off24   = (40,63) signed
+    # Shared/local address scale: 0=none 1=.X4 2=.X8 3=.X16. Confirmed
+    # semantically: shared_reduce sm_75 emits `STS [R7.X4], R0` with R7 =
+    # SR_TID.X and, three instructions later, `SHF.L.U32 R0, R7, 0x2` for
+    # the same index — i.e. .X4 means "multiply the base register by 4".
+    mem_scale   = (78,79)
+    # Uniform base-register enable for shared/local. 1 = add the uniform
+    # register to the effective address (load slot bits [37:32], store slot
+    # bits [69:64]).
+    mem_ur      = (91,91)
+    # Same bit read as "the address base is a 64-bit register pair" for the
+    # global/reduction family (RED/ATOMG use the 32-bit form on sm_70..75).
+    mem_ra64    = (91,91)
+    # Global-family uniform addend, ACTIVE LOW: 0 = add UR to the address.
+    mem_gur     = (76,76)
+    # Bits [91:90] both set marks the sm_80+ Ra64 global-addressing opclass.
+    mem_a64     = (90,91)
+    # Uniform-register operand in the hi_rs byte slot — where the stores
+    # keep it, because bits [39:32] hold the store's data register.
+    ureg_hi     = (64,69)
+    # Guard for the two bits above the 6-bit uniform destination field, so
+    # a Blackwell UR64+ encoding falls through to UNKNOWN rather than
+    # aliasing onto UR0-63.
+    ureg_d_hi2  = (22,23)
+
+    # RED / ATOMG reduction operation and operand type.
+    #   red_op  bits [89:87]: 0=ADD 1=MIN 2=MAX 3=INC 4=DEC 5=AND 6=OR 7=XOR
+    #   red_type bits [76:73]: 0=U32 1=S32 2=U64 3=F32.FTZ.RN 4=F16x2.RN
+    #                          5=S64 6=F64.RN
+    #   The uniform slot at [69:64] is not decoded as an address term -- see the
+    #   note on r_addr in sass_memory.sinc for why (its role is arch-dependent).
+    red_op      = (87,89)
+    red_type    = (73,76)
+    # ATOMS (shared-memory atomic) uses a 4-bit operation field that also
+    # spells EXCH, and a 2-bit type field.
+    atoms_op    = (87,90)
+    atoms_type  = (73,74)
+
+    # LDC / ULDC constant-bank operand: 16-bit signed BYTE offset at
+    # [53:38] and a 5-bit bank at [58:54]. LDCU (Blackwell) widens the
+    # offset to 17 bits at [53:37].
+    ldc_off     = (38,53) signed
+    ldcu_off    = (37,53) signed
+    ldc_bank    = (54,58)
+    ldc_mode    = (78,79)
+
+    # SULD / SUST surface operands.
+    suld_imm    = (40,53)
+    suld_bank   = (54,58)
+    suld_trap   = (59,60)
+    suld_dim    = (61,63)
+    suld_ba     = (72,72)
+
+    # S2R / S2UR special-register selector, as a display-only alias of
+    # hi_sr_idx so the full 256-entry name table can be attached to it.
+    hi_sr_name  = (72,79)
+
+    # SHFL warp-shuffle mode, bits [59:58]: 0=IDX 1=UP 2=DOWN 3=BFLY, and
+    # the 5-bit lane operand at [57:53].
+    # shfl_mode is defined above; two derivations found bits (58,59)
+    # independently and agreed, so the duplicate declaration is dropped.
+    shfl_imm    = (53,57)
+    shfl_immc   = (40,52)
+    # --- end fields ---
+    # --- fields ---
+    # Integer-ALU operand/modifier bits for the Volta+ (sm_70..sm_120)
+    # 128-bit encoding.  Every position below was derived by diffing the
+    # raw instruction words of ~31k nvdisasm-decoded instructions against
+    # the printed operand text (modern/ + legacy/ + test/cubins corpora);
+    # the per-field sample counts are recorded in sass_int.sinc.
+    #
+    # Operand-negate flags (IADD3 / IMAD register forms).  `-Ra` sets
+    # bit 72, `-Rb` sets bit 63 (register / cbuf / uniform source forms
+    # only -- in the immediate forms bit 63 is the immediate's sign bit),
+    # `-Rc` sets bit 75.  No mismatches over the IADD3 and IMAD samples.
+    g_neg_ra      = (72,72)
+    g_neg_rb      = (63,63)
+    g_neg_rc      = (75,75)
+    # 1 = signed (.S32 / default), 0 = .U32.  IMAD / IMAD.WIDE / IMAD.HI /
+    # IMNMX / ISETP all share it; no mismatches over the samples.
+    g_signed      = (73,73)
+
+    # ISETP / UISETP.  hi_cmp (76,78) and hi_pd/hi_pd2 already exist above.
+    g_isetp_ex    = (72,72)   # .EX  -- high half of a 64-bit compare
+    g_isetp_bop   = (74,75)   # 0 = .AND, 1 = .OR, 2 = .XOR
+
+    # The trailing predicate operand shared by ISETP (accumulator), SEL,
+    # IMNMX (PT = MIN / !PT = MAX), LOP3, IADD3.X and IMAD.X carry-in.
+    # NOTE: the pre-existing hi_pacc (68,70) is NOT this field -- (68,70)
+    # is the .EX / second carry input.  Confirmed on the ISETP samples.
+    g_pacc        = (87,89)
+    g_pacc_raw    = (87,89)
+    g_pacc_neg    = (90,90)
+    g_pacc2       = (68,70)   # second carry-in (ISETP.EX, IADD3.X)
+    g_pacc2_neg   = (71,71)
+    g_upacc       = (87,89)   # same bits, uniform-predicate rendering
+    g_upacc2      = (68,70)
+    g_pd_raw      = (81,83)   # unattached twin of hi_pd (for != tests)
+    g_upd         = (81,83)   # uniform predicate destination
+    g_upd2        = (84,86)
+
+    # LOP3 / ULOP3 truth table (8 bits) and PLOP3's split form.
+    g_lut         = (72,79)
+    g_plop_lut5   = (72,76)   # PLOP3 LUT >> 3 (low 3 bits are 0 in corpus)
+    g_plop_lut2   = (64,67)
+    g_plop_pp2    = (77,79)
+    g_plop_pp3    = (68,70)
+    g_plop_pp3u   = (68,70)
+
+    # SHF / USHF funnel shift.
+    g_shf_dir     = (76,76)   # 1 = .R, 0 = .L
+    g_shf_uns     = (73,73)   # 1 = .U32/.U64, 0 = .S32/.S64
+    g_shf_w32     = (74,74)   # 1 = 32-bit type, 0 = 64-bit type
+    g_shf_hi      = (80,80)   # .HI -- result is the high word of the shift
+
+    # LEA / ULEA.
+    g_lea_sh      = (75,79)   # shift amount, 0..31
+    g_lea_hi      = (80,80)
+    g_lea_sx      = (73,73)   # .SX32
+    g_lea_x       = (74,74)   # .X (carry-in)
+
+    # STG (descriptor-addressed global store, opcode 0x986).
+    g_stg_e       = (72,72)   # .E (64-bit address)
+    g_stg_sz      = (73,75)   # 0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128
+
+    # Uniform-register operand in the hi_rs byte slot (bits 71:64) --
+    # ULOP3/USHF/UIADD3/UIMAD third source and STG's descriptor.
+    g_ureg_hi     = (64,69)
+    g_ureg_hi_raw = (64,69)
+    g_hi_rs_raw   = (64,71)   # unattached twin of hi_rs
+    # --- end fields ---
 ;
 
 # ----------------------------------------------------------------------------
@@ -400,6 +672,48 @@ attach variables [ upred_idx ] [
 ];
 # --- end fields ---
 
+# --- fields --- (attach)
+attach variables [ hf_psrc ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# FSETP comparison spelling (bits[79:76]); DSETP uses the same field but
+# nvdisasm renames code 0 to MIN and code 15 to MAX.  Those two are NOT the
+# constant-false / constant-true compares: nvcc emits DSETP.MIN/.MAX ahead of
+# an FSEL that consumes the resulting predicate, so sass_float.sinc models them
+# with an opaque pcodeop instead of fabricating a comparison.
+attach names hf_cmpf [
+    "F" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
+];
+attach names hf_cmpd [
+    "MIN" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "MAX"
+];
+
+# MUFU sub-op (bits[77:74]).  Codes 10-15 are unallocated on every SM this
+# grammar targets; sass_float.sinc deliberately declares no constructor for
+# them so they fall through to UNKNOWN rather than decoding as a guess.
+attach names hf_mufud [
+    "COS" "SIN" "EX2" "LG2" "RCP" "RSQ" "RCP64H" "RSQ64H"
+    "SQRT" "TANH" "OP10" "OP11" "OP12" "OP13" "OP14" "OP15"
+];
+# --- end fields ---
+# --- fields --- (attach)
+# The uniform-register operand slot the STORE forms use (hi_rs byte). Same
+# 64-entry file as ureg_d/ureg_s1/ureg_s2/ureg_s3.
+attach variables [ ureg_hi ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+];
+# --- end fields ---
+
 # Uniform register file (UR0-UR63; UR63 is URZ, the constant-zero uniform
 # register). 6-bit fields => exactly 64 entries, no padding.
 attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
@@ -412,6 +726,28 @@ attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
     UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
     UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
 ];
+# --- attaches ---
+# The trailing predicate operand (bits 89:87) and PLOP3's Pp2/Pp3 slots.
+attach variables [ g_pacc g_pacc2 g_plop_pp2 g_plop_pp3 ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+# Same bit positions rendered as uniform predicates (UISETP / UIADD3 / ULOP3).
+attach variables [ g_upd g_upd2 g_upacc g_upacc2 g_plop_pp3u ] [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+# Uniform register in the hi-word byte slot.
+attach variables [ g_ureg_hi ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+];
+# --- end attaches ---
+
 # hi_xtra_lo is a raw 3-bit field that ISETP and IADD3 use with different
 # meanings; do not attach to register names so the constraint values stay
 # numeric.
@@ -419,6 +755,24 @@ attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
 # Comparison type names for ISETP/FSETP (hi64 bits [14:12])
 # 0=F(false) 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T(true)
 attach names hi_cmp_disp [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
+
+# --- fields --- (registers / attaches / pcodeops)
+# Convergence barriers B6 and B7. The base file defines B0-B5; sm_80 kernels
+# in the corpus reach B7 (`BSSY B7, ...` in a corpus cubin), and the
+# 3-bit barrier fields need a full 8-entry attach list anyway.
+define register offset=0x0617 size=1 [ B6 B7 ];
+
+attach variables [ bar_bidx bmov_bidx ] [
+    B0 B1 B2 B3 B4 B5 B6 B7
+];
+
+# VOTE's source predicate and VOTEU's uniform predicate destination.
+attach variables [ hi_vpred ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+attach variables [ hi_upd ]  [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
+
+# SHFL mode suffix, bits [59:58].
+attach names shfl_mode [ "IDX" "UP" "DOWN" "BFLY" ];
+# --- end fields ---
 
 # ----------------------------------------------------------------------------
 # User-defined P-code Operations
@@ -458,6 +812,19 @@ define pcodeop LdgSts;             # LDGSTS — async global-to-shared load
 define pcodeop B2r;                # B2R — barrier to register
 define pcodeop AtomShared;         # ATOMS — shared memory atomic operation
 define pcodeop Fchk;               # FCHK — float check (denormal/infinity/NaN)
+
+# --- pcodeops ---
+# Opaque operations for integer instructions whose exact bit-level
+# behaviour is not established from the corpus. Preferred over a
+# concrete-but-wrong body (the pre-rewrite grammar decoded all of these
+# as `rd = rs1`, i.e. a plain copy of a register that is not even the
+# instruction's source operand).
+define pcodeop Prmt;               # PRMT  -- byte permute / select
+define pcodeop BitRev;             # BREV  -- bit reverse
+define pcodeop BitMask;            # BMSK  -- generate a bit-field mask
+define pcodeop SignExtract;        # SGXT  -- sign/zero extract bit field
+define pcodeop Pred2Reg;           # P2R   -- predicate register to GPR
+# --- end pcodeops ---
 
 # Volta/Turing tensor core operations
 define pcodeop Hmma;               # HMMA — half-precision matrix multiply-accumulate (Volta+)
@@ -499,6 +866,13 @@ define pcodeop F2Fp6;              # F2FP6 — convert float to FP6
 define pcodeop F2Fp4;              # F2FP4 — convert float to FP4
 define pcodeop Fp82F;              # FP82F — convert FP8 to float
 define pcodeop ClusterLaunchCtl;   # clusterlaunchcontrol — cluster launch query (Hopper+/Blackwell)
+
+# --- fields --- (pcodeops)
+define pcodeop BranchDivergent;    # BRA.DIV / BRA.CONV — per-lane branch predicate
+define pcodeop ShflPred;           # SHFL — "source lane was in range" predicate out
+define pcodeop VoteAll;            # VOTE.ALL — true iff every active lane votes true
+define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit register
+# --- end fields ---
 
 # ----------------------------------------------------------------------------
 # Predication

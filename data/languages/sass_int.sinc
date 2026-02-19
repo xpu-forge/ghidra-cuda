@@ -1,90 +1,1849 @@
 # ============================================================================
-# NVIDIA SASS Integer Instructions
+# NVIDIA SASS Integer Instructions -- Volta and later (sm_70 .. sm_120)
 # ============================================================================
 #
-# ENCODING NOTES:
-# The exact bit-level encoding of SASS instructions is undocumented by NVIDIA.
-# The opcodes below are based on reverse engineering via nvdisasm output,
-# CuAssembler's published encoding work, and the AmpItUp project.
+# PROVENANCE
+# ------------------------------------------------------------------------
+# Every bit position used below was derived EMPIRICALLY by diffing the raw
+# 128-bit instruction words of instructions decoded by
+# `nvdisasm -c -hex` (CUDA 13) against the operand text nvdisasm printed
+# for them, over Volta-and-later cubins (modern/, legacy/, test/cubins/,
+# test/cuda/).
 #
-# For sm_80 (Ampere), confirmed integer opcode values in bits [11:0]:
-#   IADD3    = 0x810  (confirmed from nvdisasm sm_80 cubin output)
-#   IADD3    = 0x210  (alternate encoding)
-#   IADD3    = 0xA10  (cbuf variant)
-#   MOV      = 0x202  (register-register)
-#   MOV      = 0x802  (32-bit immediate source — was incorrectly 0x002)
-#   MOV      = 0xA02  (constant-buffer source)
-#   MOV      = 0xC02  (uniform register source)
-#   IMAD     = 0x224
-#   IMAD     = 0xA24  (cbuf variant)
-#   IMAD     = 0x624  (register-only variant)
-#   IMAD.WIDE= 0x625
-#   IMAD.WIDE= 0x825  (cbuf variant)
-#   ISETP    = 0x20C
-#   ISETP    = 0xA0C  (cbuf variant)
-#   ISETP    = 0x80C  (immediate variant)
-#   LOP3     = 0x812  (confirmed from nvdisasm sm_80 cubin output)
-#   SHF      = 0x819  (confirmed from nvdisasm sm_80 cubin output)
-#   LEA      = 0x211
-#   SEL      = 0x207
-#   IMNMX    = 0x217
-#   PRMT     = 0x216
-#   UIADD3   = 0x890
-#   UIADD3.X = 0x290  (uniform IADD3 with carry)
+# Volta+ operand-slot layout (op_full[11:9] selects the source form):
 #
-# Field layout (common case, confirmed for IADD3):
-#   [11:0]   = opcode
-#   [14:12]  = predicate guard register
-#   [15]     = predicate guard negate
-#   [23:16]  = Rd (destination)
-#   [31:24]  = Ra/Rs1 (source 1)
-#   [39:32]  = Rb/Rs2 (source 2)
-#   [47:40]  = Rc/Rs3 (source 3)
+#   op_full   Ra          Rb              Rc
+#   0x2xx     rs1(31:24)  rs2(39:32)      hi_rs(71:64)
+#   0x4xx     rs1(31:24)  hi_rs(71:64)    imm32(63:32)
+#   0x6xx     rs1(31:24)  hi_rs(71:64)    c[0x0][rs3_raw*4]
+#   0x8xx     rs1(31:24)  imm32(63:32)    hi_rs(71:64)
+#   0xAxx     rs1(31:24)  c[0x0][..]      hi_rs(71:64)
+#   0xCxx     rs1(31:24)  ureg_s2(37:32)  hi_rs(71:64)
+#   0xExx     rs1(31:24)  hi_rs(71:64)    ureg_s2(37:32)
 #
-# NOTE: These opcodes are best-effort from public sources. The primary
-# development workflow is:
-#   1. Compile test CUDA programs with nvcc --cubin
-#   2. Disassemble with cuobjdump -sass to get paired hex+mnemonic
-#   3. Refine the bit-field mappings in these files
-# The UNKNOWN catch-all ensures Ghidra can still display unrecognized instructions.
+# The THIRD source is bits 71:64 (`hi_rs`), never bits 47:40 (`rs3`).  The
+# pre-rewrite grammar read `rs3` -- a byte that is 0 in almost every
+# Volta+ encoding -- so the third operand always rendered as R0 and the
+# semantics silently used the wrong register.
+#
+# Single-source ALU ops (MOV / IABS / BREV / SGXT / BMSK) put their source
+# in the Rb slot (bits 39:32), NOT in Ra.
+#
+# DECODE SAFETY: Sleigh does not backtrack.  If a constructor's own
+# pattern matches but one of its operand sub-tables then fails to resolve,
+# Ghidra reports "Unable to resolve constructor" and STOPS DECODING at
+# that address, silently losing the rest of the section.  Every
+# constructor below therefore pins the full set of opcodes its operand
+# sub-table covers, as an explicit alternation in the PARENT pattern.
+# ============================================================================
 
-# ============================================================================
-# MOV — Move
-# ============================================================================
-# Encoding family (Volta+ via nvdisasm + GPU-validated assembler output):
-#   0x202 = MOV Rd, Rs            (register-register)
-#   0x802 = MOV Rd, imm32         (32-bit immediate)
-#   0xA02 = MOV Rd, c[bank][off]  (constant-buffer source)
-#   0xC02 = MOV Rd, URs           (uniform-register source)
-#
-# Earlier revisions of this file had MOV reg-reg duplicated at 0x802 and
-# MOV-imm at the bogus 0x002 — both produced bytes the GPU rejected when
-# emitted by Sleigh's assembler. Confirmed against GPU-hardware ingestion
-# (assembler test cycle).
+# ----------------------------------------------------------------------------
+# Shared operand sub-tables
+# ----------------------------------------------------------------------------
 
-:MOV rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
+# Negatable sources.  bit 72 negates Ra, bit 63 negates Rb (register /
+# cbuf / uniform forms only), bit 75 negates Rc.  Verified with zero
+# mismatches over the IADD3 and IMAD samples.
+g_ra:  rs1          is rs1 & g_neg_ra=0            { export rs1; }
+g_ra: "-"^rs1       is rs1 & g_neg_ra=1            { local v:4 = -rs1;   export v; }
+g_rc:  hi_rs        is hi_rs & g_neg_rc=0          { export hi_rs; }
+g_rc: "-"^hi_rs     is hi_rs & g_neg_rc=1          { local v:4 = -hi_rs; export v; }
+g_rb:  rs2          is rs2 & g_neg_rb=0            { export rs2; }
+g_rb: "-"^rs2       is rs2 & g_neg_rb=1            { local v:4 = -rs2;   export v; }
+g_cb:  cbuf_src     is cbuf_src & g_neg_rb=0       { export cbuf_src; }
+g_cb: "-"^cbuf_src  is cbuf_src & g_neg_rb=1       { local v:4 = -cbuf_src; export v; }
+g_ub:  ureg_s2      is ureg_s2 & g_neg_rb=0        { export ureg_s2; }
+g_ub: "-"^ureg_s2   is ureg_s2 & g_neg_rb=1        { local v:4 = -ureg_s2; export v; }
+
+# The trailing predicate operand (bits 89:87 + negate at bit 90), exported
+# as a 0/1 value.  PT / !PT are folded to the constants 1 / 0 so the
+# never-initialised PT register is not read.
+g_pp:  g_pacc       is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0 { export g_pacc; }
+g_pp: "!"^g_pacc    is g_pacc & g_pacc_raw!=7 & g_pacc_neg=1 { local v:1 = (g_pacc == 0); export v; }
+g_pp: "PT"          is g_pacc_raw=7 & g_pacc_neg=0           { export 1:1; }
+g_pp: "!PT"         is g_pacc_raw=7 & g_pacc_neg=1           { export 0:1; }
+
+# Same thing for the uniform-predicate rendering (UISETP / UIADD3 / ULOP3).
+g_upp:  g_upacc     is g_upacc & g_pacc_raw!=7 & g_pacc_neg=0 { export g_upacc; }
+g_upp: "!"^g_upacc  is g_upacc & g_pacc_raw!=7 & g_pacc_neg=1 { local v:1 = (g_upacc == 0); export v; }
+g_upp: "UPT"        is g_pacc_raw=7 & g_pacc_neg=0            { export 1:1; }
+g_upp: "!UPT"       is g_pacc_raw=7 & g_pacc_neg=1            { export 0:1; }
+
+# Second carry-in (bits 70:68 + negate at bit 71) -- ISETP.EX, IADD3.X.
+g_pp2:  g_pacc2     is g_pacc2 & g_pacc2_neg=0 { export g_pacc2; }
+g_pp2: "!"^g_pacc2  is g_pacc2 & g_pacc2_neg=1 { local v:1 = (g_pacc2 == 0); export v; }
+
+# Print-only wrappers (a bare token field in a display slot trips
+# Sleigh's Scalar bit-length assertion -- same reason cbuf_off exists).
+g_lut_d:  g_lut     is g_lut     { export *[const]:1 g_lut; }
+g_sh_d:   g_lea_sh  is g_lea_sh  { export *[const]:1 g_lea_sh; }
+g_plut_d: g_plop_lut5 is g_plop_lut5 { export *[const]:1 g_plop_lut5; }
+
+# 64-bit views used by IMAD.WIDE: the addend and the constant-bank source
+# are register/const PAIRS, not single 32-bit slots.
+g_rc64: hi_rs  is hi_rs & g_hi_rs_raw=0xff { export 0:8; }
+g_rc64: hi_rs  is hi_rs & g_hi_rs_raw {
+    local raw:1 = g_hi_rs_raw;
+    local o:4 = zext(raw) * 4;
+    export *[register]:8 o;
+}
+g_cbuf64: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
+    local off:4 = cbuf_off * 4;
+    export *[constmem]:8 off;
+}
+
+
+# ----------------------------------------------------------------------------
+# ISETP -- Integer Set Predicate
+# ----------------------------------------------------------------------------
+#   ISETP.<cmp>[.U32].<bop>[.EX]  Pd, Pd2, Ra, Rb, Pacc [, Pcarry]
+#
+# Fields (samples across op 0x20C / 0x80C / 0xA0C / 0xC0C, all four
+# forms share the identical modifier layout -- 0 mismatches):
+#     bits 78:76  comparison  1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE
+#     bit  73     1 = signed, 0 = .U32
+#     bits 75:74  boolean op with the accumulator: 0=.AND 1=.OR 2=.XOR
+#     bit  72     .EX (high half of a 64-bit compare)
+#     bits 83:81  Pd        bits 86:84  Pd2
+#     bits 89:87  Pacc      bit  90     negate Pacc
+#     bits 70:68  .EX carry-in predicate
+#
+# The pre-rewrite grammar hard-coded `hi_pd = (rs1 == rs2)` for the
+# immediate (0x80C) and uniform (0xC0C) forms and never decoded bit 73,
+# so many ISETPs computed the wrong relation and others
+# compared as signed when the instruction said .U32.
+#
+# Pd2 receives the complement of the result on real hardware; it is PT
+# (discarded) in every sample in the corpus, so it is displayed but not
+# written -- an omission, not a wrong value.
+
+g_isetp_b: rs2         is op_full=0x20C & rs2        { export rs2; }
+g_isetp_b: imm32_disp  is op_full=0x80C & imm32_disp { export imm32_disp; }
+g_isetp_b: cbuf_src    is op_full=0xA0C & cbuf_src   { export cbuf_src; }
+g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
+
+:"ISETP.LT.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s< g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LT.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s< g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.LT.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s< g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.LT.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 < g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LT.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 < g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.LT.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 < g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.EQ.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.EQ.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.EQ.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.EQ.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.EQ.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.EQ.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 == g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.LE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s<= g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s<= g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.LE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s<= g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.LE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 <= g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 <= g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.LE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 <= g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.GT.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s> g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GT.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s> g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.GT.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s> g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.GT.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 > g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GT.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 > g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.GT.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 > g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.NE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.NE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.NE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.NE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.NE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.NE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 != g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.GE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s>= g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s>= g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.GE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 s>= g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+:"ISETP.GE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 >= g_isetp_b);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 >= g_isetp_b);
+    hi_pd = c | g_pp;
+}
+
+:"ISETP.GE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp
+{
+    build pred_exec;
+    local c:1 = (rs1 >= g_isetp_b);
+    hi_pd = c ^ g_pp;
+}
+
+# ISETP .EX -- the high half of a 64-bit compare.  The result is the
+# strict (not-equal-component) comparison of the high words, OR the
+# equality of the high words combined with the carry predicate produced
+# by the low-half compare.  Only the .AND accumulator form occurs in the
+# corpus; .OR/.XOR .EX forms are left undecoded rather than guessed.
+
+:"ISETP.LT.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 s< g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LT.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 < g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.EQ.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local c:1 = eq && (g_pp2 != 0);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.EQ.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local c:1 = eq && (g_pp2 != 0);
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 s< g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.LE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 < g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GT.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 s> g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GT.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 > g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.NE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 != g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.NE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 != g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 s> g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+:"ISETP.GE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
+        is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
+         & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
+         & hi_pd & hi_pd2 & rs1 & g_isetp_b & g_pp & g_pp2
+{
+    build pred_exec;
+    local eq:1 = (rs1 == g_isetp_b);
+    local st:1 = (rs1 > g_isetp_b);
+    local c:1 = st || (eq && (g_pp2 != 0));
+    hi_pd = c & g_pp;
+}
+
+
+# ----------------------------------------------------------------------------
+# UISETP -- Uniform Integer Set Predicate (op 0x28C register, 0x88C imm)
+# ----------------------------------------------------------------------------
+# Identical modifier layout to ISETP, but the destination and accumulator
+# are UNIFORM predicates (UP0..UPT) and the sources are uniform registers.
+# The pre-rewrite grammar rendered them as P0..PT / R0..R255.  The samples
+# all use the .AND accumulator form.
+
+g_uisetp_b: ureg_s2    is op_full=0x28C & ureg_s2    { export ureg_s2; }
+g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
+
+:"UISETP.LT.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 s< g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.LT.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 < g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.EQ.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 == g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.EQ.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 == g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.LE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 s<= g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.LE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 <= g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.GT.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 s> g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.GT.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 > g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.NE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 != g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.NE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 != g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.GE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 s>= g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+:"UISETP.GE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
+        is pred_exec & (op_full=0x28C | op_full=0x88C)
+         & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
+         & g_upd & g_upd2 & ureg_s1 & g_uisetp_b & g_upp
+{
+    build pred_exec;
+    local c:1 = (ureg_s1 >= g_uisetp_b);
+    g_upd = c & g_upp;
+}
+
+# ----------------------------------------------------------------------------
+# LOP3 -- 3-input logical operation
+# ----------------------------------------------------------------------------
+#   LOP3.LUT [Pd,] Rd, Ra, Rb, Rc, immLut, !PT
+#
+# The 8-bit truth table sits at bits 79:72 and fully determines
+# f(a,b,c):  result bit = immLut[(a<<2)|(b<<1)|c].  Verified on the
+# LOP3 and ULOP3 samples (Rd=23:16, Ra=31:24, Rb per source form,
+# Rc=71:64, LUT=79:72, optional Pd=83:81, trailing predicate=89:87+90).
+#
+# The pre-rewrite grammar ignored the LUT entirely and emitted
+# `rd = rs1 & rs2 & rs3` for every LOP3 -- so `LOP3.LUT R4, RZ, R5, RZ,
+# 0x33` (which is `~R5`) decoded as the constant 0, the 8-bit immediate
+# rendered as a register, and the predicate-writing form dropped its
+# predicate destination.
+#
+# Nine LUT values cover every LUT in the corpus and get a direct single-op
+# body; every other LUT falls through to the generic minterm expansion
+# (eight AND-terms selected by the LUT bits, which the decompiler
+# constant-folds down to the same expression).
+#
+# The trailing predicate operand is !PT in all samples; the
+# constructors pin it so an unseen encoding falls through to UNKNOWN
+# instead of being decoded with a guessed combining rule.
+
+g_lop3_b: rs2         is op_full=0x212 & rs2        { export rs2; }
+g_lop3_b: imm32u_disp is op_full=0x812 & imm32u_disp { export imm32u_disp; }
+g_lop3_b: cbuf_src    is op_full=0xA12 & cbuf_src   { export cbuf_src; }
+g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & b;
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a OR b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a | b;
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a XOR b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a ^ b;
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # NOT b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = ~b;
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a OR (b AND c)
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a | (b & c);
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # b AND (a XOR c)
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = b & (a ^ c);
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # b ? a : c
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = (a & b) | ((~b) & c);
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND NOT b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & (~b);
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND c
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & c;
+    rd = r;
+}
+
+:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw=7 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # generic truth-table expansion
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local na:4 = ~a;
+    local nb:4 = ~b;
+    local nc:4 = ~c;
+    local r:4 = 0;
+    r = r | ((na & nb & nc) * ((g_lut >> 0) & 1));
+    r = r | ((na & nb & c ) * ((g_lut >> 1) & 1));
+    r = r | ((na & b  & nc) * ((g_lut >> 2) & 1));
+    r = r | ((na & b  & c ) * ((g_lut >> 3) & 1));
+    r = r | ((a  & nb & nc) * ((g_lut >> 4) & 1));
+    r = r | ((a  & nb & c ) * ((g_lut >> 5) & 1));
+    r = r | ((a  & b  & nc) * ((g_lut >> 6) & 1));
+    r = r | ((a  & b  & c ) * ((g_lut >> 7) & 1));
+    rd = r;
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & b;
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a OR b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a | b;
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a XOR b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a ^ b;
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # NOT b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = ~b;
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a OR (b AND c)
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a | (b & c);
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # b AND (a XOR c)
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = b & (a ^ c);
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # b ? a : c
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = (a & b) | ((~b) & c);
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND NOT b
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & (~b);
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # a AND c
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local r:4 = a & c;
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
+        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw!=7 & hi_pd 
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_lop3_b & hi_rs
+{
+    build pred_exec;
+    # generic truth-table expansion
+    local a:4 = rs1;
+    local b:4 = g_lop3_b;
+    local c:4 = hi_rs;
+    local na:4 = ~a;
+    local nb:4 = ~b;
+    local nc:4 = ~c;
+    local r:4 = 0;
+    r = r | ((na & nb & nc) * ((g_lut >> 0) & 1));
+    r = r | ((na & nb & c ) * ((g_lut >> 1) & 1));
+    r = r | ((na & b  & nc) * ((g_lut >> 2) & 1));
+    r = r | ((na & b  & c ) * ((g_lut >> 3) & 1));
+    r = r | ((a  & nb & nc) * ((g_lut >> 4) & 1));
+    r = r | ((a  & nb & c ) * ((g_lut >> 5) & 1));
+    r = r | ((a  & b  & nc) * ((g_lut >> 6) & 1));
+    r = r | ((a  & b  & c ) * ((g_lut >> 7) & 1));
+    rd = r;
+    hi_pd = (r != 0);
+}
+
+
+# ----------------------------------------------------------------------------
+# ULOP3 -- uniform 3-input logical operation (op 0x292 reg, 0x892 imm)
+# ----------------------------------------------------------------------------
+g_ulop3_b: ureg_s2    is op_full=0x292 & ureg_s2    { export ureg_s2; }
+g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xc0", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xc0 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a AND b
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a & b;
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xfc", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xfc & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a OR b
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a | b;
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x3c", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x3c & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a XOR b
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a ^ b;
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x33", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x33 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # NOT b
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = ~b;
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xf8", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xf8 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a OR (b AND c)
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a | (b & c);
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x48", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x48 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # b AND (a XOR c)
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = b & (a ^ c);
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xe2", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xe2 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # b ? a : c
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = (a & b) | ((~b) & c);
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x30", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x30 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a AND NOT b
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a & (~b);
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xa0", "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xa0 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # a AND c
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local r:4 = a & c;
+    ureg_d = r;
+}
+
+:"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, g_lut_d, "!UPT"
+        is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut & g_lut_d & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
+{
+    build pred_exec;
+    # generic truth-table expansion
+    local a:4 = ureg_s1;
+    local b:4 = g_ulop3_b;
+    local c:4 = g_ureg_hi;
+    local na:4 = ~a;
+    local nb:4 = ~b;
+    local nc:4 = ~c;
+    local r:4 = 0;
+    r = r | ((na & nb & nc) * ((g_lut >> 0) & 1));
+    r = r | ((na & nb & c ) * ((g_lut >> 1) & 1));
+    r = r | ((na & b  & nc) * ((g_lut >> 2) & 1));
+    r = r | ((na & b  & c ) * ((g_lut >> 3) & 1));
+    r = r | ((a  & nb & nc) * ((g_lut >> 4) & 1));
+    r = r | ((a  & nb & c ) * ((g_lut >> 5) & 1));
+    r = r | ((a  & b  & nc) * ((g_lut >> 6) & 1));
+    r = r | ((a  & b  & c ) * ((g_lut >> 7) & 1));
+    ureg_d = r;
+}
+
+
+# ----------------------------------------------------------------------------
+# SHF -- funnel shift
+# ----------------------------------------------------------------------------
+#   SHF.{L,R}.{U32,S32,U64,S64}[.HI]  Rd, Ra, shift, Rc
+#
+# The 64-bit value {Rc:Ra} (Rc high, Ra low) is shifted by `shift`;
+# `.HI` selects the high word of the result, otherwise the low word.
+# Modifier bits (no mismatches over the samples):
+#     bit 76  1 = .R (right), 0 = .L (left)
+#     bit 73  1 = unsigned (.U32/.U64), 0 = signed (.S32/.S64)
+#     bit 74  1 = 32-bit type, 0 = 64-bit type
+#     bit 80  .HI
+# The pre-rewrite grammar declared 0xA19/0xC19/0x619 as `SHF.R`
+# unconditionally and used bit 48 (an immediate bit) for the direction,
+# so many shifts executed in the wrong direction and every
+# `SHF.R.S32` shifted logically instead of arithmetically.  It also read
+# the third source from bits 47:40 instead of 71:64.
+
+g_shf_b: rs2         is op_full=0x219 & rs2        { export rs2; }
+g_shf_b: imm32_disp  is op_full=0x819 & imm32_disp { export imm32_disp; }
+g_shf_b: cbuf_src    is op_full=0xA19 & cbuf_src   { export cbuf_src; }
+g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
+
+:"SHF.L.S64" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.S64.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.S32" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.S32.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.U64" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.U64.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.U32" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.U32.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.S64" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.S64.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.S32" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.S32.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.U64" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.U64.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x3f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.U32" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.U32.HI" rd, rs1, g_shf_b, hi_rs
+        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & g_shf_b & hi_rs
+{
+    build pred_exec;
+    local n:4 = g_shf_b & 0x1f;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s(4);
+}
+
+# SHF with a constant-bank third source (op 0x619): here the SHIFT
+# amount is in bits 71:64 and Rc is the constant-bank operand -- the
+# same slot swap the 0x6xx form uses for IMAD.WIDE.
+
+:"SHF.L.S64" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.S64.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.S32" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.S32.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.U64" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.U64.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.L.U32" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s:4;
+}
+
+:"SHF.L.U32.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v << zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.S64" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.S64.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.S32" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.S32.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v s>> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.U64" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.U64.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s(4);
+}
+
+:"SHF.R.U32" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s:4;
+}
+
+:"SHF.R.U32.HI" rd, rs1, hi_rs, cbuf_src
+        is pred_exec & op_full=0x619
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & rd & rs1 & hi_rs & cbuf_src
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x1f;
+    local v:8 = (zext(cbuf_src) << 32) | zext(rs1);
+    local s:8 = v >> zext(n);
+    rd = s(4);
+}
+
+
+# ----------------------------------------------------------------------------
+# USHF -- uniform funnel shift (op 0x899).  The grammar previously
+# declared USHF at 0x299, an opcode that appears nowhere in the corpus,
+# while the real USHF instructions at 0x899 decoded as UNKNOWN.
+
+
+
+:"USHF.L.S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.L.S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s(4);
+}
+
+:"USHF.L.U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x3f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.L.U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x3f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s(4);
+}
+
+:"USHF.L.U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.L.U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v << zext(n);
+    ureg_d = s(4);
+}
+
+
+
+:"USHF.R.S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v s>> zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.R.S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v s>> zext(n);
+    ureg_d = s(4);
+}
+
+:"USHF.R.U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x3f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v >> zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.R.U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x3f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v >> zext(n);
+    ureg_d = s(4);
+}
+
+:"USHF.R.U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v >> zext(n);
+    ureg_d = s:4;
+}
+
+:"USHF.R.U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x899
+         & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
+         & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
+{
+    build pred_exec;
+    local n:4 = imm32_disp & 0x1f;
+    local v:8 = (zext(g_ureg_hi) << 32) | zext(ureg_s1);
+    local s:8 = v >> zext(n);
+    ureg_d = s(4);
+}
+
+# ----------------------------------------------------------------------------
+# MOV -- Move
+# ----------------------------------------------------------------------------
+#   0x202  MOV Rd, Rb           source is bits 39:32 (the Rb slot)
+#   0x802  MOV Rd, imm32        immediate at bits 63:32
+#   0xA02  MOV Rd, c[0x0][off]
+#   0xC02  MOV Rd, URb          source is the uniform slot, bits 37:32
+#
+# All MOVs in the corpus put the source in the Rb slot; the
+# pre-rewrite grammar read bits 31:24 (`rs1`) for 0x202 and 0xC02, a byte
+# that is zero in every observed MOV, so every register/uniform MOV
+# decoded as `MOV Rd, R0`.  Bits 75:72 (the lane mask) are 0xF in all
+# immediate MOVs; the strict forms below keep that pin plus the canonical
+# nvcc scheduling word so Sleigh's ASSEMBLER still emits GPU-accepted
+# bytes, and the `.NS` variants below catch every other scheduling word.
+
+:MOV rd, rs2    is pred_exec & op_full=0x202 & rd & rs2
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
                 & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
-    rd = rs1;
+    rd = rs2;
 }
 
-# MOV from uniform register (opcode 0xC02) — modeled identically to reg-reg
-:MOV rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
-                & pred_guard_raw=7 & pred_guard_neg=0
-                & mov_lanemask=0xf
-                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    rd = rs1;
-}
-
-# MOV with 32-bit immediate (opcode 0x802 — was incorrectly 0x002 before).
-# Lane mask 0xF is required: a 0 mask makes the instruction a no-op on T4.
 :MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
@@ -96,1105 +1855,957 @@
     rd = val;
 }
 
-# MOV from constant buffer at 0xA02 already lives later in this file under
-# the "Move from Constant Buffer" header — kept the original constructor
-# rather than duplicating here. Now that the bogus 0x002 imm constructor
-# is gone, Sleigh's assembler picks the correct 0xA02 form for cbank
-# operand patterns.
-
-# ============================================================================
-# IADD3 — 3-Input Integer Addition
-# ============================================================================
-# IADD3 Rd, Rs1, Rs2, Rs3
-# Result: Rd = Rs1 + Rs2 + Rs3
-# Most common integer arithmetic instruction in SASS (confirmed encoding)
-
-# IADD3 with 32-bit immediate (opcode 0x810). nvcc emits this as
-# `IADD3 Rd, Pd_carry, Rs1, imm32, Rs3` — verified against nvdisasm on
-# `IADD3 R6, P1, R5, 0x200, RZ`. The immediate occupies bits 32-63
-# (full imm32 field), and Rs3 is in hi_rs (byte 8). The carry-out
-# predicate Pd defaults to PT (=7) when the caller doesn't capture it.
-:IADD3 rd, hi_pd, rs1, imm32_disp, hi_rs   is pred_exec & op_full=0x810
-                                       & rd & rs1 & imm32_disp & hi_pd & hi_rs
-                                       & pred_guard_raw=7 & pred_guard_neg=0
-                                       & hi_pd2=7
-                                       & hi_bit87=1 & hi_xtra_lo=7
-                                       & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                       & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    local tmp:4 = rs1 + imm32_disp;
-    rd = tmp + hi_rs;
-}
-
-# IADD3 register variant (opcode 0x210). Third source register lives in
-# bits 64-71 (hi_rs), NOT bits 40-47 — verified empirically against
-# nvcc's `IADD3 R29, P1, R23, R4, RZ` (byte 8 = 0xff = RZ). nvcc's plain
-# IADD3 byte 10/11 pattern: 0xf3 / 0x07. Maps to:
-#   Pd1=caller (hi_pd), Pd2=PT (hi_pd2=7), bit87=1 (hi_bit87),
-#   xtra_lo=7 (hi_xtra_lo). Discarding all carry/predicate output
-#   defaults Pd1=PT (=7) so plain IADD3 doesn't clobber a real predicate.
-:IADD3 rd, rs1, rs2, hi_rs   is pred_exec & op_full=0x210 & rd & rs1 & rs2 & hi_rs
-                              & pred_guard_raw=7 & pred_guard_neg=0
-                              & hi_pd=7 & hi_pd2=7
-                              & hi_bit87=1 & hi_xtra_lo=7
-                              & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                              & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + hi_rs;
-}
-
-# IADD3 cbuf variant (opcode 0xA10)
-# IADD3 Rd, Rs1, c[0x0][offset], Rs3 — one source from constant buffer
-:IADD3 rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA10 & rd & rs1 & cbuf_src
-                                    & hi_rs
-{
-    build pred_exec;
-    local tmp:4 = rs1 + cbuf_src;
-    rd = tmp + hi_rs;
-}
-
-# ============================================================================
-# IMAD — Integer Multiply-Add
-# ============================================================================
-# IMAD Rd, Rs1, Rs2, Rs3
-# Result: Rd = Rs1 * Rs2 + Rs3
-
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x224 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
-}
-
-# IMAD with constant buffer operand (opcode 0xA24)
-# IMAD Rd, Rs1, c[0x0][offset], Rs3
-# In the cbuf variant, the second multiply operand comes from constant memory.
-# The cbuf offset index is at bits [47:40] (rs3_raw), byte offset = rs3_raw * 4.
-# The third addend register is at bits [39:32] (rs2 field).
-:IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA24 & rd & rs1 & cbuf_src
-                                    & hi_rs
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    local product:8 = sext(rs1) * sext(cbuf_val);
-    rd = product:4 + hi_rs;
-}
-
-# IMAD.HI — Integer Multiply-Add, High 32 bits
-:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x224 & mod_bit53=1 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    local hi:4 = product(4);
-    rd = hi + rs3;
-}
-
-# ============================================================================
-# ISETP — Integer Set Predicate
-# ============================================================================
-# ISETP.cmp Pd, Rs1, Rs2
-# Sets predicate Pd based on comparison of Rs1 and Rs2
-#
-# The comparison type is encoded in hi64 bits [14:12] via attach names:
-#   0=F 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T
-# Confirmed: ISETP.GE has hi_cmp=6
-# Uses ^hi_cmp for automatic mnemonic suffix display (e.g. "ISETP.GE")
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=1
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 s< rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=2
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 == rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=3
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 s<= rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=4
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 s> rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=5
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 != rs2);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, rs2     is pred_exec & op_full=0x20C & rs1 & rs2
-                                   & pred_guard_raw=7 & pred_guard_neg=0
-                                   & hi_pd & hi_cmp_disp & hi_cmp=6
-                                   & hi_pd2=7 & hi_pacc=7 & hi_pacc_neg=0
-                                   & hi_bit87=1 & hi_xtra_lo=3
-                                   & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                                   & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
-{
-    build pred_exec;
-    hi_pd = (rs1 s>= rs2);
-}
-
-# ============================================================================
-# LOP3 — 3-Input Logical Operation
-# ============================================================================
-# LOP3.LUT Rd, Rs1, Rs2, Rs3, imm8
-# Performs arbitrary 3-input boolean function defined by lookup table
-# TODO(Phase 2): Decode the LUT byte to produce correct boolean expression.
-# For now, uses AND as a placeholder.
-
-:LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0x812 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    # Placeholder — full LOP3 decodes an 8-bit LUT for f(a,b,c)
-    rd = rs1 & rs2 & rs3;
-}
-
-# ============================================================================
-# SEL — Select (Conditional Move)
-# ============================================================================
-# SEL Rd, Rs1, Rs2, Pp
-# Rd = Pp ? Rs1 : Rs2
-# TODO(Phase 2): Decode predicate operand field to select correctly.
-
-:SEL rd, rs1, rs2       is pred_exec & op_full=0x207 & rd & rs1 & rs2
-
-{
-    build pred_exec;
-    # Placeholder — full version reads predicate from encoded field
-    rd = rs1;
-}
-
-# ============================================================================
-# SHF — Funnel Shift
-# ============================================================================
-# SHF.R Rd, Rs1, Rs2, Rs3  (shift right: concatenate Rs3:Rs1, shift right by Rs2)
-# SHF.L Rd, Rs1, Rs2, Rs3  (shift left:  concatenate Rs3:Rs1, shift left by Rs2)
-
-:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x819 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
-}
-
-:SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x819 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide << zext(shift_amount);
-    rd = result:4;
-}
-
-# ============================================================================
-# MOV — Move from Constant Buffer (cbuf variant)
-# ============================================================================
-# MOV Rd, c[bank][offset]
-# Opcode: 0xA02
-
-:MOV rd, cbuf_src          is pred_exec & op_full=0xA02 & rd & cbuf_src
-                            & pred_guard_raw=7 & pred_guard_neg=0
-                            & mov_lanemask=0xf
-                            & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                            & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+:MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
+                & pred_guard_raw=7 & pred_guard_neg=0
+                & mov_lanemask=0xf
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
+                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
 {
     build pred_exec;
     rd = cbuf_src;
 }
 
-# ============================================================================
-# ISETP — Integer Set Predicate (cbuf variant)
-# ============================================================================
-# ISETP.cmp Pd, Rs1, c[bank][offset]
-# Opcode: 0xA0C — same semantics as register ISETP, source 2 from cbuf
+:"MOV.NS" rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
+{ build pred_exec; rd = rs2; }
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=1
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 s< cbuf_val);
-}
+:"MOV.NS" rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
+{ build pred_exec; local val:4 = imm32_disp; rd = val; }
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=2
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 == cbuf_val);
-}
+:"MOV.NS" rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
+{ build pred_exec; rd = cbuf_src; }
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=3
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 s<= cbuf_val);
-}
+# MOV from a uniform register (0xC02).  The source is
+# UR<bits 37:32>, e.g. `MOV R5, UR5`.
+:MOV rd, ureg_s2   is pred_exec & op_full=0xC02 & rd & ureg_s2
+{ build pred_exec; rd = ureg_s2; }
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=4
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 s> cbuf_val);
-}
 
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=5
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 != cbuf_val);
-}
-
-:"ISETP."^hi_cmp_disp hi_pd, rs1, cbuf_src   is pred_exec & op_full=0xA0C & rs1 & cbuf_src
-                                            & hi_pd & hi_cmp_disp & hi_cmp=6
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 s>= cbuf_val);
-}
-
-# ============================================================================
-# ISETP — Integer Set Predicate (immediate variant)
-# ============================================================================
-# ISETP.cmp Pd, Rs1, imm
-# Opcode: 0x80C — same semantics as register ISETP, source 2 is an immediate
-
-# ISETP op=0x80C is the immediate-source form (`ISETP.cmp Pd, Pd2, Rs1, imm32, Pacc`)
-# and was previously modeled with `rs1 & rs2` — display syntax identical to
-# the 0x20C reg-reg form, which made Sleigh's assembler ambiguously pick
-# 0x80C for input meant to be 0x20C (and emit GPU-rejected bytes because
-# this entry has no scheduling / predicate defaults). Removed pending a
-# correct imm32-source model.
-
-# ============================================================================
-# IMAD — Integer Multiply-Add (register-only variant, opcode 0x624)
-# ============================================================================
-# IMAD Rd, Rs1, Rs2, Rs3 — all register operands
-# Result: Rd = Rs1 * Rs2 + Rs3
-
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x624 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
-}
-
-# ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (64-bit result, cbuf variant)
-# ============================================================================
-# IMAD.WIDE Rd, Rs1, hi_rs, c[0x0][offset]
-# Result: {Rd+1, Rd} = Rs1 * hi_rs + cbuf  (64-bit result)
-# Opcode: 0x625 — multiply source in hi64[7:0], cbuf offset in rs3_raw
-
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0x625 & rd & rd_raw & rs1 & cbuf_src
-                                        & hi_rs
-{
-    build pred_exec;
-    local product:8 = sext(rs1) * sext(hi_rs);
-    local cbuf_val:4 = cbuf_src;
-    local result:8 = product + zext(cbuf_val);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
-}
-
-# ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide, cbuf variant (opcode 0x825)
-# ============================================================================
-# IMAD.WIDE Rd, Rs1, c[0x0][offset], Rs2
-# Result: {Rd+1, Rd} = Rs1 * cbuf * Rs2  (64-bit result across register pair)
-# The cbuf offset index is at bits [47:40] (rs3_raw), addend register at bits [39:32].
-
-:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x825 & rd & rd_raw & rs1 & cbuf_src
-                                        & hi_rs
-{
-    build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    local product:8 = sext(rs1) * sext(cbuf_val);
-    local result:8 = product + zext(hi_rs);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
-}
-
-# ============================================================================
-# UIADD3 — Uniform 3-Input Integer Addition
-# ============================================================================
-# UIADD3 Rd, Rs1, Rs2, Rs3
-# Operates on uniform registers; modeled identically to IADD3 for now
-# Opcode: 0x890
-
-:UIADD3 ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x890 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
-{
-    build pred_exec;
-    local tmp:4 = ureg_s1 + ureg_s2;
-    ureg_d = tmp + ureg_s3;
-}
-
-# ============================================================================
-# UIADD3.X — Uniform 3-Input Integer Addition with Carry (opcode 0x290)
-# ============================================================================
-# UIADD3.X Rd, Rs1, Rs2, Rs3
-# Uniform IADD3 with carry-in; modeled as plain 3-input add for now.
-
-:UIADD3.X ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x290 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
-{
-    build pred_exec;
-    local tmp:4 = ureg_s1 + ureg_s2;
-    ureg_d = tmp + ureg_s3;
-}
-
-# ============================================================================
-# PLOP3 — Predicate 3-Input Logic Operation
-# ============================================================================
-# PLOP3.LUT Pd, Pp1, Pp2, Pp3, imm
-# Sets predicate Pd based on 3-input logic of predicate sources
-# Opcode: 0x81C
-# For now, uses AND as a placeholder (same approach as LOP3)
-
-:PLOP3.LUT hi_pd, rs1, rs2, rs3   is pred_exec & op_full=0x81C & rs1 & rs2 & rs3
-                                   & hi_pd
-{
-    build pred_exec;
-    # KNOWN LIMITATION: ``Plop3()`` remains an opaque pcodeop because
-    # proper Sleigh semantics need three wired-up pieces that the
-    # current grammar doesn't expose:
-    #
-    #   1. **3-bit predicate-source fields.** PLOP3's Pp1/Pp2/Pp3
-    #      sources are 3-bit selectors (P0..P6, PT) at specific bit
-    #      positions in the 128-bit word, NOT the 8-bit rs1/rs2/rs3
-    #      register-byte slots currently used here. Need new
-    #      ``plop3_pp1 = (24,26)``, ``plop3_pp2 = (32,34)``,
-    #      ``plop3_pp3 = (67,69)`` (best-guess; cross-check against
-    #      CuAssembler's encoding tables) and an
-    #      ``attach variables`` rule mapping each to P0..PT.
-    #
-    #   2. **LUT byte field.** PLOP3 carries an 8-bit truth-table
-    #      byte and a 5-bit Z-bit mask in the upper word. Their bit
-    #      positions vary across SASS revisions and aren't in this
-    #      grammar's token table.
-    #
-    #   3. **Semantic dispatch on LUT value.** Even with the fields
-    #      decoded, the rule has to switch on the LUT byte to emit
-    #      the right combinator (LUT=0x80 → AND of 3, LUT=0xAA →
-    #      pass-through of Pp1, etc.). Sleigh sub-tables can express
-    #      this; just non-trivial to write.
-    #
-    # Workaround: the NOP + UNKNOWN catch-all bodies were emptied
-    # (commit 57fc8bf / a2be307) so the visual pollution from
-    # ``Nop();`` is gone; PLOP3 remains as a single occurrence per
-    # kernel that an analyst can mentally elide.
-    hi_pd = Plop3(rs1, rs2, rs3);
-}
-
-# ISETP op=0xC0C (uniform-register variant) intentionally not modeled
-# until we have a UR-typed display: same competing-display issue as the
-# 0x80C entries — Sleigh's assembler would pick this entry over the
-# 0x20C reg-reg form for `ISETP.GE P3, R2, R8` and emit unscheduled bytes.
-
-# ============================================================================
-# IMAD — uniform variant (opcode 0xE24): rs2 slot holds a UR source.
-# ============================================================================
-:IMAD rd, rs1, ureg_s2, rs3    is pred_exec & op_full=0xE24 & rd & rs1 & ureg_s2 & rs3
-
-{
-    build pred_exec;
-    local product:8 = sext(rs1) * sext(ureg_s2);
-    rd = product:4 + rs3;
-}
-
-# ============================================================================
-# IMAD with imm32 source — opcode 0x424
-# ============================================================================
-# IMAD Rd, Rs1, imm32, Rs3
-# Bytes 4-7 hold the 32-bit signed immediate (Rs2 slot); the third
-# source register lives at byte 8 (hi_rs), NOT byte 5 (rs3).  Verified
-# against an example
-# `IMAD R22, R0, -2, R5` whose byte stream is
-# `24 74 16 00 fe ff ff ff 05 02 8e 07 00 e4 0f 00`:
-# byte 4 = 0xfe is the low byte of imm = -2, NOT a register id.
-# Pre-fix, the constructor declared `& rs2 & rs3` so SLEIGH read
-# byte 4 as `rs2` and emitted R254 — a phantom register that broke
-# downstream liveness analysis (bumped a downstream tool's apparent register
-# count to 256 and blocked above-budget allocation for the
-# instrumentation of large cubins).
+# ----------------------------------------------------------------------------
+# IADD3 -- 3-input integer add
+# ----------------------------------------------------------------------------
+#   IADD3 [Rd,] [Pd,] Ra, Rb, Rc          (Rd = Ra + Rb + Rc)
+#   IADD3.X ... , Pcarry, Pcarry2         (plus the carry predicates)
 #
-# Subsumes the IMAD.MOV.U32 register-copy form (`IMAD Rd, RZ, RZ, Rs`):
-# when rs1 = RZ, sext(RZ) * imm = 0 regardless of the imm value, so
-# Rd = 0 + hi_rs = hi_rs — a clean copy.  Same constructor handles
-# both shapes.
-:IMAD rd, rs1, imm32_disp, hi_rs    is pred_exec & op_full=0x424 & rd & rs1 & imm32_disp & hi_rs
+# The third source is bits 71:64.  Operand negation (`IADD3 R8, RZ, -R7,
+# RZ`) uses bit 72 for -Ra, bit 63 for -Rb in the
+# register/cbuf/uniform forms and bit 75 for -Rc; the pre-rewrite grammar
+# decoded all of them as plain additions.  Plain IADD3 encodes its
+# accumulator operand as `!PT` (bits 89:87 = 7, bit 90 = 1); anything
+# else is the .X (carry-in) form.
+
+g_iadd_b: g_rb        is op_full=0x210 & g_rb       { export g_rb; }
+g_iadd_b: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
+g_iadd_b: g_cb        is op_full=0xA10 & g_cb       { export g_cb; }
+g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
+
+:IADD3 rd, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
-    local immval:4 = imm32_disp;
-    local product:8 = sext(rs1) * sext(immval);
-    rd = product:4 + hi_rs;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc;
 }
 
-# ============================================================================
-# IMAD — Integer Multiply-Add (cbuf variant, opcode 0x824)
-# ============================================================================
-# IMAD Rd, Rs1, c[0x0][offset], Rs2
-# Result: Rd = Rs1 * cbuf_src + Rs2
-# Same semantics as IMAD 0xA24 but with different cbuf layout
-
-:IMAD rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0x824 & rd & rs1 & cbuf_src
-                                    & hi_rs
+:"IADD3.X" rd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_neg=0 
+         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    local product:8 = sext(rs1) * sext(cbuf_val);
-    rd = product:4 + hi_rs;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# LEA — Load Effective Address (opcode 0x211)
-# ============================================================================
-# LEA Rd, Rs1, Rs2, shift
-# Rd = Rs1 + (Rs2 << shift)
-:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x211 & rd & rs1 & rs2 & rs3
-
+:"IADD3.X" rd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# LOP3.LUT — 3-Input Logical Operation (alternate opcode 0x212)
-# ============================================================================
-:LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0x212 & rd & rs1 & rs2 & rs3
-
+:IADD3 rd, hi_pd, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
-    rd = rs1 & rs2 & rs3;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc;
 }
 
-# ============================================================================
-# LOP3.LUT — 3-Input Logical Operation (cbuf/pred variant, opcode 0xA12)
-# ============================================================================
-:LOP3.LUT rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA12 & rd & rs1 & cbuf_src
-                                      & hi_rs
+:"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_neg=0 
+         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 & cbuf_val & hi_rs;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# SEL — Select (Conditional Move) (alternate opcode 0x807)
-# ============================================================================
-:SEL rd, rs1, rs2       is pred_exec & op_full=0x807 & rd & rs1 & rs2
-
+:"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    rd = rs1;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# IMAD.HI.U32 — Unsigned High Multiply-Add (opcode 0x227)
-# ============================================================================
-:IMAD.HI.U32 rd, rs1, rs2, rs3 is pred_exec & op_full=0x227 & rd & rs1 & rs2 & rs3
 
+# ----------------------------------------------------------------------------
+# UIADD3 -- uniform 3-input integer add (0x290 register, 0x890 immediate)
+# ----------------------------------------------------------------------------
+g_uiadd_b: ureg_s2    is op_full=0x290 & ureg_s2    { export ureg_s2; }
+g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
+
+:UIADD3 ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi
 {
     build pred_exec;
-    local product:8 = zext(rs1) * zext(rs2);
-    local hi:4 = product(4);
-    rd = hi + rs3;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi;
 }
 
-# ============================================================================
-# IMNMX — Integer Min/Max (opcode 0x217)
-# ============================================================================
-:IMNMX rd, rs1, rs2    is pred_exec & op_full=0x217 & rd & rs1 & rs2
-
+:"UIADD3.X" ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_neg=0 
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    rd = rs1;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi + zext(g_upp);
 }
 
-# IMNMX alternate (opcode 0x817)
-:IMNMX rd, rs1, rs2    is pred_exec & op_full=0x817 & rd & rs1 & rs2
-
+:"UIADD3.X" ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    rd = rs1;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi + zext(g_upp);
 }
 
-# ============================================================================
-# IABS — Integer Absolute Value (opcode 0x213)
-# ============================================================================
-:IABS rd, rs1           is pred_exec & op_full=0x213 & rd & rs1
-
+:UIADD3 ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_raw=7 & g_pacc_neg=1
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi
 {
     build pred_exec;
-    rd = rs1;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi;
 }
 
-# IABS alternate (opcode 0xA13)
-:IABS rd, rs1           is pred_exec & op_full=0xA13 & rd & rs1
-
+:"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_neg=0 
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    rd = rs1;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi + zext(g_upp);
 }
 
-# ============================================================================
-# LEA — Load Effective Address (alternate opcode 0x811)
-# ============================================================================
-:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x811 & rd & rs1 & rs2 & rs3
-
+:"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
+        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_raw!=7 & g_pacc_neg=1 
+         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    local t:4 = ureg_s1 + g_uiadd_b;
+    ureg_d = t + g_ureg_hi + zext(g_upp);
 }
 
-# LEA cbuf variant (opcode 0xA11)
-:LEA rd, rs1, cbuf_src, hi_rs    is pred_exec & op_full=0xA11 & rd & rs1 & cbuf_src
-                                   & hi_rs
+
+# ----------------------------------------------------------------------------
+# IMAD -- integer multiply-add:  Rd = Ra * Rb + Rc
+# ----------------------------------------------------------------------------
+# Two operand layouts (see the table at the top of this file):
+#   family A (0x224 / 0x824 / 0xA24 / 0xC24)  Rb = source form, Rc = 71:64
+#   family B (0x424 / 0x624 / 0xE24)          Rb = 71:64,       Rc = source form
+# Bit 73 selects signed (1) vs .U32 (0) multiplication -- no mismatches
+# over the corpus samples.  nvcc spells several idioms of this instruction
+# (IMAD.MOV.U32, IMAD.IADD, IMAD.SHL.U32, IMAD.X); they are all the same
+# multiply-add, so one constructor family covers them.
+#
+# The pre-rewrite grammar read the addend from bits 47:40 for 0x224 /
+# 0x624 / 0x827 / 0x227, and decoded the 0x824 immediate as a
+# constant-bank load (`IMAD R7, R7, 0xaaab, RZ` came out reading
+# c[0x0][0x2a]).
+
+g_imad_b: g_rb        is op_full=0x224 & g_rb       { export g_rb; }
+g_imad_b: imm32_disp  is op_full=0x824 & imm32_disp { export imm32_disp; }
+g_imad_b: g_cb        is op_full=0xA24 & g_cb       { export g_cb; }
+g_imad_b: g_ub        is op_full=0xC24 & g_ub       { export g_ub; }
+
+g_imad_c: imm32_disp  is op_full=0x424 & imm32_disp { export imm32_disp; }
+g_imad_c: cbuf_src    is op_full=0x624 & cbuf_src   { export cbuf_src; }
+g_imad_c: ureg_s2     is op_full=0xE24 & ureg_s2    { export ureg_s2; }
+
+:"IMAD" rd, g_ra, g_imad_b, g_rc
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & g_imad_b & g_rc
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 + cbuf_val;
+    local p:8 = sext(g_ra) * sext(g_imad_b);
+    rd = p:4 + g_rc;
 }
 
-# ============================================================================
-# UMOV — Uniform Move (opcode 0xC82)
-# ============================================================================
-:UMOV ureg_d, ureg_s1   is pred_exec & op_full=0xC82 & ureg_d & ureg_s1
-
+:"IMAD.X" rd, g_ra, g_imad_b, g_rc, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1 & g_pacc_neg=0 
+         & rd & g_ra & g_imad_b & g_rc & g_pp
 {
     build pred_exec;
-    ureg_d = ureg_s1;
+    local p:8 = sext(g_ra) * sext(g_imad_b);
+    rd = p:4 + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# SHF — Funnel Shift (alternate opcode 0x219)
-# ============================================================================
-:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=0 & rd & rs1 & rs2 & rs3
-
+:"IMAD.X" rd, g_ra, g_imad_b, g_rc, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & g_imad_b & g_rc & g_pp
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
+    local p:8 = sext(g_ra) * sext(g_imad_b);
+    rd = p:4 + g_rc + zext(g_pp);
 }
 
-:SHF.L rd, rs1, rs2, rs3   is pred_exec & op_full=0x219 & mod_bit48=1 & rd & rs1 & rs2 & rs3
-
+:"IMAD" rd, g_ra, hi_rs, g_imad_c
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & hi_rs & g_imad_c
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide << zext(shift_amount);
-    rd = result:4;
+    local p:8 = sext(g_ra) * sext(hi_rs);
+    rd = p:4 + g_imad_c;
 }
 
-# ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xA25)
-# ============================================================================
-# IMAD.WIDE Rd, Rs1, c[0x0][offset], Rs2
-# Result: {Rd+1, Rd} = Rs1 * cbuf + Rs2  (64-bit result)
-
-:IMAD.WIDE rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA25 & rd & rd_raw & rs1 & cbuf_src
-                                        & hi_rs
+:"IMAD.X" rd, g_ra, hi_rs, g_imad_c, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1 & g_pacc_neg=0 
+         & rd & g_ra & hi_rs & g_imad_c & g_pp
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    local product:8 = sext(rs1) * sext(cbuf_val);
-    local result:8 = product + zext(hi_rs);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
+    local p:8 = sext(g_ra) * sext(hi_rs);
+    rd = p:4 + g_imad_c + zext(g_pp);
 }
 
-# ============================================================================
-# PRMT — Byte Permute (opcode 0x816)
-# ============================================================================
-# PRMT Rd, Rs1, Rs2, Rs3
-# Permutes bytes from Rs1 and Rs3 based on selector Rs2
-
-:PRMT rd, rs1, rs2, rs3   is pred_exec & op_full=0x816 & rd & rs1 & rs2 & rs3
-
+:"IMAD.X" rd, g_ra, hi_rs, g_imad_c, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & hi_rs & g_imad_c & g_pp
 {
     build pred_exec;
-    rd = rs1;
+    local p:8 = sext(g_ra) * sext(hi_rs);
+    rd = p:4 + g_imad_c + zext(g_pp);
 }
 
-# IADD3 op=0xC10 (uniform-register source) intentionally not modeled:
-# nvcc emits `IADD3 Rd, Pd, Rs1, URn, Rs3` — the third operand is a
-# uniform register (UR-prefixed), which we don't model with the right
-# attach table. A previous .sinc entry treated it as a plain reg-reg
-# variant, but its display syntax then collided with the 0x210 form
-# above and the assembler picked it (with no scheduling / predicate
-# defaults), producing GPU-rejected bytes. Disassembly of nvcc 0xC10
-# instances will fall through to :UNKNOWN until properly modeled.
-
-# ============================================================================
-# IMAD — uniform variant (opcode 0xC24)
-# ============================================================================
-:IMAD rd, rs1, ureg_s2, rs3    is pred_exec & op_full=0xC24 & rd & rs1 & ureg_s2 & rs3
-
+:"IMAD.U32" rd, g_ra, g_imad_b, g_rc
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & g_imad_b & g_rc
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(ureg_s2);
-    rd = product:4 + rs3;
+    local p:8 = zext(g_ra) * zext(g_imad_b);
+    rd = p:4 + g_rc;
 }
 
-# ============================================================================
-# UIMAD — Uniform Integer Multiply-Add (opcode 0x2A4)
-# ============================================================================
-:UIMAD ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x2A4 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"IMAD.U32.X" rd, g_ra, g_imad_b, g_rc, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0 & g_pacc_neg=0 
+         & rd & g_ra & g_imad_b & g_rc & g_pp
 {
     build pred_exec;
-    local product:8 = sext(ureg_s1) * sext(ureg_s2);
-    ureg_d = product:4 + ureg_s3;
+    local p:8 = zext(g_ra) * zext(g_imad_b);
+    rd = p:4 + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# ULEA — Uniform Load Effective Address (opcode 0x291)
-# ============================================================================
-# Same semantics as LEA 0x211 but operates on uniform registers
-:ULEA ureg_d, ureg_s1, ureg_s2, ureg_s3    is pred_exec & op_full=0x291 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"IMAD.U32.X" rd, g_ra, g_imad_b, g_rc, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & g_imad_b & g_rc & g_pp
 {
     build pred_exec;
-    ureg_d = ureg_s1 + ureg_s2;
+    local p:8 = zext(g_ra) * zext(g_imad_b);
+    rd = p:4 + g_rc + zext(g_pp);
 }
 
-# ============================================================================
-# LOP3.LUT — 3-Input Logical Operation (uniform variant, opcode 0xC12)
-# ============================================================================
-:LOP3.LUT rd, rs1, rs2, rs3   is pred_exec & op_full=0xC12 & rd & rs1 & rs2 & rs3
-
+:"IMAD.U32" rd, g_ra, hi_rs, g_imad_c
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & g_ra & hi_rs & g_imad_c
 {
     build pred_exec;
-    rd = rs1 & rs2 & rs3;
+    local p:8 = zext(g_ra) * zext(hi_rs);
+    rd = p:4 + g_imad_c;
 }
 
-# ============================================================================
-# P2R — Predicate to Register (opcode 0x803)
-# ============================================================================
-:P2R rd, rs1               is pred_exec & op_full=0x803 & rd & rs1
-
+:"IMAD.U32.X" rd, g_ra, hi_rs, g_imad_c, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0 & g_pacc_neg=0 
+         & rd & g_ra & hi_rs & g_imad_c & g_pp
 {
     build pred_exec;
-    rd = rs1;
+    local p:8 = zext(g_ra) * zext(hi_rs);
+    rd = p:4 + g_imad_c + zext(g_pp);
 }
 
-# ============================================================================
-# UISETP — Uniform Integer Set Predicate (opcode 0x88C)
-# ============================================================================
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=1
-{ build pred_exec; hi_pd = (rs1 s< rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=2
-{ build pred_exec; hi_pd = (rs1 == rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=3
-{ build pred_exec; hi_pd = (rs1 s<= rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=4
-{ build pred_exec; hi_pd = (rs1 s> rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=5
-{ build pred_exec; hi_pd = (rs1 != rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x88C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=6
-{ build pred_exec; hi_pd = (rs1 s>= rs2); }
-
-# ============================================================================
-# UISETP — Uniform Integer Set Predicate (alternate opcode 0x28C)
-# ============================================================================
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=1
-{ build pred_exec; hi_pd = (rs1 s< rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=2
-{ build pred_exec; hi_pd = (rs1 == rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=3
-{ build pred_exec; hi_pd = (rs1 s<= rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=4
-{ build pred_exec; hi_pd = (rs1 s> rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=5
-{ build pred_exec; hi_pd = (rs1 != rs2); }
-:"UISETP."^hi_cmp_disp hi_pd, rs1, rs2    is pred_exec & op_full=0x28C & rs1 & rs2
-                                        & hi_pd & hi_cmp_disp & hi_cmp=6
-{ build pred_exec; hi_pd = (rs1 s>= rs2); }
-
-# ============================================================================
-# UMOV — Uniform Move (opcode 0x882)
-# ============================================================================
-:UMOV ureg_d, ureg_s1      is pred_exec & op_full=0x882 & ureg_d & ureg_s1
-
+:"IMAD.U32.X" rd, g_ra, hi_rs, g_imad_c, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0 & g_pacc_raw!=7 & g_pacc_neg=1 
+         & rd & g_ra & hi_rs & g_imad_c & g_pp
 {
     build pred_exec;
-    ureg_d = ureg_s1;
+    local p:8 = zext(g_ra) * zext(hi_rs);
+    rd = p:4 + g_imad_c + zext(g_pp);
 }
 
-# ============================================================================
-# IMAD.HI — Integer Multiply-Add, High 32 bits (opcode 0x827)
-# ============================================================================
-# IMAD.HI Rd, Rs1, Rs2, Rs3  (with mod_bit53 modifier)
-# Same semantics as IMAD.HI 0x224 but distinct opcode observed in the corpus.
-:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0x827 & mod_bit53=1 & rd & rs1 & rs2 & rs3
 
+# IMAD.HI -- Rd = high32(Ra * Rb) + Rc   (0x227 register, 0x827 immediate)
+g_imadhi_b: rs2         is op_full=0x227 & rs2        { export rs2; }
+g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
+
+:"IMAD.HI" rd, rs1, g_imadhi_b, g_rc
+        is pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=1
+         & rd & rs1 & g_imadhi_b & g_rc
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    local hi:4 = product(4);
-    rd = hi + rs3;
+    local p:8 = sext(rs1) * sext(g_imadhi_b);
+    local h:4 = p(4);
+    rd = h + g_rc;
 }
 
-# IMAD at opcode 0x827 without mod_bit53 (generic)
-:IMAD rd, rs1, rs2, rs3    is pred_exec & op_full=0x827 & rd & rs1 & rs2 & rs3
-
+:"IMAD.HI.U32" rd, rs1, g_imadhi_b, g_rc
+        is pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=0
+         & rd & rs1 & g_imadhi_b & g_rc
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    rd = product:4 + rs3;
+    local p:8 = zext(rs1) * zext(g_imadhi_b);
+    local h:4 = p(4);
+    rd = h + g_rc;
 }
 
-# ============================================================================
-# IMAD.U32 — Integer Multiply, U32 (opcode 0x225)
-# ============================================================================
-# IMAD.U32 Rd, Rs1, Rs2
-# Result: Rd = (Rs1 * Rs2) low 32 bits — multiply only, no Rc addend.
-# Earlier revisions had this constructor labeled IMAD.WIDE on the assumption
-# that nvcc emitted 0x225 as a register-only IMAD.WIDE variant. GPU-hardware
-# ingestion (assembler test) confirmed 0x225 is in fact
-# IMAD.U32 — multiply-only, the third source operand is ignored.
-:IMAD.U32 rd, rs1, rs2         is pred_exec & op_full=0x225 & rd & rs1 & rs2
 
+# ----------------------------------------------------------------------------
+# IMAD.WIDE -- {Rd+1,Rd} = Ra * Rb + Rc   (64-bit result AND 64-bit addend)
+# ----------------------------------------------------------------------------
+# The addend is a REGISTER PAIR / 64-bit constant-bank slot, not a 32-bit
+# value: `IMAD.WIDE R4, R3, 0x4, R4` adds {R5,R4}.  The pre-rewrite
+# grammar zero-extended a single 32-bit register, dropping the high half
+# of every 64-bit address computation.
+#   family A (0x225 / 0x825 / 0xA25 / 0xC25)  Rb = source form, Rc = {hi_rs}
+#   family B (0x625 / 0xE25)                  Rb = hi_rs,       Rc = 64-bit
+#                                             constant bank / uniform pair
+
+g_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw=0x3f { export 0:8; }
+g_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw {
+    local raw:1 = ureg_s2_raw;
+    local o:4 = 0x400 + (zext(raw) * 4);
+    export *[register]:8 o;
+}
+
+g_wide_b: rs2         is op_full=0x225 & rs2        { export rs2; }
+g_wide_b: imm32_disp  is op_full=0x825 & imm32_disp { export imm32_disp; }
+g_wide_b: cbuf_src    is op_full=0xA25 & cbuf_src   { export cbuf_src; }
+g_wide_b: ureg_s2     is op_full=0xC25 & ureg_s2    { export ureg_s2; }
+
+g_wide_c: g_cbuf64    is op_full=0x625 & g_cbuf64   { export g_cbuf64; }
+g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
+
+:"IMAD.WIDE" rd, rs1, g_wide_b, g_rc64
+        is pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
+         & g_signed=1 & rd & rd_raw & rs1 & g_wide_b & g_rc64
 {
     build pred_exec;
-    local product:8 = zext(rs1) * zext(rs2);
-    rd = product:4;
+    local p:8 = sext(rs1) * sext(g_wide_b);
+    local r:8 = p + g_rc64;
+    local dst:4 = rd_raw * 4;
+    *[register]:8 dst = r;
 }
 
-# ============================================================================
-# USHF.L — Uniform Shift Left (opcode 0x299)
-# ============================================================================
-# USHF.L Rd, Rs1, Rs2, Rs3
-# Uniform funnel shift left; same semantics as SHF.L 0x819.
-:USHF.L ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x299 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"IMAD.WIDE" rd, rs1, hi_rs, g_wide_c
+        is pred_exec & (op_full=0x625 | op_full=0xE25)
+         & g_signed=1 & rd & rd_raw & rs1 & hi_rs & g_wide_c
 {
     build pred_exec;
-    local shift_amount:4 = ureg_s2 & 0x1F;
-    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
-    local result:8 = wide << zext(shift_amount);
-    ureg_d = result:4;
+    local p:8 = sext(rs1) * sext(hi_rs);
+    local r:8 = p + g_wide_c;
+    local dst:4 = rd_raw * 4;
+    *[register]:8 dst = r;
 }
 
-# ============================================================================
-# SEL — Select (Conditional Move) (uniform/cbuf variant, opcode 0xC07)
-# ============================================================================
-:SEL rd, rs1, rs2       is pred_exec & op_full=0xC07 & rd & rs1 & rs2
-
+:"IMAD.WIDE.U32" rd, rs1, g_wide_b, g_rc64
+        is pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
+         & g_signed=0 & rd & rd_raw & rs1 & g_wide_b & g_rc64
 {
     build pred_exec;
-    rd = rs1;
+    local p:8 = zext(rs1) * zext(g_wide_b);
+    local r:8 = p + g_rc64;
+    local dst:4 = rd_raw * 4;
+    *[register]:8 dst = r;
 }
 
-# ============================================================================
-# SEL — Select (Conditional Move) (alternate opcode 0xA07)
-# ============================================================================
-:SEL rd, rs1, rs2       is pred_exec & op_full=0xA07 & rd & rs1 & rs2
-
+:"IMAD.WIDE.U32" rd, rs1, hi_rs, g_wide_c
+        is pred_exec & (op_full=0x625 | op_full=0xE25)
+         & g_signed=0 & rd & rd_raw & rs1 & hi_rs & g_wide_c
 {
     build pred_exec;
-    rd = rs1;
+    local p:8 = zext(rs1) * zext(hi_rs);
+    local r:8 = p + g_wide_c;
+    local dst:4 = rd_raw * 4;
+    *[register]:8 dst = r;
 }
 
-# ============================================================================
-# LEA — Load Effective Address (uniform/cbuf variant, opcode 0xC11)
-# ============================================================================
-:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0xC11 & rd & rs1 & rs2 & rs3
+# ----------------------------------------------------------------------------
+# LEA -- load effective address:  Rd = (Ra << shift) + Rb
+# ----------------------------------------------------------------------------
+#   LEA        [Rd,] [Pd,] Ra, Rb, shift
+#   LEA.HI     Rd, Ra, Rb, Rc, shift            high word of {Rc:Ra} << shift
+#   LEA.HI.SX32 Rd, Ra, Rb, shift               high word of sext(Ra) << shift
+#   ....X      adds the carry-in predicate (bits 89:87)
+#
+# Modifier bits, no mismatches over the samples:
+#   bits 79:75 shift amount   bit 80 .HI   bit 74 .X   bit 73 .SX32
+# The pre-rewrite grammar emitted `rd = rs1 + rs2` and dropped the shift
+# entirely, so every scaled address computation was off by 2^shift.
 
+g_lea_b: rs2         is op_full=0x211 & rs2        { export rs2; }
+g_lea_b: imm32_disp  is op_full=0x811 & imm32_disp { export imm32_disp; }
+g_lea_b: cbuf_src    is op_full=0xA11 & cbuf_src   { export cbuf_src; }
+g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
+
+:"LEA" rd, rs1, g_lea_b, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b);
+    rd = lo:4;
 }
 
-# ============================================================================
-# LEA — Load Effective Address (alternate opcode 0x411)
-# ============================================================================
-:LEA rd, rs1, rs2, rs3     is pred_exec & op_full=0x411 & rd & rs1 & rs2 & rs3
-
+:"LEA.X" rd, rs1, g_lea_b, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b) + zext(g_pp);
+    rd = lo:4;
 }
 
-# ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xC25)
-# ============================================================================
-# Same pattern as IMAD.WIDE 0x625 (cbuf with hi_rs)
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xC25 & rd & rd_raw & rs1 & cbuf_src
-                                        & hi_rs
+:"LEA.HI" rd, rs1, g_lea_b, hi_rs, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(hi_rs);
-    local cbuf_val:4 = cbuf_src;
-    local result:8 = product + zext(cbuf_val);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b);
+    rd = s:4;
 }
 
-# ============================================================================
-# IMAD.WIDE — Integer Multiply-Add Wide (cbuf variant, opcode 0xE25)
-# ============================================================================
-:IMAD.WIDE rd, rs1, hi_rs, cbuf_src   is pred_exec & op_full=0xE25 & rd & rd_raw & rs1 & cbuf_src
-                                        & hi_rs
+:"LEA.HI.X" rd, rs1, g_lea_b, hi_rs, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(hi_rs);
-    local cbuf_val:4 = cbuf_src;
-    local result:8 = product + zext(cbuf_val);
-    local dst_off:4 = rd_raw * 4;
-    *[register]:8 dst_off = result;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
+    rd = s:4;
 }
 
-# ============================================================================
-# UIMAD.WIDE — Uniform Integer Multiply-Add Wide (opcode 0x2A5)
-# ============================================================================
-:UIMAD.WIDE ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x2A5 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"LEA.HI.SX32" rd, rs1, g_lea_b, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    local product:8 = zext(ureg_s1) * zext(ureg_s2);
-    ureg_d = product:4 + ureg_s3;
+    local v:8 = sext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b);
+    rd = s:4;
 }
 
-# ============================================================================
-# UIMAD — Uniform Integer Multiply-Add (opcode 0x8A4)
-# ============================================================================
-# Same semantics as IMAD 0x224
-:UIMAD ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x8A4 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"LEA.HI.X.SX32" rd, rs1, g_lea_b, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    local product:8 = sext(ureg_s1) * sext(ureg_s2);
-    ureg_d = product:4 + ureg_s3;
+    local v:8 = sext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
+    rd = s:4;
 }
 
-# ============================================================================
-# ULEA — Uniform Load Effective Address (opcode 0x891)
-# ============================================================================
-# Same semantics as LEA 0x211 but operates on uniform registers
-:ULEA ureg_d, ureg_s1, ureg_s2, ureg_s3    is pred_exec & op_full=0x891 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"LEA" rd, hi_pd, rs1, g_lea_b, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    ureg_d = ureg_s1 + ureg_s2;
+    local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b);
+    rd = lo:4;
+    hi_pd = ((lo >> 32) != 0);
 }
 
-# ============================================================================
-# ULOP3 — Uniform 3-Input Logical Operation (opcode 0x292)
-# ============================================================================
-# Same semantics as LOP3 0x812: AND placeholder
-:ULOP3 ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x292 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"LEA.X" rd, hi_pd, rs1, g_lea_b, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    ureg_d = ureg_s1 & ureg_s2 & ureg_s3;
+    local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b) + zext(g_pp);
+    rd = lo:4;
+    hi_pd = ((lo >> 32) != 0);
 }
 
-# ============================================================================
-# ULOP3 — Uniform 3-Input Logical Operation (alternate opcode 0x892)
-# ============================================================================
-:ULOP3 ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x892 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"LEA.HI" rd, hi_pd, rs1, g_lea_b, hi_rs, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    ureg_d = ureg_s1 & ureg_s2 & ureg_s3;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b);
+    rd = s:4;
+    hi_pd = ((s >> 32) != 0);
 }
 
-# ============================================================================
-# USEL — Uniform Select (Conditional Move) (opcode 0x287)
-# ============================================================================
-:USEL ureg_d, ureg_s1, ureg_s2          is pred_exec & op_full=0x287 & ureg_d & ureg_s1 & ureg_s2
-
+:"LEA.HI.X" rd, hi_pd, rs1, g_lea_b, hi_rs, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    ureg_d = ureg_s1;
+    local v:8 = (zext(hi_rs) << 32) | zext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
+    rd = s:4;
+    hi_pd = ((s >> 32) != 0);
 }
 
-# ============================================================================
-# IMAD.HI — Integer Multiply-Add High (alternate opcode 0xA27)
-# ============================================================================
-# Same semantics as IMAD.HI 0x227
-:IMAD.HI rd, rs1, rs2, rs3 is pred_exec & op_full=0xA27 & rd & rs1 & rs2 & rs3
-
+:"LEA.HI.SX32" rd, hi_pd, rs1, g_lea_b, g_sh_d
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d 
 {
     build pred_exec;
-    local product:8 = sext(rs1) * sext(rs2);
-    local hi:4 = product(4);
-    rd = hi + rs3;
+    local v:8 = sext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b);
+    rd = s:4;
+    hi_pd = ((s >> 32) != 0);
 }
 
-# ============================================================================
-# IMNMX — Integer Min/Max (alternate opcode 0xC17)
-# ============================================================================
-:IMNMX rd, rs1, rs2    is pred_exec & op_full=0xC17 & rd & rs1 & rs2
-
+:"LEA.HI.X.SX32" rd, hi_pd, rs1, g_lea_b, g_sh_d, g_pp
+        is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp 
 {
     build pred_exec;
-    rd = rs1;
+    local v:8 = sext(rs1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
+    rd = s:4;
+    hi_pd = ((s >> 32) != 0);
 }
 
-# ============================================================================
-# SHF — Funnel Shift (alternate opcodes 0xC19, 0xA19, 0x619)
-# ============================================================================
-:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xC19 & rd & rs1 & rs2 & rs3
 
+# ULEA -- uniform LEA (0x291).  Plain and .HI.SX32 samples.
+:ULEA ureg_d, ureg_s1, ureg_s2, g_sh_d
+        is pred_exec & op_full=0x291 & g_lea_hi=0
+         & ureg_d & ureg_s1 & ureg_s2 & g_lea_sh & g_sh_d
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
+    ureg_d = (ureg_s1 << g_lea_sh) + ureg_s2;
 }
 
-:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0xA19 & rd & rs1 & rs2 & rs3
-
+:"ULEA.HI.SX32" ureg_d, ureg_s1, ureg_s2, g_sh_d
+        is pred_exec & op_full=0x291 & g_lea_hi=1 & g_lea_sx=1
+         & ureg_d & ureg_s1 & ureg_s2 & g_lea_sh & g_sh_d
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
+    local v:8 = sext(ureg_s1);
+    local t:8 = v << g_lea_sh;
+    local h:4 = t(4);
+    ureg_d = h + ureg_s2;
 }
 
-:SHF.R rd, rs1, rs2, rs3   is pred_exec & op_full=0x619 & rd & rs1 & rs2 & rs3
 
+# ----------------------------------------------------------------------------
+# SEL -- Rd = Pp ? Ra : Rb        (0x207 register, 0x807 imm, 0xA07 cbuf)
+# ----------------------------------------------------------------------------
+# The selector predicate is at bits 89:87 with negate at bit 90 (no
+# mismatches in the samples).  The pre-rewrite grammar ignored it and always
+# produced `rd = rs1`.
+
+g_sel_b: rs2         is op_full=0x207 & rs2        { export rs2; }
+g_sel_b: imm32_disp  is op_full=0x807 & imm32_disp { export imm32_disp; }
+g_sel_b: cbuf_src    is op_full=0xA07 & cbuf_src   { export cbuf_src; }
+
+:SEL rd, rs1, g_sel_b, g_pp
+        is pred_exec & (op_full=0x207 | op_full=0x807 | op_full=0xA07)
+         & rd & rs1 & g_sel_b & g_pp
 {
     build pred_exec;
-    local shift_amount:4 = rs2 & 0x1F;
-    local wide:8 = (zext(rs3) << 32) | zext(rs1);
-    local result:8 = wide >> zext(shift_amount);
-    rd = result:4;
+    local r:4 = g_sel_b;
+    if (g_pp == 0) goto <done>;
+    r = rs1;
+  <done>
+    rd = r;
 }
 
-# ============================================================================
-# BMSK — Bit Mask (opcode 0x21B)
-# ============================================================================
-:BMSK rd, rs1           is pred_exec & op_full=0x21B & rd & rs1
 
+# ----------------------------------------------------------------------------
+# IMNMX -- integer min/max          Rd = PT ? min(Ra,Rb) : max(Ra,Rb)
+# ----------------------------------------------------------------------------
+# The trailing predicate selects the operation: PT (bit 90 = 0) -> MIN,
+# !PT (bit 90 = 1) -> MAX; bit 73 selects signed vs .U32.  In the samples,
+# every one uses PT or !PT.  A non-constant selector is left undecoded
+# rather than guessed.  The pre-rewrite grammar emitted `rd = rs1`.
+
+g_imnmx_b: rs2         is op_full=0x217 & rs2        { export rs2; }
+g_imnmx_b: imm32_disp  is op_full=0x817 & imm32_disp { export imm32_disp; }
+g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
+
+:"IMNMX" rd, rs1, g_imnmx_b, "PT"
+        is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & g_imnmx_b
 {
     build pred_exec;
-    rd = rs1;
+    local r:4 = rs1;
+    if (r s<= g_imnmx_b) goto <done>;
+    r = g_imnmx_b;
+  <done>
+    rd = r;
 }
 
-# ============================================================================
-# SGXT — Sign Extend (opcode 0x21A)
-# ============================================================================
-:SGXT rd, rs1           is pred_exec & op_full=0x21A & rd & rs1
-
+:"IMNMX" rd, rs1, g_imnmx_b, "!PT"
+        is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_imnmx_b
 {
     build pred_exec;
-    rd = rs1;
+    local r:4 = rs1;
+    if (r s>= g_imnmx_b) goto <done>;
+    r = g_imnmx_b;
+  <done>
+    rd = r;
 }
 
-# ============================================================================
-# BREV — Bit Reverse (opcode 0x301)
-# ============================================================================
-:BREV rd, rs1           is pred_exec & op_full=0x301 & rd & rs1
-
+:"IMNMX.U32" rd, rs1, g_imnmx_b, "PT"
+        is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & g_imnmx_b
 {
     build pred_exec;
-    rd = rs1;
+    local r:4 = rs1;
+    if (r <= g_imnmx_b) goto <done>;
+    r = g_imnmx_b;
+  <done>
+    rd = r;
 }
 
+:"IMNMX.U32" rd, rs1, g_imnmx_b, "!PT"
+        is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & g_imnmx_b
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r >= g_imnmx_b) goto <done>;
+    r = g_imnmx_b;
+  <done>
+    rd = r;
+}
+
+
+# ----------------------------------------------------------------------------
+# Single-source integer ops.  Their operand lives in the Rb slot
+# (bits 39:32) or the constant bank -- NOT in Ra.  The pre-rewrite
+# grammar read `rs1` (byte 3, zero in every sample) so `IABS R8, R4`
+# rendered as `IABS R8, R0` and copied the wrong register.
+# ----------------------------------------------------------------------------
+:IABS rd, rs2       is pred_exec & op_full=0x213 & rd & rs2
+{
+    build pred_exec;
+    local v:4 = rs2;
+    local r:4 = v;
+    if (v s>= 0) goto <done>;
+    r = -v;
+  <done>
+    rd = r;
+}
+
+:IABS rd, cbuf_src  is pred_exec & op_full=0xA13 & rd & cbuf_src
+{
+    build pred_exec;
+    local v:4 = cbuf_src;
+    local r:4 = v;
+    if (v s>= 0) goto <done>;
+    r = -v;
+  <done>
+    rd = r;
+}
+
+:BREV rd, rs2       is pred_exec & op_full=0x301 & rd & rs2
+{ build pred_exec; rd = BitRev(rs2); }
+
+:BMSK rd, rs1, rs2  is pred_exec & op_full=0x21B & rd & rs1 & rs2
+{ build pred_exec; rd = BitMask(rs1, rs2); }
+
+:"SGXT.U32" rd, rs1, rs2  is pred_exec & op_full=0x21A & rd & rs1 & rs2
+{ build pred_exec; rd = SignExtract(rs1, rs2); }
+
+# PRMT -- byte permute.  Rd, Ra, selector, Rc(71:64).  The permutation
+# itself is left opaque; what matters here is that both real sources are
+# read (the pre-rewrite body was `rd = rs1`, which dropped Rc entirely
+# and read bits 47:40 for it).
+:PRMT rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:P2R rd, rs1, imm32_disp  is pred_exec & op_full=0x803 & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local mask:4 = imm32_disp;
+    rd = Pred2Reg(rs1, mask);
+}
+
+
+# ----------------------------------------------------------------------------
+# Uniform-datapath moves and multiply-adds
+# ----------------------------------------------------------------------------
+:UMOV ureg_d, imm32u_disp  is pred_exec & op_full=0x882 & ureg_d & imm32u_disp
+{ build pred_exec; local v:4 = imm32u_disp; ureg_d = v; }
+
+:UMOV ureg_d, ureg_s2      is pred_exec & op_full=0xC82 & ureg_d & ureg_s2
+{ build pred_exec; ureg_d = ureg_s2; }
+
+:UIMAD ureg_d, ureg_s1, ureg_s2, g_ureg_hi
+        is pred_exec & op_full=0x2A4 & ureg_d & ureg_s1 & ureg_s2 & g_ureg_hi
+{
+    build pred_exec;
+    local p:8 = sext(ureg_s1) * sext(ureg_s2);
+    ureg_d = p:4 + g_ureg_hi;
+}
+
+:"UIMAD.WIDE" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is pred_exec & op_full=0x8A5 & ureg_d & ureg_d_raw & ureg_s1
+         & imm32_disp & g_ureg_hi & g_ureg_hi_raw
+{
+    build pred_exec;
+    local p:8 = zext(ureg_s1) * zext(imm32_disp);
+    local raw:1 = ureg_d_raw;
+    local dst:4 = 0x400 + (zext(raw) * 4);
+    *[register]:8 dst = p + zext(g_ureg_hi);
+}
+
+
+# ----------------------------------------------------------------------------
+# PLOP3 -- 3-input predicate logic
+# ----------------------------------------------------------------------------
+#   PLOP3.LUT Pd, Pd2, Pp1, Pp2, Pp3, immLut, immLut2
+# Field positions, no mismatches over the samples:
+#   Pd = 83:81   Pd2 = 86:84   Pp1 = 89:87   Pp2 = 79:77   Pp3 = 70:68
+#   immLut = bits 76:72 << 3   immLut2 = 67:64
+# INFERRED: the low three bits of immLut are 0 in every sample (the only
+# values observed are 0x08, 0x80 and 0xa8), so the 5-bit field can only
+# be shown to carry immLut>>3; a LUT with a non-zero low nibble would be
+# mis-rendered.  Because of that the truth table is applied through the
+# opaque `Plop3` pcodeop rather than expanded, but the three predicate
+# SOURCES are now the real predicate fields -- the pre-rewrite body read
+# the 8-bit register slots rs1/rs2/rs3, i.e. three general registers that
+# have nothing to do with this instruction.
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0x8", "0x0"
+        is pred_exec & op_full=0x81C & g_plop_lut5=1 & g_plop_lut2=0
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0x8:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0x8", "0x8"
+        is pred_exec & op_full=0x81C & g_plop_lut5=1 & g_plop_lut2=8
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0x8:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0x80", "0x0"
+        is pred_exec & op_full=0x81C & g_plop_lut5=16 & g_plop_lut2=0
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0x80:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0x80", "0x8"
+        is pred_exec & op_full=0x81C & g_plop_lut5=16 & g_plop_lut2=8
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0x80:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0xa8", "0x0"
+        is pred_exec & op_full=0x81C & g_plop_lut5=21 & g_plop_lut2=0
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0xa8:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0xa8", "0x8"
+        is pred_exec & op_full=0x81C & g_plop_lut5=21 & g_plop_lut2=8
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
+{
+    build pred_exec;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0xa8:1);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, g_plut_d, "0x0"
+        is pred_exec & op_full=0x81C & g_plop_lut5 & g_plop_lut2=0
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3 & g_plut_d
+{
+    build pred_exec;
+    # NOTE: the displayed truth table is immLut >> 3 for this fallback --
+    # only the top 5 bits of the LUT are established (see the comment above).
+    local lut:1 = g_plop_lut5;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, lut);
+}
+
+:"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, g_plut_d, "0x8"
+        is pred_exec & op_full=0x81C & g_plop_lut5 & g_plop_lut2=8
+         & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u & g_plut_d
+{
+    build pred_exec;
+    # NOTE: the displayed truth table is immLut >> 3 for this fallback --
+    # only the top 5 bits of the LUT are established (see the comment above).
+    local lut:1 = g_plop_lut5;
+    hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, lut);
+}
+
+
+
+# ----------------------------------------------------------------------------
+# STG -- descriptor-addressed global store (opcode 0x986)
+# ----------------------------------------------------------------------------
+#   STG.E[.sz] [desc[URn]][Ra.64 (+off)], Rb
+#
+# This is the store nvcc emits by default on sm_80 and later: most of the
+# global stores in the corpus use it.  The pre-rewrite grammar had a
+# constructor with an EMPTY BODY -- no STORE p-code at all -- displayed
+# the wrong data register (it printed the 71:64 descriptor byte instead
+# of the Rb slot) and showed no memory operand.  For an out-of-bounds
+# WRITE detector that meant most writes were invisible.
+#
+# Encoding (every field exact on the samples):
+#   bits 31:24  address base register, a 64-bit PAIR {Ra+1,Ra}
+#   bits 39:32  data register Rb
+#   bits 55:40  signed byte offset (bits 63:56 are its sign extension)
+#   bits 69:64  descriptor uniform register (nvdisasm prints it as
+#               `desc[URn]` from sm_90 on; the sm_80 spelling omits it,
+#               which is what the non-SPLIT_BRANCH_OFFSET branch below
+#               reproduces)
+#   bit  72     .E   bits 75:73  size: 0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128
+
+g_stg_off:                       is mem_offset=0 { export 0:8; }
+g_stg_off: "+"^mem_offset_disp   is mem_offset_disp & mem_offset!=0
+{
+    local v:8 = sext(mem_offset_disp);
+    export v;
+}
+
+@ifdef SPLIT_BRANCH_OFFSET
+# sm_90 / sm_100 / sm_120: nvdisasm renders the descriptor operand.
+g_stg_ea: "desc["^g_ureg_hi^"]["^rs1^".64"^g_stg_off^"]"
+        is g_ureg_hi & rs1 & rs1_raw & g_stg_off
+{
+    local raw:1 = rs1_raw;
+    local o:4 = zext(raw) * 4;
+    local base:8 = *[register]:8 o;
+    local ea:8 = base + g_stg_off;
+    export ea;
+}
+@else
+g_stg_ea: "["^rs1^".64"^g_stg_off^"]"
+        is rs1 & rs1_raw & g_stg_off
+{
+    local raw:1 = rs1_raw;
+    local o:4 = zext(raw) * 4;
+    local base:8 = *[register]:8 o;
+    local ea:8 = base + g_stg_off;
+    export ea;
+}
+@endif
+
+# 64-bit / 128-bit stores take a register pair / quad from the Rb slot.
+g_st64:  rs2  is rs2 & rs2_raw=0xff { export 0:8; }
+g_st64:  rs2  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
+    local o:4 = zext(raw) * 4;
+    export *[register]:8 o;
+}
+g_st128: rs2  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
+    local o:4 = zext(raw) * 4;
+    export *[register]:16 o;
+}
+
+:"STG.E.U8" g_stg_ea, rs2
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=0
+         & g_stg_ea & rs2
+{
+    build pred_exec;
+    *[global]:1 g_stg_ea = rs2:1;
+}
+
+:"STG.E.S8" g_stg_ea, rs2
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=1
+         & g_stg_ea & rs2
+{
+    build pred_exec;
+    *[global]:1 g_stg_ea = rs2:1;
+}
+
+:"STG.E.U16" g_stg_ea, rs2
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=2
+         & g_stg_ea & rs2
+{
+    build pred_exec;
+    *[global]:2 g_stg_ea = rs2:2;
+}
+
+:"STG.E.S16" g_stg_ea, rs2
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=3
+         & g_stg_ea & rs2
+{
+    build pred_exec;
+    *[global]:2 g_stg_ea = rs2:2;
+}
+
+:"STG.E" g_stg_ea, rs2
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=4
+         & g_stg_ea & rs2
+{
+    build pred_exec;
+    *[global]:4 g_stg_ea = rs2;
+}
+
+:"STG.E.64" g_stg_ea, g_st64
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=5
+         & g_stg_ea & g_st64
+{
+    build pred_exec;
+    *[global]:8 g_stg_ea = g_st64;
+}
+
+:"STG.E.128" g_stg_ea, g_st128
+        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=6
+         & g_stg_ea & g_st128
+{
+    build pred_exec;
+    *[global]:16 g_stg_ea = g_st128;
+}
 # ============================================================================
 # VIADD — Vector Integer Add with Immediate (Hopper/sm_90, opcode 0x836)
 # ============================================================================
 # VIADD Rd, Rs1, imm32
 # Hopper-specific instruction for integer add with 32-bit immediate.
-:VIADD rd, rs1, imm32_disp     is pred_exec & op_full=0x836 & rd & rs1 & imm32_disp
+:VIADD rd, rs1, imm32u_disp     is pred_exec & op_full=0x836 & rd & rs1 & imm32u_disp
 
 {
     build pred_exec;
-    local immval:4 = imm32_disp;
+    local immval:4 = imm32u_disp;
     rd = rs1 + immval;
-}
-
-# ============================================================================
-# UIMAD.WIDE — Uniform IMAD.WIDE (Blackwell, opcode 0x8A5)
-# ============================================================================
-:UIMAD.WIDE ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x8A5 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
-{
-    build pred_exec;
-    local product:8 = zext(ureg_s1) * zext(ureg_s2);
-    ureg_d = product:4 + ureg_s3;
-}
-
-# ============================================================================
-# VIMNMX — Vector Integer Min/Max (Blackwell, opcode 0x248)
-# ============================================================================
-:VIMNMX rd, rs1, rs2, rs3  is pred_exec & op_full=0x248 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    rd = rs1;
 }
 
 # ----------------------------------------------------------------------------
@@ -1233,12 +2844,12 @@
 vi_rb: hi_rs      is hi_rs & vi_negb=0 { export hi_rs; }
 vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 
-:"VIMNMX.S32" rd, rs1, imm32_disp, "PT"    is pred_exec & op_full=0x848
+:"VIMNMX.S32" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp
+                                              & rd & rs1 & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1;
     if (r s< v) goto <done>;
     r = v;
@@ -1246,12 +2857,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.S32" rd, rs1, imm32_disp, "!PT"   is pred_exec & op_full=0x848
+:"VIMNMX.S32" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp
+                                              & rd & rs1 & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1;
     if (r s> v) goto <done>;
     r = v;
@@ -1259,12 +2870,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.U32" rd, rs1, imm32_disp, "PT"    is pred_exec & op_full=0x848
+:"VIMNMX.U32" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
                                               & vi_signed=0 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp
+                                              & rd & rs1 & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1;
     if (r < v) goto <done>;
     r = v;
@@ -1272,12 +2883,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.U32" rd, rs1, imm32_disp, "!PT"   is pred_exec & op_full=0x848
+:"VIMNMX.U32" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
                                               & vi_signed=0 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp
+                                              & rd & rs1 & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1;
     if (r > v) goto <done>;
     r = v;
@@ -1285,12 +2896,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32_disp, "PT"   is pred_exec & op_full=0x446
+:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32u_disp, "PT"   is pred_exec & op_full=0x446
                                                        & vi_signed=1 & vi_minmax=0
-                                                       & rd & rs1 & vi_rb & imm32_disp
+                                                       & rd & rs1 & vi_rb & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1 + vi_rb;
     if (r s< v) goto <done>;
     r = v;
@@ -1298,12 +2909,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32_disp, "!PT"  is pred_exec & op_full=0x446
+:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32u_disp, "!PT"  is pred_exec & op_full=0x446
                                                        & vi_signed=1 & vi_minmax=1
-                                                       & rd & rs1 & vi_rb & imm32_disp
+                                                       & rd & rs1 & vi_rb & imm32u_disp
 {
     build pred_exec;
-    local v:4 = imm32_disp;
+    local v:4 = imm32u_disp;
     local r:4 = rs1 + vi_rb;
     if (r s> v) goto <done>;
     r = v;
@@ -1314,153 +2925,90 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # ============================================================================
 # VIADD — Vector Integer Add with uniform reg (Blackwell, opcode 0xC36)
 # ============================================================================
-:VIADD rd, rs1, rs2        is pred_exec & op_full=0xC36 & rd & rs1 & rs2
-
+:VIADD rd, rs1, ureg_s2    is pred_exec & op_full=0xC36 & rd & rs1 & ureg_s2
 {
     build pred_exec;
-    rd = rs1 + rs2;
+    rd = rs1 + ureg_s2;
 }
 
-# IMNMX cbuf variant (opcode 0xA17)
-:IMNMX rd, rs1, cbuf_src  is pred_exec & op_full=0xA17 & rd & rs1 & cbuf_src
-
+# ----------------------------------------------------------------------------
+# VIMNMX (register form, opcode 0x248) -- integer min/max, same PT/!PT
+# selector and same bit-72 signedness flag as the 0x848 immediate form
+# below.  The previous body was `rd = rs1`.
+# ----------------------------------------------------------------------------
+:"VIMNMX.S32" rd, rs1, rs2, "PT"
+        is pred_exec & op_full=0x248 & vi_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & rs2
 {
     build pred_exec;
-    local val:4 = cbuf_src;
-    rd = rs1;
+    local r:4 = rs1;
+    if (r s<= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
 }
 
-# UPRMT — Uniform Byte Permute (opcode 0x896)
-:UPRMT ureg_d, ureg_s1, ureg_s2, ureg_s3   is pred_exec & op_full=0x896 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
+:"VIMNMX.S32" rd, rs1, rs2, "!PT"
+        is pred_exec & op_full=0x248 & vi_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & rs2
 {
     build pred_exec;
-    ureg_d = ureg_s1;
+    local r:4 = rs1;
+    if (r s>= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
 }
 
-# ============================================================================
-# Lax-decode fallbacks — match any scheduling word
-# ============================================================================
-# The strict constructors above pin pred_guard / mov_lanemask / ctrl_*
-# fields to the canonical "PT, all-active, default scheduling" pattern so
-# that Sleigh's ASSEMBLER produces nvcc-byte-compatible output for input
-# like `MOV R5, R6` or `IADD3 R10, R11, R12, RZ`.  The cost: real
-# compiler-generated cubins use varied scheduling words (data-dependent waitb,
-# read/write barriers, reuse hints) that don't match the strict pinned
-# pattern, so decoding those instructions falls through to UNKNOWN.
+:"VIMNMX.U32" rd, rs1, rs2, "PT"
+        is pred_exec & op_full=0x248 & vi_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & rs2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r <= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, rs1, rs2, "!PT"
+        is pred_exec & op_full=0x248 & vi_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & rs2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r >= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+
+
+# ----------------------------------------------------------------------------
+# Constructors deleted in the rewrite
+# ----------------------------------------------------------------------------
+# The following opcodes were modelled by the pre-rewrite grammar but do
+# not occur ANYWHERE in the nvdisasm corpus, and their
+# bodies were all placeholders (`rd = rs1`) with operand slots that were
+# demonstrably wrong for the neighbouring, real opcodes.  They are
+# removed rather than left to decode unrelated bit patterns into
+# plausible-looking lies:
 #
-# Each fallback below has a UNIQUE display mnemonic (suffix `.NS` for
-# "non-standard scheduling") so it never competes with the canonical
-# constructor during ASSEMBLY — Sleigh picks the strict form for plain
-# `MOV/IADD3/ISETP` text inputs.  During DECODE, the strict form wins
-# when bits match exactly; otherwise this fallback catches the
-# instruction so it doesn't end up UNKNOWN.
-
-:"MOV.NS" rd, rs1    is pred_exec & op_full=0x202 & rd & rs1
-{
-    build pred_exec;
-    rd = rs1;
-}
-
-:"MOV.NS" rd, rs1    is pred_exec & op_full=0xC02 & rd & rs1
-{
-    build pred_exec;
-    rd = rs1;
-}
-
-:"MOV.NS" rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
-{
-    build pred_exec;
-    local val:4 = imm32_disp;
-    rd = val;
-}
-
-:"MOV.NS" rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
-{
-    build pred_exec;
-    rd = cbuf_src;
-}
-
-# ISETP reg-reg lax fallback (op 0x20C). The 6 strict cmp variants
-# above (lines 208-275) pin canonical scheduling, so cubins with
-# data-dependent waitb / barrier-id values fall through to UNKNOWN.
-# Same `.NS` suffix pattern as the MOV fallbacks: never wins assembly
-# for plain `ISETP.GE` input, but catches every non-canonical decode.
-:"ISETP.NS" hi_pd, rs1, rs2   is pred_exec & op_full=0x20C & rs1 & rs2 & hi_pd
-{
-    build pred_exec;
-    hi_pd = (rs1 == rs2);
-}
-
-# ISETP imm-source variant (op 0x80C). The strict reg-reg form at op
-# 0x20C was previously matched by Sleigh's assembler for plain
-# `ISETP.cmp` text input — adding a same-display imm form caused
-# encoding ambiguity (commit 9577f39 removed the imm form for that
-# reason). Using the `.IMM` mnemonic suffix prevents the ambiguity:
-# Sleigh will never pick `:"ISETP.IMM."^...` for plain `ISETP.GE`
-# input, but the decoder still reports it for instructions with op
-# 0x80C in real cubins.
-:"ISETPI.NS" hi_pd, rs1, imm32_disp   is pred_exec & op_full=0x80C & rs1 & imm32_disp & hi_pd
-{
-    build pred_exec;
-    hi_pd = (rs1 == imm32_disp);
-}
-
-# ISETP uniform-register variant (op 0xC0C) — same display-conflict
-# rationale as 0x80C; uses `.UR` mnemonic suffix to disambiguate from
-# the canonical reg-reg ISETP.
-:"ISETPU.NS" hi_pd, rs1, rs2   is pred_exec & op_full=0xC0C & rs1 & rs2 & hi_pd
-{
-    build pred_exec;
-    hi_pd = (rs1 == rs2);
-}
-
-# Memory-store variant (op 0x986) — appears as a tail instruction in
-# many sm_80+ cubins.  Best-effort decode; real semantics depend on
-# size / address-mode bits we don't currently model.  Distinct from
-# the existing 0x386 STG / 0x388 STS / 0x984 LDS forms.
-:"STG.NS" rs1, hi_rs   is pred_exec & op_full=0x986 & rs1 & hi_rs
-{
-    build pred_exec;
-}
-
-# IADD3 lax-decode fallbacks. The strict forms above (lines 117, 137) pin
-# canonical nvcc scheduling (ctrl_waitb=56, ctrl_reuse=7, hi_bit87=1,
-# hi_xtra_lo=7) so the assembler picks them for plain `IADD3` text input.
-# Real cubins (nvcc-emitted matmul, for example) use data-dependent
-# scheduling values that don't match the strict pin — those decoded as
-# UNKNOWN before. These `.NS` fallbacks have the same RZ-rendering and
-# fall-through semantics, but no scheduling-field constraints.
-:"IADD3.NS" rd, hi_pd, rs1, imm32_disp, hi_rs   is pred_exec & op_full=0x810
-                                       & rd & rs1 & imm32_disp & hi_pd & hi_rs
-{
-    build pred_exec;
-    local tmp:4 = rs1 + imm32_disp;
-    rd = tmp + hi_rs;
-}
-
-:"IADD3.NS" rd, rs1, rs2, hi_rs   is pred_exec & op_full=0x210
-                                   & rd & rs1 & rs2 & hi_rs
-{
-    build pred_exec;
-    local tmp:4 = rs1 + rs2;
-    rd = tmp + hi_rs;
-}
-
-# Note: no .NS fallback for IADD3 cbuf (0xA10) — the strict form at
-# line 151 already has the minimal "& cbuf_src" pattern without
-# scheduling pins, so it matches any cubin's bytes.
-
-# ============================================================================
-# IADD3 with a uniform-register source (opcode 0xC10)
-# ============================================================================
-# op_full[11:9] == 6 selects a uniform-register operand in the rs2 slot, as
-# documented for IMAD 0xC24 in sass_base.sinc. Verified against
-# `IADD3 R13, R2, UR4, RZ` on sm_90: 10 7c 0d 02 04 ... with rd=R13 (byte 2),
-# rs1=R2 (byte 3), ureg_s2=UR4 (bits 32-37) and the third source in hi_rs.
-:IADD3 rd, rs1, ureg_s2, hi_rs  is pred_exec & op_full=0xC10 & rd & rs1 & ureg_s2 & hi_rs
-
-{
-    build pred_exec;
-    rd = rs1 + ureg_s2 + hi_rs;
-}
+#   0x287 USEL   0x299 USHF.L   0x2A5 UIMAD.WIDE   0x411 LEA
+#   0x891 ULEA   0x896 UPRMT    0x8A4 UIMAD        0xA17 IMNMX
+#   0xA27 IMAD.HI                0xC07 SEL
+#
+# The real uniform funnel shift is 0x899 and is modelled
+# above; the real UIMAD.WIDE is 0x8A5.
+#
+# Still NOT modelled (present in the corpus, deliberately left to the
+# UNKNOWN catch-all rather than guessed):
+#   0x419 SHF.L.U64.HI (operand layout not established)
+#   0x81A SGXT.U32 immediate form (1 sample)
+#   ISETP .EX with an .OR / .XOR accumulator (0 samples)
+#   IMNMX / LOP3 / ULOP3 with a non-PT trailing predicate (0 samples)

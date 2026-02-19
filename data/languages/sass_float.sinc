@@ -1,964 +1,1750 @@
 # ============================================================================
-# NVIDIA SASS Floating Point Instructions
+# NVIDIA SASS Floating-Point Instructions -- Volta and later (sm_70 .. sm_120)
 # ============================================================================
 #
-# Common opcodes (sm_80):
-#   FADD    = 0x221  (FP32 add)
-#   FMUL    = 0x220  (FP32 multiply)
-#   FFMA    = 0x223  (FP32 fused multiply-add)
-#   FSETP   = 0x20B  (FP32 set predicate)
-#   FMNMX   = 0x209  (FP32 min/max)
-#   F2F     = 0x304  (float-to-float conversion)
-#   F2I     = 0x305  (float-to-int conversion)
-#   I2F     = 0x306  (int-to-float conversion)
-#   MUFU    = 0x308  (multi-function unit: sin, cos, exp2, log2, rcp, rsq, sqrt)
-#   DADD    = 0x229  (FP64 add)
-#   DFMA    = 0x22B  (FP64 fused multiply-add)
-#   HADD2   = 0x230  (FP16x2 add)
-#   HFMA2   = 0x435  (FP16x2 fused multiply-add, confirmed from nvdisasm)
-#   HMMA    = 0x23C  (tensor core half-precision matrix multiply-accumulate)
-
-# ============================================================================
-# FADD — FP32 Add
-# ============================================================================
-:FADD rd, rs1, rs2      is pred_exec & op_full=0x221 & rd & rs1 & rs2
+# EVERY field position in this file was derived empirically, by
+#   (a) fitting candidate bit fields against nvdisasm-decoded
+#       instructions from cubins (sm_70 .. sm_120), and
+#   (b) single-field perturbation of real instruction words fed back through
+#       `nvdisasm --binary SM80/SM90/SM100` (raw-word decode mode), which
+#       isolates exactly which printed operand each bit range drives.
+#
+# ---------------------------------------------------------------------------
+# The three operand slots
+# ---------------------------------------------------------------------------
+#   A  = bits [31:24]  register            neg = bit 72,  abs = bit 73
+#   B  = bits [39:32]  register            neg = bit 63,  abs = bit 62
+#        bits [37:32]  uniform register (UR0-UR63)
+#        bits [63:38]  constant bank: byte offset [53:38] (signed), bank [58:54]
+#        bits [63:32]  32-bit immediate (its sign bit IS bit 63)
+#   C  = bits [71:64]  register            neg = bit 75,  abs = bit 74
+#   Rd = bits [23:16]
+#
+# Opcode bits [11:9] select which slot carries which printed source:
+#   1 (0x2xx)  Y=B(reg)    Z=C(reg)      4 (0x8xx)  Y=B(imm)   Z=C(reg)
+#   2 (0x4xx)  Y=C(reg)    Z=B(imm)      5 (0xAxx)  Y=B(cbuf)  Z=C(reg)
+#   3 (0x6xx)  Y=C(reg)    Z=B(cbuf)     6 (0xCxx)  Y=B(ureg)  Z=C(reg)
+#                                        7 (0xExx)  Y=C(reg)   Z=B(ureg)
+# (For two-source ops the single printed source is B, except DADD 0x229 whose
+#  second source is verified to sit in the C slot.)
+#
+#   >>> The pre-existing grammar read the third FFMA/DFMA source from
+#   >>> rs3 = bits[47:40] (a modifier field that is almost always 0, hence the
+#   >>> "trailing R0" symptom).  Volta+ puts it at bits[71:64].  Verified on
+#   >>> all register-form FFMA and DFMA in the corpus.
+#
+# ---------------------------------------------------------------------------
+# Shared modifier fields
+# ---------------------------------------------------------------------------
+#   round    = bits [79:78]   0 = RN (not printed), 1 = RM, 2 = RP, 3 = RZ
+#                             (FRND / F2I spell the same codes FLOOR/CEIL/TRUNC)
+#   FTZ      = bit 80         SAT = bit 77, FMZ = bit 76  (FP32 pipe only)
+#   MUFU op  = bits [77:74]   0 COS  1 SIN  2 EX2  3 LG2  4 RCP
+#                             5 RSQ  6 RCP64H  7 RSQ64H  8 SQRT  9 TANH
+#   SETP cmp = bits [79:76]   4-bit (LT,EQ,GT,unordered) bitmask:
+#                             0 F 1 LT 2 EQ 3 LE 4 GT 5 NE 6 GE 7 NUM
+#                             8 NAN 9 LTU 10 EQU 11 LEU 12 GTU 13 NEU 14 GEU 15 T
+#                             DSETP renames code 0 -> MIN and code 15 -> MAX;
+#                             those are NOT constant false/true (nvcc emits them
+#                             ahead of an FSEL), so they are modelled with an
+#                             opaque pcodeop rather than a fabricated compare.
+#   SETP bop = bits [75:74]   0 AND, 1 OR, 2 XOR
+#   Pd0      = bits [83:81]   Pd1 = bits [86:84]
+#   Psrc     = bits [89:87]   negate = bit 90   (also FSEL/FMNMX's predicate)
+#   F2I sign = bit 72 (1 = signed)   I2F sign = bit 74 (1 = signed)
+#
+# NOT modelled (rendered as the bare base mnemonic rather than guessed):
+#   F2I/I2F destination-width and .NTZ suffixes, F2F direction, HADD2/HFMA2
+#   half-lane selectors, F2FP pack modes, FMNMX/FSETP .SAT/.FMZ.
+# ============================================================================
+
+define pcodeop MufuSin;
+define pcodeop MufuCos;
+define pcodeop MufuEx2;
+define pcodeop MufuLg2;
+define pcodeop MufuTanh;
+define pcodeop MufuRcp64H;
+define pcodeop MufuRsq64H;
+define pcodeop DsetpMinMax;
+define pcodeop FloatRoundTowardZero;
+define pcodeop FloatFindLeadingOne;
+define pcodeop FloatConvert;
+
+# ----------------------------------------------------------------------------
+# Source-operand sub-tables.  Each is TOTAL over the bits it constrains, so a
+# parent whose opcode matches can never fail to resolve its operands (a partial
+# operand table makes Sleigh abort decoding at that address and silently drop
+# the rest of the section).
+# ----------------------------------------------------------------------------
+hfa:     rs1                      is hf_nega=0 & hf_absa=0 & rs1 { export rs1; }
+hfa:     "|"^rs1^"|"              is hf_nega=0 & hf_absa=1 & rs1 { local v:4 = abs(rs1); export v; }
+hfa:     "-"^rs1                  is hf_nega=1 & hf_absa=0 & rs1 { local v:4 = f- rs1; export v; }
+hfa:     "-|"^rs1^"|"             is hf_nega=1 & hf_absa=1 & rs1 { local v:4 = f- abs(rs1); export v; }
+
+hfb:     rs2                      is hf_negb=0 & hf_absb=0 & rs2 { export rs2; }
+hfb:     "|"^rs2^"|"              is hf_negb=0 & hf_absb=1 & rs2 { local v:4 = abs(rs2); export v; }
+hfb:     "-"^rs2                  is hf_negb=1 & hf_absb=0 & rs2 { local v:4 = f- rs2; export v; }
+hfb:     "-|"^rs2^"|"             is hf_negb=1 & hf_absb=1 & rs2 { local v:4 = f- abs(rs2); export v; }
+
+hfc:     hi_rs                    is hf_negc=0 & hf_absc=0 & hi_rs { export hi_rs; }
+hfc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs { local v:4 = abs(hi_rs); export v; }
+hfc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs { local v:4 = f- hi_rs; export v; }
+hfc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs { local v:4 = f- abs(hi_rs); export v; }
+
+hda:     rs1                      is hf_nega=0 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
+hda:     "|"^rs1^"|"              is hf_nega=0 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
+hda:     "-"^rs1                  is hf_nega=1 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
+hda:     "-|"^rs1^"|"             is hf_nega=1 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+
+hdb:     rs2                      is hf_negb=0 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
+hdb:     "|"^rs2^"|"              is hf_negb=0 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
+hdb:     "-"^rs2                  is hf_negb=1 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
+hdb:     "-|"^rs2^"|"             is hf_negb=1 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+
+hdc:     hi_rs                    is hf_negc=0 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
+hdc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
+hdc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
+hdc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+
+# Plain (unmodified) C-slot register, for HFMA2 whose C-operand negate lives
+# at bit 84 instead of bit 75 (verified by perturbing HFMA2 0x431/0x435).
+hhc:     hi_rs                    is hf_negc2=0 & hi_rs { export hi_rs; }
+hhc:     "-"^hi_rs                is hf_negc2=1 & hi_rs { local v:4 = f- hi_rs; export v; }
+
+# Destination.
+hfrd:    rd                       is rd { export rd; }
+hdrd:    rd                       is rd & rd_raw { local rn:1 = rd_raw; local ro:4 = zext(rn) * 4; export *[register]:8 ro; }
+
+# Constant-bank operand.  bank = bits[58:54], BYTE offset = bits[53:38] signed.
+# (The old cbuf_src rendered bits[47:40] -- i.e. offset/4 truncated to 8 bits --
+# and hard-coded bank 0, so c[0x2][0x10] printed as c[0x0][0x4].)
+hfcbnk:  hf_cbank                 is hf_cbank { export *[const]:4 hf_cbank; }
+hfcoff:  hf_coff                  is hf_coff  { export *[const]:4 hf_coff; }
+hfcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; export cv; }
+hfcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = abs(cv); export cv; }
+hfcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = f- cv; export cv; }
+hfcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = f- abs(cv); export cv; }
+
+hdcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; export cv; }
+hdcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = abs(cv); export cv; }
+hdcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = f- cv; export cv; }
+hdcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = f- abs(cv); export cv; }
+
+# FP64 immediate: bits[63:32] are the HIGH 32 bits of the double; the low 32
+# bits are implicitly zero.  Verified against all DFMA 0x42B, DMUL 0x828,
+# DADD 0x429 and DFMA 0x82B immediates in the corpus.
+hdimm:   imm32u_disp              is imm32u_disp { local t:4 = imm32u_disp; local v:8 = zext(t); v = v << 32; export v; }
+
+# Packed FP16x2 immediate halves (HFMA2): h1 = bits[63:48] printed first,
+# h0 = bits[47:32] printed second.
+# 64-bit uniform-register source: the UR file starts at register-space 0x400,
+# 4 bytes per UR, so a UR pair is 8 bytes at 0x400 + n*4.
+hdur:    ureg_s2                  is ureg_s2 & ureg_s2_raw { local un:1 = ureg_s2_raw; local uo:4 = 0x400 + zext(un) * 4; local v:8 = *[register]:8 uo; export v; }
+
+hfh1:    hf_himm1                 is hf_himm1 { export *[const]:2 hf_himm1; }
+hfh0:    hf_himm0                 is hf_himm0 { export *[const]:2 hf_himm0; }
+
+
+# FP16x2 half-lane selectors.  A-operand lane = bits[75:74], B-operand lane =
+# bits[61:60]; 0 = no suffix, 1 = .F32, 2 = .H0_H0, 3 = .H1_H1 (all four
+# confirmed by driving the field through the raw decoder on HADD2 0x230).
+# The suffix is folded into the operand sub-table rather than concatenated in
+# the parent's display: `hfa^hlanea` would make Ghidra report the lane as its
+# own (empty-text) operand.
+hh2a:    rs1                            is hf_nega=0 & hf_absa=0 & hf_lanea=0 & rs1 { export rs1; }
+hh2a:    rs1^".F32"                     is hf_nega=0 & hf_absa=0 & hf_lanea=1 & rs1 { export rs1; }
+hh2a:    rs1^".H0_H0"                   is hf_nega=0 & hf_absa=0 & hf_lanea=2 & rs1 { export rs1; }
+hh2a:    rs1^".H1_H1"                   is hf_nega=0 & hf_absa=0 & hf_lanea=3 & rs1 { export rs1; }
+hh2a:    "|"^rs1^"|"                    is hf_nega=0 & hf_absa=1 & hf_lanea=0 & rs1 { local v:4 = abs(rs1); export v; }
+hh2a:    "|"^rs1^"|"^".F32"             is hf_nega=0 & hf_absa=1 & hf_lanea=1 & rs1 { local v:4 = abs(rs1); export v; }
+hh2a:    "|"^rs1^"|"^".H0_H0"           is hf_nega=0 & hf_absa=1 & hf_lanea=2 & rs1 { local v:4 = abs(rs1); export v; }
+hh2a:    "|"^rs1^"|"^".H1_H1"           is hf_nega=0 & hf_absa=1 & hf_lanea=3 & rs1 { local v:4 = abs(rs1); export v; }
+hh2a:    "-"^rs1                        is hf_nega=1 & hf_absa=0 & hf_lanea=0 & rs1 { local v:4 = f- rs1; export v; }
+hh2a:    "-"^rs1^".F32"                 is hf_nega=1 & hf_absa=0 & hf_lanea=1 & rs1 { local v:4 = f- rs1; export v; }
+hh2a:    "-"^rs1^".H0_H0"               is hf_nega=1 & hf_absa=0 & hf_lanea=2 & rs1 { local v:4 = f- rs1; export v; }
+hh2a:    "-"^rs1^".H1_H1"               is hf_nega=1 & hf_absa=0 & hf_lanea=3 & rs1 { local v:4 = f- rs1; export v; }
+hh2a:    "-|"^rs1^"|"                   is hf_nega=1 & hf_absa=1 & hf_lanea=0 & rs1 { local v:4 = f- abs(rs1); export v; }
+hh2a:    "-|"^rs1^"|"^".F32"            is hf_nega=1 & hf_absa=1 & hf_lanea=1 & rs1 { local v:4 = f- abs(rs1); export v; }
+hh2a:    "-|"^rs1^"|"^".H0_H0"          is hf_nega=1 & hf_absa=1 & hf_lanea=2 & rs1 { local v:4 = f- abs(rs1); export v; }
+hh2a:    "-|"^rs1^"|"^".H1_H1"          is hf_nega=1 & hf_absa=1 & hf_lanea=3 & rs1 { local v:4 = f- abs(rs1); export v; }
+
+hh2b:    rs2                            is hf_negb=0 & hf_absb=0 & hf_laneb=0 & rs2 { export rs2; }
+hh2b:    rs2^".F32"                     is hf_negb=0 & hf_absb=0 & hf_laneb=1 & rs2 { export rs2; }
+hh2b:    rs2^".H0_H0"                   is hf_negb=0 & hf_absb=0 & hf_laneb=2 & rs2 { export rs2; }
+hh2b:    rs2^".H1_H1"                   is hf_negb=0 & hf_absb=0 & hf_laneb=3 & rs2 { export rs2; }
+hh2b:    "|"^rs2^"|"                    is hf_negb=0 & hf_absb=1 & hf_laneb=0 & rs2 { local v:4 = abs(rs2); export v; }
+hh2b:    "|"^rs2^"|"^".F32"             is hf_negb=0 & hf_absb=1 & hf_laneb=1 & rs2 { local v:4 = abs(rs2); export v; }
+hh2b:    "|"^rs2^"|"^".H0_H0"           is hf_negb=0 & hf_absb=1 & hf_laneb=2 & rs2 { local v:4 = abs(rs2); export v; }
+hh2b:    "|"^rs2^"|"^".H1_H1"           is hf_negb=0 & hf_absb=1 & hf_laneb=3 & rs2 { local v:4 = abs(rs2); export v; }
+hh2b:    "-"^rs2                        is hf_negb=1 & hf_absb=0 & hf_laneb=0 & rs2 { local v:4 = f- rs2; export v; }
+hh2b:    "-"^rs2^".F32"                 is hf_negb=1 & hf_absb=0 & hf_laneb=1 & rs2 { local v:4 = f- rs2; export v; }
+hh2b:    "-"^rs2^".H0_H0"               is hf_negb=1 & hf_absb=0 & hf_laneb=2 & rs2 { local v:4 = f- rs2; export v; }
+hh2b:    "-"^rs2^".H1_H1"               is hf_negb=1 & hf_absb=0 & hf_laneb=3 & rs2 { local v:4 = f- rs2; export v; }
+hh2b:    "-|"^rs2^"|"                   is hf_negb=1 & hf_absb=1 & hf_laneb=0 & rs2 { local v:4 = f- abs(rs2); export v; }
+hh2b:    "-|"^rs2^"|"^".F32"            is hf_negb=1 & hf_absb=1 & hf_laneb=1 & rs2 { local v:4 = f- abs(rs2); export v; }
+hh2b:    "-|"^rs2^"|"^".H0_H0"          is hf_negb=1 & hf_absb=1 & hf_laneb=2 & rs2 { local v:4 = f- abs(rs2); export v; }
+hh2b:    "-|"^rs2^"|"^".H1_H1"          is hf_negb=1 & hf_absb=1 & hf_laneb=3 & rs2 { local v:4 = f- abs(rs2); export v; }
+
+
+# HADD2 mnemonic modifiers: bit 78 = .F32 accumulate, bit 80 = .FTZ.
+hh2mod:                           is hf_h2f32=0 & hf_ftz=0 { }
+hh2mod:  ".FTZ"                   is hf_h2f32=0 & hf_ftz=1 { }
+hh2mod:  ".F32"                   is hf_h2f32=1 & hf_ftz=0 { }
+hh2mod:  ".F32.FTZ"               is hf_h2f32=1 & hf_ftz=1 { }
+
+# Predicate source operand (the trailing PT / !PT of SETP / FSEL / FMNMX).
+hfpc:    hf_psrc                  is hf_psrc & hf_pneg=0 { export hf_psrc; }
+hfpc:    "!"^hf_psrc              is hf_psrc & hf_pneg=1 { local v:1 = (hf_psrc == 0); export v; }
+
+# Predicate destinations.  Writing PT would corrupt the always-true register,
+# so the PT encoding exports a scratch temp that the write discards.
+hfpd0:   hi_pd                    is hi_pd & hf_pd0r!=7 { export hi_pd; }
+hfpd0:   hi_pd                    is hi_pd & hf_pd0r=7  { local t:1 = 0; export t; }
+hfpd1:   hi_pd2                   is hi_pd2 & hf_pd1r!=7 { export hi_pd2; }
+hfpd1:   hi_pd2                   is hi_pd2 & hf_pd1r=7  { local t:1 = 0; export t; }
+
+# Rounding-mode / FTZ mnemonic suffixes.  TOTAL over hf_round x hf_ftz.
+hfmod:                            is hf_round=0 & hf_ftz=0 { }
+hfmod:   ".FTZ"                   is hf_round=0 & hf_ftz=1 { }
+hfmod:   ".RM"                    is hf_round=1 & hf_ftz=0 { }
+hfmod:   ".RM.FTZ"                is hf_round=1 & hf_ftz=1 { }
+hfmod:   ".RP"                    is hf_round=2 & hf_ftz=0 { }
+hfmod:   ".RP.FTZ"                is hf_round=2 & hf_ftz=1 { }
+hfmod:   ".RZ"                    is hf_round=3 & hf_ftz=0 { }
+hfmod:   ".RZ.FTZ"                is hf_round=3 & hf_ftz=1 { }
+
+hdmod:                            is hf_round=0 { }
+hdmod:   ".RM"                    is hf_round=1 { }
+hdmod:   ".RP"                    is hf_round=2 { }
+hdmod:   ".RZ"                    is hf_round=3 { }
+
+# F2I's .FTZ (bit 80) and .NTZ (bit 77) suffixes.  nvdisasm orders them
+# F2I[.FTZ][.U32][.round][.NTZ].
+hf2ftz:                           is hf_ftz=0 { }
+hf2ftz:  ".FTZ"                   is hf_ftz=1 { }
+hf2ntz:                           is hf_ntz=0 { }
+hf2ntz:  ".NTZ"                   is hf_ntz=1 { }
+
+# FRND spells the same two round bits FLOOR / CEIL / TRUNC.
+hrnd:                             is hf_round=0 { }
+hrnd:    ".FLOOR"                 is hf_round=1 { }
+hrnd:    ".CEIL"                  is hf_round=2 { }
+hrnd:    ".TRUNC"                 is hf_round=3 { }
+
+# ----------------------------------------------------------------------------
+# SETP comparison sub-tables.  Empty display: these are pattern-only operands
+# that carry the semantics; the printed comparison name comes from the
+# hf_cmpf / hf_cmpd attach-names field in the parent's mnemonic.  Each table
+# has all 16 constructors, so it is total over hf_cmp and cannot fail.
+# ----------------------------------------------------------------------------
+hcmp_r:    is hf_cmp=0  & hfa & hfb { local r:1 = 0:1; export r; }
+hcmp_r:    is hf_cmp=1  & hfa & hfb { local r:1 = hfa f< hfb; export r; }
+hcmp_r:    is hf_cmp=2  & hfa & hfb { local r:1 = hfa f== hfb; export r; }
+hcmp_r:    is hf_cmp=3  & hfa & hfb { local r:1 = hfa f<= hfb; export r; }
+hcmp_r:    is hf_cmp=4  & hfa & hfb { local r:1 = hfa f> hfb; export r; }
+hcmp_r:    is hf_cmp=5  & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = (uo == 0) && (hfa f!= hfb); export r; }
+hcmp_r:    is hf_cmp=6  & hfa & hfb { local r:1 = hfa f>= hfb; export r; }
+hcmp_r:    is hf_cmp=7  & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo == 0; export r; }
+hcmp_r:    is hf_cmp=8  & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo; export r; }
+hcmp_r:    is hf_cmp=9  & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo || (hfa f< hfb); export r; }
+hcmp_r:    is hf_cmp=10 & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo || (hfa f== hfb); export r; }
+hcmp_r:    is hf_cmp=11 & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo || (hfa f<= hfb); export r; }
+hcmp_r:    is hf_cmp=12 & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo || (hfa f> hfb); export r; }
+hcmp_r:    is hf_cmp=13 & hfa & hfb { local r:1 = hfa f!= hfb; export r; }
+hcmp_r:    is hf_cmp=14 & hfa & hfb { local uo:1 = nan(hfa) || nan(hfb); local r:1 = uo || (hfa f>= hfb); export r; }
+hcmp_r:    is hf_cmp=15 & hfa & hfb { local r:1 = 1:1; export r; }
+
+hcmp_i:    is hf_cmp=0  & hfa & imm32u_disp { local r:1 = 0:1; export r; }
+hcmp_i:    is hf_cmp=1  & hfa & imm32u_disp { local r:1 = hfa f< imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=2  & hfa & imm32u_disp { local r:1 = hfa f== imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=3  & hfa & imm32u_disp { local r:1 = hfa f<= imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=4  & hfa & imm32u_disp { local r:1 = hfa f> imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=5  & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = (uo == 0) && (hfa f!= imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=6  & hfa & imm32u_disp { local r:1 = hfa f>= imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=7  & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo == 0; export r; }
+hcmp_i:    is hf_cmp=8  & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo; export r; }
+hcmp_i:    is hf_cmp=9  & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo || (hfa f< imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=10 & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo || (hfa f== imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=11 & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo || (hfa f<= imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=12 & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo || (hfa f> imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=13 & hfa & imm32u_disp { local r:1 = hfa f!= imm32u_disp; export r; }
+hcmp_i:    is hf_cmp=14 & hfa & imm32u_disp { local uo:1 = nan(hfa) || nan(imm32u_disp); local r:1 = uo || (hfa f>= imm32u_disp); export r; }
+hcmp_i:    is hf_cmp=15 & hfa & imm32u_disp { local r:1 = 1:1; export r; }
+
+hcmp_c:    is hf_cmp=0  & hfa & hfcb { local r:1 = 0:1; export r; }
+hcmp_c:    is hf_cmp=1  & hfa & hfcb { local r:1 = hfa f< hfcb; export r; }
+hcmp_c:    is hf_cmp=2  & hfa & hfcb { local r:1 = hfa f== hfcb; export r; }
+hcmp_c:    is hf_cmp=3  & hfa & hfcb { local r:1 = hfa f<= hfcb; export r; }
+hcmp_c:    is hf_cmp=4  & hfa & hfcb { local r:1 = hfa f> hfcb; export r; }
+hcmp_c:    is hf_cmp=5  & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = (uo == 0) && (hfa f!= hfcb); export r; }
+hcmp_c:    is hf_cmp=6  & hfa & hfcb { local r:1 = hfa f>= hfcb; export r; }
+hcmp_c:    is hf_cmp=7  & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo == 0; export r; }
+hcmp_c:    is hf_cmp=8  & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo; export r; }
+hcmp_c:    is hf_cmp=9  & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo || (hfa f< hfcb); export r; }
+hcmp_c:    is hf_cmp=10 & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo || (hfa f== hfcb); export r; }
+hcmp_c:    is hf_cmp=11 & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo || (hfa f<= hfcb); export r; }
+hcmp_c:    is hf_cmp=12 & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo || (hfa f> hfcb); export r; }
+hcmp_c:    is hf_cmp=13 & hfa & hfcb { local r:1 = hfa f!= hfcb; export r; }
+hcmp_c:    is hf_cmp=14 & hfa & hfcb { local uo:1 = nan(hfa) || nan(hfcb); local r:1 = uo || (hfa f>= hfcb); export r; }
+hcmp_c:    is hf_cmp=15 & hfa & hfcb { local r:1 = 1:1; export r; }
+
+hcmp_u:    is hf_cmp=0  & hfa & ureg_s2 { local r:1 = 0:1; export r; }
+hcmp_u:    is hf_cmp=1  & hfa & ureg_s2 { local r:1 = hfa f< ureg_s2; export r; }
+hcmp_u:    is hf_cmp=2  & hfa & ureg_s2 { local r:1 = hfa f== ureg_s2; export r; }
+hcmp_u:    is hf_cmp=3  & hfa & ureg_s2 { local r:1 = hfa f<= ureg_s2; export r; }
+hcmp_u:    is hf_cmp=4  & hfa & ureg_s2 { local r:1 = hfa f> ureg_s2; export r; }
+hcmp_u:    is hf_cmp=5  & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = (uo == 0) && (hfa f!= ureg_s2); export r; }
+hcmp_u:    is hf_cmp=6  & hfa & ureg_s2 { local r:1 = hfa f>= ureg_s2; export r; }
+hcmp_u:    is hf_cmp=7  & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo == 0; export r; }
+hcmp_u:    is hf_cmp=8  & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo; export r; }
+hcmp_u:    is hf_cmp=9  & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f< ureg_s2); export r; }
+hcmp_u:    is hf_cmp=10 & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f== ureg_s2); export r; }
+hcmp_u:    is hf_cmp=11 & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f<= ureg_s2); export r; }
+hcmp_u:    is hf_cmp=12 & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f> ureg_s2); export r; }
+hcmp_u:    is hf_cmp=13 & hfa & ureg_s2 { local r:1 = hfa f!= ureg_s2; export r; }
+hcmp_u:    is hf_cmp=14 & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f>= ureg_s2); export r; }
+hcmp_u:    is hf_cmp=15 & hfa & ureg_s2 { local r:1 = 1:1; export r; }
+
+hcmp_R:    is hf_cmp=0  & hda & hdb { local r:1 = DsetpMinMax(hda, hdb, 0:1); export r; }
+hcmp_R:    is hf_cmp=1  & hda & hdb { local r:1 = hda f< hdb; export r; }
+hcmp_R:    is hf_cmp=2  & hda & hdb { local r:1 = hda f== hdb; export r; }
+hcmp_R:    is hf_cmp=3  & hda & hdb { local r:1 = hda f<= hdb; export r; }
+hcmp_R:    is hf_cmp=4  & hda & hdb { local r:1 = hda f> hdb; export r; }
+hcmp_R:    is hf_cmp=5  & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = (uo == 0) && (hda f!= hdb); export r; }
+hcmp_R:    is hf_cmp=6  & hda & hdb { local r:1 = hda f>= hdb; export r; }
+hcmp_R:    is hf_cmp=7  & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo == 0; export r; }
+hcmp_R:    is hf_cmp=8  & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo; export r; }
+hcmp_R:    is hf_cmp=9  & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f< hdb); export r; }
+hcmp_R:    is hf_cmp=10 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f== hdb); export r; }
+hcmp_R:    is hf_cmp=11 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f<= hdb); export r; }
+hcmp_R:    is hf_cmp=12 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f> hdb); export r; }
+hcmp_R:    is hf_cmp=13 & hda & hdb { local r:1 = hda f!= hdb; export r; }
+hcmp_R:    is hf_cmp=14 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f>= hdb); export r; }
+hcmp_R:    is hf_cmp=15 & hda & hdb { local r:1 = DsetpMinMax(hda, hdb, 15:1); export r; }
+
+hcmp_I:    is hf_cmp=0  & hda & hdimm { local r:1 = DsetpMinMax(hda, hdimm, 0:1); export r; }
+hcmp_I:    is hf_cmp=1  & hda & hdimm { local r:1 = hda f< hdimm; export r; }
+hcmp_I:    is hf_cmp=2  & hda & hdimm { local r:1 = hda f== hdimm; export r; }
+hcmp_I:    is hf_cmp=3  & hda & hdimm { local r:1 = hda f<= hdimm; export r; }
+hcmp_I:    is hf_cmp=4  & hda & hdimm { local r:1 = hda f> hdimm; export r; }
+hcmp_I:    is hf_cmp=5  & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = (uo == 0) && (hda f!= hdimm); export r; }
+hcmp_I:    is hf_cmp=6  & hda & hdimm { local r:1 = hda f>= hdimm; export r; }
+hcmp_I:    is hf_cmp=7  & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo == 0; export r; }
+hcmp_I:    is hf_cmp=8  & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo; export r; }
+hcmp_I:    is hf_cmp=9  & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f< hdimm); export r; }
+hcmp_I:    is hf_cmp=10 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f== hdimm); export r; }
+hcmp_I:    is hf_cmp=11 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f<= hdimm); export r; }
+hcmp_I:    is hf_cmp=12 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f> hdimm); export r; }
+hcmp_I:    is hf_cmp=13 & hda & hdimm { local r:1 = hda f!= hdimm; export r; }
+hcmp_I:    is hf_cmp=14 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f>= hdimm); export r; }
+hcmp_I:    is hf_cmp=15 & hda & hdimm { local r:1 = DsetpMinMax(hda, hdimm, 15:1); export r; }
+
+hcmp_C:    is hf_cmp=0  & hda & hdcb { local r:1 = DsetpMinMax(hda, hdcb, 0:1); export r; }
+hcmp_C:    is hf_cmp=1  & hda & hdcb { local r:1 = hda f< hdcb; export r; }
+hcmp_C:    is hf_cmp=2  & hda & hdcb { local r:1 = hda f== hdcb; export r; }
+hcmp_C:    is hf_cmp=3  & hda & hdcb { local r:1 = hda f<= hdcb; export r; }
+hcmp_C:    is hf_cmp=4  & hda & hdcb { local r:1 = hda f> hdcb; export r; }
+hcmp_C:    is hf_cmp=5  & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = (uo == 0) && (hda f!= hdcb); export r; }
+hcmp_C:    is hf_cmp=6  & hda & hdcb { local r:1 = hda f>= hdcb; export r; }
+hcmp_C:    is hf_cmp=7  & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo == 0; export r; }
+hcmp_C:    is hf_cmp=8  & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo; export r; }
+hcmp_C:    is hf_cmp=9  & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f< hdcb); export r; }
+hcmp_C:    is hf_cmp=10 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f== hdcb); export r; }
+hcmp_C:    is hf_cmp=11 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f<= hdcb); export r; }
+hcmp_C:    is hf_cmp=12 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f> hdcb); export r; }
+hcmp_C:    is hf_cmp=13 & hda & hdcb { local r:1 = hda f!= hdcb; export r; }
+hcmp_C:    is hf_cmp=14 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f>= hdcb); export r; }
+hcmp_C:    is hf_cmp=15 & hda & hdcb { local r:1 = DsetpMinMax(hda, hdcb, 15:1); export r; }
+
+hcmp_U:    is hf_cmp=0  & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 0:1); export r; }
+hcmp_U:    is hf_cmp=1  & hda & hdur { local r:1 = hda f< hdur; export r; }
+hcmp_U:    is hf_cmp=2  & hda & hdur { local r:1 = hda f== hdur; export r; }
+hcmp_U:    is hf_cmp=3  & hda & hdur { local r:1 = hda f<= hdur; export r; }
+hcmp_U:    is hf_cmp=4  & hda & hdur { local r:1 = hda f> hdur; export r; }
+hcmp_U:    is hf_cmp=5  & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = (uo == 0) && (hda f!= hdur); export r; }
+hcmp_U:    is hf_cmp=6  & hda & hdur { local r:1 = hda f>= hdur; export r; }
+hcmp_U:    is hf_cmp=7  & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo == 0; export r; }
+hcmp_U:    is hf_cmp=8  & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo; export r; }
+hcmp_U:    is hf_cmp=9  & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f< hdur); export r; }
+hcmp_U:    is hf_cmp=10 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f== hdur); export r; }
+hcmp_U:    is hf_cmp=11 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f<= hdur); export r; }
+hcmp_U:    is hf_cmp=12 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f> hdur); export r; }
+hcmp_U:    is hf_cmp=13 & hda & hdur { local r:1 = hda f!= hdur; export r; }
+hcmp_U:    is hf_cmp=14 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f>= hdur); export r; }
+hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1); export r; }
+
+# ---------------------------------------------------------------------------
+# FADD / FMUL / FFMA  (FP32)
+# ---------------------------------------------------------------------------
+:"FADD"^hfmod hfrd, hfa, hfb  is pred_exec & op_full=0x221 & hfmod & hfrd & hfa & hfb
+{
+    build pred_exec;
+    build hfa;
+    build hfb;
+    hfrd = hfa f+ hfb;
+}
+
+:"FADD"^hfmod hfrd, hfa, imm32u_disp  is pred_exec & op_full=0x421 & hfmod & hfrd & hfa & imm32u_disp
+{
+    build pred_exec;
+    build hfa;
+    build imm32u_disp;
+    hfrd = hfa f+ imm32u_disp;
+}
+
+:"FADD"^hfmod hfrd, hfa, hfcb  is pred_exec & op_full=0x621 & hfmod & hfrd & hfa & hfcb
+{
+    build pred_exec;
+    build hfa;
+    build hfcb;
+    hfrd = hfa f+ hfcb;
+}
+
+:"FMUL"^hfmod hfrd, hfa, hfb  is pred_exec & op_full=0x220 & hfmod & hfrd & hfa & hfb
+{
+    build pred_exec;
+    build hfa;
+    build hfb;
+    hfrd = hfa f* hfb;
+}
+
+:"FMUL"^hfmod hfrd, hfa, imm32u_disp  is pred_exec & op_full=0x820 & hfmod & hfrd & hfa & imm32u_disp
+{
+    build pred_exec;
+    build hfa;
+    build imm32u_disp;
+    hfrd = hfa f* imm32u_disp;
+}
+
+:"FMUL"^hfmod hfrd, hfa, hfcb  is pred_exec & op_full=0xA20 & hfmod & hfrd & hfa & hfcb
+{
+    build pred_exec;
+    build hfa;
+    build hfcb;
+    hfrd = hfa f* hfcb;
+}
+
+:"FMUL"^hfmod hfrd, hfa, ureg_s2  is pred_exec & op_full=0xC20 & hfmod & hfrd & hfa & ureg_s2
+{
+    build pred_exec;
+    build hfa;
+    hfrd = hfa f* ureg_s2;
+}
+
+:"FFMA"^hfmod hfrd, hfa, hfb, hfc  is pred_exec & op_full=0x223 & hfmod & hfrd & hfa & hfb & hfc
+{
+    build pred_exec;
+    build hfa;
+    build hfb;
+    build hfc;
+    hfrd = (hfa f* hfb) f+ hfc;
+}
+
+:"FFMA"^hfmod hfrd, hfa, hfc, imm32u_disp  is pred_exec & op_full=0x423 & hfmod & hfrd & hfa & hfc & imm32u_disp
+{
+    build pred_exec;
+    build hfa;
+    build hfc;
+    build imm32u_disp;
+    hfrd = (hfa f* imm32u_disp) f+ hfc;
+}
+
+:"FFMA"^hfmod hfrd, hfa, imm32u_disp, hfc  is pred_exec & op_full=0x823 & hfmod & hfrd & hfa & imm32u_disp & hfc
+{
+    build pred_exec;
+    build hfa;
+    build imm32u_disp;
+    build hfc;
+    hfrd = (hfa f* imm32u_disp) f+ hfc;
+}
+
+:"FFMA"^hfmod hfrd, hfa, hfcb, hfc  is pred_exec & op_full=0xA23 & hfmod & hfrd & hfa & hfcb & hfc
+{
+    build pred_exec;
+    build hfa;
+    build hfcb;
+    build hfc;
+    hfrd = (hfa f* hfcb) f+ hfc;
+}
 
+:"FFMA"^hfmod hfrd, hfa, ureg_s2, hfc  is pred_exec & op_full=0xC23 & hfmod & hfrd & hfa & ureg_s2 & hfc
 {
     build pred_exec;
-    rd = rs1 f+ rs2;
+    build hfa;
+    build hfc;
+    hfrd = (hfa f* ureg_s2) f+ hfc;
 }
-
-# ============================================================================
-# FMUL — FP32 Multiply
-# ============================================================================
-:FMUL rd, rs1, rs2      is pred_exec & op_full=0x220 & rd & rs1 & rs2
 
+# ---------------------------------------------------------------------------
+# DADD / DMUL / DFMA  (FP64 -- operands are register PAIRS)
+# ---------------------------------------------------------------------------
+:"DMUL"^hdmod hdrd, hda, hdb  is pred_exec & op_full=0x228 & hdmod & hdrd & hda & hdb
 {
     build pred_exec;
-    rd = rs1 f* rs2;
+    build hda;
+    build hdb;
+    hdrd = hda f* hdb;
 }
 
-# ============================================================================
-# FFMA — FP32 Fused Multiply-Add
-# ============================================================================
-# FFMA Rd, Rs1, Rs2, Rs3
-# Rd = Rs1 * Rs2 + Rs3 (with single rounding)
-
-:FFMA rd, rs1, rs2, rs3 is pred_exec & op_full=0x223 & rd & rs1 & rs2 & rs3
-
+:"DMUL"^hdmod hdrd, hda, hdimm  is pred_exec & op_full=0x828 & hdmod & hdrd & hda & hdimm
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hda;
+    build hdimm;
+    hdrd = hda f* hdimm;
 }
-
-# ============================================================================
-# FFMA — FP32 Fused Multiply-Add (cbuf variant)
-# ============================================================================
-# FFMA Rd, Rs1, c[bank][offset], Rs3
-# Opcode: 0xA23 — multiply operand comes from constant buffer
 
-:FFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA23 & rd & rs1 & cbuf_src
-                                   & hi_rs
+:"DMUL"^hdmod hdrd, hda, hdcb  is pred_exec & op_full=0xA28 & hdmod & hdrd & hda & hdcb
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ hi_rs;
+    build hda;
+    build hdcb;
+    hdrd = hda f* hdcb;
 }
 
-# ============================================================================
-# HFMA2 — FP16x2 Fused Multiply-Add
-# ============================================================================
-# HFMA2 Rd, Rs1, Rs2, Rs3
-# Performs two FP16 FMAs in parallel (packed FP16x2)
-# Opcode: 0x435 — uses pcodeop placeholder
-
-:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x435 & rd & rs1 & rs2 & rs3
-
+:"DADD"^hdmod hdrd, hda, hdc  is pred_exec & op_full=0x229 & hdmod & hdrd & hda & hdc
 {
     build pred_exec;
-    rd = Hfma2(rs1, rs2, rs3);
+    build hda;
+    build hdc;
+    hdrd = hda f+ hdc;
 }
-
-# ============================================================================
-# FSETP — FP32 Set Predicate (comparison)
-# ============================================================================
-# Uses same hi_cmp encoding as ISETP: 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
+:"DADD"^hdmod hdrd, hda, hdimm  is pred_exec & op_full=0x429 & hdmod & hdrd & hda & hdimm
 {
     build pred_exec;
-    hi_pd = (rs1 f< rs2);
+    build hda;
+    build hdimm;
+    hdrd = hda f+ hdimm;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
+:"DADD"^hdmod hdrd, hda, hdcb  is pred_exec & op_full=0x629 & hdmod & hdrd & hda & hdcb
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hda;
+    build hdcb;
+    hdrd = hda f+ hdcb;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
+:"DADD"^hdmod hdrd, hda, hdur  is pred_exec & op_full=0xE29 & hdmod & hdrd & hda & hdur
 {
     build pred_exec;
-    hi_pd = (rs1 f<= rs2);
+    build hda;
+    build hdur;
+    hdrd = hda f+ hdur;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
+:"DFMA"^hdmod hdrd, hda, hdb, hdc  is pred_exec & op_full=0x22B & hdmod & hdrd & hda & hdb & hdc
 {
     build pred_exec;
-    hi_pd = (rs1 f> rs2);
+    build hda;
+    build hdb;
+    build hdc;
+    hdrd = (hda f* hdb) f+ hdc;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
+:"DFMA"^hdmod hdrd, hda, hdc, hdimm  is pred_exec & op_full=0x42B & hdmod & hdrd & hda & hdc & hdimm
 {
     build pred_exec;
-    hi_pd = (rs1 f!= rs2);
+    build hda;
+    build hdc;
+    build hdimm;
+    hdrd = (hda f* hdimm) f+ hdc;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x20B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
+:"DFMA"^hdmod hdrd, hda, hdc, hdcb  is pred_exec & op_full=0x62B & hdmod & hdrd & hda & hdc & hdcb
 {
     build pred_exec;
-    hi_pd = (rs1 f>= rs2);
+    build hda;
+    build hdc;
+    build hdcb;
+    hdrd = (hda f* hdcb) f+ hdc;
 }
 
-# ============================================================================
-# DFMA — FP64 Fused Multiply-Add (register variant, opcode 0x22B)
-# ============================================================================
-# DFMA Rd, Rs1, Rs2, Rs3
-# Rd = (Rs1 * Rs2) + Rs3  (double-precision)
-
-:DFMA rd, rs1, rs2, rs3 is pred_exec & op_full=0x22B & rd & rs1 & rs2 & rs3
-
+:"DFMA"^hdmod hdrd, hda, hdimm, hdc  is pred_exec & op_full=0x82B & hdmod & hdrd & hda & hdimm & hdc
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hda;
+    build hdimm;
+    build hdc;
+    hdrd = (hda f* hdimm) f+ hdc;
 }
 
-# DFMA cbuf variant (opcode 0x42B)
-# DFMA Rd, Rs1, c[0x0][offset], Rs2
-
-:DFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0x42B & rd & rs1 & cbuf_src
-                                   & hi_rs
+:"DFMA"^hdmod hdrd, hda, hdcb, hdc  is pred_exec & op_full=0xA2B & hdmod & hdrd & hda & hdcb & hdc
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ hi_rs;
+    build hda;
+    build hdcb;
+    build hdc;
+    hdrd = (hda f* hdcb) f+ hdc;
 }
-
-# ============================================================================
-# DMUL — FP64 Multiply (register variant, opcode 0x228)
-# ============================================================================
-# DMUL Rd, Rs1, Rs2
 
-:DMUL rd, rs1, rs2      is pred_exec & op_full=0x228 & rd & rs1 & rs2
-
+:"DFMA"^hdmod hdrd, hda, hdur, hdc  is pred_exec & op_full=0xC2B & hdmod & hdrd & hda & hdur & hdc
 {
     build pred_exec;
-    rd = rs1 f* rs2;
+    build hda;
+    build hdur;
+    build hdc;
+    hdrd = (hda f* hdur) f+ hdc;
 }
-
-# DMUL cbuf variant (opcode 0x828)
-# DMUL Rd, Rs1, c[0x0][offset]
-
-:DMUL rd, rs1, cbuf_src is pred_exec & op_full=0x828 & rd & rs1 & cbuf_src
 
+# ---------------------------------------------------------------------------
+# FSETP / DSETP
+# ---------------------------------------------------------------------------
+:"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=0
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 f* cbuf_val;
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
-
-# ============================================================================
-# DADD — FP64 Add (opcode 0x229)
-# ============================================================================
-# DADD Rd, Rs1, Rs2
-
-:DADD rd, rs1, rs2      is pred_exec & op_full=0x229 & rd & rs1 & rs2
 
+:"FSETP."^hf_cmpf^".FTZ.AND" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=1
 {
     build pred_exec;
-    rd = rs1 f+ rs2;
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-# ============================================================================
-# FSEL — Float Select / Conditional Move (opcode 0x208)
-# ============================================================================
-# FSEL Rd, Rs1, Rs2, Rs3
-# Selects between Rs1 and Rs2 based on predicate (Rs3); placeholder: return Rs1
-
-:FSEL rd, rs1, rs2, rs3 is pred_exec & op_full=0x208 & rd & rs1 & rs2 & rs3
-
+:"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=0
 {
     build pred_exec;
-    rd = rs1;
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-# ============================================================================
-# FSETP — FP32 Set Predicate (immediate variant, opcode 0x80B)
-# ============================================================================
-# Same comparison encoding as FSETP 0x20B but source 2 is an immediate/register
-
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
+:"FSETP."^hf_cmpf^".FTZ.OR" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f< rs2);
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
+:"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
+:"FSETP."^hf_cmpf^".FTZ.XOR" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f<= rs2);
+    build hfa;
+    build hfb;
+    build hcmp_r;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_r;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
+:"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f> rs2);
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
+:"FSETP."^hf_cmpf^".FTZ.AND" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f!= rs2);
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x80B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
+:"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f>= rs2);
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
-
-# ============================================================================
-# MUFU — Multi-Function Unit (transcendentals)
-# ============================================================================
-# MUFU.operation Rd, Rs1
-# Operations: RCP (reciprocal), RSQ (reciprocal sqrt), SIN, COS, EX2, LG2, SQRT
-
-:MUFU.RCP rd, rs1       is pred_exec & op_full=0x308 & mod_bit48=0 & rd & rs1
 
+:"FSETP."^hf_cmpf^".FTZ.OR" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=1
 {
     build pred_exec;
-    local one:4 = 0x3F800000;   # 1.0f in IEEE 754
-    rd = one f/ rs1;
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:MUFU.SQRT rd, rs1      is pred_exec & op_full=0x308 & mod_bit48=1 & rd & rs1
-
+:"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
-    rd = sqrt(rs1);
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
-
-# ============================================================================
-# I2F — Integer to Float Conversion
-# ============================================================================
-:I2F rd, rs1             is pred_exec & op_full=0x306 & rd & rs1
 
+:"FSETP."^hf_cmpf^".FTZ.XOR" hfpd0, hfpd1, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x80B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & imm32u_disp & hfpc & hcmp_i & hf_ftz=1
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfa;
+    build imm32u_disp;
+    build hcmp_i;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_i;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-# ============================================================================
-# F2I — Float to Integer Conversion
-# ============================================================================
-:F2I rd, rs1             is pred_exec & op_full=0x305 & rd & rs1
-
+:"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=0
 {
     build pred_exec;
-    rd = trunc(rs1);
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-# ============================================================================
-# DFMA — FP64 Fused Multiply-Add (cbuf variant, opcode 0xA2B)
-# ============================================================================
-:DFMA rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA2B & rd & rs1 & cbuf_src
-                                   & hi_rs
+:"FSETP."^hf_cmpf^".FTZ.AND" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=1
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = (rs1 f* cbuf_val) f+ hi_rs;
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
-
-# ============================================================================
-# DFMA — FP64 Fused Multiply-Add (pred variant, opcode 0x82B)
-# ============================================================================
-:DFMA rd, rs1, rs2, rs3 is pred_exec & op_full=0x82B & rd & rs1 & rs2 & rs3
 
+:"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=0
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-# ============================================================================
-# DADD — FP64 Add (cbuf variant, opcode 0x429)
-# ============================================================================
-:DADD rd, rs1, cbuf_src    is pred_exec & op_full=0x429 & rd & rs1 & cbuf_src
-
+:"FSETP."^hf_cmpf^".FTZ.OR" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=1
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 f+ cbuf_val;
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-# DADD cbuf variant (opcode 0x629)
-:DADD rd, rs1, cbuf_src    is pred_exec & op_full=0x629 & rd & rs1 & cbuf_src
-
+:"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=0
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 f+ cbuf_val;
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-# ============================================================================
-# DSETP — FP64 Set Predicate (opcode 0x22A)
-# ============================================================================
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
+:"FSETP."^hf_cmpf^".FTZ.XOR" hfpd0, hfpd1, hfa, hfcb, hfpc  is pred_exec & op_full=0xA0B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfcb & hfpc & hcmp_c & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f< rs2);
+    build hfa;
+    build hfcb;
+    build hcmp_c;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_c;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
+:"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
+:"FSETP."^hf_cmpf^".FTZ.AND" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f<= rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
+:"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f> rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
+:"FSETP."^hf_cmpf^".FTZ.OR" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f!= rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
+:"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=0
 {
     build pred_exec;
-    hi_pd = (rs1 f>= rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-# DSETP special modes: hi_cmp=0 covers MIN/MAX/NAN, hi_cmp=7 covers always-true
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=0
+:"FSETP."^hf_cmpf^".FTZ.XOR" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=1
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hfa;
+    build hcmp_u;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_u;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x22A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=7
+:"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hda;
+    build hdb;
+    build hcmp_R;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_R;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-# ============================================================================
-# DSETP — FP64 Set Predicate (cbuf variant, opcode 0x42A)
-# ============================================================================
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=1
+:"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f< cbuf_val);
+    build hda;
+    build hdb;
+    build hcmp_R;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_R;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=2
+:"DSETP."^hf_cmpd^".XOR" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f== cbuf_val);
+    build hda;
+    build hdb;
+    build hcmp_R;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_R;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=3
+:"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdimm, hfpc  is pred_exec & op_full=0x42A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdimm & hfpc & hcmp_I
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f<= cbuf_val);
+    build hda;
+    build hdimm;
+    build hcmp_I;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_I;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=4
+:"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdimm, hfpc  is pred_exec & op_full=0x42A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdimm & hfpc & hcmp_I
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f> cbuf_val);
+    build hda;
+    build hdimm;
+    build hcmp_I;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_I;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=5
+:"DSETP."^hf_cmpd^".XOR" hfpd0, hfpd1, hda, hdimm, hfpc  is pred_exec & op_full=0x42A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdimm & hfpc & hcmp_I
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f!= cbuf_val);
+    build hda;
+    build hdimm;
+    build hcmp_I;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_I;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-:"DSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0x42A & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=6
+:"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdcb, hfpc  is pred_exec & op_full=0x62A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    hi_pd = (rs1 f>= cbuf_val);
+    build hda;
+    build hdcb;
+    build hcmp_C;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_C;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
-
-# ============================================================================
-# HADD2 — FP16x2 Add (opcode 0x230)
-# ============================================================================
-:HADD2 rd, rs1, rs2        is pred_exec & op_full=0x230 & rd & rs1 & rs2
 
+:"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdcb, hfpc  is pred_exec & op_full=0x62A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C
 {
     build pred_exec;
-    rd = Hadd2(rs1, rs2);
+    build hda;
+    build hdcb;
+    build hcmp_C;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_C;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
-
-# ============================================================================
-# FMUL — FP32 Multiply (alternate opcode 0x820)
-# ============================================================================
-:FMUL rd, rs1, rs2         is pred_exec & op_full=0x820 & rd & rs1 & rs2
 
+:"DSETP."^hf_cmpd^".XOR" hfpd0, hfpd1, hda, hdcb, hfpc  is pred_exec & op_full=0x62A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C
 {
     build pred_exec;
-    rd = rs1 f* rs2;
+    build hda;
+    build hdcb;
+    build hcmp_C;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_C;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
 
-# ============================================================================
-# FFMA — FP32 Fused Multiply-Add (alternate opcode 0x423)
-# ============================================================================
-:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x423 & rd & rs1 & rs2 & rs3
-
+:"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdur, hfpc  is pred_exec & op_full=0xE2A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hda;
+    build hdur;
+    build hcmp_U;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_U;
+    local p:1 = hfpc;
+    hfpd0 = c & p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc & p;
 }
 
-# ============================================================================
-# FADD — FP32 Add (alternate opcode 0x421)
-# ============================================================================
-:FADD rd, rs1, rs2         is pred_exec & op_full=0x421 & rd & rs1 & rs2
-
+:"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdur, hfpc  is pred_exec & op_full=0xE2A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U
 {
     build pred_exec;
-    rd = rs1 f+ rs2;
+    build hda;
+    build hdur;
+    build hcmp_U;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_U;
+    local p:1 = hfpc;
+    hfpd0 = c | p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc | p;
 }
-
-# ============================================================================
-# F2FP — Float-to-Float Packed Conversion (opcode 0x23E)
-# ============================================================================
-:F2FP rd, rs1              is pred_exec & op_full=0x23E & rd & rs1
 
+:"DSETP."^hf_cmpd^".XOR" hfpd0, hfpd1, hda, hdur, hfpc  is pred_exec & op_full=0xE2A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U
 {
     build pred_exec;
-    rd = F2fp(rs1);
+    build hda;
+    build hdur;
+    build hcmp_U;
+    build hfpc;
+    build hfpd0;
+    build hfpd1;
+    local c:1 = hcmp_U;
+    local p:1 = hfpc;
+    hfpd0 = c ^ p;
+    local nc:1 = (c == 0);
+    hfpd1 = nc ^ p;
 }
-
-# ============================================================================
-# HFMA2.BF16 — BF16 FMA variant (opcode 0x831)
-# ============================================================================
-:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x831 & rd & rs1 & rs2 & rs3
 
+# ---------------------------------------------------------------------------
+# FSEL / FMNMX  (predicate-selected)
+# ---------------------------------------------------------------------------
+:"FSEL" hfrd, hfa, hfb, hfpc  is pred_exec & op_full=0x208 & hfrd & hfa & hfb & hfpc
 {
     build pred_exec;
-    rd = Hfma2(rs1, rs2, rs3);
+    build hfa;
+    build hfb;
+    build hfpc;
+    local sp:1 = hfpc;
+    hfrd = hfb;
+    if (sp == 0) goto <fsel_done>;
+    hfrd = hfa;
+    <fsel_done>
 }
-
-# ============================================================================
-# FMNMX — Float Min/Max (opcode 0x209)
-# ============================================================================
-:FMNMX rd, rs1, rs2        is pred_exec & op_full=0x209 & rd & rs1 & rs2
 
+:"FSEL" hfrd, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x808 & hfrd & hfa & imm32u_disp & hfpc
 {
     build pred_exec;
-    rd = rs1;
+    build hfa;
+    build imm32u_disp;
+    build hfpc;
+    local sp:1 = hfpc;
+    hfrd = imm32u_disp;
+    if (sp == 0) goto <fsel_done>;
+    hfrd = hfa;
+    <fsel_done>
 }
 
-# ============================================================================
-# FSEL — Float Select (alternate opcode 0x808)
-# ============================================================================
-:FSEL rd, rs1, rs2, rs3    is pred_exec & op_full=0x808 & rd & rs1 & rs2 & rs3
-
+:"FSEL" hfrd, hfa, hfcb, hfpc  is pred_exec & op_full=0xA08 & hfrd & hfa & hfcb & hfpc
 {
     build pred_exec;
-    rd = rs1;
+    build hfa;
+    build hfcb;
+    build hfpc;
+    local sp:1 = hfpc;
+    hfrd = hfcb;
+    if (sp == 0) goto <fsel_done>;
+    hfrd = hfa;
+    <fsel_done>
 }
 
-# ============================================================================
-# FSETP — FP32 Set Predicate, uniform variant (opcode 0xC0B)
-# ============================================================================
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
+:"FMNMX"^hfmod hfrd, hfa, hfb, hfpc  is pred_exec & op_full=0x209 & hfmod & hfrd & hfa & hfb & hfpc
 {
     build pred_exec;
-    hi_pd = (rs1 f< rs2);
+    build hfa;
+    build hfb;
+    build hfpc;
+    local lt:1 = (hfa f< hfb);
+    local mp:1 = hfpc;
+    local takea:1 = ((lt != 0) == (mp != 0));
+    hfrd = hfb;
+    if (takea == 0) goto <fmnmx_done>;
+    hfrd = hfa;
+    <fmnmx_done>
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
+:"FMNMX"^hfmod hfrd, hfa, imm32u_disp, hfpc  is pred_exec & op_full=0x809 & hfmod & hfrd & hfa & imm32u_disp & hfpc
 {
     build pred_exec;
-    hi_pd = (rs1 f== rs2);
+    build hfa;
+    build imm32u_disp;
+    build hfpc;
+    local lt:1 = (hfa f< imm32u_disp);
+    local mp:1 = hfpc;
+    local takea:1 = ((lt != 0) == (mp != 0));
+    hfrd = imm32u_disp;
+    if (takea == 0) goto <fmnmx_done>;
+    hfrd = hfa;
+    <fmnmx_done>
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
+# ---------------------------------------------------------------------------
+# MUFU -- transcendental unit.  Sub-op = bits[77:74].
+# ---------------------------------------------------------------------------
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=0 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    hi_pd = (rs1 f<= rs2);
+    build hfb;
+    hfrd = MufuCos(hfb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=1 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    hi_pd = (rs1 f> rs2);
+    build hfb;
+    hfrd = MufuSin(hfb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=2 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    hi_pd = (rs1 f!= rs2);
+    build hfb;
+    hfrd = MufuEx2(hfb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xC0B & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=3 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    hi_pd = (rs1 f>= rs2);
+    build hfb;
+    hfrd = MufuLg2(hfb);
 }
-
-# ============================================================================
-# FMUL — FP32 Multiply, uniform variant (opcode 0xC20)
-# ============================================================================
-:FMUL rd, rs1, rs2         is pred_exec & op_full=0xC20 & rd & rs1 & rs2
 
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=4 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    rd = rs1 f* rs2;
+    build hfb;
+    local one:4 = 0x3f800000;
+    hfrd = one f/ hfb;
 }
-
-# ============================================================================
-# F2F.F64.F32 — Double to Float Conversion (opcode 0x310)
-# ============================================================================
-:F2F rd, rs1               is pred_exec & op_full=0x310 & rd & rs1
 
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=5 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    rd = trunc(rs1);
+    build hfb;
+    local one:4 = 0x3f800000;
+    local sq:4 = sqrt(hfb);
+    hfrd = one f/ sq;
 }
 
-# ============================================================================
-# DFMA — FP64 Fused Multiply-Add (register variant, opcode 0x62B)
-# ============================================================================
-:DFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x62B & rd & rs1 & rs2 & rs3
-
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hfb;
+    hfrd = MufuRcp64H(hfb);
 }
 
-# ============================================================================
-# FFMA — FP32 Fused Multiply-Add (alternate opcode 0x823)
-# ============================================================================
-:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0x823 & rd & rs1 & rs2 & rs3
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = MufuRsq64H(hfb);
+}
 
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=8 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build hfb;
+    hfrd = sqrt(hfb);
 }
 
-# ============================================================================
-# FFMA — FP32 Fused Multiply-Add (alternate opcode 0xC23)
-# ============================================================================
-:FFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0xC23 & rd & rs1 & rs2 & rs3
+:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=9 & hf_mufud & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = MufuTanh(hfb);
+}
 
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=0 & hf_mufud & hfrd & imm32u_disp
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build imm32u_disp;
+    hfrd = MufuCos(imm32u_disp);
 }
 
-# ============================================================================
-# DFMA — FP64 Fused Multiply-Add (uniform variant, opcode 0xC2B)
-# ============================================================================
-:DFMA rd, rs1, rs2, rs3    is pred_exec & op_full=0xC2B & rd & rs1 & rs2 & rs3
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=1 & hf_mufud & hfrd & imm32u_disp
+{
+    build pred_exec;
+    build imm32u_disp;
+    hfrd = MufuSin(imm32u_disp);
+}
 
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=2 & hf_mufud & hfrd & imm32u_disp
 {
     build pred_exec;
-    rd = (rs1 f* rs2) f+ rs3;
+    build imm32u_disp;
+    hfrd = MufuEx2(imm32u_disp);
 }
 
-# ============================================================================
-# DSETP — FP64 Set Predicate (alternate opcode 0xE2A)
-# ============================================================================
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
-{ build pred_exec; hi_pd = (rs1 f< rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
-{ build pred_exec; hi_pd = (rs1 f== rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
-{ build pred_exec; hi_pd = (rs1 f<= rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
-{ build pred_exec; hi_pd = (rs1 f> rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
-{ build pred_exec; hi_pd = (rs1 f!= rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0xE2A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
-{ build pred_exec; hi_pd = (rs1 f>= rs2); }
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=3 & hf_mufud & hfrd & imm32u_disp
+{
+    build pred_exec;
+    build imm32u_disp;
+    hfrd = MufuLg2(imm32u_disp);
+}
 
-# ============================================================================
-# HFMA2 — FP16x2 Fused Multiply-Add (alternate opcode 0x835)
-# ============================================================================
-:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x835 & rd & rs1 & rs2 & rs3
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=4 & hf_mufud & hfrd & imm32u_disp
+{
+    build pred_exec;
+    build imm32u_disp;
+    local one:4 = 0x3f800000;
+    hfrd = one f/ imm32u_disp;
+}
 
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=5 & hf_mufud & hfrd & imm32u_disp
 {
     build pred_exec;
-    rd = Hfma2(rs1, rs2, rs3);
+    build imm32u_disp;
+    local one:4 = 0x3f800000;
+    local sq:4 = sqrt(imm32u_disp);
+    hfrd = one f/ sq;
 }
 
-# ============================================================================
-# FRND — Float Round (opcode 0x313)
-# ============================================================================
-# FRND Rd, Rs1
-# Rounds Rs1 to nearest integer (float result); placeholder returns Rs1.
-:FRND rd, rs1              is pred_exec & op_full=0x313 & rd & rs1
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=6 & hf_mufud & hfrd & imm32u_disp
+{
+    build pred_exec;
+    build imm32u_disp;
+    hfrd = MufuRcp64H(imm32u_disp);
+}
 
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=7 & hf_mufud & hfrd & imm32u_disp
 {
     build pred_exec;
-    rd = rs1;
+    build imm32u_disp;
+    hfrd = MufuRsq64H(imm32u_disp);
 }
 
-# ============================================================================
-# MUFU.RCP64H — FP64 Reciprocal High (opcode 0x908)
-# ============================================================================
-# MUFU.RCP64H Rd, Rs1
-# Computes the high 32 bits of the FP64 reciprocal; placeholder returns Rs1.
-:MUFU.RCP64H rd, rs1       is pred_exec & op_full=0x908 & rd & rs1
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=8 & hf_mufud & hfrd & imm32u_disp
+{
+    build pred_exec;
+    build imm32u_disp;
+    hfrd = sqrt(imm32u_disp);
+}
 
+:"MUFU."^hf_mufud hfrd, imm32u_disp  is pred_exec & op_full=0x908 & hf_mufu=9 & hf_mufud & hfrd & imm32u_disp
 {
     build pred_exec;
-    rd = rs1;
+    build imm32u_disp;
+    hfrd = MufuTanh(imm32u_disp);
 }
 
-# ============================================================================
-# I2F.F64 — Integer to FP64 Conversion (opcode 0x312)
-# ============================================================================
-# I2F.F64 Rd, Rs1
-# Converts integer Rs1 to a double-precision float.
-:I2F rd, rs1               is pred_exec & op_full=0x312 & rd & rs1
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=0 & hf_mufud & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    hfrd = MufuCos(hfcb);
+}
 
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=1 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfcb;
+    hfrd = MufuSin(hfcb);
 }
 
-# ============================================================================
-# F2I.F64 — FP64 to Integer Conversion (opcode 0x311)
-# ============================================================================
-# F2I.F64 Rd, Rs1
-# Converts double-precision float Rs1 to integer (truncate toward zero).
-:F2I rd, rs1               is pred_exec & op_full=0x311 & rd & rs1
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=2 & hf_mufud & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    hfrd = MufuEx2(hfcb);
+}
 
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=3 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    rd = trunc(rs1);
+    build hfcb;
+    hfrd = MufuLg2(hfcb);
 }
 
-# ============================================================================
-# DMUL — FP64 Multiply (cbuf variant, opcode 0xA28)
-# ============================================================================
-# DMUL Rd, Rs1, c[0x0][offset]  (second multiply source from cbuf, addend in hi_rs)
-:DMUL rd, rs1, cbuf_src, hi_rs   is pred_exec & op_full=0xA28 & rd & rs1 & cbuf_src
-                                   & hi_rs
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=4 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 f* cbuf_val;
+    build hfcb;
+    local one:4 = 0x3f800000;
+    hfrd = one f/ hfcb;
 }
 
-# ============================================================================
-# FSETP — FP32 Set Predicate (cbuf variant, opcode 0xA0B)
-# ============================================================================
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=1
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=5 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f< v);
+    build hfcb;
+    local one:4 = 0x3f800000;
+    local sq:4 = sqrt(hfcb);
+    hfrd = one f/ sq;
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=2
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=6 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f== v);
+    build hfcb;
+    hfrd = MufuRcp64H(hfcb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=3
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=7 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f<= v);
+    build hfcb;
+    hfrd = MufuRsq64H(hfcb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=4
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=8 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f> v);
+    build hfcb;
+    hfrd = sqrt(hfcb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=5
+:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=9 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f!= v);
+    build hfcb;
+    hfrd = MufuTanh(hfcb);
 }
 
-:"FSETP."^hi_cmp_disp hi_pd, rs1, cbuf_src  is pred_exec & op_full=0xA0B & rs1 & cbuf_src
-                                          & hi_pd & hi_cmp_disp & hi_cmp=6
+# ---------------------------------------------------------------------------
+# Conversions and rounding
+# ---------------------------------------------------------------------------
+:"F2I"^hf2ftz^hrnd^hf2ntz hfrd, hfb  is pred_exec & op_full=0x305 & hf_f2is=1 & hf2ftz & hrnd & hf2ntz & hfrd & hfb
 {
     build pred_exec;
-    local v:4 = cbuf_src;
-    hi_pd = (rs1 f>= v);
+    build hfb;
+    hfrd = trunc(hfb);
 }
 
-# ============================================================================
-# FCHK — Float Check (opcode 0x302)
-# ============================================================================
-:FCHK rd, rs1, rs2         is pred_exec & op_full=0x302 & rd & rs1 & rs2
+:"F2I"^hf2ftz^".U32"^hrnd^hf2ntz hfrd, hfb  is pred_exec & op_full=0x305 & hf_f2is=0 & hf2ftz & hrnd & hf2ntz & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = trunc(hfb);
+}
 
+:"F2I"^hf2ftz^".F64"^hrnd^hf2ntz hfrd, hdb  is pred_exec & op_full=0x311 & hf_f2is=1 & hf2ftz & hrnd & hf2ntz & hfrd & hdb
 {
     build pred_exec;
-    rd = Fchk(rs1, rs2);
+    build hdb;
+    hfrd = trunc(hdb);
 }
 
-# ============================================================================
-# FCHK — Float Check (opcode 0x902)
-# ============================================================================
-:FCHK rd, rs1, rs2         is pred_exec & op_full=0x902 & rd & rs1 & rs2
+:"F2I"^hf2ftz^".U32.F64"^hrnd^hf2ntz hfrd, hdb  is pred_exec & op_full=0x311 & hf_f2is=0 & hf2ftz & hrnd & hf2ntz & hfrd & hdb
+{
+    build pred_exec;
+    build hdb;
+    hfrd = trunc(hdb);
+}
 
+:"I2F"^hdmod hfrd, rs2  is pred_exec & op_full=0x306 & hf_i2fs=1 & hdmod & hfrd & rs2
 {
     build pred_exec;
-    rd = Fchk(rs1, rs2);
+    hfrd = int2float(rs2);
 }
 
-# ============================================================================
-# FMUL — FP32 Multiply (cbuf variant, opcode 0xA20)
-# ============================================================================
-:FMUL rd, rs1, cbuf_src    is pred_exec & op_full=0xA20 & rd & rs1 & cbuf_src
+:"I2F.U32"^hdmod hfrd, rs2  is pred_exec & op_full=0x306 & hf_i2fs=0 & hdmod & hfrd & rs2
+{
+    build pred_exec;
+    local iu:8 = zext(rs2);
+    hfrd = int2float(iu);
+}
 
+:"I2F"^hdmod hfrd, hfcb  is pred_exec & op_full=0xB06 & hf_i2fs=1 & hdmod & hfrd & hfcb
 {
     build pred_exec;
-    local cbuf_val:4 = cbuf_src;
-    rd = rs1 f* cbuf_val;
+    build hfcb;
+    hfrd = int2float(hfcb);
 }
 
-# ============================================================================
-# FMNMX — Float Min/Max (alternate opcode 0x809)
-# ============================================================================
-:FMNMX rd, rs1, rs2        is pred_exec & op_full=0x809 & rd & rs1 & rs2
+:"I2F.U32"^hdmod hfrd, hfcb  is pred_exec & op_full=0xB06 & hf_i2fs=0 & hdmod & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    local iu:8 = zext(hfcb);
+    hfrd = int2float(iu);
+}
 
+:"I2F"^hdmod hfrd, ureg_s2  is pred_exec & op_full=0xD06 & hf_i2fs=1 & hdmod & hfrd & ureg_s2
 {
     build pred_exec;
-    rd = rs1;
+    hfrd = int2float(ureg_s2);
 }
 
-# ============================================================================
-# FADD — FP32 Add (alternate opcode 0x621)
-# ============================================================================
-:FADD rd, rs1, rs2         is pred_exec & op_full=0x621 & rd & rs1 & rs2
+:"I2F.U32"^hdmod hfrd, ureg_s2  is pred_exec & op_full=0xD06 & hf_i2fs=0 & hdmod & hfrd & ureg_s2
+{
+    build pred_exec;
+    local iu:8 = zext(ureg_s2);
+    hfrd = int2float(iu);
+}
 
+:"I2F.F64"^hdmod hdrd, rs2  is pred_exec & op_full=0x312 & hf_i2fs=1 & hdmod & hdrd & rs2
 {
     build pred_exec;
-    rd = rs1 f+ rs2;
+    hdrd = int2float(rs2);
 }
 
-# ============================================================================
-# DSETP — FP64 Set Predicate (register variant, opcode 0x62A)
-# ============================================================================
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=1
-{ build pred_exec; hi_pd = (rs1 f< rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=2
-{ build pred_exec; hi_pd = (rs1 f== rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=3
-{ build pred_exec; hi_pd = (rs1 f<= rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=4
-{ build pred_exec; hi_pd = (rs1 f> rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=5
-{ build pred_exec; hi_pd = (rs1 f!= rs2); }
-:"DSETP."^hi_cmp_disp hi_pd, rs1, rs2  is pred_exec & op_full=0x62A & rs1 & rs2
-                                & hi_pd & hi_cmp_disp & hi_cmp=6
-{ build pred_exec; hi_pd = (rs1 f>= rs2); }
+:"I2F.F64.U32"^hdmod hdrd, rs2  is pred_exec & op_full=0x312 & hf_i2fs=0 & hdmod & hdrd & rs2
+{
+    build pred_exec;
+    local iu:8 = zext(rs2);
+    hdrd = int2float(iu);
+}
 
-# ============================================================================
-# FLO — Find Leading One (opcode 0x300)
-# ============================================================================
-:FLO rd, rs1               is pred_exec & op_full=0x300 & rd & rs1
+:"I2F.F64"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB12 & hf_i2fs=1 & hdmod & hdrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    hdrd = int2float(hfcb);
+}
 
+:"I2F.F64.U32"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB12 & hf_i2fs=0 & hdmod & hdrd & hfcb
 {
     build pred_exec;
-    rd = rs1;
+    build hfcb;
+    local iu:8 = zext(hfcb);
+    hdrd = int2float(iu);
 }
 
-# ============================================================================
-# I2F — Integer to Float Conversion (opcode 0xB06)
-# ============================================================================
-:I2F rd, rs1               is pred_exec & op_full=0xB06 & rd & rs1
+:"FRND"^hrnd hfrd, hfb  is pred_exec & op_full=0x307 & hf_round=0 & hrnd & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = round(hfb);
+}
 
+:"FRND"^hrnd hfrd, hfb  is pred_exec & op_full=0x307 & hf_round=1 & hrnd & hfrd & hfb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfb;
+    hfrd = floor(hfb);
 }
 
-# ============================================================================
-# I2F — Integer to Float Conversion (opcode 0xD06)
-# ============================================================================
-:I2F rd, rs1               is pred_exec & op_full=0xD06 & rd & rs1
+:"FRND"^hrnd hfrd, hfb  is pred_exec & op_full=0x307 & hf_round=2 & hrnd & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = ceil(hfb);
+}
 
+:"FRND"^hrnd hfrd, hfb  is pred_exec & op_full=0x307 & hf_round=3 & hrnd & hfrd & hfb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfb;
+    hfrd = FloatRoundTowardZero(hfb);
 }
 
-# ============================================================================
-# I2F.F64 — Integer to FP64 Conversion (opcode 0xD12)
-# ============================================================================
-:I2F rd, rs1               is pred_exec & op_full=0xD12 & rd & rs1
+:"FRND.F64"^hrnd hdrd, hdb  is pred_exec & op_full=0x313 & hf_round=0 & hrnd & hdrd & hdb
+{
+    build pred_exec;
+    build hdb;
+    hdrd = round(hdb);
+}
 
+:"FRND.F64"^hrnd hdrd, hdb  is pred_exec & op_full=0x313 & hf_round=1 & hrnd & hdrd & hdb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hdb;
+    hdrd = floor(hdb);
 }
 
-# ============================================================================
-# F2F — Float to Float Conversion (opcode 0xB10)
-# ============================================================================
-:F2F rd, rs1               is pred_exec & op_full=0xB10 & rd & rs1
+:"FRND.F64"^hrnd hdrd, hdb  is pred_exec & op_full=0x313 & hf_round=2 & hrnd & hdrd & hdb
+{
+    build pred_exec;
+    build hdb;
+    hdrd = ceil(hdb);
+}
 
+:"FRND.F64"^hrnd hdrd, hdb  is pred_exec & op_full=0x313 & hf_round=3 & hrnd & hdrd & hdb
 {
     build pred_exec;
-    rd = rs1;
+    build hdb;
+    hdrd = FloatRoundTowardZero(hdb);
 }
 
-# ============================================================================
-# FRND — Float Round (opcode 0x307)
-# ============================================================================
-:FRND rd, rs1              is pred_exec & op_full=0x307 & rd & rs1
+:"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = FloatConvert(hfb);
+}
 
+:"F2F"^hfmod hfrd, hfcb  is pred_exec & op_full=0xB10 & hfmod & hfrd & hfcb
 {
     build pred_exec;
-    rd = rs1;
+    build hfcb;
+    hfrd = FloatConvert(hfcb);
 }
 
-# ============================================================================
-# MUFU — Multi-Function Unit (alternate opcode 0xB08)
-# ============================================================================
-:MUFU rd, rs1              is pred_exec & op_full=0xB08 & rd & rs1
+# ---------------------------------------------------------------------------
+# FLO -- find leading one.  Source is the B slot; bit 63 inverts it,
+# bit 73 selects signed (.U32 when clear), bit 74 adds .SH.
+# ---------------------------------------------------------------------------
+hflosrc: rs2                      is hf_negb=0 & rs2 { export rs2; }
+hflosrc: "~"^rs2                  is hf_negb=1 & rs2 { local v:4 = ~rs2; export v; }
+hflot:   ".U32"                   is hf_absa=0 { }
+hflot:                            is hf_absa=1 { }
+hflosh:                           is hf_flosh=0 { }
+hflosh:  ".SH"                    is hf_flosh=1 { }
 
+:"FLO"^hflot^hflosh hfrd, hflosrc  is pred_exec & op_full=0x300 & hflot & hflosh & hfrd & hflosrc
 {
     build pred_exec;
-    rd = rs1;
+    build hflosrc;
+    hfrd = FloatFindLeadingOne(hflosrc);
 }
 
-# ============================================================================
-# I2FP — Integer to Float Packed (opcode 0x245)
-# ============================================================================
-:I2FP rd, rs1              is pred_exec & op_full=0x245 & rd & rs1
-
+# ---------------------------------------------------------------------------
+# FCHK -- writes a PREDICATE (bits[83:81]), not a register.
+# ---------------------------------------------------------------------------
+:"FCHK" hfpd0, hfa, hfb  is pred_exec & op_full=0x302 & hfpd0 & hfa & hfb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfa;
+    build hfb;
+    build hfpd0;
+    hfpd0 = Fchk(hfa, hfb);
 }
 
-# ============================================================================
-# DADD — FP64 Add, uniform register variant (opcode 0xE29)
-# ============================================================================
-:DADD rd, rs1, rs2         is pred_exec & op_full=0xE29 & rd & rs1 & rs2
+:"FCHK" hfpd0, hfa, imm32u_disp  is pred_exec & op_full=0x902 & hfpd0 & hfa & imm32u_disp
+{
+    build pred_exec;
+    build hfa;
+    build imm32u_disp;
+    build hfpd0;
+    hfpd0 = Fchk(hfa, imm32u_disp);
+}
 
+# ---------------------------------------------------------------------------
+# FP16x2 packed ops
+# ---------------------------------------------------------------------------
+:"HADD2"^hh2mod hfrd, hh2a, hh2b  is pred_exec & op_full=0x230 & hh2mod & hfrd & hh2a & hh2b
 {
     build pred_exec;
-    rd = rs1 f+ rs2;
+    build hh2a;
+    build hh2b;
+    hfrd = Hadd2(hh2a, hh2b);
 }
 
-# ============================================================================
-# HFMA2 — FP16x2 FMA (Blackwell variant, opcode 0x431)
-# ============================================================================
-:HFMA2 rd, rs1, rs2, rs3   is pred_exec & op_full=0x431 & rd & rs1 & rs2 & rs3
+:"HFMA2" hfrd, hfa, hhc, hfh1, hfh0  is pred_exec & op_full=0x431 & hfrd & hfa & hhc & hfh1 & hfh0
+{
+    build pred_exec;
+    build hfa;
+    build hhc;
+    local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
+    hfrd = Hfma2(hfa, hhc, pk);
+}
 
+:"HFMA2.MMA" hfrd, hfa, hhc, hfh1, hfh0  is pred_exec & op_full=0x435 & hfrd & hfa & hhc & hfh1 & hfh0
 {
     build pred_exec;
-    rd = Hfma2(rs1, rs2, rs3);
+    build hfa;
+    build hhc;
+    local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
+    hfrd = Hfma2(hfa, hhc, pk);
 }
 
-# F2F.F16.F32 — FP32 to FP16 conversion (opcode 0x304)
-:F2F rd, rs1               is pred_exec & op_full=0x304 & rd & rs1
+# NOTE (cross-ISA aliasing): 0x435 / 0x835 decode as HFMA2.MMA on
+# sm_70..sm_90 (verified through `nvdisasm --binary SM80/SM86/SM90`) but the
+# same 12-bit opcodes are re-used by the INTEGER pipe on sm_100 / sm_120,
+# where nvdisasm reports 0x835 as IADD.64.  sass_float.sinc is shared by every
+# Volta+ slaspec, so the three IADD.64 instructions that appear in the
+# Blackwell corpus still render as HFMA2.MMA.  Fixing that needs either an
+# arch @define in the slaspecs or an IADD.64 constructor in sass_int.sinc --
+# both outside this file.
+:"HFMA2" hfrd, hfa, hfh1, hfh0, hhc  is pred_exec & op_full=0x831 & hfrd & hfa & hfh1 & hfh0 & hhc
+{
+    build pred_exec;
+    build hfa;
+    build hhc;
+    local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
+    hfrd = Hfma2(hfa, pk, hhc);
+}
 
+:"HFMA2.MMA" hfrd, hfa, hfh1, hfh0, hhc  is pred_exec & op_full=0x835 & hfrd & hfa & hfh1 & hfh0 & hhc
 {
     build pred_exec;
-    rd = rs1;
+    build hfa;
+    build hhc;
+    local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
+    hfrd = Hfma2(hfa, pk, hhc);
 }
 
-# I2F.F64 cbuf variant (opcode 0xB12)
-:I2F rd, rs1               is pred_exec & op_full=0xB12 & rd & rs1
+:"F2FP.PACK_AB" hfrd, hfa, hfb  is pred_exec & op_full=0x23E & hf_bf16=0 & hf_f2fp_merge=0 & hfrd & hfa & hfb
+{
+    build pred_exec;
+    build hfa;
+    build hfb;
+    hfrd = F2fp(hfa, hfb);
+}
 
+:"F2FP.BF16.PACK_AB" hfrd, hfa, hfb  is pred_exec & op_full=0x23E & hf_bf16=1 & hf_f2fp_merge=0 & hfrd & hfa & hfb
 {
     build pred_exec;
-    rd = int2float(rs1);
+    build hfa;
+    build hfb;
+    hfrd = F2fp(hfa, hfb);
 }
 
-# FSEL cbuf variant (opcode 0xA08)
-:FSEL rd, rs1, cbuf_src    is pred_exec & op_full=0xA08 & rd & rs1 & cbuf_src
+:"I2FP.F32.S32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=1 & hfrd & rs2
+{
+    build pred_exec;
+    hfrd = int2float(rs2);
+}
 
+:"I2FP.F32.U32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=0 & hfrd & rs2
 {
     build pred_exec;
-    rd = rs1;
+    local iu:8 = zext(rs2);
+    hfrd = int2float(iu);
 }
+

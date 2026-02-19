@@ -73,14 +73,102 @@ bra_target: reloc  is ubra_lo & ubra_hi
 
 @else
 
-:BRA imm32_disp      is pred_exec & op_full=0x947 & imm32_disp
+# --- sm_70..sm_89 BRA — resolved direct branch --------------------
+#
+# What was wrong here. The old constructor computed
+#
+#     target = inst_next + sext(bits[63:32]);  goto [target];
+#
+# and both halves of that were defective:
+#
+# (1) `goto [target]` is a Sleigh *indirect* jump, so Ghidra emitted
+#     BRANCHIND / COMPUTED_JUMP and had to recover the destination by
+#     constant propagation. It usually could not: measured against
+#     `nvdisasm -c` label targets over the whole corpus, many of the
+#     sm_70..sm_89 BRAs with a known target produced NO control-flow edge
+#     at all.
+#     Every loop back-edge was lost -- e.g. atomic_histogram_sm_80 @0x0400
+#     `47790000f0ffffffffff830300c00f00`, the self-loop `BRA .L_x_2`, came
+#     out as a COMPUTED_JUMP with no flow. The displacement is known at
+#     disassembly time, so it belongs in a disassembly action that exports
+#     a constant address, exactly like the Hopper path above.
+#
+# (2) Bits [33:32] are NOT displacement bits. They are the same branch-class
+#     tag Hopper uses (`ubra_tag`):
+#
+#         0 = BRA        plain
+#         1 = BRA.U      uniform-predicate (opcode 0x547, Blackwell)
+#         2 = BRA.DIV    divergent  — takes a uniform-register lane mask
+#         3 = BRA.CONV   convergent — takes a uniform-register lane mask
+#
+#     The real displacement is bits [63:34], SIGNED, scaled by 4:
+#
+#         target = inst_next + sext(bra_disp) * 4
+#
+#     For a plain BRA the tag is 0 and this is numerically identical to the
+#     old sext(bits[63:32]). For BRA.DIV / BRA.CONV the tag leaked into the
+#     displacement and skewed the target: e.g.
+#     `4779007f421000000000800b00e20f00` read 0x1042 where the true delta is
+#     0x1040 — provably WRONG edges on sm_80, plus a dropped
+#     `~URZ` operand.
+#
+# Evidence: over modern/ + legacy/ + test/cubins/ + test/cuda/, all
+# pre-Hopper BRA displacements reproduce exactly under
+# `sext(bits[63:34]) * 4`, and the tag agrees with the mnemonic suffix
+# nvdisasm prints in every single case (plain, .DIV and .CONV; none
+# with tag 1). Tag 1 is never emitted pre-Hopper, so it is deliberately
+# left undecoded here rather than guessed at.
+
+bra_target: reloc  is bra_disp
+    [ reloc = inst_next + (bra_disp * 4); ]
+{
+    export *:8 reloc;
+}
+
+# BRA.DIV / BRA.CONV lane mask: bits [29:24] name a uniform register and
+# bit 30 asks for its complement (`~URZ` and `UR4` in the corpus).
+# Both alternatives are covered, so this sub-table can never fail to
+# resolve and stall the decoder.
+bra_umask: ureg_s1       is bra_uneg=0 & ureg_s1
+{
+    export ureg_s1;
+}
+
+bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
+{
+    local m:4 = ~ureg_s1;
+    export m;
+}
+
+:BRA bra_target      is pred_exec & op_full=0x947 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
-    local offval:4 = imm32_disp;
-    local off:8 = sext(offval);
-    local target:8 = inst_next + off;
-    goto [target];
+    goto bra_target;
+}
+
+# BRA.DIV / BRA.CONV are two-way: the fall-through slot is live code in
+# every observed case (a corpus cubin `BRA.DIV ~URZ, .L_x_2` falls
+# through into the SHFL.BFLY at 0x0240, which is reachable — .L_x_2 is the
+# block *after* it). Modelling them as unconditional `goto` would delete
+# that edge, so they get a real condition. What the hardware does with the
+# lane mask is not modelled beyond "some lanes take this branch".
+:BRA.DIV bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
+                                  & bra_umask & bra_target
+
+{
+    build pred_exec;
+    local take:1 = BranchDivergent(bra_umask);
+    if (take != 0) goto bra_target;
+}
+
+:BRA.CONV bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
+                                  & bra_umask & bra_target
+
+{
+    build pred_exec;
+    local take:1 = BranchDivergent(bra_umask);
+    if (take != 0) goto bra_target;
 }
 
 @endif
@@ -98,11 +186,42 @@ bra_target: reloc  is ubra_lo & ubra_hi
 }
 
 # ============================================================================
-# CALL — Call Subroutine (relative)
+# CALL.ABS.NOINC — Call an absolute address (opcode 0x943)
 # ============================================================================
+# --- this is an ABSOLUTE call and was never PC-relative ----------
+#
+# Both the old @else body (`inst_next + sext(bits[63:32])`) and the Hopper
+# @ifdef body (`inst_next + split delta`) treated 0x943 as PC-relative. It
+# is not. Every 0x943 in the corpus is `CALL.ABS.NOINC `(<extern>)` —
+# vprintf on sm_75, __assertfail on sm_80 — and its bits [63:32] field
+# is ZERO in every one: the destination arrives from an ELF relocation
+# (`readelf -r cudatest_sm_75.cubin` shows a reloc at the 0x943 site naming
+# `vprintf`). Adding a displacement of 0 to inst_next fabricated a call edge
+# to the very next instruction. There is nothing in the instruction word to
+# resolve, so this is an indirect call through the (relocated) absolute
+# immediate: Ghidra shows an unresolved CALLIND instead of a lie.
+#
+# This constructor sits outside the SPLIT_BRANCH_OFFSET guard because an
+# absolute address has no architecture-specific displacement encoding. The
+# corpus contains no 0x943 on sm_90+, so the Hopper split-displacement model
+# for this opcode was inferred, never observed.
+:CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
+
+{
+    build pred_exec;
+    local target:8 = zext(imm32_disp);
+    call [target];
+}
+
+# ============================================================================
+# CALL.REL.NOINC — PC-relative call (opcode 0x944)
+# ============================================================================
+# Renamed from the bare `CALL` this used to print — nvdisasm spells
+# every 0x944 `CALL.REL.NOINC` (every architecture). Display only;
+# the Hopper+ displacement model below is unchanged.
 @ifdef SPLIT_BRANCH_OFFSET
 
-:CALL bra_target     is pred_exec & op_full=0x943 & ubra_tag=0 & bra_target
+:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
@@ -111,41 +230,19 @@ bra_target: reloc  is ubra_lo & ubra_hi
 
 @else
 
-:CALL imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
-
-{
-    build pred_exec;
-    local offval:4 = imm32_disp;
-    local off:8 = sext(offval);
-    local target:8 = inst_next + off;
-    call [target];
-}
-
-@endif
-
-# ============================================================================
-# CALL.REL.NOINC — Call Subroutine (variant, opcode 0x944)
-# ============================================================================
-# Same semantics as CALL (0x943): PC-relative call using imm32 offset
-@ifdef SPLIT_BRANCH_OFFSET
-
-:CALL bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+# --- 0x944 is CALL.REL.NOINC — same displacement fix as BRA ------
+# All CALL.REL.NOINC sites on sm_70..sm_89 whose callee appears in the
+# cubin symbol table resolve to that symbol's exact address under
+# `inst_next + sext(bits[63:34]) * 4` -- checked against the symbol table,
+# not just nvdisasm's rendering. (A few on sm_80 name a symbol the cubin
+# does not define, so they cannot be checked either way.) The tag bits are
+# 0 for every one. Direct `call` so Ghidra builds a real call edge
+# and creates the function.
+:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
     call bra_target;
-}
-
-@else
-
-:CALL imm32_disp     is pred_exec & op_full=0x944 & imm32_disp
-
-{
-    build pred_exec;
-    local offval:4 = imm32_disp;
-    local off:8 = sext(offval);
-    local target:8 = inst_next + off;
-    call [target];
 }
 
 @endif
@@ -219,25 +316,66 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # instruction; an empty body is interpreted as "flow undefined"
 # and disassembly stops at the BSSY.
 #
-# The display operand is `imm32_disp` (the print-only sub-table from
-# sass_base.sinc that clamps the operand handle to 4 bytes); a bare
-# `imm32` token reference here would trip the
-# Sleigh-instr128 Scalar.<init> bit-length crash at decode time.
-:BSSY imm32_disp     is pred_exec & op_full=0x945 & imm32_disp
+# --- both operands were wrong ------------------------------------
+# nvdisasm spells this `BSSY B<n>, `(<label>)`. The old constructor printed
+# neither: it dropped the barrier register entirely and rendered the RAW
+# DISPLACEMENT as the only operand (`BSSY 0x230` where the truth is
+# `BSSY B0, 0x3b0`). All BSSY sites in the corpus were wrong on both
+# counts. Fixes, each checked against `nvdisasm -c` over the whole corpus:
+#   * the barrier register is bits [18:16] of the Rd byte -- B0..B7,
+#     all observed on sm_80,
+#     matching nvdisasm's operand exactly in all of them. Bits [23:19] are 0
+#     everywhere and are pinned.
+#   * the displacement really is the flat signed imm32 at bits [63:32] --
+#     all resolve to the label address, on EVERY architecture including
+#     sm_90/sm_100/sm_120. BSSY did not move to the split encoding that BRA
+#     and CALL use on Hopper+, which is why it stays outside the guard.
+#   * bit 73 is the `.RECONVERGENT` modifier: set in all 25 Blackwell
+#     BSSY.RECONVERGENT, clear in every plain BSSY.
+bssy_target: reloc   is imm32
+    [ reloc = inst_next + imm32; ]
+{
+    export *:8 reloc;
+}
+
+:BSSY bar_bidx, bssy_target                is pred_exec & op_full=0x945
+                        & hi_reconv=0 & bar_bidx & bar_bhi=0 & bssy_target
 
 {
     build pred_exec;
-    BarrierSync(imm32_disp);
+    BarrierSync(bar_bidx);
+}
+
+:BSSY.RECONVERGENT bar_bidx, bssy_target   is pred_exec & op_full=0x945
+                        & hi_reconv=1 & bar_bidx & bar_bhi=0 & bssy_target
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
 }
 
 # ============================================================================
 # BSYNC — Synchronize at Convergence Barrier
 # ============================================================================
-:BSYNC          is pred_exec & op_full=0x941
+# BSYNC names the barrier it waits on (`BSYNC B0`); the old
+# constructor printed no operand at all and passed a hard-coded 0 to
+# BarrierSync, so every BSYNC looked like it synchronised barrier 0. Same
+# Rd-byte field and same bit-73 .RECONVERGENT flag as BSSY above; all
+# barrier registers match nvdisasm.
+:BSYNC bar_bidx                is pred_exec & op_full=0x941
+                        & hi_reconv=0 & bar_bidx & bar_bhi=0
 
 {
     build pred_exec;
-    BarrierSync(0:4);
+    BarrierSync(bar_bidx);
+}
+
+:BSYNC.RECONVERGENT bar_bidx   is pred_exec & op_full=0x941
+                        & hi_reconv=1 & bar_bidx & bar_bhi=0
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
 }
 
 # ============================================================================
@@ -253,9 +391,16 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # ============================================================================
 # BREAK — Break from Convergence Barrier (opcode 0x942)
 # ============================================================================
-# BREAK breaks out of the current convergence barrier region.
-# No semantic side effects modeled — treated as a convergence barrier break.
-:BREAK          is pred_exec & op_full=0x942
+# BREAK breaks out of the named convergence barrier region.
+# Adds the barrier operand nvdisasm prints (`@!P0 BREAK B0`), from
+# the same Rd-byte field BSSY and BSYNC use; every one in the corpus is B0.
+#
+# Deliberately NOT pinned on bit 73: BSSY and BSYNC use it for
+# `.RECONVERGENT`, but no BREAK in the corpus has it set, so there is no
+# evidence it means the same thing here. A hypothetical
+# `BREAK.RECONVERGENT` therefore renders as plain `BREAK` -- an omitted
+# modifier rather than a guessed one.
+:BREAK bar_bidx     is pred_exec & op_full=0x942 & bar_bidx & bar_bhi=0
 
 {
     build pred_exec;

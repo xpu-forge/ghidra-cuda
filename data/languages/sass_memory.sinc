@@ -1,64 +1,355 @@
 # ============================================================================
-# NVIDIA SASS Memory Instructions
+# NVIDIA SASS Memory Instructions -- Volta and later (sm_70 .. sm_120)
 # ============================================================================
 #
-# Memory hierarchy:
-#   LDG / STG  — Global memory (DRAM)
-#   LDS / STS  — Shared memory (per-block scratchpad, on-chip)
-#   LDL / STL  — Local memory (per-thread spill space)
-#   LDC        — Constant memory (read-only, heavily cached)
+# HOW THIS FILE WAS DERIVED
+# -------------------------
+# Every bit position below was established empirically, by taking a real
+# instruction word out of a cubin, flipping one bit at a time, and asking
+# `nvdisasm --binary SM80` (or SM75/SM90/SM100) what the result means. Where a
+# field could not be established, the constructor is simply absent and the
+# encoding falls through to UNKNOWN -- a missing decode is recoverable, a
+# confident wrong one is not.
 #
-# All loads/stores use register+offset addressing:
-#   LDG.E Rd, [Rs1 + offset]
-# The .E modifier means "extended" addressing (64-bit address)
+# THE SHARED LOAD/STORE LAYOUT
+# ----------------------------
+# The 0x38x / 0x98x opcode family (LD LDG LDL LDS ST STG STL STS RED ATOM)
+# shares one operand layout:
 #
-# Common opcodes (sm_80):
-#   LDG  = 0x981 (global load, confirmed from nvdisasm sm_80 cubin output)
-#   STG  = 0x986 (global store, confirmed from nvdisasm sm_80 cubin output)
-#   LDS  = 0x984 (shared load, confirmed from nvdisasm sm_80 cubin output)
-#   STS  = 0x388 (shared store)
-#   LDL  = 0x383 (local load)
-#   STL  = 0x387 (local store)
-#   LDC  = 0x182 (constant load)
-#   ATOM = 0x38A (atomic operation)
-#   RED  = 0x38E (reduction)
+#   bits [23:16]  Rd            destination register (loads)
+#   bits [31:24]  Ra            address base register
+#   bits [39:32]  Rb            data register (stores) / uniform reg (loads)
+#   bits [63:40]  imm24         byte displacement, SIGNED
+#   bit  72       .E            extended (64-bit) addressing
+#   bits [75:73]  width         0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128
+#   bits [79:76]  cache / scope hints, and for shared/local the .X4/.X8/.X16
+#                 address scale at [79:78]
+#   bits [83:81]  predicate destination (PT = none)
+#   bit  84       0 = .EF
+#   bit  91       uniform-base enable (shared/local) or Ra64 (global)
+#   bits [69:64]  uniform register, for the STORE forms
 #
-# IMPORTANT: Real LDG/STG instructions almost always have an immediate offset.
-# The offset is encoded in the upper bits of the lower 64-bit word.
-# We define both offset and no-offset variants.
+# Byte evidence for the width field -- the single defect that cost the most
+# instructions in this module (a 64-bit load emitting a 4-byte p-code LOAD):
+#
+#   fp64_math_sm_80 @0x0090  81 79 08 08 04 00 00 00 00 1b 1e 0c 00 a2 0e 00
+#       byte 9 = 0x1b -> bits[75:73] = 5 -> LDG.E.64 R8, [R8.64]
+#   saxpy_sm_90     @0x00d0  81 79 02 02 04 00 00 00 00 19 1e 0c 00 a2 0e 00
+#       byte 9 = 0x19 -> bits[75:73] = 4 -> LDG.E    R2, [R2.64]
+#   tiled_matmul_sm_80 @0x02f0
+#                            84 79 08 13 00 00 00 00 00 0c 00 00 00 28 0e 00
+#       byte 9 = 0x0c -> bits[75:73] = 6 -> LDS.128 R8, [R19]
+#   example                  84 79 0a ff 05 f8 ff ff 00 0a 00 08 00 28 0e 00
+#       byte 9 = 0x0a -> bits[75:73] = 5, byte 11 bit 3 = 1 (uniform base),
+#       bytes 5-7 = f8 ff ff -> imm24 = -8  ->  LDS.64 R10, [UR5+-0x8]
+#
+# The same three bits carry the width on LDC/ULDC/LDCU, on RED/ATOM it is
+# replaced by a 4-bit type selector at [76:73], and on SULD/SUST it is the
+# surface element width. Cross-checked against the corpus instructions
+# spanning sm_70/72/75/80/86/89/90/100/120 with no exceptions.
+#
+# WHAT IS DELIBERATELY NOT RENDERED
+# ---------------------------------
+#  * Memory scope and cache hints (.STRONG/.WEAK/.CONSTANT/.SYS/.GPU/.SM/
+#    .CTA/.PRIVATE/.EF/.LU/.NA/.MMIO). Their bit positions differ by one
+#    between the Turing (0x381/0x386) and Ampere (0x981/0x986) encodings, so
+#    a single shared table would mislabel one of them. They are performance
+#    hints, not semantics.
+#  * The Hopper/Blackwell memory descriptor (`desc[UR4][...]`). On sm_90+ it
+#    is unconditional -- the same bits that mean "plain address" on sm_80 --
+#    so it cannot be recovered from the encoding alone in an arch-shared file.
+#    For the same reason RED renders as RED on sm_90+ where nvdisasm says
+#    REDG.
+#  * The `.U` flag on LDS (bit 76 on sm_70..75 only; ignored on Ampere+).
+# All three are omissions in the mnemonic, never a wrong operand or a wrong
+# access size.
+#
+# Common opcodes:
+#   LD  = 0x980   LDG = 0x981 (0x381 on sm_70/72/75)   LDL = 0x983
+#   LDS = 0x984   ST  = 0x985   STG = 0x986 (0x386 on sm_70/72/75)
+#   STL = 0x387   STS = 0x388 (0x988 = uniform-base form)
+#   RED = 0x98E   ATOMS = 0x38C / 0xF8C   LDC = 0xB82   ULDC = 0xAB9
+#   LDCU = 0x7AC (Blackwell)   SULD = 0xB99   SUST = 0xB9D
+#   S2R = 0x919   S2UR = 0x9C3   SHFL = 0x989
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Atomic / reduction p-code operations
+# ----------------------------------------------------------------------------
+# One per reduction opcode, so a MAX is never indistinguishable from an ADD in
+# the p-code. Used both as statements (RED, which discards the old value) and
+# as expressions (ATOMS/ATOM, which return it).
+define pcodeop AtomicAdd;
+define pcodeop AtomicMin;
+define pcodeop AtomicMax;
+define pcodeop AtomicInc;
+define pcodeop AtomicDec;
+define pcodeop AtomicAnd;
+define pcodeop AtomicOr;
+define pcodeop AtomicXor;
+define pcodeop AtomicPopcInc;
+
+# ----------------------------------------------------------------------------
+# Operand sub-tables
+# ----------------------------------------------------------------------------
+# NOTE ON TOTALITY: every sub-table below covers its whole selector field.
+# Sleigh does not backtrack -- if a parent constructor matches but an operand
+# sub-table then fails to resolve, Ghidra reports "unable to resolve
+# constructor" and STOPS disassembling at that address, silently losing the
+# rest of the section. A partial sub-table is therefore not a missing decode,
+# it is a decode halt. Do not add a sub-table constructor here without also
+# covering the complement of its constraint.
+
+# 24-bit signed byte displacement, printed only when non-zero (nvdisasm prints
+# a negative displacement as "+-0x8", which is what the "+" prefix reproduces).
+mem_off24_d: mem_off24  is mem_off24  { export *[const]:4 mem_off24; }
+
+mem_disp:                        is mem_off24=0                 { export 0:8; }
+mem_disp: "+"^mem_off24_d        is mem_off24 & mem_off24_d     { local d:8 = mem_off24; export d; }
+
+mem_disp4:                       is mem_off24=0                 { export 0:4; }
+mem_disp4: "+"^mem_off24_d       is mem_off24 & mem_off24_d     { local d:4 = mem_off24; export d; }
+
+# Shared/local base register with its optional address scale. `.X4` multiplies
+# the base register by 4 (see the provenance note on mem_scale).
+sm_base: rs1          is mem_scale=0 & rs1  { export rs1; }
+sm_base: rs1".X4"     is mem_scale=1 & rs1  { local v:4 = rs1 << 2; export v; }
+sm_base: rs1".X8"     is mem_scale=2 & rs1  { local v:4 = rs1 << 3; export v; }
+sm_base: rs1".X16"    is mem_scale=3 & rs1  { local v:4 = rs1 << 4; export v; }
+
+# Uniform addend for shared/local. Loads keep it in the Rb slot, stores in the
+# hi_rs slot (their Rb slot holds the data register).
+sm_ur:                is mem_ur=0              { export 0:4; }
+sm_ur: "+"^ureg_s2    is mem_ur=1 & ureg_s2    { export ureg_s2; }
+sm_urh:               is mem_ur=0              { export 0:4; }
+sm_urh: "+"^ureg_hi   is mem_ur=1 & ureg_hi    { export ureg_hi; }
+
+# The bracketed address operand. nvdisasm elides an RZ base when the base is
+# unscaled, printing `[0x1010]` or `[UR5+-0x8]`, so the two elided shapes get
+# their own (more constrained) variants and the general form is the catch-all.
+# With no uniform base and a zero displacement it prints the RZ base itself
+# (`LDS R5, [RZ]`), which is the fourth variant.
+sm_addr: "["^rs1^"]"                        is rs1_raw=0xff & mem_scale=0 & mem_ur=0 & mem_off24=0 & rs1
+{
+    export rs1;
+}
+sm_addr: "["^mem_off24_d^"]"                is rs1_raw=0xff & mem_scale=0 & mem_ur=0 & mem_off24 & mem_off24_d
+{
+    local a:4 = mem_off24;
+    export a;
+}
+sm_addr: "["^ureg_s2^mem_disp4^"]"          is rs1_raw=0xff & mem_scale=0 & mem_ur=1 & ureg_s2 & mem_disp4
+{
+    local a:4 = ureg_s2 + mem_disp4;
+    export a;
+}
+sm_addr:  "["^sm_base^sm_ur^mem_disp4^"]"   is sm_base & sm_ur & mem_disp4
+{
+    local a:4 = sm_base + sm_ur + mem_disp4;
+    export a;
+}
+
+sm_addrs: "["^rs1^"]"                       is rs1_raw=0xff & mem_scale=0 & mem_ur=0 & mem_off24=0 & rs1
+{
+    export rs1;
+}
+sm_addrs: "["^mem_off24_d^"]"               is rs1_raw=0xff & mem_scale=0 & mem_ur=0 & mem_off24 & mem_off24_d
+{
+    local a:4 = mem_off24;
+    export a;
+}
+sm_addrs: "["^ureg_hi^mem_disp4^"]"         is rs1_raw=0xff & mem_scale=0 & mem_ur=1 & ureg_hi & mem_disp4
+{
+    local a:4 = ureg_hi + mem_disp4;
+    export a;
+}
+sm_addrs: "["^sm_base^sm_urh^mem_disp4^"]"  is sm_base & sm_urh & mem_disp4
+{
+    local a:4 = sm_base + sm_urh + mem_disp4;
+    export a;
+}
+
+# Local memory has no address scale (bits [79:78] are ignored there).
+lm_addr: "["^rs1^"]"                    is rs1_raw=0xff & mem_ur=0 & mem_off24=0 & rs1
+{
+    export rs1;
+}
+lm_addr: "["^mem_off24_d^"]"            is rs1_raw=0xff & mem_ur=0 & mem_off24 & mem_off24_d
+{
+    local a:4 = mem_off24;
+    export a;
+}
+lm_addr: "["^ureg_s2^mem_disp4^"]"      is rs1_raw=0xff & mem_ur=1 & ureg_s2 & mem_disp4
+{
+    local a:4 = ureg_s2 + mem_disp4;
+    export a;
+}
+lm_addr:  "["^rs1^sm_ur^mem_disp4^"]"   is rs1 & sm_ur & mem_disp4
+{
+    local a:4 = rs1 + sm_ur + mem_disp4;
+    export a;
+}
+
+lm_addrs: "["^rs1^"]"                   is rs1_raw=0xff & mem_off24=0 & rs1
+{
+    export rs1;
+}
+lm_addrs: "["^mem_off24_d^"]"           is rs1_raw=0xff & mem_off24 & mem_off24_d
+{
+    local a:4 = mem_off24;
+    export a;
+}
+lm_addrs: "["^rs1^mem_disp4^"]"         is rs1 & mem_disp4
+{
+    local a:4 = rs1 + mem_disp4;
+    export a;
+}
+
+# Global addend, active low (bit 76 clear = "add the uniform register").
+g_ur:                 is mem_gur=1             { export 0:8; }
+g_ur: "+"^ureg_s2     is mem_gur=0 & ureg_s2   { local v:8 = zext(ureg_s2); export v; }
+g_urh:                is mem_gur=1             { export 0:8; }
+g_urh: "+"^ureg_hi    is mem_gur=0 & ureg_hi   { local v:8 = zext(ureg_hi); export v; }
+
+g_addr: "["^ureg_s2^mem_disp^"]"        is rs1_raw=0xff & mem_gur=0 & ureg_s2 & mem_disp
+{
+    local a:8 = zext(ureg_s2) + mem_disp;
+    export a;
+}
+g_addr:  "["^addr64^g_ur^mem_disp^"]"   is addr64 & g_ur & mem_disp
+{
+    local a:8 = addr64 + g_ur + mem_disp;
+    export a;
+}
+
+g_addrs: "["^ureg_hi^mem_disp^"]"       is rs1_raw=0xff & mem_gur=0 & ureg_hi & mem_disp
+{
+    local a:8 = zext(ureg_hi) + mem_disp;
+    export a;
+}
+g_addrs: "["^addr64^g_urh^mem_disp^"]"  is addr64 & g_urh & mem_disp
+{
+    local a:8 = addr64 + g_urh + mem_disp;
+    export a;
+}
+
+# RED / ATOMG address. Bit 91 selects the register-pair base (sm_80+) over the
+# single-register base Volta/Turing uses.
+#
+# The uniform-register slot at [69:64] is deliberately NOT rendered here. Its
+# role is architecture-dependent in a way the encoding does not expose:
+#   * Turing  -- bit 91 turns it into an address addend (`[R4.U32+UR0]`)
+#   * Ampere  -- bit 71 set means "no addend"; the corpus has it set on every
+#                sm_80/86/89 reduction, i.e. no uniform component at all
+#   * Hopper / Blackwell -- it is the memory descriptor (`desc[UR6][R4.64]`),
+#                not part of the address, and it is unconditional there
+# Rendering it on the Ampere and Hopper encodings would invent an address term
+# that is not in the effective address, which is worse than omitting the
+# descriptor, so the address is base + displacement only.
+r_base: addr64        is mem_ra64=1 & addr64   { export addr64; }
+r_base: rs1           is mem_ra64=0 & rs1      { local v:8 = zext(rs1); export v; }
+
+r_addr: "["^r_base^mem_disp^"]"    is r_base & mem_disp
+{
+    local a:8 = r_base + mem_disp;
+    export a;
+}
+
+# Constant-bank operand for LDC / ULDC. Byte offset at [53:38], bank at
+# [58:54]; Ra (RZ = 0xff) is an optional register index added to the offset.
+#   saxpy_sm_90 @0x0000  82 7b 01 ff 00 0a 00 00 ...
+#       bits[53:38] = 0x28, bank = 0, Ra = RZ  ->  LDC R1, c[0x0][0x28]
+# The constmem address is (bank << 16) + offset so distinct banks stay
+# distinct in the p-code.
+ldc_off_d:  ldc_off   is ldc_off   { export *[const]:4 ldc_off; }
+ldc_bank_d: ldc_bank  is ldc_bank  { export *[const]:1 ldc_bank; }
+
+# nvdisasm prints the index register whenever the displacement is zero
+# (`LDC R0, c[0x0][RZ]`) and the displacement otherwise, so the zero case gets
+# its own variant. The three variants together cover every encoding.
+ldc_src: "c["^ldc_bank_d^"]["^rs1^"]"                is ldc_off=0 & rs1 & ldc_bank & ldc_bank_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + rs1;
+    export a;
+}
+ldc_src: "c["^ldc_bank_d^"]["^ldc_off_d^"]"          is rs1_raw=0xff & ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + ldc_off;
+    export a;
+}
+ldc_src: "c["^ldc_bank_d^"]["^rs1^"+"^ldc_off_d^"]"  is rs1 & ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + rs1 + ldc_off;
+    export a;
+}
+
+# ULDC has no index register -- bits [31:24] are unused there, so the offset is
+# always printed (`ULDC UR4, c[0x0][0x0]`).
+uldc_src: "c["^ldc_bank_d^"]["^ldc_off_d^"]"  is ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + ldc_off;
+    export a;
+}
+
+# LDCU (Blackwell) widens the offset by one bit and takes a UNIFORM register
+# as its optional index. Only the no-index form (Ra = 0xff) is decoded -- the
+# indexed form needs the 8-bit Blackwell uniform file, which this grammar does
+# not model, so it is left to fall through to UNKNOWN.
+ldcu_off_d: ldcu_off  is ldcu_off  { export *[const]:4 ldcu_off; }
+
+ldcu_src: "c["^ldc_bank_d^"]["^ldcu_off_d^"]"  is rs1_raw=0xff & ldc_bank & ldc_bank_d & ldcu_off & ldcu_off_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + ldcu_off;
+    export a;
+}
+
+# LDS `.U` modifier (bit 76). nvcc sets it on sm_70/72/75 shared loads; the
+# bit is ignored on Ampere and later, and is 0 on every sm_80+ shared access in
+# the corpus, so rendering it here cannot introduce a false `.U` on Ampere.
+lds_u:       is mem_gur=0 { }
+lds_u: ".U"  is mem_gur=1 { }
+
+# Uniform register pair, for the .64 constant loads. UR0 sits at register-space
+# offset 0x400 (see the register file declaration in sass_base.sinc).
+ureg_pair: ureg_d".64"  is ureg_d & ureg_d_raw
+{
+    local raw:1 = ureg_d_raw;
+    local off:4 = 0x400 + (zext(raw) * 4);
+    export *[register]:8 off;
+}
+
+ureg_quad: ureg_d".128"  is ureg_d & ureg_d_raw
+{
+    local raw:1 = ureg_d_raw;
+    local off:4 = 0x400 + (zext(raw) * 4);
+    export *[register]:16 off;
+}
 
 # ============================================================================
-# LDG — Global Memory Load
+# LDG / STG on the Volta+Turing opcodes 0x381 / 0x386
 # ============================================================================
-# LDG.E Rd, [Rs1.64 + offset]
-# Loads from global memory. The .E modifier means 64-bit addressing via
-# register pair {Rs1+1, Rs1}. We model this by reading 8 bytes from the
-# register space at the base register's offset.
+# sm_70/72/75 nvcc emits op_full=0x381 for LDG and 0x386 for STG, where sm_80+
+# emits 0x981/0x986. These constructors pin the whole modifier byte
+# (hi_stg_flags_lo, bits [79:72]) rather than just the width, because they are
+# also what a binary rewriter assembles through: emitting 0x981 there
+# produces bytes the T4 sm_75 driver rejects as illegal-instruction at launch,
+# and leaving bytes 9-10 unconstrained makes nvdisasm read the result as
+# `.EF.U8.INVALID0.CTA`-style garbage that traps at execution.
 #
-# Two opcodes ship for the same operation depending on SM generation:
-#   * sm_70/72/75 (Volta/Turing): op_full=0x381 (LDG.E.SYS spelling)
-#   * sm_80+      (Ampere/Hopper/Blackwell): op_full=0x981 (LDG.E)
-# Both must round-trip through Sleigh: 0x381 for assembly emission
-# targeting Turing-class instrumentation (binary-rewriter prologues)
-# AND for disassembly of any Volta+Turing cubin; 0x981 for disassembly
-# of sm_80+ cubins.
-#
-# The 0x381 form is listed first below so the assembler picks it when
-# a binary rewriter asks for `LDG R{}, [R{}.64 + offset]` — emitting
-# 0x981 there produces bytes the T4 sm_75 driver rejects as
-# illegal-instruction at launch.
-#
-# nvcc on sm_75 plain LDG.E.SYS pins byte 9 = 0xe9 (hi_stg_flags_lo —
-# same value STG uses) and byte 10 = 0x1e (bits 81-84 = hi_pd=7 +
-# hi_pd2_lo=1: "no predicate destination" + the LDG-specific format
-# bit). The 0x1e value is empirically derived from
-# `LDG.E.SYS R2, [R2]` at base saxpy_sm75 offset 0x90 (full bytes
-# `81 73 02 02 00 00 00 00 00 e9 1e 00 00 a8 0e 00`). Without these
-# pins Sleigh leaves byte 9-10 unconstrained and emits zeros that
-# nvdisasm decodes as `.EF.U8.INVALID0.CTA`-style garbage the T4
-# driver traps illegal-instruction at launch.
-#
-# Mirrors the STG 0x386 fix at lines below.
+# The four pinned values are the only ones that occur across every sm_70/72/75
+# cubin in the corpus (355 instructions): 0xe1 = .U8, 0xe9 = 32-bit,
+# 0xeb = .64, 0xed = .128, all with the .SYS scope nvcc uses on Turing.
+# Verified against nvdisasm:
+#   LDG.E.SYS     R2, [R2]  ->  81 73 02 02 00 00 00 00 00 e9 1e ...
+#   LDG.E.64.SYS  R2, [R2]  ->  81 73 02 02 00 00 00 00 00 eb 1e ...
+#   LDG.E.U8.SYS  R5, [R4]  ->  81 73 05 04 00 00 00 00 00 e1 1e ...
+#   LDG.E.128.SYS R4, [R2]  ->  81 73 04 02 00 00 00 00 00 ed 1e ...
+# Left as-is on purpose; the generic width machinery below covers 0x981/0x986.
 
 :LDG rd, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x381 & rd & addr64 & mem_offset_disp
                                  & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
@@ -78,325 +369,6 @@
     rd = *[global]:4 addr64;
 }
 
-# sm_80+ form — kept for disassembly of Ampere/Hopper/Blackwell cubins.
-:LDG rd, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x981 & rd & addr64 & mem_offset_disp
-
-{
-    build pred_exec;
-    local off:8 = sext(mem_offset_disp);
-    local addr:8 = addr64 + off;
-    rd = *[global]:4 addr;
-}
-
-:LDG rd, [addr64]               is pred_exec & op_full=0x981 & rd & addr64 & mem_offset=0
-
-{
-    build pred_exec;
-    rd = *[global]:4 addr64;
-}
-
-# ============================================================================
-# STG — Global Memory Store
-# ============================================================================
-# STG.E [Rs1.64 + offset], Rs2
-
-# Old op=0x986 STG variants removed: empirical evidence (saxpy_sm75
-# `STG.E.SYS [R4], R7` byte 1 = 0x73, byte 0 = 0x86) shows nvcc actually
-# emits op_full=0x386 for the global STG.E.SYS form. Keeping the 0x986
-# entries here would compete for the `STG [Rn.64], Rs` mnemonic during
-# assembly and produce un-flagged bytes the GPU rejects.
-
-# ============================================================================
-# LDS — Shared Memory Load
-# ============================================================================
-:LDS rd, [rs1 + mem_offset_disp]    is pred_exec & op_full=0x984 & rd & rs1 & mem_offset_disp
-
-{
-    build pred_exec;
-    local off:4 = sext(mem_offset_disp);
-    local addr:4 = rs1 + off;
-    rd = *[shared]:4 addr;
-}
-
-:LDS rd, [rs1]                 is pred_exec & op_full=0x984 & rd & rs1 & mem_offset=0
-
-{
-    build pred_exec;
-    rd = *[shared]:4 rs1;
-}
-
-# ============================================================================
-# STS — Shared Memory Store
-# ============================================================================
-:STS [rs1 + mem_offset_disp], rs2   is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset_disp
-
-{
-    build pred_exec;
-    local off:4 = sext(mem_offset_disp);
-    local addr:4 = rs1 + off;
-    *[shared]:4 addr = rs2;
-}
-
-:STS [rs1], rs2                is pred_exec & op_full=0x388 & rs1 & rs2 & mem_offset=0
-
-{
-    build pred_exec;
-    *[shared]:4 rs1 = rs2;
-}
-
-# ============================================================================
-# LDC — Constant Memory Load
-# ============================================================================
-# LDC Rd, c[bank][offset]
-# Loads from constant memory bank
-
-:LDC rd, "c[0x0]"[rs1]  is pred_exec & op_full=0x182 & cbuf_bank=0 & rd & rs1
-
-{
-    build pred_exec;
-    rd = *[constmem]:4 rs1;
-}
-
-# ============================================================================
-# ULDC — Uniform Load from Constant Memory
-# ============================================================================
-# ULDC URd, c[0x0][offset]
-# Loads from constant memory into a uniform register. Destination is a
-# uniform register (ureg_d); source is a real constant-bank operand
-# (cbuf_src, offset in rs3_raw). The old `rd, rs1` stub dropped the
-# constmem offset and placed the dest in the general register file,
-# erasing the kernel-param provenance carried through UR.
-:ULDC ureg_d, cbuf_src    is pred_exec & op_full=0xAB9 & ureg_d & cbuf_src
-
-{
-    build pred_exec;
-    ureg_d = cbuf_src;
-}
-
-# ============================================================================
-# S2R — Special Register Read
-# ============================================================================
-# S2R Rd, SR_xxx
-# Reads a special GPU register (thread ID, block ID, etc.)
-# Opcode: 0x919
-# The special register index is encoded in hi64 bits [15:8] (hi_sr_idx).
-#
-# The special register is modeled as a real numbered OPERAND via the
-# ``sr_src`` sub-table (it used to be a display-only string literal,
-# which left getNumOperands()==1 and hid the SR from any consumer that
-# walks operands — e.g. a uniformity analysis, which needs to
-# tell per-lane SR_TID from warp-uniform SR_CTAID/SR_NTID). Each entry
-# pins ``hi_sr_idx`` and exports the corresponding launch-config
-# register so the P-code semantics are unchanged from the previous
-# eight separate constructors.
-sr_src: "SR_LANEID"   is hi_sr_idx=0x00 { export SR_LANEID; }
-sr_src: "SR_TID.X"    is hi_sr_idx=0x21 { export threadIdx_x; }
-sr_src: "SR_TID.Y"    is hi_sr_idx=0x22 { export threadIdx_y; }
-sr_src: "SR_TID.Z"    is hi_sr_idx=0x23 { export threadIdx_z; }
-sr_src: "SR_CTAID.X"  is hi_sr_idx=0x25 { export blockIdx_x; }
-sr_src: "SR_CTAID.Y"  is hi_sr_idx=0x26 { export blockIdx_y; }
-sr_src: "SR_CTAID.Z"  is hi_sr_idx=0x27 { export blockIdx_z; }
-sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
-
-:S2R rd, sr_src         is pred_exec & op_full=0x919 & rd & sr_src
-{
-    build pred_exec;
-    rd = sr_src;
-}
-
-# ============================================================================
-# S2UR — Special Register to Uniform Register (opcode 0x9C3)
-# ============================================================================
-# S2UR URd, SR — reads a special register into a uniform register.
-# Dest is a uniform register (the win that was previously erased by
-# the rd/rs1 stub). Source uses the raw rs1 field rather than the
-# sr_src sub-table because S2UR in sm_90+ kernels reads SR identities
-# outside the currently-modeled set (e.g. SR_LMEMBASE, SR_NLATC) and
-# would otherwise emit UNKNOWN on real shared_reduce_sm_90/sm_100
-# cubins. Display fidelity for the source is a follow-up; what the
-# CWE-787 / CWE-833 detectors need is just `defines(I, UR)` plus the
-# S2UR mnemonic.
-:S2UR ureg_d, rs1          is pred_exec & op_full=0x9C3 & ureg_d & rs1
-
-{
-    build pred_exec;
-    ureg_d = ReadSpecialReg(rs1);
-}
-
-# ============================================================================
-# LDL — Local Memory Load (opcode 0x983)
-# ============================================================================
-# LDL Rd, [Rs1]
-# Loads a 32-bit word from per-thread local (spill) memory.
-:LDL rd, [rs1]             is pred_exec & op_full=0x983 & rd & rs1
-
-{
-    build pred_exec;
-    rd = *[local]:4 rs1;
-}
-
-# ============================================================================
-# STL — Local Memory Store (opcode 0x387)
-# ============================================================================
-# STL [Rs1], Rs2
-# Stores a 32-bit word to per-thread local (spill) memory.
-:STL [rs1], rs2            is pred_exec & op_full=0x387 & rs1 & rs2
-
-{
-    build pred_exec;
-    *[local]:4 rs1 = rs2;
-}
-
-# ============================================================================
-# LD.E — Generic / Global Load (opcode 0x980)
-# ============================================================================
-# LD.E Rd, [Rs1.64 + offset]
-# Generic extended-addressing load; treated as a global memory load.
-:LD rd, [addr64]           is pred_exec & op_full=0x980 & rd & addr64
-
-{
-    build pred_exec;
-    rd = *[global]:4 addr64;
-}
-
-# ============================================================================
-# ST.E — Generic / Global Store (opcode 0x985)
-# ============================================================================
-# ST.E [Rs1.64], Rs2
-# Generic extended-addressing store; treated as a global memory store.
-:ST [addr64], rs2          is pred_exec & op_full=0x985 & addr64 & rs2
-
-{
-    build pred_exec;
-    *[global]:4 addr64 = rs2;
-}
-
-# ============================================================================
-# STS variant — Shared Memory Store (opcode 0x988)
-# ============================================================================
-# STS [Rs1], Rs2
-# Alternate opcode for shared memory store (distinct from 0x388).
-:STS [rs1], rs2            is pred_exec & op_full=0x988 & rs1 & rs2
-
-{
-    build pred_exec;
-    *[shared]:4 rs1 = rs2;
-}
-
-# ============================================================================
-# SHFL.UP — Warp Shuffle Up (opcode 0x989)
-# ============================================================================
-# SHFL.UP Rd, Rs1, Rs2, Rs3
-# Rd = ShflSync(Rs1, Rs2, Rs3) — shuffles data across warp lanes (upward)
-# Uses existing ShflSync pcodeop defined in sass_base.sinc
-:SHFL.UP rd, rs1, rs2, rs3 is pred_exec & op_full=0x989 & rd & rs1 & rs2 & rs3
-
-{
-    build pred_exec;
-    rd = ShflSync(rs1, rs2, rs3);
-}
-
-# ============================================================================
-# LDC variant — Constant Memory Load (opcode 0xB82)
-# ============================================================================
-# LDC Rd, c[0x0][Rs1]
-# Alternate opcode for constant memory load (distinct from 0x182).
-:LDC rd, rs1               is pred_exec & op_full=0xB82 & rd & rs1
-
-{
-    build pred_exec;
-    rd = *[constmem]:4 rs1;
-}
-
-# ============================================================================
-# ATOMS — Shared Memory Atomic (opcode 0xF8C)
-# ============================================================================
-# ATOMS Rd, [Rs1], Rs2
-# Performs an atomic operation on shared memory.
-:ATOMS rd, [rs1], rs2      is pred_exec & op_full=0xF8C & rd & rs1 & rs2
-
-{
-    build pred_exec;
-    rd = AtomShared(rs1, rs2);
-}
-
-# ============================================================================
-# ATOMS.ADD — Shared Memory Atomic Add (opcode 0x38C)
-# ============================================================================
-# ATOMS.ADD Rd, [Rs1], Rs2
-# Performs an atomic add on shared memory.
-:ATOMS.ADD rd, [rs1], rs2  is pred_exec & op_full=0x38C & rd & rs1 & rs2
-
-{
-    build pred_exec;
-    rd = AtomShared(rs1, rs2);
-}
-
-# ============================================================================
-# LDCU — Load Constant Uniform (Blackwell/sm_100, opcode 0x7AC)
-# ============================================================================
-# Replaces ULDC on Blackwell. Loads from constant memory into uniform register.
-:LDCU ureg_d, cbuf_src    is pred_exec & op_full=0x7AC & ureg_d & cbuf_src
-
-{
-    build pred_exec;
-    ureg_d = cbuf_src;
-}
-
-# ============================================================================
-# LDG / STG cache-modifier variants
-# ============================================================================
-# nvcc on sm_70/72/75/80+ emits the same LDG/STG operations with different
-# top-bit modifiers that select cache hints (.CA, .CG, .CS, .CV, .EF, .EL, .LU)
-# and address widths. Semantically all are global loads/stores; the cache
-# hint is performance-only and doesn't change the value transferred.
-#
-# Confirmed via DumpUnknownArch on real Volta/Turing cubins
-# (test/cubins/memcpy_sm_70.cubin and cudatest_sm_75.cubin).
-
-# LDG variants (same semantics as 0x981, different cache/width modifier bits)
-:LDG rd, [addr64]         is pred_exec & op_full=0xB81 & rd & addr64
-
-{
-    build pred_exec;
-    rd = *[global]:4 addr64;
-}
-
-:LDG rd, [addr64]         is pred_exec & op_full=0xF81 & rd & addr64
-
-{
-    build pred_exec;
-    rd = *[global]:4 addr64;
-}
-
-# Removed bogus 0xB86 / 0xF86 STG entries — they had display
-# syntax identical to the 0x386 form (which is the encoding nvcc
-# actually emits for STG.E.SYS) and lacked the modifier-flag and
-# scheduling-word constraints the GPU requires. Their presence
-# made Sleigh's assembler ambiguously prefer them and produce
-# bytes that traps illegal-instruction at runtime.
-
-:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
-                           & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
-{
-    build pred_exec;
-    *[global]:4 addr64 = rs2;
-}
-
-# ----------------------------------------------------------------------------
-# 64-bit (.64) global access -- Volta/Turing.
-#
-# hi_stg_flags_lo selects the access width: 0xe9 is the 32-bit form handled
-# above, 0xeb is the 64-bit one. Verified against nvcc -arch=sm_75 output:
-#   LDG.E.SYS    R2, [R2]  ->  81 73 02 02 00 00 00 00 00 e9 1e ...
-#   LDG.E.64.SYS R2, [R2]  ->  81 73 02 02 00 00 00 00 00 eb 1e ...
-# a single width bit (73) apart.
-#
-# These carry distinct .64 mnemonics on purpose: reusing the bare LDG/STG
-# spelling would make them compete with the 32-bit constructors when
-# assembling, which is how the emitted bytes get the wrong width.
-# ----------------------------------------------------------------------------
-
 :LDG.64 rd64, [addr64]    is pred_exec & op_full=0x381 & rd64 & addr64 & mem_offset=0
                            & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
 {
@@ -411,6 +383,36 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
     local off:8 = sext(mem_offset_disp);
     local addr:8 = addr64 + off;
     rd64 = *[global]:8 addr;
+}
+
+:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
+                           & hi_stg_flags_lo=0xe1 & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    rd = zext(*[global]:1 addr64);
+}
+
+:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_offset=0
+                           & hi_stg_flags_lo=0xed & hi_pd=7 & hi_pd2=1
+{
+    build pred_exec;
+    rd128 = *[global]:16 addr64;
+}
+
+:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
+                           & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    *[global]:4 addr64 = rs2;
+}
+
+:STG [addr64 + mem_offset_disp], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset_disp
+                                  & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+{
+    build pred_exec;
+    local off:8 = sext(mem_offset_disp);
+    local addr:8 = addr64 + off;
+    *[global]:4 addr = rs2;
 }
 
 :STG.64 [addr64], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64 & mem_offset=0
@@ -429,39 +431,11 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
     *[global]:8 addr = rs2_64;
 }
 
-# ----------------------------------------------------------------------------
-# Remaining global access widths -- Volta/Turing.
-#
-# hi_stg_flags_lo carries the access width in bits [75:73] on NVIDIA's usual
-# table (0=U8, 1=S8, 2=U16, 3=S16, 4=32-bit, 5=64-bit, 6=128-bit), which shows
-# up in byte 9 as:
-#     0xe1  .U8     0xe9  32-bit (above)     0xeb  .64 (above)     0xed  .128
-# All four verified against nvdisasm:
-#     LDG.E.U8.SYS  R5, [R4]  -> 81 73 05 04 00 00 00 00 00 e1 1e ...
-#     LDG.E.128.SYS R4, [R2]  -> 81 73 04 02 00 00 00 00 00 ed 1e ...
-# The signed and 16-bit widths (0xe3/0xe5/0xe7) do not occur in any available
-# cubin, so they are deliberately left undecoded rather than guessed.
-# ----------------------------------------------------------------------------
-
-:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
-                           & hi_stg_flags_lo=0xe1 & hi_pd=7 & hi_pd2=1
-{
-    build pred_exec;
-    rd = zext(*[global]:1 addr64);
-}
-
 :STG.U8 [addr64], rs2     is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
                            & hi_stg_flags_lo=0xe1 & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:1 addr64 = rs2:1;
-}
-
-:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_offset=0
-                           & hi_stg_flags_lo=0xed & hi_pd=7 & hi_pd2=1
-{
-    build pred_exec;
-    rd128 = *[global]:16 addr64;
 }
 
 :STG.128 [addr64], rs2_128  is pred_exec & op_full=0x386 & addr64 & rs2_128 & mem_offset=0
@@ -471,15 +445,1638 @@ sr_src: "SR_NTID.X"   is hi_sr_idx=0x29 { export blockDim_x; }
     *[global]:16 addr64 = rs2_128;
 }
 
-# STG with a positive 16-bit byte offset (bits 48-63 signed). Used by
-# the multi-counter shadow-slot epilogue to write counter[i] to
-# &buf[n] + 4*i without re-computing the base pointer for each
-# counter. Same modifier-flag pin as the offset=0 form.
-:STG [addr64 + mem_offset_disp], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset_disp
-                                  & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+
+# --------------------------------------------------------------------------
+# LDG.E -- opcode 0x981 -- global load (Ampere/Hopper/Blackwell spelling)
+# --------------------------------------------------------------------------
+
+:LDG.E.U8 rd, g_addr  is pred_exec & op_full=0x981 & mem_width=0 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
 {
     build pred_exec;
-    local off:8 = sext(mem_offset_disp);
-    local addr:8 = addr64 + off;
-    *[global]:4 addr = rs2;
+    rd = zext(*[global]:1 g_addr);
 }
+
+:LDG.E.S8 rd, g_addr  is pred_exec & op_full=0x981 & mem_width=1 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = sext(*[global]:1 g_addr);
+}
+
+:LDG.E.U16 rd, g_addr  is pred_exec & op_full=0x981 & mem_width=2 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = zext(*[global]:2 g_addr);
+}
+
+:LDG.E.S16 rd, g_addr  is pred_exec & op_full=0x981 & mem_width=3 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = sext(*[global]:2 g_addr);
+}
+
+:LDG.E rd, g_addr  is pred_exec & op_full=0x981 & mem_width=4 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = *[global]:4 g_addr;
+}
+
+:LDG.E.64 rd64, g_addr  is pred_exec & op_full=0x981 & mem_width=5 & mem_e=1 & mem_a64=3
+                              & rd64 & g_addr
+{
+    build pred_exec;
+    rd64 = *[global]:8 g_addr;
+}
+
+:LDG.E.128 rd128, g_addr  is pred_exec & op_full=0x981 & mem_width=6 & mem_e=1 & mem_a64=3
+                              & rd128 & g_addr
+{
+    build pred_exec;
+    rd128 = *[global]:16 g_addr;
+}
+
+# --------------------------------------------------------------------------
+# STG.E -- opcode 0x986 -- global store (Ampere/Hopper/Blackwell spelling)
+# --------------------------------------------------------------------------
+
+:STG.E.U8 g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=0 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:1 g_addrs = rs2:1;
+}
+
+:STG.E.S8 g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=1 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:1 g_addrs = rs2:1;
+}
+
+:STG.E.U16 g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=2 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:2 g_addrs = rs2:2;
+}
+
+:STG.E.S16 g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=3 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:2 g_addrs = rs2:2;
+}
+
+:STG.E g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=4 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:4 g_addrs = rs2;
+}
+
+:STG.E.64 g_addrs, rs2_64  is pred_exec & op_full=0x986 & mem_width=5 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2_64
+{
+    build pred_exec;
+    *[global]:8 g_addrs = rs2_64;
+}
+
+:STG.E.128 g_addrs, rs2_128  is pred_exec & op_full=0x986 & mem_width=6 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2_128
+{
+    build pred_exec;
+    *[global]:16 g_addrs = rs2_128;
+}
+
+# --------------------------------------------------------------------------
+# LD.E -- opcode 0x980 -- generic load; the generic window is modelled as global
+# --------------------------------------------------------------------------
+
+:LD.E.U8 rd, g_addr  is pred_exec & op_full=0x980 & mem_width=0 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = zext(*[global]:1 g_addr);
+}
+
+:LD.E.S8 rd, g_addr  is pred_exec & op_full=0x980 & mem_width=1 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = sext(*[global]:1 g_addr);
+}
+
+:LD.E.U16 rd, g_addr  is pred_exec & op_full=0x980 & mem_width=2 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = zext(*[global]:2 g_addr);
+}
+
+:LD.E.S16 rd, g_addr  is pred_exec & op_full=0x980 & mem_width=3 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = sext(*[global]:2 g_addr);
+}
+
+:LD.E rd, g_addr  is pred_exec & op_full=0x980 & mem_width=4 & mem_e=1 & mem_a64=3
+                              & rd & g_addr
+{
+    build pred_exec;
+    rd = *[global]:4 g_addr;
+}
+
+:LD.E.64 rd64, g_addr  is pred_exec & op_full=0x980 & mem_width=5 & mem_e=1 & mem_a64=3
+                              & rd64 & g_addr
+{
+    build pred_exec;
+    rd64 = *[global]:8 g_addr;
+}
+
+:LD.E.128 rd128, g_addr  is pred_exec & op_full=0x980 & mem_width=6 & mem_e=1 & mem_a64=3
+                              & rd128 & g_addr
+{
+    build pred_exec;
+    rd128 = *[global]:16 g_addr;
+}
+
+# --------------------------------------------------------------------------
+# ST.E -- opcode 0x985 -- generic store; the generic window is modelled as global
+# --------------------------------------------------------------------------
+
+:ST.E.U8 g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=0 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:1 g_addrs = rs2:1;
+}
+
+:ST.E.S8 g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=1 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:1 g_addrs = rs2:1;
+}
+
+:ST.E.U16 g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=2 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:2 g_addrs = rs2:2;
+}
+
+:ST.E.S16 g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=3 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:2 g_addrs = rs2:2;
+}
+
+:ST.E g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=4 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+{
+    build pred_exec;
+    *[global]:4 g_addrs = rs2;
+}
+
+:ST.E.64 g_addrs, rs2_64  is pred_exec & op_full=0x985 & mem_width=5 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2_64
+{
+    build pred_exec;
+    *[global]:8 g_addrs = rs2_64;
+}
+
+:ST.E.128 g_addrs, rs2_128  is pred_exec & op_full=0x985 & mem_width=6 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2_128
+{
+    build pred_exec;
+    *[global]:16 g_addrs = rs2_128;
+}
+
+# --------------------------------------------------------------------------
+# LDS -- opcode 0x984 -- shared-memory load
+# --------------------------------------------------------------------------
+
+:"LDS"^lds_u^".U8" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=0 & mem_e=0 & lds_u
+                              & rd & sm_addr
+{
+    build pred_exec;
+    rd = zext(*[shared]:1 sm_addr);
+}
+
+:"LDS"^lds_u^".S8" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=1 & mem_e=0 & lds_u
+                              & rd & sm_addr
+{
+    build pred_exec;
+    rd = sext(*[shared]:1 sm_addr);
+}
+
+:"LDS"^lds_u^".U16" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=2 & mem_e=0 & lds_u
+                              & rd & sm_addr
+{
+    build pred_exec;
+    rd = zext(*[shared]:2 sm_addr);
+}
+
+:"LDS"^lds_u^".S16" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=3 & mem_e=0 & lds_u
+                              & rd & sm_addr
+{
+    build pred_exec;
+    rd = sext(*[shared]:2 sm_addr);
+}
+
+:"LDS"^lds_u rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=4 & mem_e=0 & lds_u
+                              & rd & sm_addr
+{
+    build pred_exec;
+    rd = *[shared]:4 sm_addr;
+}
+
+:"LDS"^lds_u^".64" rd64, sm_addr  is pred_exec & op_full=0x984 & mem_width=5 & mem_e=0 & lds_u
+                              & rd64 & sm_addr
+{
+    build pred_exec;
+    rd64 = *[shared]:8 sm_addr;
+}
+
+:"LDS"^lds_u^".128" rd128, sm_addr  is pred_exec & op_full=0x984 & mem_width=6 & mem_e=0 & lds_u
+                              & rd128 & sm_addr
+{
+    build pred_exec;
+    rd128 = *[shared]:16 sm_addr;
+}
+
+# --------------------------------------------------------------------------
+# STS -- opcode 0x388 -- shared-memory store, register base
+# --------------------------------------------------------------------------
+
+:STS.U8 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=0 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:1 sm_addrs = rs2:1;
+}
+
+:STS.S8 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=1 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:1 sm_addrs = rs2:1;
+}
+
+:STS.U16 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=2 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:2 sm_addrs = rs2:2;
+}
+
+:STS.S16 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=3 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:2 sm_addrs = rs2:2;
+}
+
+:STS sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=4 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:4 sm_addrs = rs2;
+}
+
+:STS.64 sm_addrs, rs2_64  is pred_exec & op_full=0x388 & mem_width=5 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2_64
+{
+    build pred_exec;
+    *[shared]:8 sm_addrs = rs2_64;
+}
+
+:STS.128 sm_addrs, rs2_128  is pred_exec & op_full=0x388 & mem_width=6 & mem_e=0 & mem_ur=0
+                              & sm_addrs & rs2_128
+{
+    build pred_exec;
+    *[shared]:16 sm_addrs = rs2_128;
+}
+
+# --------------------------------------------------------------------------
+# STS -- opcode 0x988 -- shared-memory store, uniform base (UR in the hi_rs slot)
+# --------------------------------------------------------------------------
+
+:STS.U8 sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=0 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:1 sm_addrs = rs2:1;
+}
+
+:STS.S8 sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=1 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:1 sm_addrs = rs2:1;
+}
+
+:STS.U16 sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=2 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:2 sm_addrs = rs2:2;
+}
+
+:STS.S16 sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=3 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:2 sm_addrs = rs2:2;
+}
+
+:STS sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=4 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2
+{
+    build pred_exec;
+    *[shared]:4 sm_addrs = rs2;
+}
+
+:STS.64 sm_addrs, rs2_64  is pred_exec & op_full=0x988 & mem_width=5 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2_64
+{
+    build pred_exec;
+    *[shared]:8 sm_addrs = rs2_64;
+}
+
+:STS.128 sm_addrs, rs2_128  is pred_exec & op_full=0x988 & mem_width=6 & mem_e=0 & mem_ur=1
+                              & sm_addrs & rs2_128
+{
+    build pred_exec;
+    *[shared]:16 sm_addrs = rs2_128;
+}
+
+# --------------------------------------------------------------------------
+# LDL -- opcode 0x983 -- local (per-thread spill) load
+# --------------------------------------------------------------------------
+
+:LDL.U8 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=0 & mem_e=0
+                              & rd & lm_addr
+{
+    build pred_exec;
+    rd = zext(*[local]:1 lm_addr);
+}
+
+:LDL.S8 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=1 & mem_e=0
+                              & rd & lm_addr
+{
+    build pred_exec;
+    rd = sext(*[local]:1 lm_addr);
+}
+
+:LDL.U16 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=2 & mem_e=0
+                              & rd & lm_addr
+{
+    build pred_exec;
+    rd = zext(*[local]:2 lm_addr);
+}
+
+:LDL.S16 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=3 & mem_e=0
+                              & rd & lm_addr
+{
+    build pred_exec;
+    rd = sext(*[local]:2 lm_addr);
+}
+
+:LDL rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=4 & mem_e=0
+                              & rd & lm_addr
+{
+    build pred_exec;
+    rd = *[local]:4 lm_addr;
+}
+
+:LDL.64 rd64, lm_addr  is pred_exec & op_full=0x983 & mem_width=5 & mem_e=0
+                              & rd64 & lm_addr
+{
+    build pred_exec;
+    rd64 = *[local]:8 lm_addr;
+}
+
+:LDL.128 rd128, lm_addr  is pred_exec & op_full=0x983 & mem_width=6 & mem_e=0
+                              & rd128 & lm_addr
+{
+    build pred_exec;
+    rd128 = *[local]:16 lm_addr;
+}
+
+# --------------------------------------------------------------------------
+# STL -- opcode 0x387 -- local (per-thread spill) store
+# --------------------------------------------------------------------------
+
+:STL.U8 lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=0 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2
+{
+    build pred_exec;
+    *[local]:1 lm_addrs = rs2:1;
+}
+
+:STL.S8 lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=1 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2
+{
+    build pred_exec;
+    *[local]:1 lm_addrs = rs2:1;
+}
+
+:STL.U16 lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=2 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2
+{
+    build pred_exec;
+    *[local]:2 lm_addrs = rs2:2;
+}
+
+:STL.S16 lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=3 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2
+{
+    build pred_exec;
+    *[local]:2 lm_addrs = rs2:2;
+}
+
+:STL lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=4 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2
+{
+    build pred_exec;
+    *[local]:4 lm_addrs = rs2;
+}
+
+:STL.64 lm_addrs, rs2_64  is pred_exec & op_full=0x387 & mem_width=5 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2_64
+{
+    build pred_exec;
+    *[local]:8 lm_addrs = rs2_64;
+}
+
+:STL.128 lm_addrs, rs2_128  is pred_exec & op_full=0x387 & mem_width=6 & mem_e=0 & mem_ur=0
+                              & lm_addrs & rs2_128
+{
+    build pred_exec;
+    *[local]:16 lm_addrs = rs2_128;
+}
+
+# ==========================================================================
+# LDC / ULDC / LDCU -- constant-bank loads
+# ==========================================================================
+# Defect this replaces: `LDC rd, rs1` at 0xB82 dropped the constant operand
+# outright, so `LDC R1, c[0x0][0x28]` rendered as `LDC R1,RZ` -- every
+# kernel-parameter read on sm_90/100/120 looked like a move from the zero
+# register. The offset is a 16-bit SIGNED BYTE count at bits [53:38] (NOT
+# the rs3 byte scaled by 4, which silently truncates past c[..][0x3fc]),
+# and the bank is bits [58:54]:
+#   saxpy_sm_90 @0x0000  82 7b 01 ff 00 0a 00 00 -> bits[53:38]=0x28  ->
+#       LDC R1, c[0x0][0x28]
+#   saxpy_sm_90 @0x0080  82 7b 04 ff 00 84 00 00 -> bits[53:38]=0x210,
+#       width=5                                  ->  LDC.64 R4, c[0x0][0x210]
+#   cudatest_sm_75       82 7b 00 08 00 00 c0 00 -> bank=3, Ra=R8      ->
+#       LDC R0, c[0x3][R8]
+# Widths 6/7 are rejected by nvdisasm on LDC/ULDC (`.INVALID6`), so only
+# 0-5 are decoded.
+
+:LDC.U8 rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=0 & ldc_mode=0
+                              & rd & ldc_src
+{
+    build pred_exec;
+    rd = zext(*[constmem]:1 ldc_src);
+}
+
+:LDC.S8 rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=1 & ldc_mode=0
+                              & rd & ldc_src
+{
+    build pred_exec;
+    rd = sext(*[constmem]:1 ldc_src);
+}
+
+:LDC.U16 rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=2 & ldc_mode=0
+                              & rd & ldc_src
+{
+    build pred_exec;
+    rd = zext(*[constmem]:2 ldc_src);
+}
+
+:LDC.S16 rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=3 & ldc_mode=0
+                              & rd & ldc_src
+{
+    build pred_exec;
+    rd = sext(*[constmem]:2 ldc_src);
+}
+
+:LDC rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=4 & ldc_mode=0
+                              & rd & ldc_src
+{
+    build pred_exec;
+    rd = *[constmem]:4 ldc_src;
+}
+
+:LDC.64 rd64, ldc_src  is pred_exec & op_full=0xB82 & mem_width=5 & ldc_mode=0
+                              & rd64 & ldc_src
+{
+    build pred_exec;
+    rd64 = *[constmem]:8 ldc_src;
+}
+
+# ULDC -- same operand, uniform destination. Bit 91 selects an indexed
+# `cx[URn][off]` bank that this grammar does not model; it is pinned to 0
+# so that form falls through to UNKNOWN rather than decoding as a plain
+# bank read. ureg_d_hi2 guards the two bits above the 6-bit uniform field.
+
+:ULDC.U8 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=0
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
+{
+    build pred_exec;
+    ureg_d = zext(*[constmem]:1 uldc_src);
+}
+
+:ULDC.S8 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=1
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
+{
+    build pred_exec;
+    ureg_d = sext(*[constmem]:1 uldc_src);
+}
+
+:ULDC.U16 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=2
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
+{
+    build pred_exec;
+    ureg_d = zext(*[constmem]:2 uldc_src);
+}
+
+:ULDC.S16 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=3
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
+{
+    build pred_exec;
+    ureg_d = sext(*[constmem]:2 uldc_src);
+}
+
+:ULDC ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=4
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
+{
+    build pred_exec;
+    ureg_d = *[constmem]:4 uldc_src;
+}
+
+:ULDC.64 ureg_pair, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=5
+                              & mem_ur=0 & ureg_d_hi2=0 & ureg_pair & uldc_src
+{
+    build pred_exec;
+    ureg_pair = *[constmem]:8 uldc_src;
+}
+
+# LDCU -- the Blackwell (sm_100/sm_120) replacement for ULDC. Offset field
+# is one bit wider, at [53:37]:
+#   atomic_histogram_sm_100  ac 77 05 ff 00 73 00 00 -> bits[53:37]=0x398
+#       ->  LDCU UR5, c[0x0][0x398]
+
+:LDCU.U8 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=0
+                              & ureg_d_hi2=0 & ureg_d & ldcu_src
+{
+    build pred_exec;
+    ureg_d = zext(*[constmem]:1 ldcu_src);
+}
+
+:LDCU.S8 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=1
+                              & ureg_d_hi2=0 & ureg_d & ldcu_src
+{
+    build pred_exec;
+    ureg_d = sext(*[constmem]:1 ldcu_src);
+}
+
+:LDCU.U16 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=2
+                              & ureg_d_hi2=0 & ureg_d & ldcu_src
+{
+    build pred_exec;
+    ureg_d = zext(*[constmem]:2 ldcu_src);
+}
+
+:LDCU.S16 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=3
+                              & ureg_d_hi2=0 & ureg_d & ldcu_src
+{
+    build pred_exec;
+    ureg_d = sext(*[constmem]:2 ldcu_src);
+}
+
+:LDCU ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=4
+                              & ureg_d_hi2=0 & ureg_d & ldcu_src
+{
+    build pred_exec;
+    ureg_d = *[constmem]:4 ldcu_src;
+}
+
+:LDCU.64 ureg_pair, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=5
+                              & ureg_d_hi2=0 & ureg_pair & ldcu_src
+{
+    build pred_exec;
+    ureg_pair = *[constmem]:8 ldcu_src;
+}
+
+:LDCU.128 ureg_quad, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=6
+                              & ureg_d_hi2=0 & ureg_quad & ldcu_src
+{
+    build pred_exec;
+    ureg_quad = *[constmem]:16 ldcu_src;
+}
+
+# ==========================================================================
+# RED -- reduction to global memory (opcode 0x98E)
+# ==========================================================================
+# Defect this replaces: a single `RED.E.ADD rs1, rs2` constructor claimed
+# the whole opcode, so MAX / MIN / OR / AND / INC / DEC / XOR all rendered
+# as ADD -- most reductions in the corpus were labelled with the
+# wrong operation -- and the memory operand was thrown away entirely.
+#
+# The operation is bits [89:87] and the operand type is bits [76:73].
+# Enumerated exhaustively against nvdisasm on
+#   atomic_histogram_sm_80 @0x02c0  8e 19 00 08 05 00 00 00 86 e3 10 0d ...
+#   -> op=2 (MAX), type=1 (.S32), bit 91 = 1 (register-pair base)
+#   -> @P1 RED.E.MAX.S32.STRONG.GPU [R8.64], R5
+# Turing spells the same instruction with bit 90 clear and a single-register
+# base (`RED.E.MIN.S32... [R6], R9`), which the r_base sub-table covers.
+# Each operation gets its own p-code op so a MAX is never an ADD downstream.
+
+:"RED.E.ADD" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2);
+}
+
+:"RED.E.ADD.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2);
+}
+
+:"RED.E.ADD.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2_64);
+}
+
+:"RED.E.ADD.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2);
+}
+
+:"RED.E.ADD.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2);
+}
+
+:"RED.E.ADD.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2_64);
+}
+
+:"RED.E.ADD.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=0 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAdd(r_addr, rs2_64);
+}
+
+:"RED.E.MIN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2);
+}
+
+:"RED.E.MIN.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2);
+}
+
+:"RED.E.MIN.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2_64);
+}
+
+:"RED.E.MIN.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2);
+}
+
+:"RED.E.MIN.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2);
+}
+
+:"RED.E.MIN.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2_64);
+}
+
+:"RED.E.MIN.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=1 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMin(r_addr, rs2_64);
+}
+
+:"RED.E.MAX" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2);
+}
+
+:"RED.E.MAX.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2);
+}
+
+:"RED.E.MAX.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2_64);
+}
+
+:"RED.E.MAX.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2);
+}
+
+:"RED.E.MAX.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2);
+}
+
+:"RED.E.MAX.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2_64);
+}
+
+:"RED.E.MAX.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=2 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicMax(r_addr, rs2_64);
+}
+
+:"RED.E.INC" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2);
+}
+
+:"RED.E.INC.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2);
+}
+
+:"RED.E.INC.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2_64);
+}
+
+:"RED.E.INC.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2);
+}
+
+:"RED.E.INC.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2);
+}
+
+:"RED.E.INC.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2_64);
+}
+
+:"RED.E.INC.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=3 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicInc(r_addr, rs2_64);
+}
+
+:"RED.E.DEC" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2);
+}
+
+:"RED.E.DEC.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2);
+}
+
+:"RED.E.DEC.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2_64);
+}
+
+:"RED.E.DEC.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2);
+}
+
+:"RED.E.DEC.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2);
+}
+
+:"RED.E.DEC.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2_64);
+}
+
+:"RED.E.DEC.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=4 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicDec(r_addr, rs2_64);
+}
+
+:"RED.E.AND" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2);
+}
+
+:"RED.E.AND.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2);
+}
+
+:"RED.E.AND.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2_64);
+}
+
+:"RED.E.AND.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2);
+}
+
+:"RED.E.AND.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2);
+}
+
+:"RED.E.AND.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2_64);
+}
+
+:"RED.E.AND.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=5 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicAnd(r_addr, rs2_64);
+}
+
+:"RED.E.OR" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2);
+}
+
+:"RED.E.OR.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2);
+}
+
+:"RED.E.OR.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2_64);
+}
+
+:"RED.E.OR.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2);
+}
+
+:"RED.E.OR.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2);
+}
+
+:"RED.E.OR.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2_64);
+}
+
+:"RED.E.OR.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=6 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicOr(r_addr, rs2_64);
+}
+
+:"RED.E.XOR" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=0 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2);
+}
+
+:"RED.E.XOR.S32" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=1 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2);
+}
+
+:"RED.E.XOR.64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=2 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2_64);
+}
+
+:"RED.E.XOR.F32.FTZ.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=3 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2);
+}
+
+:"RED.E.XOR.F16x2.RN" r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=4 & r_addr & rs2
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2);
+}
+
+:"RED.E.XOR.S64" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=5 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2_64);
+}
+
+:"RED.E.XOR.F64.RN" r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+                              & red_op=7 & red_type=6 & r_addr & rs2_64
+{
+    build pred_exec;
+    AtomicXor(r_addr, rs2_64);
+}
+
+# ==========================================================================
+# ATOMS -- shared-memory atomic (opcode 0x38C)
+# ==========================================================================
+# Same operation field as RED but four bits wide, [90:87], because it also
+# spells EXCH; the type selector is only two bits, [74:73]. Verified by
+# enumerating both fields against
+#   example      8c 73 ff 05 0c 00 10 00 00 40 00 00 00 e2 0f 00
+#   -> ATOMS.ADD RZ, [R5.X4+0x1000], R12
+# ATOMS returns the pre-operation value in Rd, so the p-code op is used as
+# an expression here and as a statement in RED above.
+
+:"ATOMS.ADD" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=0 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicAdd(sm_addr, rs2);
+}
+
+:"ATOMS.ADD.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=0 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicAdd(sm_addr, rs2);
+}
+
+:"ATOMS.ADD.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=0 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicAdd(sm_addr, rs2_64);
+}
+
+:"ATOMS.MIN" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=1 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicMin(sm_addr, rs2);
+}
+
+:"ATOMS.MIN.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=1 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicMin(sm_addr, rs2);
+}
+
+:"ATOMS.MIN.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=1 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicMin(sm_addr, rs2_64);
+}
+
+:"ATOMS.MAX" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=2 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicMax(sm_addr, rs2);
+}
+
+:"ATOMS.MAX.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=2 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicMax(sm_addr, rs2);
+}
+
+:"ATOMS.MAX.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=2 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicMax(sm_addr, rs2_64);
+}
+
+:"ATOMS.INC" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=3 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicInc(sm_addr, rs2);
+}
+
+:"ATOMS.INC.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=3 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicInc(sm_addr, rs2);
+}
+
+:"ATOMS.INC.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=3 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicInc(sm_addr, rs2_64);
+}
+
+:"ATOMS.DEC" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=4 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicDec(sm_addr, rs2);
+}
+
+:"ATOMS.DEC.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=4 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicDec(sm_addr, rs2);
+}
+
+:"ATOMS.DEC.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=4 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicDec(sm_addr, rs2_64);
+}
+
+:"ATOMS.AND" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=5 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicAnd(sm_addr, rs2);
+}
+
+:"ATOMS.AND.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=5 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicAnd(sm_addr, rs2);
+}
+
+:"ATOMS.AND.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=5 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicAnd(sm_addr, rs2_64);
+}
+
+:"ATOMS.OR" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=6 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicOr(sm_addr, rs2);
+}
+
+:"ATOMS.OR.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=6 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicOr(sm_addr, rs2);
+}
+
+:"ATOMS.OR.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=6 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicOr(sm_addr, rs2_64);
+}
+
+:"ATOMS.XOR" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=7 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicXor(sm_addr, rs2);
+}
+
+:"ATOMS.XOR.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=7 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicXor(sm_addr, rs2);
+}
+
+:"ATOMS.XOR.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=7 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicXor(sm_addr, rs2_64);
+}
+
+:"ATOMS.EXCH" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=8 & atoms_type=0 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicExch(sm_addr, rs2);
+}
+
+:"ATOMS.EXCH.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=8 & atoms_type=1 & mem_ur=0
+                              & rd & sm_addr & rs2
+{
+    build pred_exec;
+    rd = AtomicExch(sm_addr, rs2);
+}
+
+:"ATOMS.EXCH.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
+                              & atoms_op=8 & atoms_type=2 & mem_ur=0
+                              & rd64 & sm_addr & rs2_64
+{
+    build pred_exec;
+    rd64 = AtomicExch(sm_addr, rs2_64);
+}
+
+# ATOMS.POPC.INC.32 (opcode 0xF8C) -- the aggregated-increment form nvcc
+# emits for `atomicAdd(&counter, 1)` under warp aggregation. Only the exact
+# encoding observed in the corpus is decoded, e.g.:
+#   8c 7f ff 05 00 00 10 00 3f 40 00 0d 00 e2 0f 00
+#   -> ATOMS.POPC.INC.32 RZ, [R5.X4+URZ+0x1000]
+# (op field [90:87] = 10, type bits [74:73] = 0, uniform base enabled).
+# Other 0xF8C encodings are left undecoded rather than guessed.
+:"ATOMS.POPC.INC.32" rd, sm_addrs  is pred_exec & op_full=0xF8C & mem_e=0
+                              & atoms_op=10 & atoms_type=0 & mem_ur=1
+                              & rd & sm_addrs
+{
+    build pred_exec;
+    rd = AtomicPopcInc(sm_addrs);
+}
+
+# ==========================================================================
+# SULD / SUST -- surface load / store (opcodes 0xB99 / 0xB9D)
+# ==========================================================================
+# Defect this replaces: 0xB99 was decoded as `LDS` and 0xB9D as `STS`, i.e.
+# a surface access became a shared-memory access, with the surface
+# descriptor operands dropped. (The Pascal-side surface bug, where a
+# SULD decoded as a global STG, lives in sass_pascal_memory.sinc and is
+# not touched here.)
+#
+# Layout, from a single-bit sweep of cudatest_sm_75:
+#   @0x06f0  99 7b 08 10 00 60 00 70 00 09 1f 00 00 62 0f 00
+#            -> SULD.D.BA.2D.STRONG.CTA.TRAP R8, [R16], 0x0, 0x60
+#   @0x0810  9d 7b 00 10 08 61 00 70 00 09 11 00 00 e2 03 02
+#            -> SUST.D.BA.2D.STRONG.CTA.TRAP [R16], R8, 0x0, 0x61
+#   bits [23:16] Rd (SULD) ; bits [31:24] Ra, the coordinate register
+#   bits [39:32] Rb, the data register (SUST)
+#   bits [53:40] surface immediate ; bits [58:54] surface bank
+#   bits [60:59] out-of-bounds mode ; bits [63:61] dimensionality
+#   bit 72 = .BA ; bits [75:73] = element width, same table as the loads
+# Address space is a surface, not global/shared/local, so the semantics go
+# through the SurfLoad / SurfStore p-code ops rather than a memory access.
+
+suld_imm_d:  suld_imm  is suld_imm  { export *[const]:2 suld_imm; }
+suld_bank_d: suld_bank is suld_bank { export *[const]:1 suld_bank; }
+
+# Total over bits [63:61] and [60:59]; nvdisasm's own INVALID spellings are
+# reproduced for the reserved values so the sub-tables can never fail to
+# resolve (a failed operand resolve halts disassembly, it does not fall
+# through).
+su_dim: ".1D"  is suld_dim=0 { }
+su_dim: ".1D_BUFFER"  is suld_dim=1 { }
+su_dim: ".1D_ARRAY"  is suld_dim=2 { }
+su_dim: ".2D"  is suld_dim=3 { }
+su_dim: ".2D_ARRAY"  is suld_dim=4 { }
+su_dim: ".3D"  is suld_dim=5 { }
+su_dim: ".INVALID6"  is suld_dim=6 { }
+su_dim: ".INVALID7"  is suld_dim=7 { }
+su_trap: ".IGN"  is suld_trap=0 { }
+su_trap:       is suld_trap=1 { }
+su_trap: ".TRAP"  is suld_trap=2 { }
+su_trap: ".INVALID3"  is suld_trap=3 { }
+su_ba:       is suld_ba=0 { }
+su_ba: ".BA" is suld_ba=1 { }
+
+:"SULD.D"^su_ba^su_dim^".U8"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=0
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^".S8"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=1
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^".U16"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=2
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^".S16"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=3
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^""^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=4
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^".64"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=5
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SULD.D"^su_ba^su_dim^".128"^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB99 & mem_width=6
+                              & su_ba & su_dim & su_trap & rd & rs1
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".U8"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=0
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".S8"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=1
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".U16"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=2
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".S16"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=3
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^""^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=4
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".64"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=5
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+:"SUST.D"^su_ba^su_dim^".128"^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
+                              is pred_exec & op_full=0xB9D & mem_width=6
+                              & su_ba & su_dim & su_trap & rs1 & rs2
+                              & suld_bank_d & suld_imm_d
+{
+    build pred_exec;
+    SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
+}
+
+# ==========================================================================
+# S2R / S2UR -- special-register read (opcodes 0x919 / 0x9C3)
+# ==========================================================================
+# The old `sr_src` sub-table listed only eight of the 256 selector values.
+# That is not merely incomplete: a sub-table that fails to resolve halts
+# disassembly at that address (Sleigh does not backtrack), so one S2R of an
+# unmodelled special register silently truncated the rest of the section.
+# The table below is total -- all 256 names transcribed from
+# `nvdisasm -b SM90` by sweeping bits [79:72] of
+#   S2R R0, SR_TID.X  ->  19 79 00 00 00 00 00 00 00 21 00 00 00 2e 0e 00
+# Note 0x29 is SR_CirQueueIncrMinusOne, not SR_NTID.X as this file
+# previously claimed; SR_NTID is 0x28. Real kernels read blockDim from
+# constant memory, never from S2R, so nothing depended on the old mapping.
+
+attach names hi_sr_name [
+    "SR_LANEID" "SR_CLOCK" "SR_VIRTCFG" "SR_VIRTID"
+    "SR4" "SR5" "SR6" "SR7"
+    "SR8" "SR9" "SR10" "SR11"
+    "SR12" "SR13" "SR14" "SR_ORDERING_TICKET"
+    "SR_PRIM_TYPE" "SR_INVOCATION_ID" "SR_Y_DIRECTION" "SR_THREAD_KILL"
+    "SM_SHADER_TYPE" "SR_DIRECTCBEWRITEADDRESSLOW" "SR_DIRECTCBEWRITEADDRESSHIGH" "SR_DIRECTCBEWRITEENABLED"
+    "SR_SW_SCRATCH" "SR_MACHINE_ID_1" "SR_MACHINE_ID_2" "SR_MACHINE_ID_3"
+    "SR_AFFINITY" "SR_INVOCATION_INFO" "SR_WSCALEFACTOR_XY" "SR_WSCALEFACTOR_Z"
+    "SR_TID" "SR_TID.X" "SR_TID.Y" "SR_TID.Z"
+    "SR36" "SR_CTAID.X" "SR_CTAID.Y" "SR_CTAID.Z"
+    "SR_NTID" "SR_CirQueueIncrMinusOne" "SR_NLATC" "SR43"
+    "SR_SM_SPA_VERSION" "SR_MULTIPASSSHADERINFO" "SR_LWINHI" "SR_SWINHI"
+    "SR_SWINLO" "SR_SWINSZ" "SR_SMEMSZ" "SR_SMEMBANKS"
+    "SR_LWINLO" "SR_LWINSZ" "SR_LMEMLOSZ" "SR_LMEMHIOFF"
+    "SR_EQMASK" "SR_LTMASK" "SR_LEMASK" "SR_GTMASK"
+    "SR_GEMASK" "SR_REGALLOC" "SR_BARRIERALLOC" "SR63"
+    "SR_GLOBALERRORSTATUS" "SR_CGAERRORSTATUS" "SR_WARPERRORSTATUS" "SR_VIRTUALSMID"
+    "SR_VIRTUALENGINEID" "SR69" "SR70" "SR71"
+    "SR72" "SR73" "SR74" "SR75"
+    "SR76" "SR77" "SR78" "SR79"
+    "SR_CLOCKLO" "SR_CLOCKHI" "SR_GLOBALTIMERLO" "SR_GLOBALTIMERHI"
+    "SR_ESR_PC" "SR_ESR_PC_HI" "SR86" "SR87"
+    "SR88" "SR89" "SR90" "SR91"
+    "SR92" "SR93" "SR94" "SR95"
+    "SR_HWTASKID" "SR_CIRCULARQUEUEENTRYINDEX" "SR_CIRCULARQUEUEENTRYADDRESSLOW" "SR_CIRCULARQUEUEENTRYADDRESSHIGH"
+    "SR_PM0" "SR_PM_HI0" "SR_PM1" "SR_PM_HI1"
+    "SR_PM2" "SR_PM_HI2" "SR_PM3" "SR_PM_HI3"
+    "SR_PM4" "SR_PM_HI4" "SR_PM5" "SR_PM_HI5"
+    "SR_PM6" "SR_PM_HI6" "SR_PM7" "SR_PM_HI7"
+    "SR_SNAP_PM0" "SR_SNAP_PM_HI0" "SR_SNAP_PM1" "SR_SNAP_PM_HI1"
+    "SR_SNAP_PM2" "SR_SNAP_PM_HI2" "SR_SNAP_PM3" "SR_SNAP_PM_HI3"
+    "SR_SNAP_PM4" "SR_SNAP_PM_HI4" "SR_SNAP_PM5" "SR_SNAP_PM_HI5"
+    "SR_SNAP_PM6" "SR_SNAP_PM_HI6" "SR_SNAP_PM7" "SR_SNAP_PM_HI7"
+    "SR_VARIABLE_RATE" "__HIR0X000" "SR_WARPGROUP_INFO" "SR_WARPGROUPID"
+    "SR_CgaCtaId" "SR_GpcLocalCgaId" "SR138" "SR_CTARegPoolSz"
+    "SR140" "SR141" "SR142" "SR143"
+    "SR144" "SR145" "SR146" "SR147"
+    "SR148" "SR149" "SR150" "SR151"
+    "SR152" "SR153" "SR154" "SR155"
+    "SR156" "SR157" "SR158" "SR159"
+    "SR160" "SR161" "SR162" "SR163"
+    "SR164" "SR165" "SR166" "SR167"
+    "SR168" "SR169" "SR170" "SR171"
+    "SR172" "SR173" "SR174" "SR175"
+    "SR176" "SR177" "SR178" "SR179"
+    "SR180" "SR181" "SR182" "SR183"
+    "SR184" "SR185" "SR186" "SR187"
+    "SR188" "SR189" "SR190" "SR191"
+    "SR192" "SR193" "SR194" "SR195"
+    "SR196" "SR197" "SR198" "SR199"
+    "SR200" "SR201" "SR202" "SR203"
+    "SR204" "SR205" "SR206" "SR207"
+    "SR208" "SR209" "SR210" "SR211"
+    "SR212" "SR213" "SR214" "SR215"
+    "SR216" "SR217" "SR218" "SR219"
+    "SR220" "SR221" "SR222" "SR223"
+    "SR224" "SR225" "SR226" "SR227"
+    "SR228" "SR229" "SR230" "SR231"
+    "SR232" "SR233" "SR234" "SR235"
+    "SR236" "SR237" "SR238" "SR239"
+    "SR240" "SR241" "SR242" "SR243"
+    "SR244" "SR245" "SR246" "SR247"
+    "SR248" "SR249" "SR250" "SR251"
+    "SR252" "SR253" "SR254" "SRZ"
+];
+
+# The launch-configuration selectors additionally export the modelled
+# thread/block registers, so uniformity analysis can still tell a per-lane
+# SR_TID from a warp-uniform SR_CTAID.
+sr_src: "SR_LANEID"  is hi_sr_idx=0x00 { export SR_LANEID; }
+sr_src: "SR_TID.X"  is hi_sr_idx=0x21 { export threadIdx_x; }
+sr_src: "SR_TID.Y"  is hi_sr_idx=0x22 { export threadIdx_y; }
+sr_src: "SR_TID.Z"  is hi_sr_idx=0x23 { export threadIdx_z; }
+sr_src: "SR_CTAID.X"  is hi_sr_idx=0x25 { export blockIdx_x; }
+sr_src: "SR_CTAID.Y"  is hi_sr_idx=0x26 { export blockIdx_y; }
+sr_src: "SR_CTAID.Z"  is hi_sr_idx=0x27 { export blockIdx_z; }
+# Total fallback: every other selector renders with its real name and reads
+# through the ReadSpecialReg p-code op.
+sr_src: hi_sr_name  is hi_sr_name & hi_sr_idx
+{
+    local i:4 = hi_sr_idx;
+    local v:4 = ReadSpecialReg(i);
+    export v;
+}
+
+:S2R rd, sr_src         is pred_exec & op_full=0x919 & rd & sr_src
+{
+    build pred_exec;
+    rd = sr_src;
+}
+
+# S2UR reads the same selector space into a uniform register.
+:S2UR ureg_d, sr_src    is pred_exec & op_full=0x9C3 & ureg_d_hi2=0 & ureg_d & sr_src
+{
+    build pred_exec;
+    ureg_d = sr_src;
+}
+
+# ==========================================================================
+# SHFL -- warp shuffle (opcode 0x989)
+# ==========================================================================
+# The mode is bits [59:58], not a fixed `.UP`: the previous constructor
+# hard-coded SHFL.UP for the whole opcode and read its operands from the
+# rs2/rs3 byte slots, which this instruction does not use.
+#   warp_reduce_sm_80  89 79 07 00 00 00 20 04 ff 00 0e 00 00 24 0e 00
+#   -> SHFL.UP PT, R7, R0, 0x1, RZ
+#   bits [23:16] Rd, [31:24] Ra, [57:53] the 5-bit lane operand,
+#   [71:64] Rc, [83:81] the predicate destination.
+# Clearing bit 58 gives SHFL.IDX, setting bit 59 gives SHFL.BFLY.
+
+shfl_imm_d: shfl_imm is shfl_imm { export *[const]:1 shfl_imm; }
+shfl_immc_d: shfl_immc is shfl_immc { export *[const]:2 shfl_immc; }
+
+# 0x389: both lane operands are registers.
+
+# 0x989: lane offset is a 5-bit immediate, clamp is a register.
+:"SHFL.IDX" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
+                              & shfl_mode=0 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
+{
+    build pred_exec;
+    rd = ShflSync(rs1, shfl_imm_d, hi_rs);
+}
+
+# 0xF89: both lane operands are immediates.
+
+# 0x389: both lane operands are registers.
+
+# 0x989: lane offset is a 5-bit immediate, clamp is a register.
+:"SHFL.UP" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
+                              & shfl_mode=1 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
+{
+    build pred_exec;
+    rd = ShflSync(rs1, shfl_imm_d, hi_rs);
+}
+
+# 0xF89: both lane operands are immediates.
+
+# 0x389: both lane operands are registers.
+
+# 0x989: lane offset is a 5-bit immediate, clamp is a register.
+:"SHFL.DOWN" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
+                              & shfl_mode=2 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
+{
+    build pred_exec;
+    rd = ShflSync(rs1, shfl_imm_d, hi_rs);
+}
+
+# 0xF89: both lane operands are immediates.
+
+# 0x389: both lane operands are registers.
+
+# 0x989: lane offset is a 5-bit immediate, clamp is a register.
+:"SHFL.BFLY" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
+                              & shfl_mode=3 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
+{
+    build pred_exec;
+    rd = ShflSync(rs1, shfl_imm_d, hi_rs);
+}
+
+# 0xF89: both lane operands are immediates.
