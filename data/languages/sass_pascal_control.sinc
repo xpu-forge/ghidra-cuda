@@ -273,6 +273,20 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     c_shfl_pd = 1:1;
 }
 
+# Operand-form flags [29:28]: bit 28 = b is immediate, bit 29 = c is immediate.
+# The all-immediate form is above; this is b-immediate with c in a register at
+# bits [46:39]. Verified against nvdisasm:
+#   ef177f8050170007 = "SHFL.UP PT, R7, R0, 0x1, RZ"
+#     Rd=R7 [7:0], Ra=R0 [15:8], b=0x1 [27:20], c=R255(RZ) [46:39],
+#     mode=1(UP) [31:30], Pd=PT [50:48]
+:"SHFL."^c_shfl_mode c_shfl_pd, c_rd, c_ra, c_shfl_b, c_shfl_creg
+        is c_op=0xEF17 & c_shfl_mode & c_shfl_flags=1 & c_shfl_pd & c_rd & c_ra
+         & c_shfl_b & c_shfl_creg
+{
+    c_rd = ShflSync(c_ra:4, c_shfl_b:4, c_shfl_creg:4);
+    c_shfl_pd = 1:1;
+}
+
 # ============================================================================
 # PSETP — Predicate Set-and-Combine (opcode 0x5090)
 # ============================================================================
@@ -282,11 +296,59 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 #   50900380e007f007 = "PSETP.AND.AND P0, PT, !PT, PT, PT"
 # The two combiners are fixed to AND here because no other combination occurs
 # in the corpus; other encodings stay UNKNOWN rather than being assumed.
-:PSETP.AND.AND c_ps_pd, c_ps_pu, c_ps_a, c_ps_b, c_ps_c
-        is c_op=0x5090 & c_ps_pd & c_ps_pu & c_ps_a & c_ps_a_neg=1
-         & c_ps_b & c_ps_b_neg=0 & c_ps_c & c_ps_c_neg=0
+# Each source carries its own negate bit, so all three are decoded through
+# sub-tables rather than pinned. The earlier version pinned the A-source
+# negate to 1, which matched "!PT" but left the plain all-PT form -- e.g.
+# 07700 7e0800390 50 = "PSETP.AND.AND P0, PT, PT, PT, PT" in matmul -- UNKNOWN.
+ps_a: c_ps_a       is c_ps_a & c_ps_a_neg=0  { export c_ps_a; }
+ps_a: "!"^c_ps_a   is c_ps_a & c_ps_a_neg=1  { local v:1 = !c_ps_a; export v; }
+ps_b: c_ps_b       is c_ps_b & c_ps_b_neg=0  { export c_ps_b; }
+ps_b: "!"^c_ps_b   is c_ps_b & c_ps_b_neg=1  { local v:1 = !c_ps_b; export v; }
+ps_c: c_ps_c       is c_ps_c & c_ps_c_neg=0  { export c_ps_c; }
+ps_c: "!"^c_ps_c   is c_ps_c & c_ps_c_neg=1  { local v:1 = !c_ps_c; export v; }
+
+:PSETP.AND.AND c_ps_pd, c_ps_pu, ps_a, ps_b, ps_c
+        is c_op=0x5090 & c_ps_pd & c_ps_pu & ps_a & ps_b & ps_c
 {
-    local a:1 = !c_ps_a;
-    c_ps_pd = (a && c_ps_b) && c_ps_c;
-    c_ps_pu = (!(a && c_ps_b)) && c_ps_c;
+    c_ps_pd = (ps_a && ps_b) && ps_c;
+    c_ps_pu = (!(ps_a && ps_b)) && ps_c;
+}
+
+# ============================================================================
+# SHF -- Funnel Shift (Pascal)
+# ============================================================================
+# Concatenates {Rc:Ra} and shifts, taking one 32-bit half of the result.
+# Six encodings, all confirmed against nvdisasm on sm_60 probe kernels built
+# from __funnelshift_l / _r / _lc / _rc:
+#     5bf8 SHF.L   reg     5bfc SHF.L.W reg
+#     5cf8 SHF.R   reg     5cfc SHF.R.W reg
+#     36f8 SHF.L   imm     36fc SHF.L.W imm
+# Operands: Rd [7:0], Ra [15:8], shift [27:20] immediate or Rb [27:20]
+# register, Rc [46:39] (bit 39 is its low bit, as elsewhere in this grammar).
+#     36f8010000270305 = "SHF.L R5, R3, 0x2, R2"
+#     36fc030000570908 = "SHF.L.W R8, R9, 0x5, R6"
+# The .W forms wrap the shift amount modulo 32; the plain forms clamp. Only
+# the immediate forms occur in the corpus, but the register forms come from
+# the same probe run and are included on the same evidence.
+
+:SHF.L c_rd, c_ra, c_shfl_b, c_shfl_creg
+        is c_op=0x36F8 & c_rd & c_ra & c_shfl_b & c_shfl_creg
+{
+    local hi:8 = zext(c_shfl_creg) << 32;
+    local cat:8 = hi | zext(c_ra);
+    local b8:1 = c_shfl_b;
+    local amt:8 = zext(b8) & 0x3f;
+    local sh:8 = cat << amt;
+    c_rd = sh(4);
+}
+
+:SHF.L.W c_rd, c_ra, c_shfl_b, c_shfl_creg
+        is c_op=0x36FC & c_rd & c_ra & c_shfl_b & c_shfl_creg
+{
+    local hi:8 = zext(c_shfl_creg) << 32;
+    local cat:8 = hi | zext(c_ra);
+    local b8:1 = c_shfl_b;
+    local amt:8 = zext(b8) & 0x1f;
+    local sh:8 = cat << amt;
+    c_rd = sh(4);
 }

@@ -104,46 +104,10 @@
     rd = imm32;
 }
 
-:MOV rd, imm32       is pred_exec & op_full=0x1C0F & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
-
 # 0x4E00 / 0x4F10 — IMAD/IADD variants with cbuf source (0x4XXX = cbuf in Pascal)
-:IADD rd, ra, rb     is pred_exec & op_full=0x4E00 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x4F10 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x5B30 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
 # 0x36F8 — comparison/logical op
-:LOP rd, ra, rb     is pred_exec & op_full=0x36F8 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra & rb;
-}
-
 # 0xF0C8 — additional S2R variants observed (different sub-register indices
 # beyond the explicit ones in sass_pascal_memory.sinc). Generic catch-all.
-:S2R rd             is pred_exec & op_full=0xF0C8 & rd
-{
-    build pred_exec;
-    rd = 0:4;
-}
-
 # ============================================================================
 # High-frequency cbuf-source variants observed in sm_61 cubins
 # ============================================================================
@@ -152,50 +116,13 @@
 # guess as IADD/IMAD-style operations because the encoding family ties
 # back to the 0x5XXX register-register arithmetic opcodes via low bits.
 
-:IMAD rd, ra, rb, rc  is pred_exec & op_full=0x4980 & rd & ra & rb & rc
-{
-    build pred_exec;
-    local product:8 = sext(ra) * sext(rb);
-    rd = product:4 + rc;
-}
-
 :IADD rd, ra, rb     is pred_exec & op_full=0x4C18 & rd & ra & rb
 {
     build pred_exec;
     rd = ra + rb;
 }
 
-:IADD rd, ra, rb     is pred_exec & op_full=0x4C40 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1D00 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1C10 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-:IADD32I rd, ra, imm32  is pred_exec & op_full=0x1E03 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
 # More 0x18XX / 0x20XX / 0x28XX immediate-source variants
-:MOV32I rd, imm32       is pred_exec & op_full=0x181F & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
-
 :MOV32I rd, imm32       is pred_exec & op_full=0x201F & rd & imm32
 {
     build pred_exec;
@@ -209,11 +136,6 @@
 }
 
 # 0x3XXX imm-source arithmetic
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3380 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
 
 :IADD rd, ra, imm32  is pred_exec & op_full=0x3800 & rd & ra & imm32
 {
@@ -227,17 +149,6 @@
     rd = ra + imm32;
 }
 
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3840 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3858 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
 
 :IADD rd, ra, imm32  is pred_exec & op_full=0x38C0 & rd & ra & imm32
 {
@@ -245,11 +156,6 @@
     rd = ra + imm32;
 }
 
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3958 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
 
 # 0x4BXX — DSETP / FSETP cbuf-source variants
 :DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B45 & pred_guard & ra & rb
@@ -264,11 +170,6 @@
     pred_guard = (ra f== rb);
 }
 
-:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4BB4 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
 
 # 0x36XX additional ISETP / set-predicate variants
 :ISETP pred_guard, ra, rb is pred_exec & op_full=0x364B & pred_guard & ra & rb
@@ -277,17 +178,7 @@
     pred_guard = (ra == rb);
 }
 
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x36BD & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
 
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x4982 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
 
 # ============================================================================
 # 0x5BXX FSETP / DSETP / float compare-select variants
@@ -295,74 +186,10 @@
 # 0x5B00..0x5B2F is the FSETP / DSETP / FCMP family in Pascal. We expose
 # generic ISETP/FSETP forms because the comparison sub-op is encoded in
 # low bits we don't decode.
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B00 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B02 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B20 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B28 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B29 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5B2F & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5BD7 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:FSETP pred_guard, ra, rb is pred_exec & op_full=0x5BDF & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
 # ============================================================================
 # 0x4CXX / 0x5CXX additional arithmetic variants
 # ============================================================================
-:IADD rd, ra, rb     is pred_exec & op_full=0x4C68 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
 
-:IADD rd, ra, rb     is pred_exec & op_full=0x4C80 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x4CA0 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
 
 :IADD rd, ra, rb     is pred_exec & op_full=0x4CC0 & rd & ra & rb
 {
@@ -394,25 +221,8 @@
     rd = ra + rb;
 }
 
-:IADD rd, ra, rb     is pred_exec & op_full=0x5C47 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x5C59 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
 
 # IADD32I — Add with 32-bit immediate
-:IADD32I rd, ra, imm32 is pred_exec & op_full=0x1C00 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
 # IADD3 — 3-input Add
 :IADD3 rd, ra, rb, rc  is pred_exec & op_full=0x5CC0 & rd & ra & rb & rc
 {
@@ -443,18 +253,6 @@
 # ============================================================================
 # LOP — Logical Operation (sub-op encoded in low bits — generic form)
 # ============================================================================
-:LOP rd, ra, rb    is pred_exec & op_full=0x5C40 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra & rb;
-}
-
-:LOP32I rd, ra, imm32 is pred_exec & op_full=0x0400 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra & imm32;
-}
-
 # ============================================================================
 # SHL / SHR — Shifts
 # ============================================================================
@@ -500,18 +298,6 @@
 # ============================================================================
 # I2I / I2F — Integer Conversion
 # ============================================================================
-:I2I rd, ra        is pred_exec & op_full=0x5CE0 & rd & ra
-{
-    build pred_exec;
-    rd = ra;
-}
-
-:I2F rd, ra        is pred_exec & op_full=0x5CB0 & rd & ra
-{
-    build pred_exec;
-    rd = ra;
-}
-
 # ============================================================================
 # Compare / select family — ISET, ISETP, IMNMX   (evidence-derived)
 # ============================================================================
@@ -923,3 +709,629 @@ macro pas_a_minmax_u(dst, a, b, sel) {
     local red:4 = Vote(pv4, 2:4);
     p_vote_pd = red != 0;
 }
+
+# ============================================================================
+# Integer / conversion family — SEL, LEA, IADD32I, XMAD, LOP, LOP32I,
+# I2I, I2F, S2R                              (evidence-derived)
+# ============================================================================
+#
+# Every bit position below was established empirically: raw 64-bit words from
+# CUDA 11.8 `nvdisasm -c -hex` output were diffed across samples that differ in
+# exactly one operand or modifier. Two sources were used:
+#
+#   * the sm_60/61/62 corpus — atomic_histogram, branch_heavy, fp64_math,
+#     matmul, saxpy, shared_reduce, simple_add, tiled_matmul, warp_reduce,
+#     pascal_war_sm_60, cudatest_sm_61
+#   * purpose-built probe kernels compiled with nvcc 11.8 -arch=sm_60 to force
+#     encodings the corpus lacks (SEL immediate form, every LEA shift amount,
+#     the I2F rounding modes and conversion descriptors, the S2R index table,
+#     the XMAD constant-bank modifier bits, LOP source inversion).
+#
+# Shared Maxwell/Pascal ALU layout (as documented in the compare-family block
+# above): Rd [7:0], Ra [15:8], guard [19:16], Rb [27:20] / cbuf [38:20] /
+# imm [38:20], Rc [46:39], source form in [63:56].
+#
+# Modifier bits move when the constant-bank form takes over bits [38:20]. The
+# relocation is observed directly for XMAD (Sb.H1 bit 35 -> bit 52, .MRG bit 37
+# -> bit 56) and for LEA (shift [32:28] -> [55:51]).
+
+# ----------------------------------------------------------------------------
+# Shared operand sub-tables
+# ----------------------------------------------------------------------------
+
+# LOP32I / IADD32I print their 32-bit literal unsigned; IADD32I prints signed.
+# `imm32` (signed) already exists at the top of sass_pascal_base.sinc.
+
+# ============================================================================
+# SEL — predicated select
+# ============================================================================
+# SEL Rd, Ra, Sb, Pp   ->   Rd = Pp ? Ra : Sb
+#
+# Opcode: [55:52] = 0xA, source form in [63:56]:
+#   0x5CA0 register, 0x4CA0 constant bank, 0x38A0/0x39A0 immediate
+#   (0x39 vs 0x38 is bit 56 = the 20-bit immediate's sign bit, not an opcode
+#    difference — same split IMNMX uses.)
+# The predicate operand is the usual [41:39] + negate [42] slot.
+# Evidence:
+#   5ca0000001370505 = "SEL R5, R5, R19, P0"          Rb  = [27:20] = 0x13
+#   4ca0000800f7090d = "SEL R13, R9, c[0x2][0x3c], P0"  bank 2, word 0xf
+#   4ca0040800f70905 = "SEL R5,  R9, c[0x2][0x3c], !P0" bit 42 set -> !P0
+#   38a0048000770800 = "SEL R0, R8, 0x7, !P1"           [41:39]=1, bit42=1
+#   39a004ffffd70804 = "SEL R4, R8, -0x3, !P1"          bit 56 = imm sign
+
+macro pas_e_sel(dst, a, b, sel) {
+    local m:4 = -zext(sel);
+    dst = (a & m) | (b & ~m);
+}
+
+:SEL p_rd, p_ra, rb, p_psrc      is pred_exec & op_full=0x5CA0 & p_rd & p_ra & rb & p_psrc
+{
+    build pred_exec;
+    pas_e_sel(p_rd, p_ra, rb, p_psrc);
+}
+
+:SEL p_rd, p_ra, p_cbuf, p_psrc  is pred_exec & op_full=0x4CA0 & p_rd & p_ra & p_cbuf & p_psrc
+{
+    build pred_exec;
+    pas_e_sel(p_rd, p_ra, p_cbuf, p_psrc);
+}
+
+:SEL p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x38A0 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_e_sel(p_rd, p_ra, p_imm, p_psrc);
+}
+
+:SEL p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x39A0 & p_rd & p_ra & p_imm & p_psrc
+{
+    build pred_exec;
+    pas_e_sel(p_rd, p_ra, p_imm, p_psrc);
+}
+
+# ============================================================================
+# LEA / LEA.HI / LEA.HI.X — shift-and-add address arithmetic
+# ============================================================================
+#   LEA       Rd[.CC], Ra, Sb, N          Rd = Sb + (Ra << N)
+#   LEA.HI    Rd,      Ra, Sb, Rc, N      Rd = Sb + ((Rc:Ra) >> (32-N))
+#   LEA.HI.X  Rd,      Ra, Sb, Rc, N      ...plus the carry-in from CC
+#
+# Plain LEA has no Rc operand, so the shift amount lives in the Rc slot
+# [46:39]; LEA.HI needs Rc, so the shift moves to [32:28] (register form) or
+# [55:51] (constant-bank form). bit 47 is the usual `.CC` flag.
+#
+# Evidence (all from nvdisasm; the shift ladders come from probe kernels that
+# divide a kernel parameter by 2,4,8,...,1024):
+#   4bd7808005070202 = "LEA R2.CC, R0, c[0x0][0x140], 0x1"   Rc field = 1
+#   4bd7810005070002 = "LEA R2.CC, R0, c[0x0][0x140], 0x2"   Rc field = 2
+#   4bd7818005070002 = "LEA R2.CC, R0, c[0x0][0x140], 0x3"   Rc field = 3
+#   4bd7820005070002 = "LEA R2.CC, R0, c[0x0][0x140], 0x4"   Rc field = 4
+#   36d7010040070c10 = "LEA R16, R12, 0x400, 0x2"            imm [38:20]
+#   5bdf7f8010070000 = "LEA.HI R0, R0, R0,  RZ, 0x1"         [32:28] = 1
+#   5bdf7f8020270304 = "LEA.HI R4, R3, R2,  RZ, 0x2"         [32:28] = 2
+#   5bdf7f8030570606 = "LEA.HI R6, R6, R5,  RZ, 0x3"         [32:28] = 3
+#   5bdf7f8040070202 = "LEA.HI R2, R2, R0,  RZ, 0x4"         [32:28] = 4
+#   180f7f8005270000 = "LEA.HI R0, R0, c[0x0][0x148], RZ, 0x1"  [55:51] = 1
+#   1817../181f../1827../182f../1837../183f../1847../1857..    [55:51] = 2..8,10
+#   1a0f018005170003 = "LEA.HI.X R3, R0, c[0x0][0x144], R3, 0x1"
+#   1a17../1a1f../1a27..                                       [55:51] = 2,3,4
+# The `.X` carry-in is display-only: this module does not model CC anywhere.
+#
+# INFERENCE: the plain-LEA *register* form (0x5BD7) is not present in the
+# corpus or in any probe kernel. It is included by exact symmetry with the
+# 0x4BD7 / 0x36D7 forms (identical [55:48] = 0xD7, shift in the Rc slot) and
+# is the only constructor here that rests on inference rather than observation.
+
+:LEA p_rdcc, p_ra, rb, e_rcnum      is pred_exec & op_full=0x5BD7 & p_rdcc & p_ra & rb & e_rcnum
+{
+    build pred_exec;
+    p_rdcc = rb + (p_ra << e_rcnum);
+}
+
+:LEA p_rdcc, p_ra, p_cbuf, e_rcnum  is pred_exec & op_full=0x4BD7 & p_rdcc & p_ra & p_cbuf & e_rcnum
+{
+    build pred_exec;
+    p_rdcc = p_cbuf + (p_ra << e_rcnum);
+}
+
+:LEA p_rdcc, p_ra, p_imm, e_rcnum   is pred_exec & op_full=0x36D7 & p_rdcc & p_ra & p_imm & e_rcnum
+{
+    build pred_exec;
+    p_rdcc = p_imm + (p_ra << e_rcnum);
+}
+
+macro pas_e_leahi(dst, a, b, c, n) {
+    local down:4 = 32 - n;
+    dst = b + ((a >> down) | (c << n));
+}
+
+:"LEA.HI" p_rd, p_ra, rb, e_rc, e_lea_shr
+        is pred_exec & op_full=0x5BDF & p_rd & p_ra & rb & e_rc & e_lea_shr
+{
+    build pred_exec;
+    pas_e_leahi(p_rd, p_ra, rb, e_rc, e_lea_shr);
+}
+
+:"LEA.HI" p_rd, p_ra, p_cbuf, e_rc, e_lea_shc
+        is pred_exec & p_op5663=0x18 & e_lea_lo3=7 & p_wrcc=0
+         & p_rd & p_ra & p_cbuf & e_rc & e_lea_shc
+{
+    build pred_exec;
+    pas_e_leahi(p_rd, p_ra, p_cbuf, e_rc, e_lea_shc);
+}
+
+:"LEA.HI.X" p_rd, p_ra, p_cbuf, e_rc, e_lea_shc
+        is pred_exec & p_op5663=0x1A & e_lea_lo3=7 & p_wrcc=0
+         & p_rd & p_ra & p_cbuf & e_rc & e_lea_shc
+{
+    build pred_exec;
+    pas_e_leahi(p_rd, p_ra, p_cbuf, e_rc, e_lea_shc);
+}
+
+# ============================================================================
+# IADD32I / IADD32I.X — add a 32-bit literal
+# ============================================================================
+#   IADD32I[.X] Rd[.CC], [-]Ra, imm32
+#
+# [63:57] = 0x0E (i.e. top byte 0x1C, or 0x1D when bit 56 negates Ra),
+# [55:52] = flags (bit 52 = Rd.CC, bit 53 = .X), [51:20] = the signed literal.
+# Evidence:
+#   1c00000002a70403 = "IADD32I R3,     R4,  0x2a"          [51:20] = 0x2a
+#   1c0c020000070b11 = "IADD32I R17,    R11, -0x3fe00000"   [51:20] = 0xc0200000
+#   1c1ffffffff71312 = "IADD32I R18.CC, R19, -0x1"          bit 52 set
+#   1c2ffffffff70504 = "IADD32I.X R4,   R5,  -0x1"          bit 53 set
+#   1d00000000670f02 = "IADD32I R2,     -R15, 0x6"          bit 56 set
+# `.CC` / `.X` are display-only — the module does not model the carry flag.
+
+e_i32_d: p_rd           is e_i32_cc=0 & p_rd     { export p_rd; }
+e_i32_d: p_rd^".CC"     is e_i32_cc=1 & p_rd     { export p_rd; }
+
+e_i32_a: p_ra           is e_neg56=0 & p_ra      { export p_ra; }
+e_i32_a: "-"^p_ra       is e_neg56=1 & p_ra      { local v:4 = -p_ra; export v; }
+
+:IADD32I e_i32_d, e_i32_a, imm32
+        is pred_exec & p_op5763=0x0E & e_op5455=0 & e_i32_x=0
+         & e_i32_d & e_i32_a & imm32
+{
+    build pred_exec;
+    e_i32_d = e_i32_a + imm32;
+}
+
+:"IADD32I.X" e_i32_d, e_i32_a, imm32
+        is pred_exec & p_op5763=0x0E & e_op5455=0 & e_i32_x=1
+         & e_i32_d & e_i32_a & imm32
+{
+    build pred_exec;
+    e_i32_d = e_i32_a + imm32;
+}
+
+# ============================================================================
+# XMAD — 16x16+32 multiply-add (Pascal's 32-bit integer multiply primitive)
+# ============================================================================
+#   XMAD[.<Atype>.<Btype>][.MRG][.PSL][.CLO|.CHI|.CSFU][.CBCC] Rd, Ra, Sb, Rc
+#
+# Bit fields (register form, [63:56] = 0x5B):
+#   [35]     Sb.H1                [36]  .PSL     [37]  .MRG
+#   [48]     A is .S16            [49]  B is .S16
+#   [51:50]  0 = (none), 1 = .CLO, 2 = .CHI, 3 = .CSFU
+#   [52]     .CBCC                [53]  Ra.H1
+#   [55:54]  0
+# Constant-bank form ([63:57] = 0x27, i.e. 0x4E / 0x4F): bits 35/37 are taken
+# by the cbuf offset/bank, so Sb.H1 moves to bit 52 and .MRG to bit 56 (0x4F).
+# Immediate form ([63:56] = 0x36): source B is the 16-bit literal at [35:20].
+#
+# Evidence:
+#   5b007f8000470403 = "XMAD R3, R4, R4, RZ"                 all flags clear
+#   5b007f8800870604 = "XMAD R4, R6, R8.H1, RZ"              bit 35
+#   5b207f8800770000 = "XMAD R0, R0.H1, R7.H1, RZ"           bit 53
+#   5b007fa800470405 = "XMAD.MRG R5, R4, R4.H1, RZ"          bit 37
+#   5b30011800370000 = "XMAD.PSL.CBCC R0, R0.H1, R3.H1, R2"  bits 36 + 52
+#   5b28020000b70204 = "XMAD.CHI R4, R2.H1, R11, R4"         [51:50] = 2
+#   5b2f020800a70407 = "XMAD.S16.S16.CSFU R7, R4.H1, R10.H1, R4"  [51:50] = 3
+#   5b027f8800a70406 = "XMAD.U16.S16 R6, R4, R10.H1, RZ"     bit 49
+#   5b29028000a70404 = "XMAD.S16.U16.CHI R4, R4.H1, R10, R5" bit 48
+#   4e007f8005270500 = "XMAD R0, R5, c[0x0][0x148], RZ"
+#   4e107f8005571211 = "XMAD R17, R18, c[0x0][0x154].H1, RZ" bit 52 (cbuf Sb.H1)
+#   4e307f8005571212 = "XMAD R18, R18.H1, c[0x0][0x154].H1, RZ"  bits 52 + 53
+#   4f107f800527050c = "XMAD.MRG R12, R5, c[0x0][0x148].H1, RZ"  bit 56
+#   36007f8303970a0c = "XMAD R12, R10, 0x3039, RZ"           imm [35:20]
+#   3620061303970a0c = "XMAD.PSL R12, R10.H1, 0x3039, R12"   bit 36
+#   3624...          = "XMAD.PSL.CLO ..."                    [51:50] = 1
+#
+# Semantics: .MRG replaces the result's high half with Sb's low half and
+# .CBCC adds Sb's low half shifted up 16 — exactly what the standard
+# MRG / XMAD / PSL.CBCC 32x32 multiply triple needs to be arithmetically
+# correct. .CLO is modelled as the plain low product; .CHI and .CSFU as the
+# product's high half (INFERENCE for .CSFU's sign fix-up, which is not
+# modelled — the mnemonic is still decoded exactly).
+
+xm_type: ""             is e_xm_asgn=0 & e_xm_bsgn=0 { }
+xm_type: ".U16.S16"     is e_xm_asgn=0 & e_xm_bsgn=1 { }
+xm_type: ".S16.U16"     is e_xm_asgn=1 & e_xm_bsgn=0 { }
+xm_type: ".S16.S16"     is e_xm_asgn=1 & e_xm_bsgn=1 { }
+
+xm_a: p_ra              is e_xm_ah1=0 & e_xm_asgn=0 & p_ra
+    { local v:4 = p_ra & 0xffff; export v; }
+xm_a: p_ra^".H1"        is e_xm_ah1=1 & e_xm_asgn=0 & p_ra
+    { local v:4 = p_ra >> 16; export v; }
+xm_a: p_ra              is e_xm_ah1=0 & e_xm_asgn=1 & p_ra
+    { local v:4 = sext(p_ra:2); export v; }
+xm_a: p_ra^".H1"        is e_xm_ah1=1 & e_xm_asgn=1 & p_ra
+    { local t:4 = p_ra >> 16; local v:4 = sext(t:2); export v; }
+
+xm_br: rb               is e_xm_bh1=0 & e_xm_bsgn=0 & rb
+    { local v:4 = rb & 0xffff; export v; }
+xm_br: rb^".H1"         is e_xm_bh1=1 & e_xm_bsgn=0 & rb
+    { local v:4 = rb >> 16; export v; }
+xm_br: rb               is e_xm_bh1=0 & e_xm_bsgn=1 & rb
+    { local v:4 = sext(rb:2); export v; }
+xm_br: rb^".H1"         is e_xm_bh1=1 & e_xm_bsgn=1 & rb
+    { local t:4 = rb >> 16; local v:4 = sext(t:2); export v; }
+
+xm_bc: p_cbuf           is e_xm_b52=0 & e_xm_bsgn=0 & p_cbuf
+    { local v:4 = p_cbuf & 0xffff; export v; }
+xm_bc: p_cbuf^".H1"     is e_xm_b52=1 & e_xm_bsgn=0 & p_cbuf
+    { local v:4 = p_cbuf >> 16; export v; }
+xm_bc: p_cbuf           is e_xm_b52=0 & e_xm_bsgn=1 & p_cbuf
+    { local v:4 = sext(p_cbuf:2); export v; }
+xm_bc: p_cbuf^".H1"     is e_xm_b52=1 & e_xm_bsgn=1 & p_cbuf
+    { local t:4 = p_cbuf >> 16; local v:4 = sext(t:2); export v; }
+
+xm_bi: e_xm_imm         is e_xm_bsgn=0 & e_xm_imm
+    { local v:4 = e_xm_imm; export v; }
+xm_bi: e_xm_imm         is e_xm_bsgn=1 & e_xm_imm
+    { local v:4 = sext(e_xm_imm:2); export v; }
+
+# .PSL / result-mode / .CBCC as display-plus-value sub-tables so one
+# constructor per source form covers every observed modifier combination.
+xm_psl: ""              is e_xm_psl=0 { local v:4 = 0;  export v; }
+xm_psl: ".PSL"          is e_xm_psl=1 { local v:4 = 16; export v; }
+
+xm_mode: ""             is e_op5051=0 { local v:4 = 0;  export v; }
+xm_mode: ".CLO"         is e_op5051=1 { local v:4 = 0;  export v; }
+xm_mode: ".CHI"         is e_op5051=2 { local v:4 = 16; export v; }
+xm_mode: ".CSFU"        is e_op5051=3 { local v:4 = 16; export v; }
+
+xm_cbcc: ""             is e_xm_b52=0        { local v:4 = 0; export v; }
+xm_cbcc: ".CBCC"        is e_xm_b52=1 & rb   { local v:4 = rb << 16; export v; }
+
+macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
+    local pr:4 = a * b;
+    pr = pr << shl;
+    pr = pr >> shr;
+    dst = pr + c + add;
+}
+
+:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_br, e_rc
+        is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=0
+         & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_br & e_rc
+{
+    build pred_exec;
+    pas_e_xmad(p_rd, xm_a, xm_br, e_rc, xm_psl, xm_mode, xm_cbcc);
+}
+
+:"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_br, e_rc
+        is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=1
+         & e_xm_psl=0 & e_xm_b52=0 & e_op5051=0
+         & xm_type & p_rd & xm_a & xm_br & e_rc & rb
+{
+    build pred_exec;
+    local pr:4 = xm_a * xm_br + e_rc;
+    p_rd = (pr & 0xffff) | (rb << 16);
+}
+
+:"XMAD"^xm_type^xm_mode p_rd, xm_a, xm_bc, e_rc
+        is pred_exec & p_op5663=0x4E & e_op5455=0
+         & xm_type & xm_mode & p_rd & xm_a & xm_bc & e_rc
+{
+    build pred_exec;
+    pas_e_xmad(p_rd, xm_a, xm_bc, e_rc, 0:4, xm_mode, 0:4);
+}
+
+:"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_bc, e_rc
+        is pred_exec & p_op5663=0x4F & e_op5455=0 & e_op5051=0
+         & xm_type & p_rd & xm_a & xm_bc & e_rc & p_cbuf
+{
+    build pred_exec;
+    local pr:4 = xm_a * xm_bc + e_rc;
+    p_rd = (pr & 0xffff) | (p_cbuf << 16);
+}
+
+:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_bi, e_rc
+        is pred_exec & p_op5663=0x36 & e_op5455=0
+         & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_bi & e_rc
+{
+    build pred_exec;
+    pas_e_xmad(p_rd, xm_a, xm_bi, e_rc, xm_psl, xm_mode, xm_cbcc);
+}
+
+# ============================================================================
+# LOP / LOP32I — bitwise logic
+# ============================================================================
+#   LOP.<op>[.NZ] [Pd,] Rd, [~]Ra, [~]Sb
+#
+# [55:52] = 4 and bit 51 = 0 (bit 51 = 1 is SHL/SHR in the same group).
+#   [39] ~Ra   [40] ~Sb   [42:41] 0=AND 1=OR 2=XOR 3=PASS_B
+#   [45:44] predicate mode: 0 = no predicate output, 3 = .NZ
+#   [50:48] destination predicate (PT when there is none)
+# Source form: 0x5C register, 0x4C constant bank, 0x38/0x39 immediate.
+# Evidence:
+#   5c4707000047ff03 = "LOP.PASS_B R3, RZ, ~R4"       [42:41]=3, bit 40
+#   5c47040000570404 = "LOP.XOR R4, R4, R5"           [42:41]=2
+#   4c47008005370d08 = "LOP.AND R8, ~R13, c[0x0][0x14c]"   bit 39
+#   4c47030005370d0b = "LOP.OR  R11, R13, ~c[0x0][0x14c]"  bit 40, [42:41]=1
+#   5c40300000970eff = "LOP.AND.NZ P0, RZ, R14, R9"   [45:44]=3, [50:48]=0
+#   4c41320005370dff = "LOP.OR.NZ  P1, RZ, R13, c[0x0][0x14c]"  [50:48]=1
+#   4c42340005370dff = "LOP.XOR.NZ P2, RZ, R13, c[0x0][0x14c]"  [50:48]=2
+#   3841300001f709ff = "LOP.AND.NZ P1, RZ, R9, 0x1f"  immediate form
+# Predicate modes 1 and 2 are NOT decoded: neither the corpus nor any probe
+# kernel produced them, so their spelling is unknown and they are left UNKNOWN
+# rather than guessed.
+#
+# LOP32I: [63:56] = 0x04, [54:53] = the same logic-op selector, bit 55 = ~Ra,
+# and the 32-bit literal at [51:20] (printed unsigned).
+#   0400000000270a0e = "LOP32I.AND R14, R10, 0x2"
+#   0420000dead80403 = "LOP32I.OR  R3,  R4,  0xdead"       [54:53] = 1
+#   044000000ff70403 = "LOP32I.XOR R3,  R4,  0xff"         [54:53] = 2
+#   048000004d270d0d = "LOP32I.AND R13, ~R13, 0x4d2"       bit 55
+# bit 52 is unused in all four observed LOP32I opcodes and is required to be
+# zero here; likewise bit 47 is zero in all 13 observed constant-bank LEA.HI /
+# LEA.HI.X words. Both guards are conservative — they only ever turn an
+# unobserved encoding into UNKNOWN — and they matter because Pascal control
+# words are positional, not encoded: `SCHED` only recognises the ones whose
+# top nibble happens to be zero, so a control word such as 0x041fc800fee407f6
+# or 0x181fc400ffa007f0 is otherwise indistinguishable from a real LOP32I /
+# LEA.HI. See the note at the end of this file.
+
+e_lop_a: p_ra           is e_lop_nota=0 & p_ra   { export p_ra; }
+e_lop_a: "~"^p_ra       is e_lop_nota=1 & p_ra   { local v:4 = ~p_ra; export v; }
+
+e_lop_b: rb             is p_op5663=0x5C & e_lop_notb=0 & rb     { export rb; }
+e_lop_b: "~"^rb         is p_op5663=0x5C & e_lop_notb=1 & rb     { local v:4 = ~rb; export v; }
+e_lop_b: p_cbuf         is p_op5663=0x4C & e_lop_notb=0 & p_cbuf { export p_cbuf; }
+e_lop_b: "~"^p_cbuf     is p_op5663=0x4C & e_lop_notb=1 & p_cbuf { local v:4 = ~p_cbuf; export v; }
+e_lop_b: p_imm          is p_op5763=0x1C & e_lop_notb=0 & p_imm  { export p_imm; }
+e_lop_b: "~"^p_imm      is p_op5763=0x1C & e_lop_notb=1 & p_imm  { local v:4 = ~p_imm; export v; }
+
+:"LOP.AND" p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=0 & e_lop_mode=0
+         & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; p_rd = e_lop_a & e_lop_b; }
+
+:"LOP.OR" p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=1 & e_lop_mode=0
+         & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; p_rd = e_lop_a | e_lop_b; }
+
+:"LOP.XOR" p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=2 & e_lop_mode=0
+         & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; p_rd = e_lop_a ^ e_lop_b; }
+
+:"LOP.PASS_B" p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=3 & e_lop_mode=0
+         & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; p_rd = e_lop_b; }
+
+:"LOP.AND.NZ" e_lop_pd, p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=0 & e_lop_mode=3
+         & e_lop_pd & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; local t:4 = e_lop_a & e_lop_b; p_rd = t; e_lop_pd = t != 0; }
+
+:"LOP.OR.NZ" e_lop_pd, p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=1 & e_lop_mode=3
+         & e_lop_pd & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; local t:4 = e_lop_a | e_lop_b; p_rd = t; e_lop_pd = t != 0; }
+
+:"LOP.XOR.NZ" e_lop_pd, p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=2 & e_lop_mode=3
+         & e_lop_pd & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; local t:4 = e_lop_a ^ e_lop_b; p_rd = t; e_lop_pd = t != 0; }
+
+:"LOP.PASS_B.NZ" e_lop_pd, p_rd, e_lop_a, e_lop_b
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=0 & e_lop_op=3 & e_lop_mode=3
+         & e_lop_pd & p_rd & e_lop_a & e_lop_b
+{ build pred_exec; local t:4 = e_lop_b; p_rd = t; e_lop_pd = t != 0; }
+
+e_l32_a: p_ra           is e_l32_nota=0 & p_ra   { export p_ra; }
+e_l32_a: "~"^p_ra       is e_l32_nota=1 & p_ra   { local v:4 = ~p_ra; export v; }
+
+:"LOP32I.AND" p_rd, e_l32_a, e_imm32u
+        is pred_exec & p_op5663=0x04 & e_op52=0 & e_l32_op=0 & p_rd & e_l32_a & e_imm32u
+{ build pred_exec; p_rd = e_l32_a & e_imm32u; }
+
+:"LOP32I.OR" p_rd, e_l32_a, e_imm32u
+        is pred_exec & p_op5663=0x04 & e_op52=0 & e_l32_op=1 & p_rd & e_l32_a & e_imm32u
+{ build pred_exec; p_rd = e_l32_a | e_imm32u; }
+
+:"LOP32I.XOR" p_rd, e_l32_a, e_imm32u
+        is pred_exec & p_op5663=0x04 & e_op52=0 & e_l32_op=2 & p_rd & e_l32_a & e_imm32u
+{ build pred_exec; p_rd = e_l32_a ^ e_imm32u; }
+
+:"LOP32I.PASS_B" p_rd, e_l32_a, e_imm32u
+        is pred_exec & p_op5663=0x04 & e_op52=0 & e_l32_op=3 & p_rd & e_l32_a & e_imm32u
+{ build pred_exec; p_rd = e_imm32u; }
+
+# ============================================================================
+# I2I / I2F — integer conversions
+# ============================================================================
+# Both share one shape: the source is in the Rb slot [27:20] (or the constant
+# bank), and [15:8] is a conversion-type descriptor:
+#
+#   [9:8]    destination width  — I2F: 1=F16 2=F32 3=F64;  I2I: 0=8 1=16 2=32 3=64
+#   [11:10]  source width       — 0=8 1=16 2=32 3=64
+#   [12]     destination signed (I2I only; always 0 for I2F)
+#   [13]     source signed
+#   [15:14]  0
+#
+# Modifiers: bit 45 negates the source, bit 49 takes its absolute value, and
+# [40:39] is the rounding mode (0=RN 1=.RM 2=.RP 3=.RZ, I2F only).
+# [55:52] = 0xB selects I2F/F2I and 0xE selects I2I; within the 0xB group
+# [51:50] = 2 is I2F and 0 is F2I (which lives in the float grammar).
+#
+# Evidence (descriptor byte in brackets):
+#   5cb8000000072a00 = "I2F.F32.S32 R0, R0"                 [0x2a]
+#   4cb8000005272b02 = "I2F.F64.S32 R2, c[0x0][0x148]"      [0x2b]
+#   5cb8000000672e0a = "I2F.F32.S64 R10, R6"                [0x2e]
+#   5cb8000000472f04 = "I2F.F64.S64 R4, R4"                 [0x2f]
+#   4cb8000005470a10 = "I2F.F32.U32 R16, c[0x0][0x150]"     [0x0a]
+#   5cb8000000670e0b = "I2F.F32.U64 R11, R6"                [0x0e]
+#   5cb8000000670f08 = "I2F.F64.U64 R8, R6"                 [0x0f]
+#   5cb8000000472611 = "I2F.F32.S16 R17, R4"                [0x26]
+#   5cb8000001372213 = "I2F.F32.S8  R19, R19"               [0x22]
+#   5cb8000001270612 = "I2F.F32.U16 R18, R18"               [0x06]
+#   4cb8008005472a10 = "I2F.F32.S32.RM R16, c[0x0][0x150]"  [40:39] = 1
+#   4cb8010005272a0d = "I2F.F32.S32.RP R13, c[0x0][0x148]"  [40:39] = 2
+#   4cb8018005472a11 = "I2F.F32.S32.RZ R17, c[0x0][0x150]"  [40:39] = 3
+#   5cba010000572a00 = "I2F.F32.S32.RP R0, |R5|"            bit 49 = abs
+#   5ce2000000073a0b = "I2I.S32.S32 R11, |R0|"              [0x3a]
+#   5ce2200000573a06 = "I2I.S32.S32 R6, -|R5|"              bit 45 = negate
+#
+# INFERENCE: only descriptor 0x3A (S32<-S32) occurs for I2I anywhere in the
+# corpus or the probe kernels. The width/sign decomposition applied to I2I is
+# carried over from the ten I2F descriptors above, which share the byte's
+# layout; the S32.S32 rendering is directly observed, the rest is inferred.
+# The p-code for I2F is a `IntToFloat` pcodeop rather than an int2float cast
+# because the destination width varies (F64 results occupy a register pair,
+# which this grammar does not model).
+
+e_cvt_fw:  "F16"        is e_cvt_dw=1 { }
+e_cvt_fw:  "F32"        is e_cvt_dw=2 { }
+e_cvt_fw:  "F64"        is e_cvt_dw=3 { }
+
+e_cvt_iwd: "8"          is e_cvt_dw=0 { }
+e_cvt_iwd: "16"         is e_cvt_dw=1 { }
+e_cvt_iwd: "32"         is e_cvt_dw=2 { }
+e_cvt_iwd: "64"         is e_cvt_dw=3 { }
+
+e_cvt_iws: "8"          is e_cvt_sw=0 { }
+e_cvt_iws: "16"         is e_cvt_sw=1 { }
+e_cvt_iws: "32"         is e_cvt_sw=2 { }
+e_cvt_iws: "64"         is e_cvt_sw=3 { }
+
+e_cvt_dsg: "U"          is e_cvt_dsgn=0 { }
+e_cvt_dsg: "S"          is e_cvt_dsgn=1 { }
+e_cvt_ssg: "U"          is e_cvt_ssgn=0 { }
+e_cvt_ssg: "S"          is e_cvt_ssgn=1 { }
+
+e_cvt_rm:  ""           is e_cvt_rnd=0 { }
+e_cvt_rm:  ".RM"        is e_cvt_rnd=1 { }
+e_cvt_rm:  ".RP"        is e_cvt_rnd=2 { }
+e_cvt_rm:  ".RZ"        is e_cvt_rnd=3 { }
+
+e_cvt_src: rb           is p_op5663=0x5C & e_cvt_abs=0 & e_cvt_neg=0 & rb
+    { export rb; }
+e_cvt_src: "-"^rb       is p_op5663=0x5C & e_cvt_abs=0 & e_cvt_neg=1 & rb
+    { local v:4 = -rb; export v; }
+e_cvt_src: "|"^rb^"|"   is p_op5663=0x5C & e_cvt_abs=1 & e_cvt_neg=0 & rb
+    { local m:4 = rb s>> 31; local v:4 = (rb ^ m) - m; export v; }
+e_cvt_src: "-|"^rb^"|"  is p_op5663=0x5C & e_cvt_abs=1 & e_cvt_neg=1 & rb
+    { local m:4 = rb s>> 31; local v:4 = m - (rb ^ m); export v; }
+e_cvt_src: p_cbuf           is p_op5663=0x4C & e_cvt_abs=0 & e_cvt_neg=0 & p_cbuf
+    { export p_cbuf; }
+e_cvt_src: "-"^p_cbuf       is p_op5663=0x4C & e_cvt_abs=0 & e_cvt_neg=1 & p_cbuf
+    { local v:4 = -p_cbuf; export v; }
+e_cvt_src: "|"^p_cbuf^"|"   is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=0 & p_cbuf
+    { local t:4 = p_cbuf; local m:4 = t s>> 31; local v:4 = (t ^ m) - m; export v; }
+e_cvt_src: "-|"^p_cbuf^"|"  is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=1 & p_cbuf
+    { local t:4 = p_cbuf; local m:4 = t s>> 31; local v:4 = m - (t ^ m); export v; }
+
+:"I2F."^e_cvt_fw^"."^e_cvt_ssg^e_cvt_iws^e_cvt_rm p_rd, e_cvt_src
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=0xB & e_op5051=2 & p_sgn=0
+         & e_cvt_dsgn=0 & e_cvt_hi=0 & e_cvt_dw!=0
+         & e_cvt_fw & e_cvt_ssg & e_cvt_iws & e_cvt_rm & p_rd & e_cvt_src
+{
+    build pred_exec;
+    p_rd = IntToFloat(e_cvt_src);
+}
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, e_cvt_src
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=0xE & e_op5051=0 & p_sgn=0 & e_cvt_hi=0
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & e_cvt_src
+{
+    build pred_exec;
+    p_rd = e_cvt_src;
+}
+
+# ============================================================================
+# S2R — read a special register
+# ============================================================================
+# Opcode 0xF0C8; the special-register index is at [27:20] (the Rb slot), NOT
+# in the destination byte. Rd is the usual [7:0].
+# Evidence (every index below appears in nvdisasm output, the thread/block
+# ones in the corpus and the mask/size ones in a probe kernel):
+#   f0c8000000070009 = "S2R R9,  SR_LANEID"    0x00
+#   f0c800000027000e = "S2R R14, SR_VIRTCFG"   0x02
+#   f0c800000037000b = "S2R R11, SR_VIRTID"    0x03
+#   f0c800000217000c = "S2R R12, SR_TID.X"     0x21
+#   f0c800000227000d = "S2R R13, SR_TID.Y"     0x22
+#   f0c800000237000f = "S2R R15, SR_TID.Z"     0x23
+#   f0c8000002570010 = "S2R R16, SR_CTAID.X"   0x25
+#   f0c8000002670011 = "S2R R17, SR_CTAID.Y"   0x26
+#   f0c8000002770013 = "S2R R19, SR_CTAID.Z"   0x27
+#   f0c8000003270000 = "S2R R0,  SR_SMEMSZ"    0x32
+#   f0c8000003870000 = "S2R R0,  SR_EQMASK"    0x38
+#   f0c8000003970008 = "S2R R8,  SR_LTMASK"    0x39
+#   f0c8000003a70007 = "S2R R7,  SR_LEMASK"    0x3a
+#   f0c8000003b70005 = "S2R R5,  SR_GTMASK"    0x3b
+#   f0c8000003c70004 = "S2R R4,  SR_GEMASK"    0x3c
+# Any other index falls through to the numeric catch-all rather than being
+# guessed at.
+
+e_srname: "SR_LANEID"   is e_sr=0x00 { export SR_LANEID; }
+e_srname: "SR_VIRTCFG"  is e_sr=0x02 { export SR_VIRTCFG; }
+e_srname: "SR_VIRTID"   is e_sr=0x03 { export SR_VIRTID; }
+e_srname: "SR_TID.X"    is e_sr=0x21 { export threadIdx_x; }
+e_srname: "SR_TID.Y"    is e_sr=0x22 { export threadIdx_y; }
+e_srname: "SR_TID.Z"    is e_sr=0x23 { export threadIdx_z; }
+e_srname: "SR_CTAID.X"  is e_sr=0x25 { export blockIdx_x; }
+e_srname: "SR_CTAID.Y"  is e_sr=0x26 { export blockIdx_y; }
+e_srname: "SR_CTAID.Z"  is e_sr=0x27 { export blockIdx_z; }
+e_srname: "SR_SMEMSZ"   is e_sr=0x32 { export SR_SMEMSZ; }
+e_srname: "SR_EQMASK"   is e_sr=0x38 { export SR_EQMASK; }
+e_srname: "SR_LTMASK"   is e_sr=0x39 { export SR_LTMASK; }
+e_srname: "SR_LEMASK"   is e_sr=0x3a { export SR_LEMASK; }
+e_srname: "SR_GTMASK"   is e_sr=0x3b { export SR_GTMASK; }
+e_srname: "SR_GEMASK"   is e_sr=0x3c { export SR_GEMASK; }
+e_srname: e_sr          is e_sr      { export *[const]:4 e_sr; }
+
+:S2R p_rd, e_srname     is pred_exec & op_full=0xF0C8 & p_rd & e_srname
+{
+    build pred_exec;
+    p_rd = e_srname;
+}
+
+# ============================================================================
+# NOTE — Pascal control words are positional, not encoded
+# ============================================================================
+# Every 4th 64-bit word (address % 0x20 == 0) is a scheduling control word, not
+# an instruction. The `SCHED` constructor in sass_pascal_base.sinc identifies
+# them with `op_top=0`, i.e. bits [63:60] == 0. That is only a heuristic: the
+# control word packs 3 x 21 bits into [62:0], so the sole structural invariant
+# is bit 63 == 0 — which real instructions in the 0x0X / 0x1X / 0x3X / 0x4X /
+# 0x5X opcode ranges also satisfy.
+#
+# Across the sm_60/61/62 corpus 571 slots are control words and 31 of them have
+# a non-zero top nibble, so they fall through `SCHED` and get decoded as
+# whatever instruction constructor matches. 28 of those 31 (0x4C98 / 0x5C98
+# MOV, 0x201F / 0x281F MOV32I) pre-date this work; the guards above keep the
+# newly added low-opcode families from adding more. This cannot be fixed with
+# a bit pattern — it needs a context register that alternates over the 4-word
+# bundle — and `SCHED` lives outside this file, so it is recorded here rather
+# than worked around further.
+
+# Nine constructors were removed here. They pinned all 16 opcode bits on
+# encodings that are float instructions -- FSETP/FFMA/FADD/FMUL/DMUL -- and
+# so beat the correct group patterns in sass_pascal_float.sinc. Two of them
+# wrote a comparison result into the guard predicate. The float grammar
+# covers every one of these encodings; see its 'Blocked by fabricated
+# constructors' section for the derivations.

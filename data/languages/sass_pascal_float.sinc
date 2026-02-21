@@ -45,6 +45,19 @@
 #   DMUL   = 0x5C80 / 0x3880 (imm)
 #   DFMA   = 0x5B70 (RRR) / 0x5370 (RRC) / 0x4B70 (RCR) / 0x3670 (RIR)
 #   MUFU   = 0x5080
+#   FSETP  = 0x5BBx (reg) / 0x4BBx (cbuf) / 0x36Bx-0x37Bx (imm)
+#   DSETP  = 0x5B8x / 0x4B8x / 0x368x-0x378x
+#   FSET   = 0x580x-0x58Fx (reg) / 0x480x-0x48Fx (cbuf), bit [55] = .FTZ
+#   DSET   = 0x590x-0x597x / 0x490x-0x497x  (bit [55] = 0; FFMA takes [55]=1)
+#   DMNMX  = 0x5C50   (FMNMX = 0x5C60)
+#   FFMA   = 0x59 / 0x49 / 0x32-0x33  ([55]=1, [54]=0)
+#   FADD32I= 0x080x      FMUL32I = 0x1E0x   (operation is [63:52])
+#   F2I    = 0x5CB0 / 0x4CB0            F2F = 0x5CA8
+#   FADD   also 0x4C58 (cbuf) / 0x3858-0x3958 (imm)
+#   FMUL   also 0x4C68-0x4C69 (cbuf) / 0x3868 (imm)
+#   DMUL   also 0x4C80 (cbuf)
+#   (the compare / select family, FFMA, the 32-bit-immediate forms and the
+#    conversions were added later - see the evidence blocks below)
 #
 # DFMA/DADD/DMUL modifier bits inside the opcode word:
 #   [48]     negate second source operand   (0x5B71 -> DFMA Rd,Ra,-Rb,Rc)
@@ -87,6 +100,82 @@ define token pinstr64b(64)
     pb_e_bit     = (45,45)       # LDG/STG ".E" (64-bit address) modifier
     pb_ldc_off   = (20,35)       # LDC immediate offset
     pb_ldc_bank  = (36,40)       # LDC constant bank
+
+    # --- fields ---
+    # Compare / select / min-max family (FSETP, DSETP, FSET, DSET, DMNMX) and
+    # the operand-modifier bits of the 0x5C ALU group (DADD, DMNMX). Every
+    # position below was derived by diffing raw 64-bit words - see the
+    # "Pascal float compare / select family" block further down for the
+    # instruction-by-instruction evidence.
+    pd_op5255    = (52,55)       # operation nibble of the 0x5B / 0x4B family
+    pd_op5663    = (56,63)       # source form: 0x5B/0x4B (SETP), 0x58/0x48
+                                 # (FSET), 0x59/0x49 (DSET)
+    pd_op5763    = (57,63)       # source form for the immediate encodings
+    pd_cmp       = (48,51)       # comparison selector, value
+    pd_cmp_disp  = (48,51)       #                     display name
+    pd_ftz       = (47,47)       # .FTZ  (FSETP only; 0 on DSETP/FSET/DSET)
+    pd_bool      = (45,46)       # 0=.AND 1=.OR 2=.XOR
+    pd_absb      = (44,44)       # |srcB|   (SETP / SET family)
+    pd_nega      = (43,43)       # -srcA    (SETP / SET family)
+    pd_ps_neg    = (42,42)       # source-predicate negate
+    pd_ps        = (39,41)       # source predicate operand
+    pd_ps_raw    = (39,41)
+    pd_absa      = (7,7)         # |srcA|   (SETP family only)
+    pd_negb      = (6,6)         # -srcB    (SETP family only)
+    pd_pd        = (3,5)         # first destination predicate  (Pd)
+    pd_pu        = (0,2)         # second destination predicate (Pu)
+    pd_set_bf    = (52,52)       # .BF      (FSET / DSET: 1.0f result)
+    pd_set_negb  = (53,53)       # -srcB    (FSET / DSET family)
+    pd_set_absa  = (54,54)       # |srcA|   (FSET / DSET family)
+    pd_set_ftz   = (55,55)       # .FTZ     (FSET / DSET family)
+    pd_ra_raw    = (8,15)        # srcA / srcB register numbers, unattached, so
+    pd_rb_raw    = (20,27)       # that "is RZ" can be tested in a pattern
+    pd_imm19     = (20,38)       # FP immediate, low 19 bits
+    pd_imm_sign  = (56,56)       # FP immediate, sign bit
+    # 0x5C ALU group (FADD / DADD / DMNMX / FMNMX) operand modifiers
+    pd_alu_negb  = (45,45)
+    pd_alu_absa  = (46,46)
+    pd_alu_nega  = (48,48)
+    pd_alu_absb  = (49,49)
+    # 0x58/0x59/0x48/0x49 group discriminators. Bit 55 is what separates
+    # DSET (0x590x-0x597x) from FFMA (0x598x) and FSET from FSET.FTZ, so both
+    # bits have to be pinned explicitly - see the FFMA evidence block.
+    pd_op54      = (54,54)
+    pd_op55      = (55,55)
+    # FFMA modifiers
+    pd_ffma_negb = (48,48)
+    pd_ffma_negc = (49,49)
+    pd_ffma_sat  = (50,50)
+    pd_ffma_rnd  = (51,52)
+    pd_ffma_ftz  = (53,53)
+    # FADD / FMUL constant-bank and immediate forms
+    pd_fadd_negb = (45,45)
+    pd_fadd_absa = (46,46)
+    pd_fadd_nega = (48,48)
+    pd_fadd_absb = (49,49)
+    pd_fmul_neg  = (48,48)
+    pd_rsv3947   = (39,47)       # reserved span, zero on every observed DMUL
+                                 # with a constant-bank source
+    pd_mufu_op   = (20,27)       # MUFU sub-operation index
+    # Opcode slice that leaves the [49:48] operand modifiers free:
+    #   0x16 = FADD, 0x1A = FMUL, 0x1C = DADD, 0x20 = DMUL
+    pd_op5055    = (50,55)
+    # 32-bit-immediate forms (FADD32I = 0x080, FMUL32I = 0x1E0): the operation
+    # occupies [63:52] and the whole of [51:20] is the IEEE-754 literal.
+    pd_op5263    = (52,63)
+    pd_imm32     = (20,51)
+    # F2I / F2F conversion descriptor and modifiers (layout shared with I2F -
+    # see the I2F block in sass_pascal_int.sinc)
+    pd_cv_dw     = (8,9)         # destination width 0=8 1=16 2=32 3=64
+    pd_cv_sw     = (10,11)       # source width      2=F32 3=F64
+    pd_cv_dsgn   = (12,12)       # destination signed
+    pd_cv_rnd    = (39,40)       # 0=nearest 1=FLOOR 2=CEIL 3=TRUNC
+    pd_cv_ftz    = (44,44)
+    pd_cv_neg    = (45,45)
+    pd_cv_abs    = (49,49)
+    pd_cv_rsvd   = (13,15)       # rest of the descriptor byte; always 0 here
+    pd_cv_op     = (50,63)       # F2I = 0x172C (0x5CB0) / 0x132C (0x4CB0)
+    # --- end fields ---
 ;
 
 # 64-bit (FP64 / address) register pairs. Slots 0..63 (R0..R127) are the
@@ -182,10 +271,26 @@ attach variables [ pb_rd_q pb_ra_q ] [
 
 attach variables [ pb_pred ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 
+# --- fields ---
+attach variables [ pd_pd pd_pu pd_ps ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+
+# Comparison selector [51:48], shared by FSETP / DSETP / FSET / DSET. The low
+# three bits are an (LT, EQ, GT) mask and bit 3 adds "or unordered", which is
+# exactly what the observed encodings say:
+#   1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=NUM 8=NAN 9=LTU 10=EQU 11=LEU 12=GTU
+#   13=NEU 14=GEU  (0 and 15 are the constant-false / constant-true forms;
+#   nvcc never emits them, so they are named but untested).
+attach names pd_cmp_disp [
+    "F"  "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
+];
+# --- end fields ---
+
 define pcodeop MufuOp;            # multi-function unit (rcp/rsq/sin/cos/lg2/ex2)
-define pcodeop CvtFloatToInt;
-define pcodeop CvtFloatToFloat;
 define pcodeop Hfma2Op;
+# (F2I and F2F used to be opaque `CvtFloatToInt` / `CvtFloatToFloat` calls.
+#  They now decode their conversion descriptor and emit real trunc() /
+#  float2float() p-code, so those two pcodeops are gone.)
 
 # ----------------------------------------------------------------------------
 # Predication (pinstr64b flavour of pred_exec)
@@ -231,11 +336,8 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # ============================================================================
 # 5c58000000470200  FADD R0, R2, R4
 # 5c6800000007ff03  FMUL R3, RZ, R0
-:FADD pb_rd, pb_ra, pb_rb   is pb_pred_exec & pb_op=0x5C58 & pb_rd & pb_ra & pb_rb
-{
-    build pb_pred_exec;
-    pb_rd = pb_ra f+ pb_rb;
-}
+# The register form is defined further down, next to the constant-bank and
+# immediate forms, because it shares their operand-modifier sub-tables.
 
 :FMUL pb_rd, pb_ra, pb_rb   is pb_pred_exec & pb_op=0x5C68 & pb_rd & pb_ra & pb_rb
 {
@@ -254,11 +356,11 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     pb_rd = (pb_ra f* pb_rb) f+ pb_rc;
 }
 
-# NOTE: 0x4980 is FFMA with the second multiplicand in a constant bank -
-# 4980030005170400 = `FFMA R0, R4, c[0x0][0x144], R6` (saxpy_sm_60 +0xb8).
-# sass_pascal_int.sinc already claims 0x4980 as IMAD (a guess), so a
-# constructor here would be an identical-pattern collision. Left to the
-# integer files to correct; the evidence is recorded here.
+# 0x4980 (constant-bank multiplicand), 0x32xx/0x33xx (FP32 immediate) and the
+# .FTZ / rounding / negate variants of all three forms are decoded further
+# down, in the FFMA block - they need the operand-modifier sub-tables declared
+# there. This constructor stays as the plain register form because it is
+# pinned to the exact opcode and the synthetic round-trip test covers it.
 
 # ============================================================================
 # DADD / DMUL - FP64 add / multiply (register pairs)
@@ -268,12 +370,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # 3870003ff0070a0c  DADD R12, R10, 1
 # 5c8000000047040c  DMUL R12, R4, R4
 # 3880000010071414  DMUL R20, R20, 2.2250738585072013831e-308
-:DADD pb_rd, pb_ra, pb_rb  is pb_pred_exec & pb_op=0x5C70 & pb_rd & pb_ra & pb_rb
-                              & pb_rd_p & pb_ra_p & pb_rb_p
-{
-    build pb_pred_exec;
-    pb_rd_p = pb_ra_p f+ pb_rb_p;
-}
+# The register form is defined further down, together with DMNMX, because it
+# shares the 0x5C-group operand-modifier bits ([49]=|b|, [48]=-a, [46]=|a|,
+# [45]=-b) - see "Pascal 0x5C ALU operand modifiers".
 
 :DADD pb_rd, pb_ra, pb_cb64  is pb_pred_exec & pb_op=0x4C70 & pb_rd & pb_ra & pb_cb64
                                 & pb_rd_p & pb_ra_p
@@ -623,16 +722,42 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # ============================================================================
 # MUFU - multi-function unit
 # ============================================================================
-# 5080000000470202  MUFU.RCP R2, R2
-# 508000000067110f  MUFU.RCP64H R15, R17
-# Source is Ra ([15:8]); the sub-operation index sits in the Rb slot
-# ([27:20]: 0=COS 1=SIN 2=EX2 3=LG2 4=RCP 5=RSQ 6=RCP64H 7=RSQ64H 8=SQRT -
-# matched on RCP=4, RCP64H=6, RSQ64H=7). The sub-op is not rendered because
-# it is not modelled semantically; the result is an opaque transcendental.
-:MUFU pb_rd, pb_ra   is pb_pred_exec & pb_op=0x5080 & pb_rd & pb_ra
+# Source is Ra ([15:8]); the sub-operation index sits in the Rb slot [27:20].
+# All nine indices were forced out of ptxas by a probe kernel (`mufu`) that
+# issues every approx-math PTX op, so the table below is observation, not the
+# usual guess at NVIDIA's ordering:
+#   5080000000071409  MUFU.COS     R9,  R20      0
+#   508000000017140a  MUFU.SIN     R10, R20      1
+#   508000000027150b  MUFU.EX2     R11, R21      2
+#   5080000000370e0f  MUFU.LG2     R15, R14      3
+#   5080000000471010  MUFU.RCP     R16, R16      4
+#   5080000000570e12  MUFU.RSQ     R18, R14      5
+#   5080000000670309  MUFU.RCP64H  R9,  R3       6
+#   5080000000770309  MUFU.RSQ64H  R9,  R3       7
+#   5080000000870e13  MUFU.SQRT    R19, R14      8
+# The result stays an opaque transcendental, but the sub-operation index is
+# passed to the pcodeop so that different functions do not collapse into
+# indistinguishable p-code. Indices above 8 are left undecoded.
+pd_mufu: ".COS"     is pd_mufu_op=0 { }
+pd_mufu: ".SIN"     is pd_mufu_op=1 { }
+pd_mufu: ".EX2"     is pd_mufu_op=2 { }
+pd_mufu: ".LG2"     is pd_mufu_op=3 { }
+pd_mufu: ".RCP"     is pd_mufu_op=4 { }
+pd_mufu: ".RSQ"     is pd_mufu_op=5 { }
+pd_mufu: ".RCP64H"  is pd_mufu_op=6 { }
+pd_mufu: ".RSQ64H"  is pd_mufu_op=7 { }
+pd_mufu: ".SQRT"    is pd_mufu_op=8 { }
+# Indices above 8 are not defined by any observed instruction; they keep the
+# bare `MUFU` spelling this constructor had before the sub-op table existed
+# rather than inventing a name for them.
+pd_mufu:            is pd_mufu_op>8 { }
+
+:"MUFU"^pd_mufu pb_rd, pb_ra   is pb_pred_exec & pb_op=0x5080 & pd_mufu & pd_mufu_op
+                                  & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    pb_rd = MufuOp(pb_ra);
+    local k:4 = pd_mufu_op;
+    pb_rd = MufuOp(pb_ra, k);
 }
 
 # ============================================================================
@@ -640,20 +765,15 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # ============================================================================
 # 5cb0118000670a06  F2I.FTZ.U32.F32.TRUNC R6, R6
 # 5ca8000000470e03  F2F.F32.F64 R3, R4
-# Both take their source from the Rb slot ([27:20]), not Ra. The
-# source/destination widths and rounding live in bits this grammar does not
-# decode, so the conversion itself is left opaque rather than guessed.
-# NOTE: 0x5CB0 is F2I - 5cb0118000670a06 = `F2I.FTZ.U32.F32.TRUNC R6, R6`
-# (atomic_histogram_sm_60 +0xc8), source in the Rb slot. sass_pascal_int.sinc
-# already claims 0x5CB0 as I2F (a guess; I2F is really 0x5CB8, see
-# 5cb8000000472a09 = `I2F.F32.S32 R9, R4`), so a constructor here would be an
-# identical-pattern collision. Left to the integer files to correct.
+# Both take their source from the Rb slot ([27:20]), not Ra. F2I is 0x5CB0 /
+# 0x4CB0 and F2F is 0x5CA8; both are decoded further down, where the shared
+# [15:8] conversion descriptor and the [40:39] rounding field are declared.
+# (I2F is 0x5CB8, not 0x5CB0 - 5cb8000000472a09 = `I2F.F32.S32 R9, R4` - and
+# belongs to the integer grammar.)
 
-:F2F pb_rd, pb_rb    is pb_pred_exec & pb_op=0x5CA8 & pb_rd & pb_rb
-{
-    build pb_pred_exec;
-    pb_rd = CvtFloatToFloat(pb_rb);
-}
+# F2F is decoded with the shared conversion descriptor further down, next to
+# F2I, because it uses the same [15:8] width/sign byte and the same [40:39]
+# rounding field.
 
 # ============================================================================
 # HFMA2 - FP16x2 FMA (sm_60 only) - UNVERIFIED
@@ -667,20 +787,1537 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     pb_rd = Hfma2Op(pb_ra, pb_rb, pb_rc);
 }
 
+
+# ============================================================================
+# Pascal float compare / select family   (evidence-derived)
+# ============================================================================
+# FSETP / DSETP / FSET / DSET / DMNMX, plus the operand-modifier bits of the
+# 0x5C ALU group (DADD).
+#
+# Every bit position below was established by diffing raw 64-bit instruction
+# words against CUDA-11.8 `nvdisasm -c` output. Two sources of samples:
+#   * the sm_60/61/62 legacy corpus (fp64_math, warp_reduce)
+#   * purpose-built PTX probe kernels assembled with `ptxas -arch=sm_60`,
+#     covering all 14 comparison operators, all three boolean combiners, all
+#     three source forms, .FTZ / .BF and the complete 4x4 matrix of
+#     |abs| / negate modifiers on both source operands.
+#
+# ---------------------------------------------------------------------------
+# FSETP / DSETP   `<op>.<cmp>[.FTZ].<bool>  Pd, Pu, srcA, srcB, Pp`
+# ---------------------------------------------------------------------------
+#   [63:56]  0x5B = srcB is a register
+#            0x4B = srcB is a constant-bank operand
+#   [63:57]  0x1B = srcB is an FP immediate ([56] is then its sign bit)
+#   [55:52]  operation: 0xB = FSETP (FP32), 0x8 = DSETP (FP64)
+#            (0x6 = ISETP and 0x5 = ISET in the same family - see
+#             sass_pascal_int.sinc; the four values do not collide)
+#   [51:48]  comparison selector - bit0 "less", bit1 "equal", bit2 "greater",
+#            bit3 "or unordered"
+#   [47]     .FTZ                (FSETP only; never set on DSETP)
+#   [46:45]  boolean combiner    0 = .AND, 1 = .OR, 2 = .XOR
+#   [44]     |srcB|
+#   [43]     -srcA
+#   [42]     !Pp
+#   [41:39]  Pp
+#   [38:20]  srcB: register [27:20] / cbuf bank [38:34] + word offset [33:20]
+#            / 19 low bits of the FP immediate
+#   [19:16]  guard predicate (+ negate at [19])
+#   [15:8]   srcA register
+#   [7]      |srcA|
+#   [6]      -srcB
+#   [5:3]    Pd - the comparison result
+#   [2:0]    Pu - the complement, combined with Pp the same way
+#
+# Worked examples (all from real bytes):
+#   5bb403800077064f  FSETP.GT.AND P1, PT, R6, -R7, PT
+#     [55:52]=B FSETP, [51:48]=4 GT, [46:45]=0 .AND, [41:39]=7 Pp=PT,
+#     [27:20]=7 R7, [6]=1 -srcB, [15:8]=6 R6, [5:3]=1 P1, [2:0]=7 PT
+#   5b8d03800ff71607  DSETP.NEU.AND P0, PT, R22, RZ, PT   ([55:52]=8, cmp=13)
+#   5b84138001670c87  DSETP.GT.AND  P0, PT, |R12|, |R22|, PT
+#     - differs from the line above in [7]=1 (|srcA|) and [44]=1 (|srcB|)
+#   4bbe038800771087  FSETP.GEU.AND P0, PT, |R16|, c[0x2][0x1c], PT
+#   368c03fff0070a87  DSETP.GTU.AND P0, PT, |R10|, +INF, PT
+#     - imm19=0x7FF00, [56]=0, value = imm << 44 = 0x7FF0000000000000
+#   378403bff0070207  DSETP.GT.AND  P0, PT, R2, -1, PT
+#     - imm19=0x3FF00, [56]=1, value = (0x80000|0x3FF00) << 44 = -1.0
+#   37b403bf80070407  FSETP.GT.AND  P0, PT, R4, -1, PT
+#     - imm19=0x3F800, [56]=1, value = (0x80000|0x3F800) << 12 = -1.0f
+#   5bb2838000570407  FSETP.EQ.FTZ.AND P0, PT, R4, R5, PT       ([47]=1)
+#
+# Modifier matrix, probe kernel `fsetp_mods2` (identical for `dsetp_mods2`):
+#   5bb4038000a7000f  R0,     R10       [7]=0 [43]=0 [6]=0 [44]=0
+#   5bb4038000a700b7  |R0|,   R10       [7]=1
+#   5bb40b8000a7002f  -R0,    R10             [43]=1
+#   5bb40b8000a70087  -|R0|,  R10       [7]=1 [43]=1
+#   5bb4138000a70027  R0,     |R10|                 [44]=1
+#   5bb4038000a7005f  R0,     -R10            [6]=1
+#   5bb4138000a70057  R0,     -|R10|          [6]=1 [44]=1
+#   5bb4138000a700cf  |R0|,   -|R10|    [7]=1 [6]=1 [44]=1
+#   5bb40b8000a70077  -R0,    -R10            [43]=1 [6]=1
+#   5bb41b8000a700ef  -|R0|,  -|R10|    all four
+#
+# Boolean combiner and dual destination, probe kernel `dsetp_bool`:
+#   5b84000000670217  DSETP.GT.AND P2, PT, R2, R6, P0   [46:45]=0 [41:39]=0
+#   5b84200000670217  DSETP.GT.OR  P2, PT, R2, R6, P0   [46:45]=1
+#   5b84400000670217  DSETP.GT.XOR P2, PT, R2, R6, P0   [46:45]=2
+#   5b8400800067020f  DSETP.GT.AND P1, PT, R2, R6, P1   [41:39]=1, [5:3]=1
+#
+# NOT directly observed: bit [42] (!Pp) is never set in any FSETP/DSETP/FSET
+# sample available here - ptxas always materialises the inverse into a second
+# predicate register instead. It is decoded as the source-predicate negate by
+# analogy with three neighbouring Pascal families whose `!PT` operand IS
+# observed at exactly [42]: DMNMX (5c50078000470604 = `DMNMX R4, R6, R4, !PT`)
+# and FMNMX (5c60078000a7000b) in this file, and ISETP / PSETP in
+# sass_pascal_int.sinc / sass_pascal_base.sinc. Flagged as inference.
+#
+# ---------------------------------------------------------------------------
+# FSET / DSET     `<op>[.BF].<cmp>[.FTZ].<bool>  Rd, srcA, srcB, Pp`
+# ---------------------------------------------------------------------------
+# Same [47:39] and [51:48] layout as FSETP/DSETP, but [7:0] is the destination
+# GPR, so the two modifier bits that FSETP keeps at [7] and [6] move into the
+# opcode nibble:
+#   [63:56]  0x58 / 0x48  = FSET  (register / constant-bank srcB)
+#            0x59 / 0x49  = DSET
+#   [55]     .FTZ         [54]  |srcA|      [53]  -srcB      [52]  .BF
+#   [51:48]  comparison   [46:45] combiner  [44] |srcB|      [43] -srcA
+#   [42:39]  Pp (+negate)
+# Evidence:
+#   5804038000a7000b  FSET.GT.AND      R11, R0,     R10,   PT   (baseline)
+#   5844038000a7000d  FSET.GT.AND      R13, |R0|,   R10,   PT   [54]=1
+#   58040b8000a7000e  FSET.GT.AND      R14, -R0,    R10,   PT   [43]=1
+#   5804138000a70011  FSET.GT.AND      R17, R0,     |R10|, PT   [44]=1
+#   5824038000a70012  FSET.GT.AND      R18, R0,     -R10,  PT   [53]=1
+#   58641b8000a7000a  FSET.GT.AND      R10, -|R0|,  -|R10|,PT   all four
+#   581403800067000f  FSET.BF.GT.AND   R15, R0,     R6,    PT   [52]=1
+#   5884038000670007  FSET.GT.FTZ.AND  R7,  R0,     R6,    PT   [55]=1
+#   5914038000870210  DSET.BF.GT.AND   R16, R2,     R8,    PT
+#   4944038800270211  DSET.GT.AND      R17, |R2|,   c[0x2][0x8], PT
+#   484c03880037070e  FSET.GTU.AND     R14, |R7|,   c[0x2][0xc],  PT  (corpus)
+#   4844038800670909  FSET.GT.AND      R9,  |R9|,   c[0x2][0x18], PT  (corpus)
+# Result value: without .BF the destination is the all-ones mask 0xFFFFFFFF
+# (PTX `set.<cmp>.u32.<f32|f64>`); with .BF it is 1.0f (PTX `set.<cmp>.f32.*`).
+# Bit [47] is never set on any observed FSET/DSET, so it is constrained to 0
+# rather than guessed at.
+#
+# ---------------------------------------------------------------------------
+# Pascal 0x5C ALU operand modifiers  (DADD, DMNMX; also FADD/FMNMX/DMUL)
+# ---------------------------------------------------------------------------
+# In this group [7:0] is the destination GPR and there is no comparison field,
+# so the four operand modifiers live in the opcode word instead:
+#   [49] |srcB|   [48] -srcA   [46] |srcA|   [45] -srcB
+# Evidence, probe kernel `dadd_mods2` (`fadd_mods2` / `dmnmx_mods2` /
+# `fmnmx_mods2` give the identical pattern):
+#   5c70000000670408  DADD R8,  R4,     R6
+#   5c7040000067040c  DADD R12, |R4|,   R6        [46]=1
+#   5c71000000670410  DADD R16, -R4,    R6        [48]=1
+#   5c71400000670414  DADD R20, -|R4|,  R6        [48]=1 [46]=1
+#   5c72000000670418  DADD R24, R4,     |R6|      [49]=1
+#   5c7020000067041c  DADD R28, R4,     -R6       [45]=1
+#   5c73600000670404  DADD R4,  -|R4|,  -|R6|     all four
+# and the corpus instruction this was needed for:
+#   5c71400000e70c0c  DADD R12, -|R12|, R14       [48]=1 [46]=1
+# DMNMX is 0x5C50 with the same four bits plus the min/max selector predicate
+# at [42:39]; `PT` selects the minimum and `!PT` the maximum, matching PTX
+# min.f64 / max.f64:
+#   5c50038000670408  DMNMX R8, R4, R6, PT    (from PTX `min.f64`)
+#   5c60078000a7000b  FMNMX R11, R0, R10, !PT (from PTX `max.f32`)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Shared operand sub-tables
+# ----------------------------------------------------------------------------
+
+# Source predicate operand [42:39]. PT / !PT collapse to constants so that
+# consumers never read the (never-initialised) PT register.
+pd_psrc: "PT"        is pd_ps_neg=0 & pd_ps_raw=7                { local v:1 = 1; export v; }
+pd_psrc: "!PT"       is pd_ps_neg=1 & pd_ps_raw=7                { local v:1 = 0; export v; }
+pd_psrc: pd_ps       is pd_ps_neg=0 & pd_ps_raw!=7 & pd_ps       { export pd_ps; }
+pd_psrc: "!"^pd_ps   is pd_ps_neg=1 & pd_ps_raw!=7 & pd_ps       { local v:1 = pd_ps == 0; export v; }
+
+# .FTZ suffix of the FSETP family (bit 47).
+pd_ftzs:             is pd_ftz=0  { }
+pd_ftzs: ".FTZ"      is pd_ftz=1  { }
+
+# .FTZ suffix of the FSET / DSET family (bit 55).
+pd_sftzs:            is pd_set_ftz=0  { }
+pd_sftzs: ".FTZ"     is pd_set_ftz=1  { }
+
+# FSET / DSET ".BF" flag (bit 52). Doubles as the "true" value the destination
+# receives: 0xFFFFFFFF without .BF, 1.0f with it.
+pd_settrue:          is pd_set_bf=0  { local v:4 = 0xFFFFFFFF; export v; }
+pd_settrue: ".BF"    is pd_set_bf=1  { local v:4 = 0x3F800000; export v; }
+
+# 32-bit constant-bank ALU operand (the 64-bit view is `pb_cb64` above).
+pd_cb32: "c["^pb_cb_bank^"]["^pb_cboff^"]"  is pb_cb_bank & pb_cb_off & pb_cboff {
+    local a:4 = pb_cb_bank * 0x10000 + pb_cb_off * 4;
+    export *[constmem]:4 a;
+}
+
+# FP immediates of the compare family. The encoded field is the top of the
+# IEEE-754 bit pattern: 19 payload bits at [38:20] plus the sign at [56].
+# Printed as the reconstructed bit pattern because SLEIGH cannot format a
+# float literal.
+pd_fimm32: val  is pd_imm19 & pd_imm_sign
+        [ val = (pd_imm_sign * 0x80000000) + (pd_imm19 << 12); ]
+{ export *[const]:4 val; }
+
+pd_dimm64: val  is pd_imm19 & pd_imm_sign
+        [ val = (pd_imm_sign * 0x8000000000000000) + (pd_imm19 << 44); ]
+{ export *[const]:8 val; }
+
+# ---- FSETP / DSETP source operands -----------------------------------------
+# srcB before modifiers: the source form is selected by the opcode top byte.
+# RZ reads as a hard zero. The `pb_*_p` register-pair aliases model RZ as
+# RB254 (a real 8-byte varnode), so without this alternative `DSETP.GT.AND P0,
+# PT, |R22|, RZ, PT` - the "is |R22| > 0" idiom that dominates fp64_math -
+# would compare against an uninitialised register and the predicate feeding
+# the branch would be meaningless.
+pd_pbr32: pb_rb      is pd_op5663=0x5B & pd_rb_raw!=0xFF & pb_rb  { export pb_rb; }
+pd_pbr32: pb_rb      is pd_op5663=0x5B & pd_rb_raw=0xFF & pb_rb  { local v:4 = 0; export v; }
+pd_pbr32: pd_cb32    is pd_op5663=0x4B & pd_cb32     { export pd_cb32; }
+pd_pbr32: pd_fimm32  is pd_op5763=0x1B & pd_fimm32   { export pd_fimm32; }
+
+pd_pbr64: pb_rb      is pd_op5663=0x5B & pd_rb_raw!=0xFF & pb_rb & pb_rb_p  { export pb_rb_p; }
+pd_pbr64: pb_rb      is pd_op5663=0x5B & pd_rb_raw=0xFF & pb_rb  { local v:8 = 0; export v; }
+pd_pbr64: pb_cb64    is pd_op5663=0x4B & pb_cb64     { export pb_cb64; }
+pd_pbr64: pd_dimm64  is pd_op5763=0x1B & pd_dimm64   { export pd_dimm64; }
+
+# srcB with the [6] negate / [44] absolute-value modifiers applied.
+pd_pb32: pd_pbr32            is pd_negb=0 & pd_absb=0 & pd_pbr32 { export pd_pbr32; }
+pd_pb32: "|"^pd_pbr32^"|"    is pd_negb=0 & pd_absb=1 & pd_pbr32 { local v:4 = abs(pd_pbr32); export v; }
+pd_pb32: "-"^pd_pbr32        is pd_negb=1 & pd_absb=0 & pd_pbr32 { local v:4 = f- pd_pbr32; export v; }
+pd_pb32: "-|"^pd_pbr32^"|"   is pd_negb=1 & pd_absb=1 & pd_pbr32 { local v:4 = f- abs(pd_pbr32); export v; }
+
+pd_pb64: pd_pbr64            is pd_negb=0 & pd_absb=0 & pd_pbr64 { export pd_pbr64; }
+pd_pb64: "|"^pd_pbr64^"|"    is pd_negb=0 & pd_absb=1 & pd_pbr64 { local v:8 = abs(pd_pbr64); export v; }
+pd_pb64: "-"^pd_pbr64        is pd_negb=1 & pd_absb=0 & pd_pbr64 { local v:8 = f- pd_pbr64; export v; }
+pd_pb64: "-|"^pd_pbr64^"|"   is pd_negb=1 & pd_absb=1 & pd_pbr64 { local v:8 = f- abs(pd_pbr64); export v; }
+
+# srcA with the [43] negate / [7] absolute-value modifiers applied.
+pd_pa32r: pb_ra   is pd_ra_raw!=0xFF & pb_ra  { export pb_ra; }
+pd_pa32r: pb_ra   is pd_ra_raw=0xFF & pb_ra                { local v:4 = 0; export v; }
+
+pd_pa32: pd_pa32r            is pd_nega=0 & pd_absa=0 & pd_pa32r { export pd_pa32r; }
+pd_pa32: "|"^pd_pa32r^"|"    is pd_nega=0 & pd_absa=1 & pd_pa32r { local v:4 = abs(pd_pa32r); export v; }
+pd_pa32: "-"^pd_pa32r        is pd_nega=1 & pd_absa=0 & pd_pa32r { local v:4 = f- pd_pa32r; export v; }
+pd_pa32: "-|"^pd_pa32r^"|"   is pd_nega=1 & pd_absa=1 & pd_pa32r { local v:4 = f- abs(pd_pa32r); export v; }
+
+pd_pa64r: pb_ra   is pd_ra_raw!=0xFF & pb_ra & pb_ra_p  { export pb_ra_p; }
+pd_pa64r: pb_ra   is pd_ra_raw=0xFF & pb_ra                { local v:8 = 0; export v; }
+
+pd_pa64: pd_pa64r            is pd_nega=0 & pd_absa=0 & pd_pa64r { export pd_pa64r; }
+pd_pa64: "|"^pd_pa64r^"|"    is pd_nega=0 & pd_absa=1 & pd_pa64r { local v:8 = abs(pd_pa64r); export v; }
+pd_pa64: "-"^pd_pa64r        is pd_nega=1 & pd_absa=0 & pd_pa64r { local v:8 = f- pd_pa64r; export v; }
+pd_pa64: "-|"^pd_pa64r^"|"   is pd_nega=1 & pd_absa=1 & pd_pa64r { local v:8 = f- abs(pd_pa64r); export v; }
+
+# ---- FSET / DSET source operands -------------------------------------------
+pd_sbr32: pb_rb      is pd_op5663=0x58 & pd_rb_raw!=0xFF & pb_rb  { export pb_rb; }
+pd_sbr32: pb_rb      is pd_op5663=0x58 & pd_rb_raw=0xFF & pb_rb  { local v:4 = 0; export v; }
+pd_sbr32: pd_cb32    is pd_op5663=0x48 & pd_cb32     { export pd_cb32; }
+
+pd_sbr64: pb_rb      is pd_op5663=0x59 & pd_rb_raw!=0xFF & pb_rb & pb_rb_p  { export pb_rb_p; }
+pd_sbr64: pb_rb      is pd_op5663=0x59 & pd_rb_raw=0xFF & pb_rb  { local v:8 = 0; export v; }
+pd_sbr64: pb_cb64    is pd_op5663=0x49 & pb_cb64     { export pb_cb64; }
+
+pd_sb32: pd_sbr32            is pd_set_negb=0 & pd_absb=0 & pd_sbr32 { export pd_sbr32; }
+pd_sb32: "|"^pd_sbr32^"|"    is pd_set_negb=0 & pd_absb=1 & pd_sbr32 { local v:4 = abs(pd_sbr32); export v; }
+pd_sb32: "-"^pd_sbr32        is pd_set_negb=1 & pd_absb=0 & pd_sbr32 { local v:4 = f- pd_sbr32; export v; }
+pd_sb32: "-|"^pd_sbr32^"|"   is pd_set_negb=1 & pd_absb=1 & pd_sbr32 { local v:4 = f- abs(pd_sbr32); export v; }
+
+pd_sb64: pd_sbr64            is pd_set_negb=0 & pd_absb=0 & pd_sbr64 { export pd_sbr64; }
+pd_sb64: "|"^pd_sbr64^"|"    is pd_set_negb=0 & pd_absb=1 & pd_sbr64 { local v:8 = abs(pd_sbr64); export v; }
+pd_sb64: "-"^pd_sbr64        is pd_set_negb=1 & pd_absb=0 & pd_sbr64 { local v:8 = f- pd_sbr64; export v; }
+pd_sb64: "-|"^pd_sbr64^"|"   is pd_set_negb=1 & pd_absb=1 & pd_sbr64 { local v:8 = f- abs(pd_sbr64); export v; }
+
+pd_sa32r: pb_ra   is pd_ra_raw!=0xFF & pb_ra  { export pb_ra; }
+pd_sa32r: pb_ra   is pd_ra_raw=0xFF & pb_ra                { local v:4 = 0; export v; }
+
+pd_sa32: pd_sa32r            is pd_nega=0 & pd_set_absa=0 & pd_sa32r { export pd_sa32r; }
+pd_sa32: "|"^pd_sa32r^"|"    is pd_nega=0 & pd_set_absa=1 & pd_sa32r { local v:4 = abs(pd_sa32r); export v; }
+pd_sa32: "-"^pd_sa32r        is pd_nega=1 & pd_set_absa=0 & pd_sa32r { local v:4 = f- pd_sa32r; export v; }
+pd_sa32: "-|"^pd_sa32r^"|"   is pd_nega=1 & pd_set_absa=1 & pd_sa32r { local v:4 = f- abs(pd_sa32r); export v; }
+
+pd_sa64r: pb_ra   is pd_ra_raw!=0xFF & pb_ra & pb_ra_p  { export pb_ra_p; }
+pd_sa64r: pb_ra   is pd_ra_raw=0xFF & pb_ra                { local v:8 = 0; export v; }
+
+pd_sa64: pd_sa64r            is pd_nega=0 & pd_set_absa=0 & pd_sa64r { export pd_sa64r; }
+pd_sa64: "|"^pd_sa64r^"|"    is pd_nega=0 & pd_set_absa=1 & pd_sa64r { local v:8 = abs(pd_sa64r); export v; }
+pd_sa64: "-"^pd_sa64r        is pd_nega=1 & pd_set_absa=0 & pd_sa64r { local v:8 = f- pd_sa64r; export v; }
+pd_sa64: "-|"^pd_sa64r^"|"   is pd_nega=1 & pd_set_absa=1 & pd_sa64r { local v:8 = f- abs(pd_sa64r); export v; }
+
+# ---- 0x5C ALU-group source operands (DADD / DMNMX) --------------------------
+pd_aa64: pb_ra          is pd_alu_nega=0 & pd_alu_absa=0 & pb_ra & pb_ra_p { export pb_ra_p; }
+pd_aa64: "|"^pb_ra^"|"  is pd_alu_nega=0 & pd_alu_absa=1 & pb_ra & pb_ra_p { local v:8 = abs(pb_ra_p); export v; }
+pd_aa64: "-"^pb_ra      is pd_alu_nega=1 & pd_alu_absa=0 & pb_ra & pb_ra_p { local v:8 = f- pb_ra_p; export v; }
+pd_aa64: "-|"^pb_ra^"|" is pd_alu_nega=1 & pd_alu_absa=1 & pb_ra & pb_ra_p { local v:8 = f- abs(pb_ra_p); export v; }
+
+pd_ab64: pb_rb          is pd_alu_negb=0 & pd_alu_absb=0 & pb_rb & pb_rb_p { export pb_rb_p; }
+pd_ab64: "|"^pb_rb^"|"  is pd_alu_negb=0 & pd_alu_absb=1 & pb_rb & pb_rb_p { local v:8 = abs(pb_rb_p); export v; }
+pd_ab64: "-"^pb_rb      is pd_alu_negb=1 & pd_alu_absb=0 & pb_rb & pb_rb_p { local v:8 = f- pb_rb_p; export v; }
+pd_ab64: "-|"^pb_rb^"|" is pd_alu_negb=1 & pd_alu_absb=1 & pb_rb & pb_rb_p { local v:8 = f- abs(pb_rb_p); export v; }
+
+# ----------------------------------------------------------------------------
+# Comparison macro
+# ----------------------------------------------------------------------------
+# `cc` is the 4-bit selector read as an (LT, EQ, GT, UNORDERED) mask, which is
+# exact for all sixteen encodings including 0 (never) and 15 (always).
+macro pd_fcmp(res, cc, a, b) {
+    local lt:1 = a f< b;
+    local eq:1 = a f== b;
+    local gt:1 = a f> b;
+    local un:1 = nan(a) | nan(b);
+    res = ((cc & 1) & lt) | (((cc >> 1) & 1) & eq)
+        | (((cc >> 2) & 1) & gt) | (((cc >> 3) & 1) & un);
+}
+
+# ----------------------------------------------------------------------------
+# FSETP - FP32 compare into a predicate pair
+# ----------------------------------------------------------------------------
+# --- srcB in a register ---
+:"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+# --- srcB in a constant bank ---
+:"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+# --- srcB in a FP immediate ---
+:"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_pa32;
+    local bv:4 = pd_pb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+
+# ----------------------------------------------------------------------------
+# DSETP - FP64 compare into a predicate pair
+# ----------------------------------------------------------------------------
+# FP64 has no flush-to-zero mode, so bit [47] is pinned to 0 rather than
+# decoded as .FTZ.
+# --- srcB in a register ---
+:"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+# --- srcB in a constant bank ---
+:"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+# --- srcB in a FP immediate ---
+:"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c & pv;
+    pd_pu = (c ^ 1) & pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c | pv;
+    pd_pu = (c ^ 1) | pv;
+}
+
+:"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
+        is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_pa64;
+    local bv:8 = pd_pb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    pd_pd = c ^ pv;
+    pd_pu = (c ^ 1) ^ pv;
+}
+
+# ----------------------------------------------------------------------------
+# FSET / DSET - compare into a GPR
+# ----------------------------------------------------------------------------
+# --- FSET, srcB in a register ---
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c & pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c | pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c ^ pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+# --- FSET, srcB in a constant bank ---
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c & pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c | pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
+        is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:4 = pd_sa32;
+    local bv:4 = pd_sb32;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c ^ pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+# --- DSET, srcB in a register ---
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c & pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c | pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c ^ pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+# --- DSET, srcB in a constant bank ---
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c & pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c | pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+:"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
+        is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
+         & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
+{
+    build pb_pred_exec;
+    local av:8 = pd_sa64;
+    local bv:8 = pd_sb64;
+    local cc:1 = pd_cmp;
+    local c:1 = 0;
+    pd_fcmp(c, cc, av, bv);
+    local pv:1 = pd_psrc;
+    local r:1 = c ^ pv;
+    local m:4 = -zext(r);
+    pb_rd = m & pd_settrue;
+}
+
+# ----------------------------------------------------------------------------
+# DADD - FP64 add, register source (with operand modifiers)
+# ----------------------------------------------------------------------------
+# The four opcodes below are the same instruction; bits [49] (|srcB|) and [48]
+# (-srcA) sit inside the 16-bit opcode field, while [46] (|srcA|) and [45]
+# (-srcB) are picked up by the pd_aa64 / pd_ab64 sub-tables.
+:DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C70
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    pb_rd_p = x f+ y;
+}
+:DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C71
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    pb_rd_p = x f+ y;
+}
+:DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C72
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    pb_rd_p = x f+ y;
+}
+:DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C73
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    pb_rd_p = x f+ y;
+}
+
+# ----------------------------------------------------------------------------
+# DMNMX - FP64 min / max
+# ----------------------------------------------------------------------------
+# DMNMX Rd, srcA, srcB, Pp  ->  Rd = Pp ? min(srcA, srcB) : max(srcA, srcB)
+# (`PT` is the minimum and `!PT` the maximum, matching nvcc's codegen for
+# fmin()/fmax() - see 5c50038000670408 from PTX `min.f64` and
+# 5c50078000470604 = `DMNMX R4, R6, R4, !PT` in fp64_math_sm_60.)
+:DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C50
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    local sel:1 = pd_psrc;
+    local altb:1 = x f< y;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:8 = -zext(takea);
+    pb_rd_p = (x & m) | (y & ~m);
+}
+:DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C51
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    local sel:1 = pd_psrc;
+    local altb:1 = x f< y;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:8 = -zext(takea);
+    pb_rd_p = (x & m) | (y & ~m);
+}
+:DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C52
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    local sel:1 = pd_psrc;
+    local altb:1 = x f< y;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:8 = -zext(takea);
+    pb_rd_p = (x & m) | (y & ~m);
+}
+:DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C53
+                              & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
+{
+    build pb_pred_exec;
+    local x:8 = pd_aa64;
+    local y:8 = pd_ab64;
+    local sel:1 = pd_psrc;
+    local altb:1 = x f< y;
+    local takea:1 = altb ^ (sel ^ 1);
+    local m:8 = -zext(takea);
+    pb_rd_p = (x & m) | (y & ~m);
+}
+
+
+# ============================================================================
+# FFMA / FADD32I / FMUL32I / F2I / the cbuf+immediate FADD, FMUL and DMUL forms
+#                                            (evidence-derived)
+# ============================================================================
+# Several of these opcodes were claimed by fabricated constructors in
+# sass_pascal_int.sinc (0x4980 as IMAD, 0x1E03 as IADD32I, 0x5CB0 as I2F,
+# 0x3858 / 0x4C68 as IADD). The integer files have dropped most of them;
+# the ones it has not are listed under "Blocked by fabricated constructors"
+# at the end of this file. The encodings below are derived from bytes, using
+# the sm_60/61/62 corpus plus PTX probe kernels assembled with
+# `ptxas -arch=sm_60 -O3`.
+#
+# ---------------------------------------------------------------------------
+# The 0x58 / 0x59 opcode byte, and why bit 55 has to be pinned
+# ---------------------------------------------------------------------------
+# FSET, DSET and FFMA share the 0x58/0x59 (register) and 0x48/0x49 (constant
+# bank) opcode bytes, and are separated by bit 55:
+#
+#   0x58, [55]=0   FSET          5804038000a7000b  FSET.GT.AND R11, R0, R10, PT
+#   0x58, [55]=1   FSET.FTZ      5884038000670007  FSET.GT.FTZ.AND R7, R0, R6, PT
+#   0x59, [55]=0   DSET          5904038000670403  DSET.GT.AND R3, R4, R6, PT
+#   0x59, [55]=1   FFMA          598005000097000b  FFMA R11, R0, R9, R10
+#   0x49, [55]=0   DSET (cbuf)   4944038800270211  DSET.GT.AND R17, |R2|, c[0x2][0x8], PT
+#   0x49, [55]=1   FFMA (cbuf)   4980020005070404  FFMA R4, R4, c[0x0][0x140], R4
+#
+# FP64 has no flush-to-zero mode, which is exactly why bit 55 is free to mean
+# "FFMA" on the 0x59/0x49 byte: there is no DSET.FTZ. The DSET constructors
+# above therefore pin [55]=0.
+#
+# ---------------------------------------------------------------------------
+# FFMA   `FFMA[.FTZ][.RM|.RP|.RZ] Rd, Ra, srcB, Rc`
+# ---------------------------------------------------------------------------
+#   [63:56]  0x59 register / 0x49 constant bank
+#   [63:57]  0x19 immediate ([56] = sign bit of the FP32 literal)
+#   [55]     1        [54] 0
+#   [53]     .FTZ
+#   [52:51]  rounding 0=RN(unprinted) 1=.RM 2=.RP 3=.RZ
+#   [50]     .SAT     - pinned to 0, see "Deliberately NOT decoded" below
+#   [49]     negate srcC        [48] negate srcB
+#   [46:39]  Rc (bit 39 is the LSB)
+#   [38:20]  srcB: Rb [27:20] / cbuf / FP32 immediate
+#   [15:8]   Ra      [7:0] Rd
+# Evidence (probe kernels `ffma_mods`, `ffma_rnd`, `fimm`, `cb`):
+#   598005000097000b  FFMA R11, R0, R9, R10          baseline
+#   598105000097000d  FFMA R13, R0, -R9, R10         [48]=1
+#   598205000097000e  FFMA R14, R0, R9, -R10         [49]=1
+#   598305000097000a  FFMA R10, R0, -R9, -R10        both
+#   5984050000970013  FFMA.SAT R19, ...              [50]=1
+#   598805000097000e  FFMA.RM  R14, ...              [52:51]=1
+#   599005000097000f  FFMA.RP  R15, ...              [52:51]=2
+#   599805000097000d  FFMA.RZ  R13, ...              [52:51]=3
+#   59a0050000970011  FFMA.FTZ R17, ...              [53]=1
+#   59b8050000970012  FFMA.FTZ.RZ R18, ...
+#   4980020005070404  FFMA R4, R4, c[0x0][0x140], R4       (corpus, 70x)
+#   4981000005270007  FFMA R7, R0, -c[0x0][0x148], R0      [48]=1 on the cbuf form
+#   328004bf0007000d  FFMA R13, R0, 0.5, R9    imm19=0x3F000 [56]=0 -> 0x3F000000
+#   338004bf8007000b  FFMA R11, R0, -1,  R9    imm19=0x3F800 [56]=1 -> 0xBF800000
+#   328004c000070009  FFMA R9,  R0, 2,   R9    imm19=0x40000        -> 0x40000000
+# FFMA has no |abs| modifiers: ptxas materialises `fma(|a|,b,c)` as a separate
+# FADD, which is how the absence was established rather than assumed.
+#
+# ---------------------------------------------------------------------------
+# FADD32I / FMUL32I   `<op> Rd, Ra, <32-bit float literal>`
+# ---------------------------------------------------------------------------
+# The operation is [63:52] and the entire [51:20] is the IEEE-754 word, so the
+# old `op_full=0x1E03` constructor only ever matched literals whose top nibble
+# happened to be 3.
+#   08040490fdb70002  FADD32I R2,  R0, 3.1415927  [63:52]=0x080, imm=0x40490FDB
+#   1e040490fdb7000a  FMUL32I R10, R0, 3.1415927  [63:52]=0x1E0, imm=0x40490FDB
+#   1e03eb333337000b  FMUL32I R11, R0, 0.35                       imm=0x3EB33333
+#   1e03f22f98370002  FMUL32I R2,  R0, 0.63661975 (corpus)        imm=0x3F22F983
+#
+# ---------------------------------------------------------------------------
+# FADD / FMUL / DMUL - constant-bank and immediate source forms
+# ---------------------------------------------------------------------------
+#   4c58000005270 00d  FADD R13, R0,   c[0x0][0x148]
+#   4c5820000527000f  FADD R15, R0,  -c[0x0][0x148]      [45]=1
+#   4c58400005270010  FADD R16, |R0|, c[0x0][0x148]      [46]=1
+#   3858003f0007000e  FADD R14, R0,  0.5     imm19=0x3F000 [56]=0
+#   3958003f8007000f  FADD R15, R0,  -1      imm19=0x3F800 [56]=1
+#   4c68000005270011  FMUL R17, R0,   c[0x0][0x148]
+#   4c69000005270013  FMUL R19, R0,  -c[0x0][0x148]      [48]=1 (FMUL negates
+#                                                         the product, so it
+#                                                         has a single negate
+#                                                         bit, not two)
+#   3868003f00070000  FMUL R0,  R0,  0.5
+#   4c80000005470404  DMUL R4,  R4,   c[0x0][0x150]
+#
+# ---------------------------------------------------------------------------
+# F2I   `F2I[.FTZ].<dst>.<src>[.FLOOR|.CEIL|.TRUNC]  Rd, srcB`
+# ---------------------------------------------------------------------------
+# Same conversion-descriptor byte as I2F (sass_pascal_int.sinc): [9:8] is the
+# destination width, [11:10] the source width, [12] the destination sign. The
+# operation is [63:50] - 0x5CB0/0x5CB2 register, 0x4CB0/0x4CB2 constant bank -
+# with [49] = |src| and [45] = -src, and [40:39] the rounding mode.
+#   5cb0000000071a09  F2I.S32.F32 R9, R0                    [0x1a] rnd 0
+#   5cb0008000071a11  F2I.S32.F32.FLOOR R17, R0             rnd 1
+#   5cb0010000071a15  F2I.S32.F32.CEIL  R21, R0             rnd 2
+#   5cb0018000071a0d  F2I.S32.F32.TRUNC R13, R0             rnd 3
+#   5cb0100000071a13  F2I.FTZ.S32.F32   R19, R0             [44]=1
+#   5cb0000000070a19  F2I.U32.F32 R25, R0                   [0x0a] [12]=0
+#   5cb0000000071b06  F2I.S64.F32 R6,  R0                   [0x1b] dw=3
+#   5cb0000000070b16  F2I.U64.F32 R22, R0                   [0x0b]
+#   5cb0018000271e19  F2I.S32.F64.TRUNC R25, R2             [0x1e] sw=3
+#   5cb0018000271f02  F2I.S64.F64.TRUNC R2,  R2             [0x1f]
+#   5cb2018000071a08  F2I.S32.F32.TRUNC R8,  |R0|           [49]=1
+#   5cb0218000071a09  F2I.S32.F32.TRUNC R9,  -R0            [45]=1
+#   5cb2218000071a0b  F2I.S32.F32.TRUNC R11, -|R0|
+#   4cb0018005271a08  F2I.S32.F32.TRUNC R8,  c[0x0][0x148]  cbuf form
+# and from the corpus:
+#   5cb0118000270a02  F2I.FTZ.U32.F32.TRUNC R2, R2
+#   5cb0018000771a07  F2I.S32.F32.TRUNC R7, R7
+#   5cb0000000271a02  F2I.S32.F32 R2, R2
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Operand and display sub-tables
+# ----------------------------------------------------------------------------
+# FP32 register source-B that reads RZ as a hard zero (see the compare family
+# above for why the RZ alias needs special-casing).
+pd_rb32: pb_rb  is pd_rb_raw!=0xFF & pb_rb  { export pb_rb; }
+pd_rb32: pb_rb  is pd_rb_raw=0xFF & pb_rb   { local v:4 = 0; export v; }
+pd_ra32: pb_ra  is pd_ra_raw!=0xFF & pb_ra  { export pb_ra; }
+pd_ra32: pb_ra  is pd_ra_raw=0xFF & pb_ra   { local v:4 = 0; export v; }
+pd_rb64: pb_rb  is pd_rb_raw!=0xFF & pb_rb & pb_rb_p { export pb_rb_p; }
+pd_rb64: pb_rb  is pd_rb_raw=0xFF & pb_rb   { local v:8 = 0; export v; }
+
+# 32-bit IEEE-754 literal of FADD32I / FMUL32I. Rendered as the raw bit
+# pattern - SLEIGH cannot format a float literal (same convention as the FP64
+# immediates above).
+pd_imm32v: pd_imm32  is pd_imm32  { export *[const]:4 pd_imm32; }
+
+# FFMA display suffixes.
+pd_ffz:         is pd_ffma_ftz=0  { }
+pd_ffz: ".FTZ"  is pd_ffma_ftz=1  { }
+pd_frnd:        is pd_ffma_rnd=0  { }
+pd_frnd: ".RM"  is pd_ffma_rnd=1  { }
+pd_frnd: ".RP"  is pd_ffma_rnd=2  { }
+pd_frnd: ".RZ"  is pd_ffma_rnd=3  { }
+
+# FADD source operands for the constant-bank and immediate forms. Ra keeps the
+# [48] negate / [46] absolute-value pair and srcB the [45] / [49] pair, exactly
+# as in the register form decoded further up.
+pd_faa: pd_ra32              is pd_fadd_nega=0 & pd_fadd_absa=0 & pd_ra32 { export pd_ra32; }
+pd_faa: "|"^pd_ra32^"|"      is pd_fadd_nega=0 & pd_fadd_absa=1 & pd_ra32 { local v:4 = abs(pd_ra32); export v; }
+pd_faa: "-"^pd_ra32          is pd_fadd_nega=1 & pd_fadd_absa=0 & pd_ra32 { local v:4 = f- pd_ra32; export v; }
+pd_faa: "-|"^pd_ra32^"|"     is pd_fadd_nega=1 & pd_fadd_absa=1 & pd_ra32 { local v:4 = f- abs(pd_ra32); export v; }
+
+pd_fabr: pd_rb32             is pd_fadd_negb=0 & pd_fadd_absb=0 & pd_rb32 { export pd_rb32; }
+pd_fabr: "|"^pd_rb32^"|"     is pd_fadd_negb=0 & pd_fadd_absb=1 & pd_rb32 { local v:4 = abs(pd_rb32); export v; }
+pd_fabr: "-"^pd_rb32         is pd_fadd_negb=1 & pd_fadd_absb=0 & pd_rb32 { local v:4 = f- pd_rb32; export v; }
+pd_fabr: "-|"^pd_rb32^"|"    is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_rb32 { local v:4 = f- abs(pd_rb32); export v; }
+
+pd_fabc: pd_cb32             is pd_fadd_negb=0 & pd_fadd_absb=0 & pd_cb32 { export pd_cb32; }
+pd_fabc: "|"^pd_cb32^"|"     is pd_fadd_negb=0 & pd_fadd_absb=1 & pd_cb32 { local v:4 = abs(pd_cb32); export v; }
+pd_fabc: "-"^pd_cb32         is pd_fadd_negb=1 & pd_fadd_absb=0 & pd_cb32 { local v:4 = f- pd_cb32; export v; }
+pd_fabc: "-|"^pd_cb32^"|"    is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_cb32 { local v:4 = f- abs(pd_cb32); export v; }
+
+
+pd_fabi: pd_fimm32           is pd_fadd_negb=0 & pd_fadd_absb=0 & pd_fimm32 { export pd_fimm32; }
+pd_fabi: "|"^pd_fimm32^"|"   is pd_fadd_negb=0 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = abs(pd_fimm32); export v; }
+pd_fabi: "-"^pd_fimm32       is pd_fadd_negb=1 & pd_fadd_absb=0 & pd_fimm32 { local v:4 = f- pd_fimm32; export v; }
+pd_fabi: "-|"^pd_fimm32^"|"  is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = f- abs(pd_fimm32); export v; }
+
+# F2I / conversion descriptor display.
+pd_cvftz:          is pd_cv_ftz=0 { }
+pd_cvftz: ".FTZ"   is pd_cv_ftz=1 { }
+pd_cvsg:  "U"      is pd_cv_dsgn=0 { }
+pd_cvsg:  "S"      is pd_cv_dsgn=1 { }
+pd_cvdw:  "32"     is pd_cv_dw=2 { }
+pd_cvdw:  "64"     is pd_cv_dw=3 { }
+pd_cvsw:  "F32"    is pd_cv_sw=2 { }
+pd_cvsw:  "F64"    is pd_cv_sw=3 { }
+pd_cvrd:           is pd_cv_rnd=0 { }
+pd_cvrd:  ".FLOOR" is pd_cv_rnd=1 { }
+pd_cvrd:  ".CEIL"  is pd_cv_rnd=2 { }
+pd_cvrd:  ".TRUNC" is pd_cv_rnd=3 { }
+
+# F2I source: register or constant bank, then |abs| / negate, then the rounding
+# mode - so the value handed to the constructor is already an integral float
+# and the constructor only has to do the float-to-int cast.
+pd_cvr32: pd_rb32  is pd_op5663=0x5C & pd_rb32 { export pd_rb32; }
+pd_cvr32: pd_cb32  is pd_op5663=0x4C & pd_cb32 { export pd_cb32; }
+pd_cvr64: pd_rb64  is pd_op5663=0x5C & pd_rb64 { export pd_rb64; }
+pd_cvr64: pb_cb64  is pd_op5663=0x4C & pb_cb64 { export pb_cb64; }
+
+pd_cvm32: pd_cvr32             is pd_cv_neg=0 & pd_cv_abs=0 & pd_cvr32 { export pd_cvr32; }
+pd_cvm32: "|"^pd_cvr32^"|"     is pd_cv_neg=0 & pd_cv_abs=1 & pd_cvr32 { local v:4 = abs(pd_cvr32); export v; }
+pd_cvm32: "-"^pd_cvr32         is pd_cv_neg=1 & pd_cv_abs=0 & pd_cvr32 { local v:4 = f- pd_cvr32; export v; }
+pd_cvm32: "-|"^pd_cvr32^"|"    is pd_cv_neg=1 & pd_cv_abs=1 & pd_cvr32 { local v:4 = f- abs(pd_cvr32); export v; }
+
+pd_cvm64: pd_cvr64             is pd_cv_neg=0 & pd_cv_abs=0 & pd_cvr64 { export pd_cvr64; }
+pd_cvm64: "|"^pd_cvr64^"|"     is pd_cv_neg=0 & pd_cv_abs=1 & pd_cvr64 { local v:8 = abs(pd_cvr64); export v; }
+pd_cvm64: "-"^pd_cvr64         is pd_cv_neg=1 & pd_cv_abs=0 & pd_cvr64 { local v:8 = f- pd_cvr64; export v; }
+pd_cvm64: "-|"^pd_cvr64^"|"    is pd_cv_neg=1 & pd_cv_abs=1 & pd_cvr64 { local v:8 = f- abs(pd_cvr64); export v; }
+
+pd_cvs32: pd_cvm32  is pd_cv_rnd=0 & pd_cvm32 { local v:4 = round(pd_cvm32); export v; }
+pd_cvs32: pd_cvm32  is pd_cv_rnd=1 & pd_cvm32 { local v:4 = floor(pd_cvm32); export v; }
+pd_cvs32: pd_cvm32  is pd_cv_rnd=2 & pd_cvm32 { local v:4 = ceil(pd_cvm32);  export v; }
+pd_cvs32: pd_cvm32  is pd_cv_rnd=3 & pd_cvm32 { export pd_cvm32; }
+
+pd_cvs64: pd_cvm64  is pd_cv_rnd=0 & pd_cvm64 { local v:8 = round(pd_cvm64); export v; }
+pd_cvs64: pd_cvm64  is pd_cv_rnd=1 & pd_cvm64 { local v:8 = floor(pd_cvm64); export v; }
+pd_cvs64: pd_cvm64  is pd_cv_rnd=2 & pd_cvm64 { local v:8 = ceil(pd_cvm64);  export v; }
+pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
+
+# ----------------------------------------------------------------------------
+# FFMA - FP32 fused multiply-add, all three source forms
+# ----------------------------------------------------------------------------
+# The source form is pinned in every parent pattern rather than left to the
+# srcB sub-table: Sleigh does not fold a sub-table's alternatives into the
+# parent decision and does not backtrack, so a parent that matches an encoding
+# its sub-table cannot resolve aborts the whole disassembly rather than falling
+# through to another constructor.
+# --- srcB in a register ---
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pb_rb, pb_rc
+        is pb_pred_exec & pd_op5663=0x59 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pb_rb & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pb_rb;
+    local m:4 = m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pb_rb, "-"^pb_rc
+        is pb_pred_exec & pd_op5663=0x59 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pb_rb & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pb_rb;
+    local m:4 = m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pb_rb, pb_rc
+        is pb_pred_exec & pd_op5663=0x59 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pb_rb & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pb_rb;
+    local m:4 = f- m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc
+        is pb_pred_exec & pd_op5663=0x59 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pb_rb & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pb_rb;
+    local m:4 = f- m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+# --- srcB in a constant bank ---
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_cb32, pb_rc
+        is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_cb32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_cb32;
+    local m:4 = m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_cb32, "-"^pb_rc
+        is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_cb32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_cb32;
+    local m:4 = m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_cb32, pb_rc
+        is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_cb32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_cb32;
+    local m:4 = f- m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_cb32, "-"^pb_rc
+        is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_cb32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_cb32;
+    local m:4 = f- m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+# --- srcB in a FP32 immediate ---
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32, pb_rc
+        is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_fimm32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_fimm32;
+    local m:4 = m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32, "-"^pb_rc
+        is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=0 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_fimm32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_fimm32;
+    local m:4 = m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_fimm32, pb_rc
+        is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=0 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_fimm32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_fimm32;
+    local m:4 = f- m0;
+    local a:4 = pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_fimm32, "-"^pb_rc
+        is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
+         & pd_ffma_negb=1 & pd_ffma_negc=1 & pd_ffz & pd_frnd
+         & pb_rd & pb_ra & pd_fimm32 & pb_rc
+{
+    build pb_pred_exec;
+    local m0:4 = pd_fimm32;
+    local m:4 = f- m0;
+    local a:4 = f- pb_rc;
+    pb_rd = (pb_ra f* m) f+ a;
+}
+
+# ----------------------------------------------------------------------------
+# FADD32I / FMUL32I - FP32 with a full 32-bit literal
+# ----------------------------------------------------------------------------
+:FADD32I pb_rd, pb_ra, pd_imm32v  is pb_pred_exec & pd_op5263=0x080
+                                     & pb_rd & pb_ra & pd_imm32v
+{
+    build pb_pred_exec;
+    local k:4 = pd_imm32v;
+    pb_rd = pb_ra f+ k;
+}
+
+:FMUL32I pb_rd, pb_ra, pd_imm32v  is pb_pred_exec & pd_op5263=0x1E0
+                                     & pb_rd & pb_ra & pd_imm32v
+{
+    build pb_pred_exec;
+    local k:4 = pd_imm32v;
+    pb_rd = pb_ra f* k;
+}
+
+# ----------------------------------------------------------------------------
+# FADD / FMUL / DMUL - constant-bank and immediate source forms
+# ----------------------------------------------------------------------------
+# Register form. The four operand modifiers are the shared 0x5C-group bits
+# ([49] |b|, [48] -a, [46] |a|, [45] -b); see the `dadd_mods2` / `fadd_mods2`
+# evidence tables further down. Verified rows include
+#   5c58000000a7000b  FADD R11, R0,     R10
+#   5c58400000a7000d  FADD R13, |R0|,   R10
+#   5c59000000a7000e  FADD R14, -R0,    R10
+#   5c5a000000a70011  FADD R17, R0,     |R10|
+#   5c58200000a70012  FADD R18, R0,     -R10
+#   5c5b600000a7000a  FADD R10, -|R0|,  -|R10|
+:FADD pb_rd, pd_faa, pd_fabr   is pb_pred_exec & pd_op5663=0x5C & pd_op5055=0x16
+                                  & pb_rd & pd_faa & pd_fabr
+{
+    build pb_pred_exec;
+    local x:4 = pd_faa;
+    local y:4 = pd_fabr;
+    pb_rd = x f+ y;
+}
+
+# Constant-bank source.
+:FADD pb_rd, pd_faa, pd_fabc  is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x16
+                                 & pb_rd & pd_faa & pd_fabc
+{
+    build pb_pred_exec;
+    local x:4 = pd_faa;
+    local y:4 = pd_fabc;
+    pb_rd = x f+ y;
+}
+
+# FP32 immediate source (0x3858 / 0x3958 plus the [49:48] modifier bits).
+:FADD pb_rd, pd_faa, pd_fabi  is pb_pred_exec & pd_op5763=0x1C & pd_op5055=0x16
+                                 & pb_rd & pd_faa & pd_fabi
+{
+    build pb_pred_exec;
+    local x:4 = pd_faa;
+    local y:4 = pd_fabi;
+    pb_rd = x f+ y;
+}
+
+# FMUL has a single negate bit at [48] - it negates the product, not an
+# operand - so there is one negate variant per source form rather than the
+# two-operand pair FADD carries.
+:FMUL pb_rd, pb_ra, pd_cb32   is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x1A
+                                 & pd_fmul_neg=0 & pb_rd & pb_ra & pd_cb32
+{
+    build pb_pred_exec;
+    local y:4 = pd_cb32;
+    pb_rd = pb_ra f* y;
+}
+
+:FMUL pb_rd, pb_ra, "-"^pd_cb32 is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x1A
+                                 & pd_fmul_neg=1 & pb_rd & pb_ra & pd_cb32
+{
+    build pb_pred_exec;
+    local y:4 = pd_cb32;
+    pb_rd = f- (pb_ra f* y);
+}
+
+:FMUL pb_rd, pb_ra, pd_fimm32 is pb_pred_exec & pd_op5763=0x1C & pd_op5055=0x1A
+                                 & pd_fmul_neg=0 & pb_rd & pb_ra & pd_fimm32
+{
+    build pb_pred_exec;
+    local y:4 = pd_fimm32;
+    pb_rd = pb_ra f* y;
+}
+
+:DMUL pb_rd, pb_ra, pb_cb64   is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x20
+                                 & pd_rsv3947=0
+                                 & pb_rd & pb_rd_p & pb_ra & pb_ra_p & pb_cb64
+{
+    build pb_pred_exec;
+    local y:8 = pb_cb64;
+    pb_rd_p = pb_ra_p f* y;
+}
+
+# ----------------------------------------------------------------------------
+# F2I - float to integer
+# ----------------------------------------------------------------------------
+# Only the 32-bit and 64-bit destination widths are decoded. The 8- and 16-bit
+# descriptors exist and were observed in probe kernels (0x19 = S16.F32,
+# 0x09 = U16.F32), but F2I *saturates* to the destination range and this
+# grammar has no faithful way to express that clamp, so they are left UNKNOWN
+# rather than decoded with a plain truncation that would silently disagree with
+# the hardware on out-of-range inputs. Neither width occurs in any cubin here.
+#
+# The p-code is `trunc(<rounded source>)`, i.e. a plain float-to-int cast. That
+# is exact for every in-range input. It does NOT model the out-of-range clamp -
+# the hardware saturates to the destination's minimum/maximum (and to 0 rather
+# than a negative value for the .U32/.U64 forms), where FLOAT2INT wraps. The
+# mnemonic and operands are exact either way; only the overflow corner is an
+# approximation, and it is flagged here rather than left to be discovered.
+# --- source in a register ---
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
+        is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pd_cvs32
+{
+    build pb_pred_exec;
+    pb_rd = trunc(pd_cvs32);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
+        is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pb_rd_p & pd_cvs32
+{
+    build pb_pred_exec;
+    pb_rd_p = trunc(pd_cvs32);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
+        is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pd_cvs64
+{
+    build pb_pred_exec;
+    pb_rd = trunc(pd_cvs64);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
+        is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pb_rd_p & pd_cvs64
+{
+    build pb_pred_exec;
+    pb_rd_p = trunc(pd_cvs64);
+}
+# --- source in a constant bank ---
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
+        is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pd_cvs32
+{
+    build pb_pred_exec;
+    pb_rd = trunc(pd_cvs32);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
+        is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pb_rd_p & pd_cvs32
+{
+    build pb_pred_exec;
+    pb_rd_p = trunc(pd_cvs32);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
+        is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pd_cvs64
+{
+    build pb_pred_exec;
+    pb_rd = trunc(pd_cvs64);
+}
+:"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
+        is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
+         & pb_rd & pb_rd_p & pd_cvs64
+{
+    build pb_pred_exec;
+    pb_rd_p = trunc(pd_cvs64);
+}
+
+
+# ----------------------------------------------------------------------------
+# F2F - float to float
+# ----------------------------------------------------------------------------
+# Same [15:8] descriptor byte as F2I / I2F ([9:8] destination width,
+# [11:10] source width, 1=F16 2=F32 3=F64) and the same [40:39] rounding
+# field, which F2F prints as .RM / .RP / .RZ rather than FLOOR / CEIL / TRUNC.
+#   5ca8000000470e03  F2F.F32.F64 R3, R4        [0x0e] dst F32 <- src F64
+#   5ca8018000470e0f  F2F.F32.F64.RZ R15, R4    [40:39]=3
+#   5ca8000000070b04  F2F.F64.F32 R4, R0        [0x0b] dst F64 <- src F32
+# Only the two 32/64 width combinations that occur are decoded; F16 is left
+# UNKNOWN. The [49] |src| and [45] -src modifiers are pinned to 0: they are
+# established for F2I (0x5CB2) but no F2F carrying them was ever produced, so
+# they are not claimed here.
+pd_f2frd:          is pd_cv_rnd=0 { }
+pd_f2frd: ".RM"    is pd_cv_rnd=1 { }
+pd_f2frd: ".RP"    is pd_cv_rnd=2 { }
+pd_f2frd: ".RZ"    is pd_cv_rnd=3 { }
+
+pd_f2fw:  "F32"    is pd_cv_dw=2 { }
+pd_f2fw:  "F64"    is pd_cv_dw=3 { }
+
+:"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
+        is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
+         & pb_rd & pd_cvr32
+{
+    build pb_pred_exec;
+    pb_rd = pd_cvr32;
+}
+
+:"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
+        is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
+         & pb_rd & pd_cvr64
+{
+    build pb_pred_exec;
+    pb_rd = float2float(pd_cvr64);
+}
+
+:"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
+        is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
+         & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
+         & pb_rd & pb_rd_p & pd_cvr32
+{
+    build pb_pred_exec;
+    pb_rd_p = float2float(pd_cvr32);
+}
+
+:"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
+        is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
+         & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
+         & pb_rd & pb_rd_p & pd_cvr64
+{
+    build pb_pred_exec;
+    pb_rd_p = pd_cvr64;
+}
+
+# ============================================================================
+# Blocked by fabricated constructors in sass_pascal_int.sinc
+# ============================================================================
+# The constructors in this file are written as group patterns over the opcode
+# form fields, which is what lets one constructor cover a whole family. That
+# also means they pin fewer bits than a constructor that spells out all 16
+# opcode bits, and Sleigh resolves an overlap in favour of the one that pins
+# more. sass_pascal_int.sinc still carries fabricated `IADD` / `ISETP` /
+# `DSETP` guesses - the kind that assign the comparison result to the *guard*
+# predicate - that spell out 16 bits on opcodes which are provably float
+# instructions, so those specific encodings still decode wrongly:
+#
+#   opcode  really is                          currently decodes as
+#   0x3380  FFMA Rd, Ra, <imm>, Rc             IADD      (int:139)
+#   0x3858  FADD Rd, Ra, <imm>                 IADD      (int:157)
+#   0x3958  FADD Rd, Ra, <-imm>                IADD      (int:169)
+#   0x4982  FFMA Rd, Ra, c[..][..], -Rc        ISETP     (int:207)
+#   0x4BB4  FSETP.GT.AND Pd, Pu, Ra, c[..][..] DSETP     (int:188)
+#   0x4C68  FMUL Rd, Ra, c[..][..]             IADD      (int:222)
+#   0x4C80  DMUL Rd, Ra, c[..][..]             IADD      (int:228)
+#   0x5C59  FADD Rd, -Ra, Rb                   IADD      (int:264)
+#   0x36BD  FSETP.NEU.AND Pd, Pu, Ra, <imm>    ISETP     (int:201)
+#   (0x4B45, 0x4B4B, 0x364B, 0x5B00, 0x5B02, 0x5B20, 0x5B28, 0x5B29, 0x5B2F
+#    and 0x5BDF are fabricated too but are not float opcodes as far as the
+#    corpus here can show, so they are not listed as blocking anything.)
+#
+# Deleting those ten constructors is all that is needed - every one of the
+# encodings above is already covered by a group pattern in this file and will
+# start decoding correctly the moment the squatter is gone. Overrides that pin
+# the same 16 bits plus a reserved span were tried and do work, but they make
+# the fabricated constructor unreachable, which trips the round-trip check in
+# tests/test_synth_grammars.py; the fix belongs in the integer grammar, not
+# here. Verified encodings for each line above:
+#   33807fbf80000000  FFMA  R0, R0, -1, RZ
+#   3858003f00070909  FADD  R9, R9, 0.5
+#   3958003f80070904  FADD  R4, R9, -1
+#   4c68000005270011  FMUL  R17, R0, c[0x0][0x148]
+#   4c80000005470404  DMUL  R4,  R4, c[0x0][0x150]
+#   5c59000000a7000e  FADD  R14, -R0, R10
+#   4bb4038005070407  FSETP.GT.AND  P0, PT, R4,   c[0x0][0x140], PT
+#   4bb4038801370087  FSETP.GT.AND  P0, PT, |R0|, c[0x2][0x4c],  PT
+#   36bd03ff80070087  FSETP.NEU.AND P0, PT, |R0|, +INF, PT
+
 # ============================================================================
 # Deliberately NOT decoded here
 # ============================================================================
-# FSETP / DSETP / FSET / FCMP / DMNMX
-#   The previous revision carried generic `FSETP`/`DSETP` constructors at
-#   0x5BB0 / 0x5B80 that (a) never match anything nvcc emits and (b) wrote
-#   the comparison result into the *guard* predicate. They have been removed
-#   rather than left in place.
-#   The comparison sub-op is bits [51:48] and follows the standard PTX float
-#   table - confirmed on FSETP 0x5BB4=GT(4), 0x5BBD=NEU(13), 0x36BC=GTU(12),
-#   0x36BE=GEU(14) and DSETP 0x5B84=GT, 0x5B85=NE(5), 0x5B8D=NEU, 0x368C=GTU.
-#   What is still missing is the position of the *destination* predicate pair
-#   and of the |abs| / negate source modifiers, so these are left UNKNOWN
-#   instead of being decoded with invented operands.
+# FSETP / DSETP / FSET / DSET / DMNMX
+#   Now decoded - see "Pascal float compare / select family" above. (An older
+#   revision carried generic `FSETP`/`DSETP` constructors at 0x5BB0 / 0x5B80
+#   that never matched anything nvcc emits and wrote the comparison result
+#   into the *guard* predicate; those were removed, and the replacements put
+#   the result in the [5:3] / [2:0] destination pair as the hardware does.)
+# FCMP
+#   Still undecoded. No FCMP appears in any cubin available here, so its
+#   opcode and its third-source layout could not be established from bytes.
+# FFMA .SAT  ([50] on the 0x59 / 0x49 / 0x32-0x33 forms)
+#   The bit is identified (5984050000970013 = `FFMA.SAT R19, R0, R9, R10`) but
+#   it is pinned to 0 rather than decoded: .SAT clamps the result to [0,1] and
+#   nothing in this grammar models a saturating clamp, so decoding it would
+#   render the right mnemonic over p-code that silently disagrees with the
+#   hardware. It appears in no cubin here.
+# F2I with an 8- or 16-bit destination ([9:8] = 0 or 1)
+#   The descriptors are known (probe kernels give 0x19 = S16.F32 and
+#   0x09 = U16.F32) but F2I *saturates* to the destination range, which this
+#   grammar cannot express, so those two widths are left UNKNOWN. Neither
+#   occurs in any cubin here.
+# F2F / F2I with an F16 operand, and F2F carrying [49] |src| or [45] -src
+#   Not produced by any probe or corpus instruction, so not claimed.
+# FADD / FMUL with an immediate source and the [49:48] modifier bits set
+#   ptxas folds any sign or absolute value into the literal itself, so only
+#   the plain 0x3858 / 0x3958 / 0x3868 opcodes could be verified.
+# FSETP / DSETP / FSET / DSET, bit [55] on the 0x5B/0x4B forms and bit [47]
+# on the 0x58/0x48/0x59/0x49 forms
+#   Never set in any observed instruction. Both are constrained to 0, so a
+#   variant that uses them stays UNKNOWN rather than being rendered with an
+#   invented modifier.
+# FSET / DSET with an immediate source
+#   ptxas always spills float literals to constant bank 2 for these, so no
+#   sample of an immediate-source FSET/DSET could be produced; the 0x38/0x39
+#   (or 0x36/0x37) source form is left undecoded.
+# FMUL / DMUL register-form operand modifiers
+#   The 0x5C-group modifier bits ([49] |b|, [48] -a, [46] |a|, [45] -b) are
+#   established for FADD, DADD, FMNMX and DMNMX, which now decode them. FMUL
+#   0x5C68 and DMUL 0x5C80 still pin the full 16-bit opcode: FMUL's negate is
+#   a single bit at [48] that negates the product (4c69000005270013 =
+#   `FMUL R19, R0, -c[0x0][0x148]`), which is a different arrangement from
+#   FADD's, and no register-form sample carrying it was produced - so the
+#   register forms are left matching only the unmodified encoding rather than
+#   assuming FADD's layout carries over.
 # MUFU 0x5090
 #   The previous revision decoded 0x5090 as a MUFU variant. It is actually
 #   PSETP.AND.AND (50900380e0077007 in test/cubins/pascal_war_sm_60.cubin);
