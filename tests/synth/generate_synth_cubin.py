@@ -362,6 +362,97 @@ _VOLTA_FIELD_BITS = {
     "vi_negb": ("hi", 11, 1),  # bit 75  — VIADDMNMX negate Rb
     "mov64_mod": ("hi", 24, 8),  # bits 88-95 — MOV.64 vs UMOV.64
     "vi_minmax": ("hi", 26, 1),  # bit 90  — VIMNMX/VIADDMNMX MIN vs MAX
+    # --- fields (see the matching block in sass_base.sinc) ---
+    # Float-pipe operand/modifier fields consumed by sass_float.sinc.
+    "hf_nega": ("hi", 8, 1),  # bit 72  — negate the A operand
+    "hf_absa": ("hi", 9, 1),  # bit 73  — |A|
+    "hf_negb": ("lo", 63, 1),  # bit 63  — negate B / sign of a float immediate
+    "hf_absb": ("lo", 62, 1),  # bit 62  — |B|
+    "hf_absc": ("hi", 10, 1),  # bit 74  — |C|
+    "hf_negc": ("hi", 11, 1),  # bit 75  — negate C
+    "hf_negc2": ("hi", 20, 1),  # bit 84  — negate C (HFMA2 only)
+    "hf_c_raw": ("hi", 0, 8),  # bits 64-71 — raw copy of hi_rs
+    "hf_bop": ("hi", 10, 2),  # bits 74-75 — SETP AND/OR/XOR
+    "hf_mufu": ("hi", 10, 4),  # bits 74-77 — MUFU sub-op
+    "hf_mufud": ("hi", 10, 4),
+    "hf_cmp": ("hi", 12, 4),  # bits 76-79 — SETP comparison (4-bit bitmask)
+    "hf_cmpf": ("hi", 12, 4),
+    "hf_cmpd": ("hi", 12, 4),
+    "hf_round": ("hi", 14, 2),  # bits 78-79 — RN/RM/RP/RZ
+    "hf_ftz": ("hi", 16, 1),  # bit 80  — .FTZ
+    "hf_pd0r": ("hi", 17, 3),  # bits 81-83 — raw copy of hi_pd
+    "hf_pd1r": ("hi", 20, 3),  # bits 84-86 — raw copy of hi_pd2
+    "hf_psrc": ("hi", 23, 3),  # bits 87-89 — source predicate
+    "hf_pneg": ("hi", 26, 1),  # bit 90  — negate the source predicate
+    "hf_f2is": ("hi", 8, 1),  # bit 72  — F2I signedness
+    "hf_i2fs": ("hi", 10, 1),  # bit 74  — I2F signedness
+    "hf_flosh": ("hi", 10, 1),  # bit 74  — FLO .SH
+    "hf_cbank": ("lo", 54, 5),  # bits 54-58 — constant-bank index
+    "hf_coff": ("lo", 38, 16),  # bits 38-53 — constant-bank byte offset
+    "hf_himm0": ("lo", 32, 16),  # bits 32-47 — packed FP16 low half
+    "hf_himm1": ("lo", 48, 16),  # bits 48-63 — packed FP16 high half
+    "hf_lanea": ("hi", 10, 2),  # bits 74-75 — FP16x2 A-operand lane select
+    "hf_laneb": ("lo", 60, 2),  # bits 60-61 — FP16x2 B-operand lane select
+    "hf_h2f32": ("hi", 14, 1),  # bit 78  — HADD2 .F32
+    "hf_ntz": ("hi", 13, 1),  # bit 77  — F2I .NTZ
+    "hf_bf16": ("hi", 12, 1),  # bit 76  — F2FP .BF16
+    "hf_f2fp_merge": ("hi", 14, 1),  # bit 78  — F2FP .MERGE_C
+    # --- fields (see the matching block in sass_base.sinc) ---
+    "hi_vote_mode": ("hi", 8, 8),  # bits 72-79 — VOTE .ALL (0) / .ANY (1)
+    "bmov_bhi": ("lo", 27, 5),  # bits 27-31 — BMOV barrier-index high bits
+    "bar_bhi": ("lo", 19, 5),  # bits 19-23 — BSSY/BSYNC barrier-index high bits
+    "hi_reconv": ("hi", 9, 1),  # bit 73    — BSSY/BSYNC .RECONVERGENT
+    "shfl_mode": ("lo", 58, 2),  # bits 58-59 — SHFL IDX/UP/DOWN/BFLY
+    "bra_uneg": ("lo", 30, 1),  # bit 30    — BRA.DIV/.CONV complement lane mask
+    # --- fields (see the matching block in sass_base.sinc) ---
+    # Volta+ memory family. Hi-half offsets are the instruction bit minus 64.
+    "mem_e": ("hi", 8, 1),  # bit 72     — .E extended addressing
+    "mem_width": ("hi", 9, 3),  # bits 73-75 — access width selector
+    "mem_gur": ("hi", 12, 1),  # bit 76     — global uniform addend (active low)
+    "mem_a64": ("hi", 26, 2),  # bits 90-91 — sm_80+ Ra64 global opclass
+    "mem_ur": ("hi", 27, 1),  # bit 91     — shared/local uniform base enable
+    "mem_ra64": ("hi", 27, 1),  # bit 91     — RED register-pair base
+    "mem_scale": ("hi", 14, 2),  # bits 78-79 — shared/local .X4/.X8/.X16
+    "red_type": ("hi", 9, 4),  # bits 73-76 — RED operand type
+    "red_op": ("hi", 23, 3),  # bits 87-89 — RED operation
+    "atoms_type": ("hi", 9, 2),  # bits 73-74 — ATOMS operand type
+    "atoms_op": ("hi", 23, 4),  # bits 87-90 — ATOMS operation
+    "ldc_mode": ("hi", 14, 2),  # bits 78-79 — LDC .IL / .IS
+    "suld_ba": ("hi", 8, 1),  # bit 72     — SULD/SUST .BA
+    "suld_trap": ("lo", 59, 2),  # bits 60-59 — surface out-of-bounds mode
+    "suld_dim": ("lo", 61, 3),  # bits 63-61 — surface dimensionality
+    "ureg_d_hi2": ("lo", 22, 2),  # bits 23-22 — guard above the 6-bit UR dest
+    "shfl_mode": ("lo", 58, 2),  # bits 59-58 — SHFL IDX/UP/DOWN/BFLY
+    "ldc_off": ("lo", 38, 16),  # bits 53-38 — LDC/ULDC byte offset
+    "ldcu_off": ("lo", 37, 17),  # bits 53-37 — LDCU byte offset
+    "mem_off24": ("lo", 40, 24),  # bits 63-40 — load/store displacement
+    # --- end fields ---
+    # --- fields (see the matching block in sass_base.sinc) ---
+    "g_neg_ra": ("hi", 8, 1),      # bit 72  — negate Ra
+    "g_neg_rb": ("lo", 63, 1),     # bit 63  — negate Rb (register forms)
+    "g_neg_rc": ("hi", 11, 1),     # bit 75  — negate Rc
+    "g_signed": ("hi", 9, 1),      # bit 73  — signed vs .U32
+    "g_isetp_ex": ("hi", 8, 1),    # bit 72  — ISETP .EX
+    "g_isetp_bop": ("hi", 10, 2),  # bits 74-75 — .AND/.OR/.XOR
+    "g_pacc_raw": ("hi", 23, 3),   # bits 87-89 — trailing predicate operand
+    "g_pacc_neg": ("hi", 26, 1),   # bit 90  — negate it
+    "g_pacc2_neg": ("hi", 7, 1),   # bit 71  — negate the second carry-in
+    "g_pd_raw": ("hi", 17, 3),     # bits 81-83 — predicate destination
+    "g_lut": ("hi", 8, 8),         # bits 72-79 — LOP3 truth table
+    "g_shf_dir": ("hi", 12, 1),    # bit 76  — SHF .R / .L
+    "g_shf_uns": ("hi", 9, 1),     # bit 73  — SHF unsigned
+    "g_shf_w32": ("hi", 10, 1),    # bit 74  — SHF 32-bit type
+    "g_shf_hi": ("hi", 16, 1),     # bit 80  — SHF .HI
+    "g_lea_hi": ("hi", 16, 1),     # bit 80  — LEA .HI
+    "g_lea_sx": ("hi", 9, 1),      # bit 73  — LEA .SX32
+    "g_lea_x": ("hi", 10, 1),      # bit 74  — LEA .X
+    "g_lea_sh": ("hi", 11, 5),     # bits 75-79 — LEA shift amount
+    "g_stg_e": ("hi", 8, 1),       # bit 72  — STG .E
+    "g_stg_sz": ("hi", 9, 3),      # bits 73-75 — STG access size
+    "g_hi_rs_raw": ("hi", 0, 8),   # bits 64-71 — unattached hi_rs twin
+    "g_ureg_hi": ("hi", 0, 6),     # bits 64-69 — uniform reg in the hi slot
+    "g_plop_lut5": ("hi", 8, 5),   # bits 72-76 — PLOP3 LUT >> 3
+    "g_plop_lut2": ("hi", 0, 4),   # bits 64-67 — PLOP3 second LUT
 }
 
 # Lower-half scalar fields (32-bit immediates / offsets). These overlay the

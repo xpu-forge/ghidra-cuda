@@ -210,13 +210,13 @@
       "total": 391,
       "unknown_max": 3,
       "sm": "sm_60",
-      "note": "3 UNKNOWN = PSETP.AND.AND (opcode 0x5090, e.g. 50900380e0077007 = 'PSETP.AND.AND P0, PT, PT, PT, PT'). This used to decode as MUFU because sass_pascal_float.sinc guessed 0x5090 was a MUFU variant; that fabricated constructor was removed rather than left in place. PSETP is predicate logic and belongs in the integer/predicate grammar. Derived layout: dest predicates at [5:3] and [2:0], sources at [14:12]+neg[15], [31:29]+neg[28], [41:39]+neg[42]."
+      "note": "3 UNKNOWN: 1x PSETP.AND.AND (0x5090, 50900380e0077007) and 2x SHF.L.U64 (0x36F8, 36f800400027030b = 'SHF.L.U64 R11, R3, 0x2, R0'). The SHF pair used to decode as LOP via a fabricated 0x36F8 constructor in sass_pascal_int.sinc; that was removed. Two distinct SHF encodings across the whole sm_60/61/62 corpus is not enough to derive the funnel-shift modifier bits, so SHF is deliberately left undecoded."
     },
     "cudatest_sm_61.cubin": {
       "total": 514,
-      "unknown_max": 4,
+      "unknown_max": 74,
       "sm": "sm_61",
-      "note": "4 UNKNOWN: 3x I2F (opcode 0x5CB8, e.g. 5cb8000000472a09 = 'I2F.F32.S32 R9, R4'; source register is in the Rb slot [27:20] and [15:8] is a conversion-type descriptor) and 1x SHFL (opcode 0xEF17, e.g. ef177f8050170007 = 'SHFL.UP PT, R7, R0, 0x1, RZ'; Rd [7:0], Ra [15:8], b operand [27:20], mode [31:30] 0=IDX 1=UP 2=DOWN 3=BFLY, immediate-operand flags [29:28], c operand [39:34] imm or [46:39] reg, dest predicate [50:48]). Both used to decode under wrong mnemonics in sass_pascal_float.sinc / sass_pascal_memory.sinc (0x5CB8 as F2I, 0xEF17 as LDS - i.e. a warp shuffle was being reported as a shared-memory load). Those fabricated constructors were removed; neither instruction is a float or memory op, so they are left for the integer/control grammar to pick up."
+      "note": "74 UNKNOWN. The I2F (0x5CB8) and SHFL (0xEF17) entries that made up the old baseline of 4 are gone \u2014 I2F now decodes with its full conversion descriptor and SHFL with an immediate c operand. The count went up because sass_pascal_int.sinc carried fabricated integer constructors sitting on float/shift opcodes, and a wrong decode is worse than an UNKNOWN, so they were removed rather than left in place: 67x 0x4980 (FFMA with a constant-bank source, e.g. 4980030005170400 = 'FFMA R0, R4, c[0x0][0x144], R6'; used to decode as IMAD), 2x 0x1E03 (FMUL32I, 1e03eb3333370900 = 'FMUL32I R0, R9, 0.35'; used to decode as IADD32I), 2x 0x5CB0 (F2I, 5cb0018000771a07 = 'F2I.S32.F32.TRUNC R7, R7'; used to decode as I2F), 1x 0x36F8 (SHF.L, 36f8010000270305 = 'SHF.L R5, R3, 0x2, R2'; used to decode as LOP \u2014 only two distinct SHF encodings exist in the whole corpus, not enough to derive its modifier bits, so it is left undecoded). FFMA/FMUL32I/F2I belong in sass_pascal_float.sinc and SHF in the integer grammar once more samples exist. The remaining 2 are a Pascal control word whose top nibble is not zero (0x181F...; SCHED's op_top=0 test only catches the ones that start with a zero nibble - control words are positional, not encoded) and 1x 0xEF17 SHFL.UP with a *register* c operand, which the immediate-only SHFL constructor does not cover."
     },
     "memcpy_sm_70.cubin": {
       "total": 3,
