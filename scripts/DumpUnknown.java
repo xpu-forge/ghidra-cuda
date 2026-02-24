@@ -6,7 +6,9 @@ import java.io.*;
 public class DumpUnknown extends GhidraScript {
     @Override
     public void run() throws Exception {
-        PrintWriter pw = new PrintWriter(new FileWriter("/tmp/ghidra_unknown.txt"));
+        String out = System.getenv("DUMP_UNKNOWN_OUT");
+        if (out == null) out = "/tmp/ghidra_unknown.txt";
+        PrintWriter pw = new PrintWriter(new FileWriter(out));
         Memory memory = currentProgram.getMemory();
         InstructionIterator iter = currentProgram.getListing().getInstructions(true);
         int total = 0, unknown = 0;
@@ -39,6 +41,6 @@ public class DumpUnknown extends GhidraScript {
             pw.println("  " + entry.getValue() + "x " + entry.getKey());
         }
         pw.close();
-        println("Unknown analysis written to /tmp/ghidra_unknown.txt");
+        println("Unknown analysis written to " + out);
     }
 }

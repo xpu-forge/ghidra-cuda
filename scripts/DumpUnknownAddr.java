@@ -6,7 +6,9 @@ import java.io.*;
 public class DumpUnknownAddr extends GhidraScript {
     @Override
     public void run() throws Exception {
-        PrintWriter pw = new PrintWriter(new FileWriter("/tmp/ghidra_unknown_addr.txt"));
+        String out = System.getenv("DUMP_UNKNOWN_ADDR_OUT");
+        if (out == null) out = "/tmp/ghidra_unknown_addr.txt";
+        PrintWriter pw = new PrintWriter(new FileWriter(out));
         Memory memory = currentProgram.getMemory();
         InstructionIterator iter = currentProgram.getListing().getInstructions(true);
         while (iter.hasNext()) {
