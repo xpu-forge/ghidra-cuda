@@ -428,31 +428,31 @@ _VOLTA_FIELD_BITS = {
     "mem_off24": ("lo", 40, 24),  # bits 63-40 — load/store displacement
     # --- end fields ---
     # --- fields (see the matching block in sass_base.sinc) ---
-    "g_neg_ra": ("hi", 8, 1),      # bit 72  — negate Ra
-    "g_neg_rb": ("lo", 63, 1),     # bit 63  — negate Rb (register forms)
-    "g_neg_rc": ("hi", 11, 1),     # bit 75  — negate Rc
-    "g_signed": ("hi", 9, 1),      # bit 73  — signed vs .U32
-    "g_isetp_ex": ("hi", 8, 1),    # bit 72  — ISETP .EX
+    "g_neg_ra": ("hi", 8, 1),  # bit 72  — negate Ra
+    "g_neg_rb": ("lo", 63, 1),  # bit 63  — negate Rb (register forms)
+    "g_neg_rc": ("hi", 11, 1),  # bit 75  — negate Rc
+    "g_signed": ("hi", 9, 1),  # bit 73  — signed vs .U32
+    "g_isetp_ex": ("hi", 8, 1),  # bit 72  — ISETP .EX
     "g_isetp_bop": ("hi", 10, 2),  # bits 74-75 — .AND/.OR/.XOR
-    "g_pacc_raw": ("hi", 23, 3),   # bits 87-89 — trailing predicate operand
-    "g_pacc_neg": ("hi", 26, 1),   # bit 90  — negate it
-    "g_pacc2_neg": ("hi", 7, 1),   # bit 71  — negate the second carry-in
-    "g_pd_raw": ("hi", 17, 3),     # bits 81-83 — predicate destination
-    "g_lut": ("hi", 8, 8),         # bits 72-79 — LOP3 truth table
-    "g_shf_dir": ("hi", 12, 1),    # bit 76  — SHF .R / .L
-    "g_shf_uns": ("hi", 9, 1),     # bit 73  — SHF unsigned
-    "g_shf_w32": ("hi", 10, 1),    # bit 74  — SHF 32-bit type
-    "g_shf_hi": ("hi", 16, 1),     # bit 80  — SHF .HI
-    "g_lea_hi": ("hi", 16, 1),     # bit 80  — LEA .HI
-    "g_lea_sx": ("hi", 9, 1),      # bit 73  — LEA .SX32
-    "g_lea_x": ("hi", 10, 1),      # bit 74  — LEA .X
-    "g_lea_sh": ("hi", 11, 5),     # bits 75-79 — LEA shift amount
-    "g_stg_e": ("hi", 8, 1),       # bit 72  — STG .E
-    "g_stg_sz": ("hi", 9, 3),      # bits 73-75 — STG access size
-    "g_hi_rs_raw": ("hi", 0, 8),   # bits 64-71 — unattached hi_rs twin
-    "g_ureg_hi": ("hi", 0, 6),     # bits 64-69 — uniform reg in the hi slot
-    "g_plop_lut5": ("hi", 8, 5),   # bits 72-76 — PLOP3 LUT >> 3
-    "g_plop_lut2": ("hi", 0, 4),   # bits 64-67 — PLOP3 second LUT
+    "g_pacc_raw": ("hi", 23, 3),  # bits 87-89 — trailing predicate operand
+    "g_pacc_neg": ("hi", 26, 1),  # bit 90  — negate it
+    "g_pacc2_neg": ("hi", 7, 1),  # bit 71  — negate the second carry-in
+    "g_pd_raw": ("hi", 17, 3),  # bits 81-83 — predicate destination
+    "g_lut": ("hi", 8, 8),  # bits 72-79 — LOP3 truth table
+    "g_shf_dir": ("hi", 12, 1),  # bit 76  — SHF .R / .L
+    "g_shf_uns": ("hi", 9, 1),  # bit 73  — SHF unsigned
+    "g_shf_w32": ("hi", 10, 1),  # bit 74  — SHF 32-bit type
+    "g_shf_hi": ("hi", 16, 1),  # bit 80  — SHF .HI
+    "g_lea_hi": ("hi", 16, 1),  # bit 80  — LEA .HI
+    "g_lea_sx": ("hi", 9, 1),  # bit 73  — LEA .SX32
+    "g_lea_x": ("hi", 10, 1),  # bit 74  — LEA .X
+    "g_lea_sh": ("hi", 11, 5),  # bits 75-79 — LEA shift amount
+    "g_stg_e": ("hi", 8, 1),  # bit 72  — STG .E
+    "g_stg_sz": ("hi", 9, 3),  # bits 73-75 — STG access size
+    "g_hi_rs_raw": ("hi", 0, 8),  # bits 64-71 — unattached hi_rs twin
+    "g_ureg_hi": ("hi", 0, 6),  # bits 64-69 — uniform reg in the hi slot
+    "g_plop_lut5": ("hi", 8, 5),  # bits 72-76 — PLOP3 LUT >> 3
+    "g_plop_lut2": ("hi", 0, 4),  # bits 64-67 — PLOP3 second LUT
 }
 
 # Lower-half scalar fields (32-bit immediates / offsets). These overlay the
