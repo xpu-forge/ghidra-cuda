@@ -87,7 +87,8 @@ define register offset=0x0000 size=8 [
 ];
 
 # Uniform Registers: UR0 - UR63 (32-bit each, shared across warp)
-# UR63 is URZ (always zero)
+# UR63 is URZ (always zero) and is named URZ below: nvdisasm prints URZ,
+# never UR63.
 define register offset=0x0400 size=4 [
     UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
     UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
@@ -96,7 +97,7 @@ define register offset=0x0400 size=4 [
     UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
     UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
     UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
-    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
 ];
 
 # Predicate Registers: P0-P6 + PT (1-bit semantics, stored as 1 byte each)
@@ -218,8 +219,10 @@ define token instr128(128)
     imm32       = (32,63) signed
     imm32u      = (32,63)
 
-    cbuf_bank   = (46,50)
-    cbuf_offset = (32,45) signed
+    # (cbuf_bank / cbuf_offset used to be declared here with Pascal's bit
+    # positions. They were never referenced and were wrong for Volta+, where
+    # the correct ranges are hf_cbank = (54,58) and hf_coff = (38,53) signed.
+    # Removed so they cannot be picked up by mistake.
 
     mod_bit48   = (48,48)
     mod_bit49   = (49,49)
@@ -285,20 +288,29 @@ define token instr128(128)
     # right value per opcode family.
     hi_xtra_lo  = (88,90)
 
-    # Scheduling control word — bytes 12-15 of the instruction (bits 96-127).
-    # nvcc's NOP scheduling pattern `00 c0 0f 00` corresponds to
-    # ctrl_stall=0 & ctrl_waitb=56 & ctrl_reuse=7.
-    ctrl_stall  = (96,99)
-    ctrl_yield  = (100,100)
-    ctrl_wrtdb  = (101,103)
-    ctrl_readb  = (104,106)
-    ctrl_waitb  = (107,112)
-    ctrl_reuse  = (113,116)
+    # Scheduling control word. It lives in the top of bytes 12-15, starting at
+    # bit 105 -- not bit 96. The old ranges were nine bits low, which put
+    # ctrl_wrtdb over bit 101, the descriptor-addressing selector that turns
+    # `STG.E [R2.64], R5` into `STG.E desc[UR4][R2.64], R5`, and left
+    # ctrl_reuse over bits with no effect at all (the real .reuse flags are
+    # bits 122-124). Verified by perturbation: bits 113-116 change no operand,
+    # while bits 122/123/124 map one-to-one onto the Ra/Rb/Rc reuse flags.
+    #
+    # Under these ranges nvcc's canonical idle word `00 c0 0f 00` reads
+    # stall=0, yield=0, wrtdb=7, readb=7, waitb=0, reuse=0 -- "no barriers, no
+    # dependencies". Under the old ranges it read as waitb=56 with reuse=7 on
+    # an instruction with no reused operands, which is physically meaningless.
+    ctrl_stall  = (105,108)
+    ctrl_yield  = (109,109)
+    ctrl_wrtdb  = (110,112)
+    ctrl_readb  = (113,115)
+    ctrl_waitb  = (116,121)
+    ctrl_reuse  = (122,125)
 
     hi_bits     = (117,127)
 
     # ------------------------------------------------------------------
-    # --- fields ---
+    # --- uniform-pipe and split-branch fields ---
     # Added for the Blackwell (sm_100 / sm_120) constructors in
     # sass_blackwell.sinc. All bit positions below were derived
     # empirically by diffing nvcc-emitted cubins against `nvdisasm -c`
@@ -347,10 +359,10 @@ define token instr128(128)
     vi_signed    = (72,72)
     vi_negb      = (75,75)
     vi_minmax    = (90,90)
-    # --- end fields ---
+    # --- end uniform-pipe and split-branch fields ---
 
     # ------------------------------------------------------------------
-    # --- fields ---
+    # --- float-pipe operand and modifier fields ---
     # Float-pipe operand and modifier fields for Volta+ (sm_70..sm_120),
     # consumed by sass_float.sinc.  Every position below was derived
     # empirically: candidate fields were fitted against
@@ -423,8 +435,8 @@ define token instr128(128)
     hf_ntz      = (77,77)    # F2I .NTZ
     hf_bf16     = (76,76)    # F2FP .BF16 source type
     hf_f2fp_merge = (78,78)  # F2FP .MERGE_C (vs .PACK_AB)
-    # --- end fields ---
-    # --- fields ---
+    # --- end float-pipe operand and modifier fields ---
+    # --- branch, shuffle and vote fields ---
     # Every bit position below was derived by diffing raw cubin bytes
     # against `nvdisasm -c`, over the whole corpus (modern/, legacy/,
     # test/cubins/, test/cuda/).
@@ -470,8 +482,8 @@ define token instr128(128)
     # B0..B7 all observed across the corpus (B6/B7 only on sm_80).
     bar_bidx     = (16,18)
     bar_bhi      = (19,23)
-    # --- end fields ---
-    # --- fields ---
+    # --- end branch, shuffle and vote fields ---
+    # --- memory-pipe fields ---
     # Memory-instruction encoding (Volta+ 0x38x / 0x98x families, plus
     # LDC/ULDC/LDCU/RED/ATOMS/SULD/SUST). Every position below was derived
     # by single-bit differential probing of real instruction words against
@@ -552,8 +564,8 @@ define token instr128(128)
     # independently and agreed, so the duplicate declaration is dropped.
     shfl_imm    = (53,57)
     shfl_immc   = (40,52)
-    # --- end fields ---
-    # --- fields ---
+    # --- end memory-pipe fields ---
+    # --- integer-pipe operand and modifier fields ---
     # Integer-ALU operand/modifier bits for the Volta+ (sm_70..sm_120)
     # 128-bit encoding.  Every position below was derived by diffing the
     # raw instruction words of ~31k nvdisasm-decoded instructions against
@@ -619,7 +631,7 @@ define token instr128(128)
     g_ureg_hi     = (64,69)
     g_ureg_hi_raw = (64,69)
     g_hi_rs_raw   = (64,71)   # unattached twin of hi_rs
-    # --- end fields ---
+    # --- end integer-pipe operand and modifier fields ---
 ;
 
 # ----------------------------------------------------------------------------
@@ -665,14 +677,14 @@ attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
 
-# --- fields --- (attach)
+# --- uniform-pipe and split-branch fields --- (attach)
 # BRA.U's uniform-predicate operand renders as UP0-UP6 / UPT.
 attach variables [ upred_idx ] [
     UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
 ];
-# --- end fields ---
+# --- end uniform-pipe and split-branch fields ---
 
-# --- fields --- (attach)
+# --- float-pipe operand and modifier fields --- (attach)
 attach variables [ hf_psrc ] [
     P0 P1 P2 P3 P4 P5 P6 PT
 ];
@@ -698,8 +710,8 @@ attach names hf_mufud [
     "COS" "SIN" "EX2" "LG2" "RCP" "RSQ" "RCP64H" "RSQ64H"
     "SQRT" "TANH" "OP10" "OP11" "OP12" "OP13" "OP14" "OP15"
 ];
-# --- end fields ---
-# --- fields --- (attach)
+# --- end float-pipe operand and modifier fields ---
+# --- memory-pipe fields --- (attach)
 # The uniform-register operand slot the STORE forms use (hi_rs byte). Same
 # 64-entry file as ureg_d/ureg_s1/ureg_s2/ureg_s3.
 attach variables [ ureg_hi ] [
@@ -710,9 +722,9 @@ attach variables [ ureg_hi ] [
     UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
     UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
     UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
-    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
 ];
-# --- end fields ---
+# --- end memory-pipe fields ---
 
 # Uniform register file (UR0-UR63; UR63 is URZ, the constant-zero uniform
 # register). 6-bit fields => exactly 64 entries, no padding.
@@ -724,9 +736,9 @@ attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
     UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
     UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
     UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
-    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
 ];
-# --- attaches ---
+# --- integer-pipe operand and modifier attaches ---
 # The trailing predicate operand (bits 89:87) and PLOP3's Pp2/Pp3 slots.
 attach variables [ g_pacc g_pacc2 g_plop_pp2 g_plop_pp3 ] [
     P0 P1 P2 P3 P4 P5 P6 PT
@@ -744,9 +756,9 @@ attach variables [ g_ureg_hi ] [
     UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
     UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
     UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
-    UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
 ];
-# --- end attaches ---
+# --- end integer-pipe operand and modifier attaches ---
 
 # hi_xtra_lo is a raw 3-bit field that ISETP and IADD3 use with different
 # meanings; do not attach to register names so the constraint values stay
@@ -756,7 +768,7 @@ attach variables [ g_ureg_hi ] [
 # 0=F(false) 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T(true)
 attach names hi_cmp_disp [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
 
-# --- fields --- (registers / attaches / pcodeops)
+# --- branch, shuffle and vote fields --- (registers / attaches / pcodeops)
 # Convergence barriers B6 and B7. The base file defines B0-B5; sm_80 kernels
 # in the corpus reach B7 (`BSSY B7, ...` in a corpus cubin), and the
 # 3-bit barrier fields need a full 8-entry attach list anyway.
@@ -772,7 +784,7 @@ attach variables [ hi_upd ]  [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
 
 # SHFL mode suffix, bits [59:58].
 attach names shfl_mode [ "IDX" "UP" "DOWN" "BFLY" ];
-# --- end fields ---
+# --- end branch, shuffle and vote fields ---
 
 # ----------------------------------------------------------------------------
 # User-defined P-code Operations
@@ -813,7 +825,7 @@ define pcodeop B2r;                # B2R — barrier to register
 define pcodeop AtomShared;         # ATOMS — shared memory atomic operation
 define pcodeop Fchk;               # FCHK — float check (denormal/infinity/NaN)
 
-# --- pcodeops ---
+# --- integer-pipe operand and modifier pcodeops ---
 # Opaque operations for integer instructions whose exact bit-level
 # behaviour is not established from the corpus. Preferred over a
 # concrete-but-wrong body (the pre-rewrite grammar decoded all of these
@@ -824,7 +836,7 @@ define pcodeop BitRev;             # BREV  -- bit reverse
 define pcodeop BitMask;            # BMSK  -- generate a bit-field mask
 define pcodeop SignExtract;        # SGXT  -- sign/zero extract bit field
 define pcodeop Pred2Reg;           # P2R   -- predicate register to GPR
-# --- end pcodeops ---
+# --- end integer-pipe operand and modifier pcodeops ---
 
 # Volta/Turing tensor core operations
 define pcodeop Hmma;               # HMMA — half-precision matrix multiply-accumulate (Volta+)
@@ -867,12 +879,12 @@ define pcodeop F2Fp4;              # F2FP4 — convert float to FP4
 define pcodeop Fp82F;              # FP82F — convert FP8 to float
 define pcodeop ClusterLaunchCtl;   # clusterlaunchcontrol — cluster launch query (Hopper+/Blackwell)
 
-# --- fields --- (pcodeops)
+# --- branch, shuffle and vote fields --- (pcodeops)
 define pcodeop BranchDivergent;    # BRA.DIV / BRA.CONV — per-lane branch predicate
 define pcodeop ShflPred;           # SHFL — "source lane was in range" predicate out
 define pcodeop VoteAll;            # VOTE.ALL — true iff every active lane votes true
 define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit register
-# --- end fields ---
+# --- end branch, shuffle and vote fields ---
 
 # ----------------------------------------------------------------------------
 # Predication
@@ -933,11 +945,29 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg
 # 16-byte offset_size leaks into ``new Scalar(size*8, ...)`` in
 # SleighInstructionPrototype.addHandleObject and trips the bitLength<=64
 # invariant. AARCH64 uses the same pattern for every immediate sub-table.
-cbuf_off: rs3_raw  is rs3_raw { export *[const]:4 rs3_raw; }
+# Constant-bank operand for the integer pipe. bank = bits[58:54] (5 bits,
+# unsigned, 0-31); offset = bits[53:38], 16-bit signed, and it is the BYTE
+# offset directly -- there is no word-index scaling.
+#
+# This previously rendered bits[47:40] as a word index and hard-coded bank 0,
+# so c[0x2][0x10] printed as c[0x0][0x4]. The float pipe (hfcb, sass_float.sinc)
+# and the LDC/ULDC path (sass_memory.sinc) already used the correct fields under
+# different names; only the integer pipe was still wrong.
+#
+# Deliberately a single unconstrained rule, exactly like hfcb. An earlier
+# attempt at this fix collapsed a 305-instruction decode to 4 because it split
+# the sub-table on bank/sign without an exhaustive fallback: SLEIGH does not
+# backtrack, so an operand that fails to resolve halts disassembly at that
+# address with the UNKNOWN count still reading zero. Keep this total.
+cbuf_bnk_d: hf_cbank  is hf_cbank { export *[const]:4 hf_cbank; }
+cbuf_off_d: hf_coff   is hf_coff  { export *[const]:4 hf_coff; }
 
-cbuf_src: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
-    local off:4 = cbuf_off * 4;
-    export *[constmem]:4 off;
+cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is cbuf_bnk_d & cbuf_off_d {
+    # Banks are modelled 64 KiB apart in constmem. hf_coff is signed, so a
+    # negative offset would borrow into the bank; no corpus instruction has
+    # one (offsets observed run 0..0x3a0).
+    local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
+    export *[constmem]:4 ca;
 }
 
 # ----------------------------------------------------------------------------
@@ -963,7 +993,6 @@ cbuf_src: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
 # into `new Scalar(size*8, ...)` (which trips the bitLength<=64 invariant).
 imm32_disp:      imm32  is imm32  { export *[const]:4 imm32; }
 imm32u_disp:     imm32u is imm32u { export *[const]:4 imm32u; }
-mem_offset_disp: mem_offset is mem_offset { export *[const]:2 mem_offset; }
 
 # ----------------------------------------------------------------------------
 # 64-bit Address Sub-Table (for LDG.E / STG.E)
@@ -989,26 +1018,34 @@ addr64: rs1".64"  is rs1 & rs1_raw {
 # Register-pair views of rd / rs2, for the .64 memory forms. nvcc emits
 # LDG.E.64 / STG.E.64 whenever it moves a double or a 64-bit integer, so
 # without these any fp64 kernel decodes with UNKNOWN opcodes.
-rd64: rd".64"  is rd & rd_raw {
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rd64: rd  is rd & rd_raw {
     local raw:1 = rd_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:8 regoff;
 }
 
-rs2_64: rs2".64"  is rs2 & rs2_raw {
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rs2_64: rs2  is rs2 & rs2_raw {
     local raw:1 = rs2_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:8 regoff;
 }
 
 # Register-quad views, for the .128 memory forms (four consecutive registers).
-rd128: rd".128"  is rd & rd_raw {
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rd128: rd  is rd & rd_raw {
     local raw:1 = rd_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:16 regoff;
 }
 
-rs2_128: rs2".128"  is rs2 & rs2_raw {
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rs2_128: rs2  is rs2 & rs2_raw {
     local raw:1 = rs2_raw;
     local regoff:4 = zext(raw) * 4;
     export *[register]:16 regoff;

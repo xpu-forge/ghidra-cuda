@@ -216,7 +216,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # ============================================================================
 # CALL.REL.NOINC — PC-relative call (opcode 0x944)
 # ============================================================================
-# Renamed from the bare `CALL` this used to print — nvdisasm spells
+# renamed from the bare `CALL` this used to print — nvdisasm spells
 # every 0x944 `CALL.REL.NOINC` (every architecture). Display only;
 # the Hopper+ displacement model below is unchanged.
 @ifdef SPLIT_BRANCH_OFFSET
@@ -261,7 +261,8 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # NOP — No Operation
 # ============================================================================
 # Default scheduling word matches nvcc's NOP pattern (`00 c0 0f 00`):
-# ctrl_stall=0, ctrl_waitb=56 (wait on all 6 barriers), ctrl_reuse=7.
+# ctrl_stall=0, ctrl_wrtdb=7, ctrl_readb=7, ctrl_waitb=0, ctrl_reuse=0
+# -- i.e. no barriers set, nothing waited on, no operand reuse.
 #
 # Body is intentionally empty — the prior ``Nop();`` pcodeop made the
 # decompiler emit ``Nop();`` at every NOP site, polluting the
@@ -270,16 +271,15 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # lines per function in large cubins. Empty body
 # lets the decompiler elide the instruction entirely.
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
-                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
+                & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     # no semantics — this is a scheduling no-op
 }
 
 # The constructor above pins the whole scheduling control word, which is the
-# canonical form Sleigh's ASSEMBLER emits (nvcc's `00 c0 0f 00`: stall 0,
-# wait on all six barriers, reuse 7) — injected NOPs must keep that
-# conservative wait mask. But nvcc DECODES a much wider range: consumer
+# canonical form Sleigh's ASSEMBLER emits (nvcc's `00 c0 0f 00`). But nvcc
+# DECODES a much wider range: consumer
 # Blackwell (sm_120) pads its low-rate FP64 pipeline with NOPs carrying ten
 # distinct control words (`00 de 0f 00` x195, `00 c8 0f 00` x51, ... in
 # fp64_math_sm_120.cubin), and only the `00 c0 0f 00` ones matched. That left
@@ -392,7 +392,7 @@ bssy_target: reloc   is imm32
 # BREAK — Break from Convergence Barrier (opcode 0x942)
 # ============================================================================
 # BREAK breaks out of the named convergence barrier region.
-# Adds the barrier operand nvdisasm prints (`@!P0 BREAK B0`), from
+# adds the barrier operand nvdisasm prints (`@!P0 BREAK B0`), from
 # the same Rd-byte field BSSY and BSYNC use; every one in the corpus is B0.
 #
 # Deliberately NOT pinned on bit 73: BSSY and BSYNC use it for

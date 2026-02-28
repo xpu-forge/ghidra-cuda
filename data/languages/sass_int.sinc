@@ -87,9 +87,9 @@ g_rc64: hi_rs  is hi_rs & g_hi_rs_raw {
     local o:4 = zext(raw) * 4;
     export *[register]:8 o;
 }
-g_cbuf64: "c[0x0]["^cbuf_off^"]"  is cbuf_off {
-    local off:4 = cbuf_off * 4;
-    export *[constmem]:8 off;
+g_cbuf64: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is cbuf_bnk_d & cbuf_off_d {
+    local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
+    export *[constmem]:8 ca;
 }
 
 
@@ -1832,13 +1832,20 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # decoded as `MOV Rd, R0`.  Bits 75:72 (the lane mask) are 0xF in all
 # immediate MOVs; the strict forms below keep that pin plus the canonical
 # nvcc scheduling word so Sleigh's ASSEMBLER still emits GPU-accepted
-# bytes, and the `.NS` variants below catch every other scheduling word.
+# bytes, and the second, scheduling-agnostic set below catches every other
+# control word -- the same two-constructor arrangement NOP uses.
+#
+# The fallback used to be spelled MOV.NS. Because the pinned values were
+# wrong, the pin never matched real code and all MOVs in the corpus
+# rendered as MOV.NS, a mnemonic nvdisasm never emits. Both forms now
+# print MOV with identical semantics, so which one wins cannot change
+# the meaning of a decoded MOV.
 
 :MOV rd, rs2    is pred_exec & op_full=0x202 & rd & rs2
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
-                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
+                & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     build pred_exec;
     rd = rs2;
@@ -1847,8 +1854,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 :MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
-                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
+                & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     build pred_exec;
     local val:4 = imm32_disp;
@@ -1858,20 +1865,20 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
-                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=0
-                & ctrl_readb=0 & ctrl_waitb=56 & ctrl_reuse=7
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
+                & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     build pred_exec;
     rd = cbuf_src;
 }
 
-:"MOV.NS" rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
+:MOV rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
 { build pred_exec; rd = rs2; }
 
-:"MOV.NS" rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
+:MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
 { build pred_exec; local val:4 = imm32_disp; rd = val; }
 
-:"MOV.NS" rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
+:MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
 { build pred_exec; rd = cbuf_src; }
 
 # MOV from a uniform register (0xC02).  The source is
@@ -1930,8 +1937,13 @@ g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
          & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
-    local t:4 = g_ra + g_iadd_b;
-    rd = t + g_rc;
+    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc);
+    rd = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    hi_pd = (w >> 32) != 0;
 }
 
 :"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
@@ -1939,8 +1951,13 @@ g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
          & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    local t:4 = g_ra + g_iadd_b;
-    rd = t + g_rc + zext(g_pp);
+    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + zext(g_pp);
+    rd = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    hi_pd = (w >> 32) != 0;
 }
 
 :"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
@@ -1948,8 +1965,13 @@ g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
          & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
 {
     build pred_exec;
-    local t:4 = g_ra + g_iadd_b;
-    rd = t + g_rc + zext(g_pp);
+    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + zext(g_pp);
+    rd = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    hi_pd = (w >> 32) != 0;
 }
 
 
@@ -1991,8 +2013,13 @@ g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi;
+    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi);
+    ureg_d = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    g_upd = (w >> 32) != 0;
 }
 
 :"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
@@ -2000,8 +2027,13 @@ g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi + zext(g_upp);
+    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi) + zext(g_upp);
+    ureg_d = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    g_upd = (w >> 32) != 0;
 }
 
 :"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
@@ -2009,8 +2041,13 @@ g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi + zext(g_upp);
+    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi) + zext(g_upp);
+    ureg_d = w:4;
+    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
+    # build the high word of every 64-bit add and pointer increment;
+    # it was in the display but never assigned, so the carry chain was
+    # severed and .X read an undefined predicate.
+    g_upd = (w >> 32) != 0;
 }
 
 
@@ -2672,129 +2709,15 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local lut:1 = g_plop_lut5;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, lut);
 }
+# STG.E (0x986) is decoded in sass_memory.sinc, which is where the memory
+# family belongs. An equivalent set of constructors lived here too; the two
+# differed only in that the memory copy also constrains mem_a64=3, so it won
+# for every store in the corpus and this copy was dead. Only the
+# 64-bit-address form is established -- other mem_a64 values decode to
+# UNKNOWN rather than being read with a 64-bit address operand. The
+# g_stg_off / g_stg_ea / g_st64 / g_st128 sub-tables went with it; they had
+# no other consumer and sleigh reported them as unreferenced.
 
-
-
-# ----------------------------------------------------------------------------
-# STG -- descriptor-addressed global store (opcode 0x986)
-# ----------------------------------------------------------------------------
-#   STG.E[.sz] [desc[URn]][Ra.64 (+off)], Rb
-#
-# This is the store nvcc emits by default on sm_80 and later: most of the
-# global stores in the corpus use it.  The pre-rewrite grammar had a
-# constructor with an EMPTY BODY -- no STORE p-code at all -- displayed
-# the wrong data register (it printed the 71:64 descriptor byte instead
-# of the Rb slot) and showed no memory operand.  For an out-of-bounds
-# WRITE detector that meant most writes were invisible.
-#
-# Encoding (every field exact on the samples):
-#   bits 31:24  address base register, a 64-bit PAIR {Ra+1,Ra}
-#   bits 39:32  data register Rb
-#   bits 55:40  signed byte offset (bits 63:56 are its sign extension)
-#   bits 69:64  descriptor uniform register (nvdisasm prints it as
-#               `desc[URn]` from sm_90 on; the sm_80 spelling omits it,
-#               which is what the non-SPLIT_BRANCH_OFFSET branch below
-#               reproduces)
-#   bit  72     .E   bits 75:73  size: 0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128
-
-g_stg_off:                       is mem_offset=0 { export 0:8; }
-g_stg_off: "+"^mem_offset_disp   is mem_offset_disp & mem_offset!=0
-{
-    local v:8 = sext(mem_offset_disp);
-    export v;
-}
-
-@ifdef SPLIT_BRANCH_OFFSET
-# sm_90 / sm_100 / sm_120: nvdisasm renders the descriptor operand.
-g_stg_ea: "desc["^g_ureg_hi^"]["^rs1^".64"^g_stg_off^"]"
-        is g_ureg_hi & rs1 & rs1_raw & g_stg_off
-{
-    local raw:1 = rs1_raw;
-    local o:4 = zext(raw) * 4;
-    local base:8 = *[register]:8 o;
-    local ea:8 = base + g_stg_off;
-    export ea;
-}
-@else
-g_stg_ea: "["^rs1^".64"^g_stg_off^"]"
-        is rs1 & rs1_raw & g_stg_off
-{
-    local raw:1 = rs1_raw;
-    local o:4 = zext(raw) * 4;
-    local base:8 = *[register]:8 o;
-    local ea:8 = base + g_stg_off;
-    export ea;
-}
-@endif
-
-# 64-bit / 128-bit stores take a register pair / quad from the Rb slot.
-g_st64:  rs2  is rs2 & rs2_raw=0xff { export 0:8; }
-g_st64:  rs2  is rs2 & rs2_raw {
-    local raw:1 = rs2_raw;
-    local o:4 = zext(raw) * 4;
-    export *[register]:8 o;
-}
-g_st128: rs2  is rs2 & rs2_raw {
-    local raw:1 = rs2_raw;
-    local o:4 = zext(raw) * 4;
-    export *[register]:16 o;
-}
-
-:"STG.E.U8" g_stg_ea, rs2
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=0
-         & g_stg_ea & rs2
-{
-    build pred_exec;
-    *[global]:1 g_stg_ea = rs2:1;
-}
-
-:"STG.E.S8" g_stg_ea, rs2
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=1
-         & g_stg_ea & rs2
-{
-    build pred_exec;
-    *[global]:1 g_stg_ea = rs2:1;
-}
-
-:"STG.E.U16" g_stg_ea, rs2
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=2
-         & g_stg_ea & rs2
-{
-    build pred_exec;
-    *[global]:2 g_stg_ea = rs2:2;
-}
-
-:"STG.E.S16" g_stg_ea, rs2
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=3
-         & g_stg_ea & rs2
-{
-    build pred_exec;
-    *[global]:2 g_stg_ea = rs2:2;
-}
-
-:"STG.E" g_stg_ea, rs2
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=4
-         & g_stg_ea & rs2
-{
-    build pred_exec;
-    *[global]:4 g_stg_ea = rs2;
-}
-
-:"STG.E.64" g_stg_ea, g_st64
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=5
-         & g_stg_ea & g_st64
-{
-    build pred_exec;
-    *[global]:8 g_stg_ea = g_st64;
-}
-
-:"STG.E.128" g_stg_ea, g_st128
-        is pred_exec & op_full=0x986 & g_stg_e=1 & g_stg_sz=6
-         & g_stg_ea & g_st128
-{
-    build pred_exec;
-    *[global]:16 g_stg_ea = g_st128;
-}
 # ============================================================================
 # VIADD — Vector Integer Add with Immediate (Hopper/sm_90, opcode 0x836)
 # ============================================================================
@@ -2934,7 +2857,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # ----------------------------------------------------------------------------
 # VIMNMX (register form, opcode 0x248) -- integer min/max, same PT/!PT
 # selector and same bit-72 signedness flag as the 0x848 immediate form
-# below.  The previous body was `rd = rs1`.
+# below (the derivation).  The previous body was `rd = rs1`.
 # ----------------------------------------------------------------------------
 :"VIMNMX.S32" rd, rs1, rs2, "PT"
         is pred_exec & op_full=0x248 & vi_signed=1

@@ -267,7 +267,12 @@ ldc_bank_d: ldc_bank  is ldc_bank  { export *[const]:1 ldc_bank; }
 # nvdisasm prints the index register whenever the displacement is zero
 # (`LDC R0, c[0x0][RZ]`) and the displacement otherwise, so the zero case gets
 # its own variant. The three variants together cover every encoding.
-ldc_src: "c["^ldc_bank_d^"]["^rs1^"]"                is ldc_off=0 & rs1 & ldc_bank & ldc_bank_d
+# Ra = 0xff means "no index register", so that case belongs to the
+# offset-only rule below. Without the exclusion the two rules both match
+# when Ra = 0xff and the offset is 0, and neither is more specific --
+# "sleigh -l" reports that as an error and plain sleigh picks one at
+# random.
+ldc_src: "c["^ldc_bank_d^"]["^rs1^"]"                is ldc_off=0 & rs1_raw!=0xff & rs1 & ldc_bank & ldc_bank_d
 {
     local b:4 = ldc_bank;
     local a:4 = (b << 16) + rs1;
@@ -296,15 +301,31 @@ uldc_src: "c["^ldc_bank_d^"]["^ldc_off_d^"]"  is ldc_bank & ldc_bank_d & ldc_off
 }
 
 # LDCU (Blackwell) widens the offset by one bit and takes a UNIFORM register
-# as its optional index. Only the no-index form (Ra = 0xff) is decoded -- the
-# indexed form needs the 8-bit Blackwell uniform file, which this grammar does
-# not model, so it is left to fall through to UNKNOWN.
+# as its optional index.
+#
+# The indexed form used to be left undecoded in the belief that it would "fall
+# through to UNKNOWN". It would not: SLEIGH does not backtrack, so once the
+# LDCU constructor's head matches, an unresolvable ldcu_src halts disassembly
+# at that address and silently loses the rest of the section -- with the
+# UNKNOWN count still reading zero. Every LDCU in the corpus happens to have
+# Ra = 0xff, so it was latent, but one indexed LDCU in any Blackwell binary
+# would trigger it. The second rule below is unconstrained, which makes the
+# table total; the Ra = 0xff rule is a strict specialisation and still wins
+# for the no-index form.
 ldcu_off_d: ldcu_off  is ldcu_off  { export *[const]:4 ldcu_off; }
+ldcu_ur_d:  rs1_raw   is rs1_raw   { export *[const]:4 rs1_raw; }
 
 ldcu_src: "c["^ldc_bank_d^"]["^ldcu_off_d^"]"  is rs1_raw=0xff & ldc_bank & ldc_bank_d & ldcu_off & ldcu_off_d
 {
     local b:4 = ldc_bank;
     local a:4 = (b << 16) + ldcu_off;
+    export a;
+}
+
+ldcu_src: "c["^ldc_bank_d^"][UR"^ldcu_ur_d^"+"^ldcu_off_d^"]"  is ldc_bank & ldc_bank_d & ldcu_off & ldcu_off_d & ldcu_ur_d
+{
+    local b:4 = ldc_bank;
+    local a:4 = (b << 16) + ldcu_off + ldcu_ur_d;
     export a;
 }
 
@@ -316,14 +337,18 @@ lds_u: ".U"  is mem_gur=1 { }
 
 # Uniform register pair, for the .64 constant loads. UR0 sits at register-space
 # offset 0x400 (see the register file declaration in sass_base.sinc).
-ureg_pair: ureg_d".64"  is ureg_d & ureg_d_raw
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+ureg_pair: ureg_d  is ureg_d & ureg_d_raw
 {
     local raw:1 = ureg_d_raw;
     local off:4 = 0x400 + (zext(raw) * 4);
     export *[register]:8 off;
 }
 
-ureg_quad: ureg_d".128"  is ureg_d & ureg_d_raw
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+ureg_quad: ureg_d  is ureg_d & ureg_d_raw
 {
     local raw:1 = ureg_d_raw;
     local off:4 = 0x400 + (zext(raw) * 4);
@@ -351,17 +376,23 @@ ureg_quad: ureg_d".128"  is ureg_d & ureg_d_raw
 #   LDG.E.128.SYS R4, [R2]  ->  81 73 04 02 00 00 00 00 00 ed 1e ...
 # Left as-is on purpose; the generic width machinery below covers 0x981/0x986.
 
-:LDG rd, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x381 & rd & addr64 & mem_offset_disp
+# The sm_70/72/75 LDG/STG family (0x381/0x386) used the 16-bit mem_offset
+# (bits[55:40]). The displacement is really bits[63:40] signed -- the same
+# mem_off24 the Ampere+ family already uses. With the 16-bit field an
+# offset of 0x10000 has bits[55:40] == 0, so the zero-displacement
+# constructor matched and the displacement was silently dropped; anything
+# beyond +-0x8000 sign-flipped.
+:LDG rd, [addr64 + mem_off24_d]  is pred_exec & op_full=0x381 & rd & addr64 & mem_off24_d
                                  & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
 
 {
     build pred_exec;
-    local off:8 = sext(mem_offset_disp);
+    local off:8 = sext(mem_off24_d);
     local addr:8 = addr64 + off;
     rd = *[global]:4 addr;
 }
 
-:LDG rd, [addr64]               is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
+:LDG rd, [addr64]               is pred_exec & op_full=0x381 & rd & addr64 & mem_off24=0
                                  & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
 
 {
@@ -369,76 +400,76 @@ ureg_quad: ureg_d".128"  is ureg_d & ureg_d_raw
     rd = *[global]:4 addr64;
 }
 
-:LDG.64 rd64, [addr64]    is pred_exec & op_full=0x381 & rd64 & addr64 & mem_offset=0
+:LDG.64 rd64, [addr64]    is pred_exec & op_full=0x381 & rd64 & addr64 & mem_off24=0
                            & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
 {
     build pred_exec;
     rd64 = *[global]:8 addr64;
 }
 
-:LDG.64 rd64, [addr64 + mem_offset_disp]  is pred_exec & op_full=0x381 & rd64 & addr64
-                           & mem_offset_disp & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
+:LDG.64 rd64, [addr64 + mem_off24_d]  is pred_exec & op_full=0x381 & rd64 & addr64
+                           & mem_off24_d & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
 {
     build pred_exec;
-    local off:8 = sext(mem_offset_disp);
+    local off:8 = sext(mem_off24_d);
     local addr:8 = addr64 + off;
     rd64 = *[global]:8 addr;
 }
 
-:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_offset=0
+:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_off24=0
                            & hi_stg_flags_lo=0xe1 & hi_pd=7 & hi_pd2=1
 {
     build pred_exec;
     rd = zext(*[global]:1 addr64);
 }
 
-:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_offset=0
+:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_off24=0
                            & hi_stg_flags_lo=0xed & hi_pd=7 & hi_pd2=1
 {
     build pred_exec;
     rd128 = *[global]:16 addr64;
 }
 
-:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
+:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24=0
                            & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:4 addr64 = rs2;
 }
 
-:STG [addr64 + mem_offset_disp], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset_disp
+:STG [addr64 + mem_off24_d], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24_d
                                   & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
 {
     build pred_exec;
-    local off:8 = sext(mem_offset_disp);
+    local off:8 = sext(mem_off24_d);
     local addr:8 = addr64 + off;
     *[global]:4 addr = rs2;
 }
 
-:STG.64 [addr64], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64 & mem_offset=0
+:STG.64 [addr64], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64 & mem_off24=0
                            & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:8 addr64 = rs2_64;
 }
 
-:STG.64 [addr64 + mem_offset_disp], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64
-                           & mem_offset_disp & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
+:STG.64 [addr64 + mem_off24_d], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64
+                           & mem_off24_d & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
 {
     build pred_exec;
-    local off:8 = sext(mem_offset_disp);
+    local off:8 = sext(mem_off24_d);
     local addr:8 = addr64 + off;
     *[global]:8 addr = rs2_64;
 }
 
-:STG.U8 [addr64], rs2     is pred_exec & op_full=0x386 & addr64 & rs2 & mem_offset=0
+:STG.U8 [addr64], rs2     is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24=0
                            & hi_stg_flags_lo=0xe1 & hi_stg_flag_bit84=1
 {
     build pred_exec;
     *[global]:1 addr64 = rs2:1;
 }
 
-:STG.128 [addr64], rs2_128  is pred_exec & op_full=0x386 & addr64 & rs2_128 & mem_offset=0
+:STG.128 [addr64], rs2_128  is pred_exec & op_full=0x386 & addr64 & rs2_128 & mem_off24=0
                              & hi_stg_flags_lo=0xed & hi_stg_flag_bit84=1
 {
     build pred_exec;
@@ -2031,7 +2062,6 @@ sr_src: hi_sr_name  is hi_sr_name & hi_sr_idx
 # Clearing bit 58 gives SHFL.IDX, setting bit 59 gives SHFL.BFLY.
 
 shfl_imm_d: shfl_imm is shfl_imm { export *[const]:1 shfl_imm; }
-shfl_immc_d: shfl_immc is shfl_immc { export *[const]:2 shfl_immc; }
 
 # 0x389: both lane operands are registers.
 

@@ -34,30 +34,15 @@
 }
 
 # ============================================================================
-# USHF — Uniform Funnel Shift
+# USHF -- Uniform Funnel Shift (0x899)
 # ============================================================================
-# USHF.R/L Rd, Rs1, Rs2, Rs3
-# Opcode: 0x899 — modeled identically to SHF for now
-
-:USHF.R ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x899 & mod_bit48=0 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
-{
-    build pred_exec;
-    local shift_amount:4 = ureg_s2 & 0x1F;
-    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
-    local result:8 = wide >> zext(shift_amount);
-    ureg_d = result:4;
-}
-
-:USHF.L ureg_d, ureg_s1, ureg_s2, ureg_s3  is pred_exec & op_full=0x899 & mod_bit48=1 & ureg_d & ureg_s1 & ureg_s2 & ureg_s3
-
-{
-    build pred_exec;
-    local shift_amount:4 = ureg_s2 & 0x1F;
-    local wide:8 = (zext(ureg_s3) << 32) | zext(ureg_s1);
-    local result:8 = wide << zext(shift_amount);
-    ureg_d = result:4;
-}
+# Decoded in sass_int.sinc alongside the rest of the shift family. The pair
+# that used to live here keyed the direction off bit 48 and printed the shift
+# amount as a uniform register; the direction is really g_shf_dir and the
+# amount is an immediate. Since neither pattern subsumed the other, SLEIGH
+# could not order them and the stale pair -- which matches every real USHF,
+# all of which have bit 48 clear -- shadowed the correct constructors and
+# rendered every USHF.L as USHF.R with two invented operands.
 
 # ============================================================================
 # SHFL — Warp Shuffle (mode + operand forms, empirically derived)
@@ -466,7 +451,7 @@ vote_rd: rd               is rd
 # ============================================================================
 # BMOV.32.CLEAR — read-and-clear a convergence-barrier register (0x355)
 # ============================================================================
-# This opcode used to be a `CONVERT rd, rs1` guessed to be "close to
+# this opcode used to be a `CONVERT rd, rs1` guessed to be "close to
 # the F2I/I2F family". It is not a conversion at all. Every one of the 52
 # instances of 0x355 in the corpus (sm_70/72/75 only) is
 #

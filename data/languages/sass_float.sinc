@@ -446,7 +446,12 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hfa;
     build hfc;
     build imm32u_disp;
-    hfrd = (hfa f* imm32u_disp) f+ hfc;
+        # Printed order is Rd, Ra, Rc, <imm|cbank> and FMA is op2*op3+op4,
+    # so the two register operands are the multiplicands and the
+    # immediate is the addend. The body had the multiplier and the
+    # addend the other way round, which turned the FP64 Newton-Raphson
+    # residual DFMA Rd, Ra, -Rc, 1 into Ra - Rc.
+    hfrd = (hfa f* hfc) f+ imm32u_disp;
 }
 
 :"FFMA"^hfmod hfrd, hfa, imm32u_disp, hfc  is pred_exec & op_full=0x823 & hfmod & hfrd & hfa & imm32u_disp & hfc
@@ -549,7 +554,12 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hda;
     build hdc;
     build hdimm;
-    hdrd = (hda f* hdimm) f+ hdc;
+        # Printed order is Rd, Ra, Rc, <imm|cbank> and FMA is op2*op3+op4,
+    # so the two register operands are the multiplicands and the
+    # immediate is the addend. The body had the multiplier and the
+    # addend the other way round, which turned the FP64 Newton-Raphson
+    # residual DFMA Rd, Ra, -Rc, 1 into Ra - Rc.
+    hdrd = (hda f* hdc) f+ hdimm;
 }
 
 :"DFMA"^hdmod hdrd, hda, hdc, hdcb  is pred_exec & op_full=0x62B & hdmod & hdrd & hda & hdc & hdcb
@@ -558,7 +568,12 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hda;
     build hdc;
     build hdcb;
-    hdrd = (hda f* hdcb) f+ hdc;
+        # Printed order is Rd, Ra, Rc, <imm|cbank> and FMA is op2*op3+op4,
+    # so the two register operands are the multiplicands and the
+    # immediate is the addend. The body had the multiplier and the
+    # addend the other way round, which turned the FP64 Newton-Raphson
+    # residual DFMA Rd, Ra, -Rc, 1 into Ra - Rc.
+    hdrd = (hda f* hdc) f+ hdcb;
 }
 
 :"DFMA"^hdmod hdrd, hda, hdimm, hdc  is pred_exec & op_full=0x82B & hdmod & hdrd & hda & hdimm & hdc
