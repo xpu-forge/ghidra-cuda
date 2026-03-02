@@ -39,8 +39,16 @@
     rd = ra;
 }
 
-# MOV32I — 32-bit Immediate Move
-:MOV rd, imm32     is pred_exec & op_full=0x0100 & rd & imm32
+# MOV32I -- 32-bit Immediate Move.
+#
+# The opcode is bits[63:52] = 0x010; bits[51:48] are the top nibble of the
+# literal. Pinning the 16-bit op_full to 0x0100 therefore also pinned that
+# nibble to zero, so this only ever matched immediates below 0x10000000.
+# Everything else fell through to :SCHED -- which matches on just four bits
+# and beats the UNKNOWN catch-all -- and was emitted as a scheduling no-op,
+# losing the register write entirely. 31 of the 66 MOV32I in the sm_6x corpus
+# decoded that way, with the UNKNOWN count still reading zero.
+:MOV rd, imm32     is pred_exec & p_op5263=0x010 & rd & imm32
 {
     build pred_exec;
     rd = imm32;
@@ -97,12 +105,13 @@
     rd = ra + imm32;
 }
 
-# Tiny 0x10XX family — packed immediates (MOV32I or similar). Common.
-:MOV rd, imm32       is pred_exec & op_full=0x101F & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
+# 0x101F is not an instruction. Every one of the 51 words matching it in the
+# sm_6x corpus is a scheduling control word -- nvdisasm emits no instruction
+# text for any of them -- and this constructor was rendering them as register
+# moves with a fabricated immediate. Withdrawn; they are classified as SCHED
+# below instead. (Telling control words from instructions in general needs a
+# context register cycling over the four-word bundle, not a bit pattern; this
+# one is safe because no real instruction in the corpus shares the pattern.)
 
 # 0x4E00 / 0x4F10 — IMAD/IADD variants with cbuf source (0x4XXX = cbuf in Pascal)
 # 0x36F8 — comparison/logical op
@@ -442,8 +451,15 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 #   Pd = (Ra <cmp> srcB) <bool> Pp
 #   Pu = !(Ra <cmp> srcB) <bool> Pp
 
+# Each head below pins the opcode's top byte to exactly the set cmp_srcb can
+# resolve (0x5B register, 0x4B constant-bank, 0x36/0x37 immediate). Without it
+# the heads matched words cmp_srcb cannot resolve -- and since SLEIGH does not
+# backtrack, such a word halts disassembly at that address with the UNKNOWN
+# count still reading zero. It also left these patterns undecidable against
+# :SCHED and LEA.HI.X, which "sleigh -l" reports as an error and plain sleigh
+# accepts silently, picking a winner at random.
 :"ISETP."^p_cmp_disp^".AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=0
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -456,7 +472,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISETP."^p_cmp_disp^".OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=1
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -469,7 +485,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISETP."^p_cmp_disp^".XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=2
+        is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -482,7 +498,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISETP."^p_cmp_disp^".U32.AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=0
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -495,7 +511,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISETP."^p_cmp_disp^".U32.OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=1
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -508,7 +524,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISETP."^p_cmp_disp^".U32.XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=2
+        is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -529,7 +545,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 # `LOP32I.AND Rd, Rd, 0x1` to squash the all-ones result down to 1.
 
 :"ISET."^p_cmp_disp^".AND" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=0
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -542,7 +558,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISET."^p_cmp_disp^".OR" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=1
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -555,7 +571,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISET."^p_cmp_disp^".XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=2
+        is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -568,7 +584,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISET."^p_cmp_disp^".U32.AND" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=0
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -581,7 +597,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISET."^p_cmp_disp^".U32.OR" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=1
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -594,7 +610,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 }
 
 :"ISET."^p_cmp_disp^".U32.XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
-        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=2
+        is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
 {
     build pred_exec;
@@ -712,7 +728,7 @@ macro pas_a_minmax_u(dst, a, b, sel) {
 
 # ============================================================================
 # Integer / conversion family — SEL, LEA, IADD32I, XMAD, LOP, LOP32I,
-# I2I, I2F, S2R                              (evidence-derived)
+# I2I, I2F, S2R   (evidence-derived)
 # ============================================================================
 #
 # Every bit position below was established empirically: raw 64-bit words from

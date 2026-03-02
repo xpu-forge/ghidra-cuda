@@ -3,7 +3,7 @@
 # ============================================================================
 #
 # ---------------------------------------------------------------------------
-# Empirically re-derived Pascal encoding
+# empirically re-derived Pascal encoding
 # ---------------------------------------------------------------------------
 # Every opcode and field position below was derived by diffing raw 64-bit
 # instruction words out of the .text sections of the sm_60/61/62 cubins in
@@ -72,7 +72,7 @@
 # ============================================================================
 
 # ----------------------------------------------------------------------------
-# Token overlay
+#  token overlay
 # ----------------------------------------------------------------------------
 define token pinstr64b(64)
     pb_op        = (48,63)       # 16-bit opcode
@@ -101,7 +101,7 @@ define token pinstr64b(64)
     pb_ldc_off   = (20,35)       # LDC immediate offset
     pb_ldc_bank  = (36,40)       # LDC constant bank
 
-    # --- fields ---
+    # --- Pascal float compare and select fields ---
     # Compare / select / min-max family (FSETP, DSETP, FSET, DSET, DMNMX) and
     # the operand-modifier bits of the 0x5C ALU group (DADD, DMNMX). Every
     # position below was derived by diffing raw 64-bit words - see the
@@ -175,13 +175,17 @@ define token pinstr64b(64)
     pd_cv_abs    = (49,49)
     pd_cv_rsvd   = (13,15)       # rest of the descriptor byte; always 0 here
     pd_cv_op     = (50,63)       # F2I = 0x172C (0x5CB0) / 0x132C (0x4CB0)
-    # --- end fields ---
+    # --- end Pascal float compare and select fields ---
 ;
 
 # 64-bit (FP64 / address) register pairs. Slots 0..63 (R0..R127) are the
 # 8-byte registers already declared in sass_pascal_base.sinc; only R128..R255
-# need new names here.
-define register offset=0x0400 size=8 [
+# need new names here. The GPR file is 256 x 4 bytes = 0x000..0x3FF, and the
+# R0..R127 pairs occupy 0x000..0x1FF, so these start at 0x200. They were at
+# 0x400, which put RB192 onto the predicate file at 0x500 and RB196 onward
+# onto the SR_* block at 0x520 -- so an FP64 write to a high register
+# clobbered P0..PT or threadIdx/blockIdx instead of aliasing any GPR.
+define register offset=0x0200 size=8 [
     RB128  RB130  RB132  RB134  RB136  RB138  RB140  RB142
     RB144  RB146  RB148  RB150  RB152  RB154  RB156  RB158
     RB160  RB162  RB164  RB166  RB168  RB170  RB172  RB174
@@ -240,22 +244,22 @@ attach variables [ pb_rd pb_ra pb_rb pb_rc ] [
 ];
 
 attach variables [ pb_rd_p pb_ra_p pb_rb_p pb_rc_p ] [
-    R0_64  _r1_64 R2_64  _r3_64 R4_64  _r5_64 R6_64  _r7_64
-    R8_64  _r9_64 R10_64 _r11_64 R12_64 _r13_64 R14_64 _r15_64
-    R16_64 _r17_64 R18_64 _r19_64 R20_64 _r21_64 R22_64 _r23_64
-    R24_64 _r25_64 R26_64 _r27_64 R28_64 _r29_64 R30_64 _r31_64
-    R32_64 _r33_64 R34_64 _r35_64 R36_64 _r37_64 R38_64 _r39_64
-    R40_64 _r41_64 R42_64 _r43_64 R44_64 _r45_64 R46_64 _r47_64
-    R48_64 _r49_64 R50_64 _r51_64 R52_64 _r53_64 R54_64 _r55_64
-    R56_64 _r57_64 R58_64 _r59_64 R60_64 _r61_64 R62_64 _r63_64
-    RB128  RB130  RB132  RB134  RB136  RB138  RB140  RB142
-    RB144  RB146  RB148  RB150  RB152  RB154  RB156  RB158
-    RB160  RB162  RB164  RB166  RB168  RB170  RB172  RB174
-    RB176  RB178  RB180  RB182  RB184  RB186  RB188  RB190
-    RB192  RB194  RB196  RB198  RB200  RB202  RB204  RB206
-    RB208  RB210  RB212  RB214  RB216  RB218  RB220  RB222
-    RB224  RB226  RB228  RB230  RB232  RB234  RB236  RB238
-    RB240  RB242  RB244  RB246  RB248  RB250  RB252  RB254
+    R0_64   R2_64   R4_64   R6_64   R8_64   R10_64  R12_64  R14_64
+    R16_64  R18_64  R20_64  R22_64  R24_64  R26_64  R28_64  R30_64
+    R32_64  R34_64  R36_64  R38_64  R40_64  R42_64  R44_64  R46_64
+    R48_64  R50_64  R52_64  R54_64  R56_64  R58_64  R60_64  R62_64
+    R64_64  R66_64  R68_64  R70_64  R72_64  R74_64  R76_64  R78_64
+    R80_64  R82_64  R84_64  R86_64  R88_64  R90_64  R92_64  R94_64
+    R96_64  R98_64  R100_64 R102_64 R104_64 R106_64 R108_64 R110_64
+    R112_64 R114_64 R116_64 R118_64 R120_64 R122_64 R124_64 R126_64
+    RB128   RB130   RB132   RB134   RB136   RB138   RB140   RB142
+    RB144   RB146   RB148   RB150   RB152   RB154   RB156   RB158
+    RB160   RB162   RB164   RB166   RB168   RB170   RB172   RB174
+    RB176   RB178   RB180   RB182   RB184   RB186   RB188   RB190
+    RB192   RB194   RB196   RB198   RB200   RB202   RB204   RB206
+    RB208   RB210   RB212   RB214   RB216   RB218   RB220   RB222
+    RB224   RB226   RB228   RB230   RB232   RB234   RB236   RB238
+    RB240   RB242   RB244   RB246   RB248   RB250   RB252   RB254
 ];
 
 attach variables [ pb_rd_q pb_ra_q ] [
@@ -271,7 +275,7 @@ attach variables [ pb_rd_q pb_ra_q ] [
 
 attach variables [ pb_pred ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 
-# --- fields ---
+# --- Pascal float compare and select fields ---
 attach variables [ pd_pd pd_pu pd_ps ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 
 # Comparison selector [51:48], shared by FSETP / DSETP / FSET / DSET. The low
@@ -284,7 +288,7 @@ attach names pd_cmp_disp [
     "F"  "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
     "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
 ];
-# --- end fields ---
+# --- end Pascal float compare and select fields ---
 
 define pcodeop MufuOp;            # multi-function unit (rcp/rsq/sin/cos/lg2/ex2)
 define pcodeop Hfma2Op;
@@ -302,7 +306,10 @@ pb_pred_exec: "@!"^pb_pred  is pb_pred & pb_pred_raw!=7 & pb_pred_neg=1 {
     if (pb_pred != 0) goto inst_next;
 }
 pb_pred_exec:               is pb_pred_raw=7 & pb_pred_neg=0 { }
-pb_pred_exec:               is pb_pred_raw=7 & pb_pred_neg=1 { }
+# @!PT is "execute if PT is false", i.e. never. An empty body falls into the
+# semantics, lifting effects the hardware never performs. Same fix as
+# pred_exec in sass_pascal_base.sinc and sass_base.sinc.
+pb_pred_exec: "@!PT"        is pb_pred_raw=7 & pb_pred_neg=1 { goto inst_next; }
 
 # ----------------------------------------------------------------------------
 # Operand sub-tables
@@ -1644,7 +1651,7 @@ macro pd_fcmp(res, cc, a, b) {
 
 # ============================================================================
 # FFMA / FADD32I / FMUL32I / F2I / the cbuf+immediate FADD, FMUL and DMUL forms
-#                                            (evidence-derived)
+#   (evidence-derived)
 # ============================================================================
 # Several of these opcodes were claimed by fabricated constructors in
 # sass_pascal_int.sinc (0x4980 as IMAD, 0x1E03 as IADD32I, 0x5CB0 as I2F,

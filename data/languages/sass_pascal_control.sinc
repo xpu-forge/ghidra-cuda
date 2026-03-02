@@ -29,23 +29,30 @@
 # ============================================================================
 # BRA target — PC-relative branch with 24-bit signed offset.
 # Target = inst_next + sext(branch_imm)
-:BRA branch_imm   is pred_exec & op_full=0xE240 & branch_imm
+# The target must be exported as a constant address, the way p_calltgt below
+# already does it. Computing it into a p-code local and branching through that
+# compiles to CPUI_BRANCHIND -- a computed jump with no destination known at
+# disassembly time -- so Ghidra laid down no successor and no fallthrough, and
+# flow simply stopped at the first BRA. Every loop back-edge and every block
+# reachable only through a taken branch was therefore never disassembled.
+p_bratgt: tgt     is branch_imm    [ tgt = inst_next + branch_imm; ]
+{
+    export *:8 tgt;
+}
+
+:BRA p_bratgt     is pred_exec & op_full=0xE240 & p_bratgt
 {
     build pred_exec;
-    local off:8 = sext(branch_imm:4);
-    local target:8 = inst_next + off;
-    goto [target];
+    goto p_bratgt;
 }
 
 # ============================================================================
 # CALL — Call Subroutine (relative)
 # ============================================================================
-:CALL branch_imm  is pred_exec & op_full=0xE220 & branch_imm
+:CALL p_bratgt    is pred_exec & op_full=0xE220 & p_bratgt
 {
     build pred_exec;
-    local off:8 = sext(branch_imm:4);
-    local target:8 = inst_next + off;
-    call [target];
+    call p_bratgt;
 }
 
 # ============================================================================
@@ -174,70 +181,60 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # We model these as their parent operation since the semantic effect is the
 # same for analysis purposes.
 
-:BRA branch_imm   is pred_exec & op_full=0xE250 & branch_imm
+# These four were all decoded as BRA (or, for 0xE2A0, as BRX with a computed
+# "goto [rd]"). Checked against the CUDA 11.8 oracle over the sm_6x corpus,
+# none of them is an unconditional relative branch:
+#
+#   0xE250  BRX   -- register-indirect branch, not a displacement branch
+#   0xE270  PRET  -- presets a return address and FALLS THROUGH
+#   0xE2A0  PBK   -- pushes a break target and FALLS THROUGH
+#   0xE340  no instance in the corpus at all
+#
+# PRET and PBK are the damaging pair: emitting a jump for an instruction that
+# falls through severs the real successor (the call or loop body) and invents
+# an edge to the pushed target, so every kernel with structured divergence got
+# a corrupted CFG. PBK is modelled below with no control flow, which is the
+# conservative reading; 0xE250 and 0xE340 are withdrawn rather than guessed,
+# since one sample and no sample respectively are not enough to derive an
+# operand encoding.
+
+:PRET p_bratgt    is pred_exec & op_full=0xE270 & p_bratgt
 {
     build pred_exec;
-    local off:8 = sext(branch_imm:4);
-    local target:8 = inst_next + off;
-    goto [target];
+    # presets the return address; control continues at the next instruction
 }
 
-:BRA branch_imm   is pred_exec & op_full=0xE270 & branch_imm
+:PBK p_bratgt     is pred_exec & op_full=0xE2A0 & p_bratgt
 {
     build pred_exec;
-    local off:8 = sext(branch_imm:4);
-    local target:8 = inst_next + off;
-    goto [target];
+    # pushes a break target; control continues at the next instruction
 }
 
-:BRX rd           is pred_exec & op_full=0xE2A0 & rd
-{
-    build pred_exec;
-    goto [rd];
-}
+# 0xD820 / 0xEB1C / 0xEB3C / 0xEED6 were decoded here as plain 32-bit global
+# loads and stores with a zero-extended 32-bit address. Against the CUDA 11.8
+# oracle none of them is that instruction:
+#
+#   0xD820  TEXS.T / TEXS.P        -- a texture fetch, not a global load
+#   0xEB1C  SULD.D.BA.2D.TRAP      -- a surface LOAD, decoded here as a STORE
+#   0xEB3C  SUST.D.BA.2D.TRAP      -- a surface store, with the wrong operands
+#   0xEED6  LDG.E.128              -- a 128-bit load, decoded here as 4 bytes
+#
+# 0xEB1C is the worst: a load rendered as a store puts a write into the write
+# set that the hardware never performs. 0xEED6 is already decoded correctly in
+# sass_pascal_memory.sinc, which pins the width and the .E bit and therefore
+# won; this copy only mattered if the .E bit were clear, where it would have
+# reported a 16-byte vector load as a 4-byte scalar one. All four are withdrawn
+# rather than guessed -- the surface and texture families need their own
+# operand model.
 
-:BRA branch_imm   is pred_exec & op_full=0xE340 & branch_imm
+# 0xF0F0 is DEPBAR (30 x DEPBAR.LE, 6 x plain, in the sm_6x corpus), a
+# scoreboard dependency barrier. It was modelled as BAR with BarrierSync,
+# which claims a thread-block synchronisation the instruction does not
+# perform -- a false ordering edge for any race analysis.
+:DEPBAR           is pred_exec & op_full=0xF0F0
 {
     build pred_exec;
-    local off:8 = sext(branch_imm:4);
-    local target:8 = inst_next + off;
-    goto [target];
-}
-
-# 0xD8XX / 0xEBXX / 0xEEXX — additional memory ops observed in real cubins
-:LDG rd, [ra]                      is pred_exec & op_full=0xD820 & rd & ra
-{
-    build pred_exec;
-    local addr:8 = zext(ra);
-    rd = *[global]:4 addr;
-}
-
-:STG [ra], rb                      is pred_exec & op_full=0xEB1C & ra & rb
-{
-    build pred_exec;
-    local addr:8 = zext(ra);
-    *[global]:4 addr = rb;
-}
-
-:STG [ra], rb                      is pred_exec & op_full=0xEB3C & ra & rb
-{
-    build pred_exec;
-    local addr:8 = zext(ra);
-    *[global]:4 addr = rb;
-}
-
-:LDG rd, [ra]                      is pred_exec & op_full=0xEED6 & rd & ra
-{
-    build pred_exec;
-    local addr:8 = zext(ra);
-    rd = *[global]:4 addr;
-}
-
-# 0xF0F0 — barrier / sync variant observed in real sm_61 cubins
-:BAR              is pred_exec & op_full=0xF0F0
-{
-    build pred_exec;
-    BarrierSync(0:4);
+    # scoreboard dependency wait; no thread-block synchronisation
 }
 
 # ============================================================================

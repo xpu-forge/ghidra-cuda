@@ -378,6 +378,437 @@
 }
 
 # ----------------------------------------------------------------------------
+# Sub-word loads and stores
+# ----------------------------------------------------------------------------
+# The low three bits of the opcode are the access width, the same ladder the
+# Volta+ grammar uses: 0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128. Only widths 4/5/6
+# were decoded, so every byte- and halfword-granular access fell through to the
+# `:UNKNOWN ifull { Nop(); }` catch-all. For a store that means no STORE p-code
+# at all, silently, with the UNKNOWN count still reading zero -- so a CWE-787
+# detector reported clean on any kernel whose writes are byte-granular, which
+# is the dominant shape in image, quantisation and inference kernels.
+#
+# Confirmed against the CUDA 11.8 oracle by sweeping the low nibble of a
+# test word, placed off the bundle boundary so nvdisasm does not consume
+# it as a scheduling control word:
+#   0xEED0 LDG.E.U8   0xEED1 LDG.E.S8   0xEED2 LDG.E.U16  0xEED3 LDG.E.S16
+#   0xEED8 STG.E.U8   0xEED9 STG.E.S8   0xEEDA STG.E.U16  0xEEDB STG.E.S16
+#   0xEF40 LDL..U8    0xEF48 LDS.U8     0xEF50 STL..U8    0xEF58 STS.U8
+#
+# Loads sign- or zero-extend into the 32-bit destination per the suffix;
+# stores truncate. Address forms follow each family's existing convention:
+# global goes through the 64-bit register pair, shared and local through the
+# 32-bit register, matching their 4-byte address spaces.
+
+:"LDG"^".E.U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:1 = *[global]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDG"^".E.U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local v:1 = *[global]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDG"^".E.S8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:1 = *[global]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDG"^".E.S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local v:1 = *[global]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDG"^".E.U16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:2 = *[global]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDG"^".E.U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local v:2 = *[global]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDG"^".E.S16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    local v:2 = *[global]:2 a;
+    pb_rd = sext(v);
+}
+
+:"LDG"^".E.S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local v:2 = *[global]:2 a;
+    pb_rd = sext(v);
+}
+
+:"STG"^".E.U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:1 a = pb_rd:1;
+}
+
+:"STG"^".E.U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:1 a = pb_rd:1;
+}
+
+:"STG"^".E.S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:1 a = pb_rd:1;
+}
+
+:"STG"^".E.S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:1 a = pb_rd:1;
+}
+
+:"STG"^".E.U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:2 a = pb_rd:2;
+}
+
+:"STG"^".E.U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:2 a = pb_rd:2;
+}
+
+:"STG"^".E.S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p;
+    *[global]:2 a = pb_rd:2;
+}
+
+:"STG"^".E.S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24
+                              & pb_rd & pb_ra & pb_ra_p
+{
+    build pb_pred_exec;
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    *[global]:2 a = pb_rd:2;
+}
+
+:"LDS"^".U.U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF48 & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:1 = *[shared]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDS"^".U.U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF48 & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:1 = *[shared]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDS"^".U.S8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF49 & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:1 = *[shared]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDS"^".U.S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF49 & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:1 = *[shared]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDS"^".U.U16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4A & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:2 = *[shared]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDS"^".U.U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4A & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:2 = *[shared]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDS"^".U.S16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4B & pb_u_bit=1 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:2 = *[shared]:2 a;
+    pb_rd = sext(v);
+}
+
+:"LDS"^".U.S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4B & pb_u_bit=1 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:2 = *[shared]:2 a;
+    pb_rd = sext(v);
+}
+
+:"STS"^".U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:1 a = pb_rd:1;
+}
+
+:"STS"^".U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:1 a = pb_rd:1;
+}
+
+:"STS"^".S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:1 a = pb_rd:1;
+}
+
+:"STS"^".S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:1 a = pb_rd:1;
+}
+
+:"STS"^".U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:2 a = pb_rd:2;
+}
+
+:"STS"^".U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:2 a = pb_rd:2;
+}
+
+:"STS"^".S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[shared]:2 a = pb_rd:2;
+}
+
+:"STS"^".S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[shared]:2 a = pb_rd:2;
+}
+
+:"LDL"^".U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF40 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:1 = *[local]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDL"^".U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF40 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:1 = *[local]:1 a;
+    pb_rd = zext(v);
+}
+
+:"LDL"^".S8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF41 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:1 = *[local]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDL"^".S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF41 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:1 = *[local]:1 a;
+    pb_rd = sext(v);
+}
+
+:"LDL"^".U16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF42 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:2 = *[local]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDL"^".U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF42 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:2 = *[local]:2 a;
+    pb_rd = zext(v);
+}
+
+:"LDL"^".S16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF43 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    local v:2 = *[local]:2 a;
+    pb_rd = sext(v);
+}
+
+:"LDL"^".S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF43 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    local v:2 = *[local]:2 a;
+    pb_rd = sext(v);
+}
+
+:"STL"^".U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF50 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:1 a = pb_rd:1;
+}
+
+:"STL"^".U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF50 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:1 a = pb_rd:1;
+}
+
+:"STL"^".S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF51 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:1 a = pb_rd:1;
+}
+
+:"STL"^".S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF51 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:1 a = pb_rd:1;
+}
+
+:"STL"^".U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF52 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:2 a = pb_rd:2;
+}
+
+:"STL"^".U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF52 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:2 a = pb_rd:2;
+}
+
+:"STL"^".S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF53 & pb_u_bit=0 & pb_moff24=0
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra;
+    *[local]:2 a = pb_rd:2;
+}
+
+:"STL"^".S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF53 & pb_u_bit=0 & pb_moff24
+                              & pb_rd & pb_ra
+{
+    build pb_pred_exec;
+    local a:4 = pb_ra + pb_moff24;
+    *[local]:2 a = pb_rd:2;
+}
+
+# ----------------------------------------------------------------------------
 # LDC - constant-bank load with a register index
 # ----------------------------------------------------------------------------
 # ef94002000070002      LDC R2, c[0x2][R0]         bank [40:36] = 2, off = 0
