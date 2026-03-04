@@ -355,14 +355,14 @@ _VOLTA_FIELD_BITS = {
     "ctrl_reuse": ("hi", 49, 4),
     "cbuf_bank": ("lo", 46, 5),
     "cbuf_offset": ("lo", 32, 14),
-    # --- fields (see the matching block in sass_base.sinc) ---
+    # --- uniform-pipe and split-branch fields (see the matching block in sass_base.sinc) ---
     "upred_neg": ("lo", 27, 1),  # bit 27  — BRA.U predicate negate
     "ubra_tag": ("lo", 32, 2),  # bits 32-33 — branch-displacement tag
     "vi_signed": ("hi", 8, 1),  # bit 72  — VIMNMX .S32 / .U32
     "vi_negb": ("hi", 11, 1),  # bit 75  — VIADDMNMX negate Rb
     "mov64_mod": ("hi", 24, 8),  # bits 88-95 — MOV.64 vs UMOV.64
     "vi_minmax": ("hi", 26, 1),  # bit 90  — VIMNMX/VIADDMNMX MIN vs MAX
-    # --- fields (see the matching block in sass_base.sinc) ---
+    # --- float-pipe operand and modifier fields (see the matching block in sass_base.sinc) ---
     # Float-pipe operand/modifier fields consumed by sass_float.sinc.
     "hf_nega": ("hi", 8, 1),  # bit 72  — negate the A operand
     "hf_absa": ("hi", 9, 1),  # bit 73  — |A|
@@ -397,14 +397,14 @@ _VOLTA_FIELD_BITS = {
     "hf_ntz": ("hi", 13, 1),  # bit 77  — F2I .NTZ
     "hf_bf16": ("hi", 12, 1),  # bit 76  — F2FP .BF16
     "hf_f2fp_merge": ("hi", 14, 1),  # bit 78  — F2FP .MERGE_C
-    # --- fields (see the matching block in sass_base.sinc) ---
+    # --- branch, shuffle and vote fields (see the matching block in sass_base.sinc) ---
     "hi_vote_mode": ("hi", 8, 8),  # bits 72-79 — VOTE .ALL (0) / .ANY (1)
     "bmov_bhi": ("lo", 27, 5),  # bits 27-31 — BMOV barrier-index high bits
     "bar_bhi": ("lo", 19, 5),  # bits 19-23 — BSSY/BSYNC barrier-index high bits
     "hi_reconv": ("hi", 9, 1),  # bit 73    — BSSY/BSYNC .RECONVERGENT
     "shfl_mode": ("lo", 58, 2),  # bits 58-59 — SHFL IDX/UP/DOWN/BFLY
     "bra_uneg": ("lo", 30, 1),  # bit 30    — BRA.DIV/.CONV complement lane mask
-    # --- fields (see the matching block in sass_base.sinc) ---
+    # --- memory-pipe fields (see the matching block in sass_base.sinc) ---
     # Volta+ memory family. Hi-half offsets are the instruction bit minus 64.
     "mem_e": ("hi", 8, 1),  # bit 72     — .E extended addressing
     "mem_width": ("hi", 9, 3),  # bits 73-75 — access width selector
@@ -426,8 +426,8 @@ _VOLTA_FIELD_BITS = {
     "ldc_off": ("lo", 38, 16),  # bits 53-38 — LDC/ULDC byte offset
     "ldcu_off": ("lo", 37, 17),  # bits 53-37 — LDCU byte offset
     "mem_off24": ("lo", 40, 24),  # bits 63-40 — load/store displacement
-    # --- end fields ---
-    # --- fields (see the matching block in sass_base.sinc) ---
+    # --- end memory-pipe fields ---
+    # --- integer-pipe operand and modifier fields (see the matching block in sass_base.sinc) ---
     "g_neg_ra": ("hi", 8, 1),  # bit 72  — negate Ra
     "g_neg_rb": ("lo", 63, 1),  # bit 63  — negate Rb (register forms)
     "g_neg_rc": ("hi", 11, 1),  # bit 75  — negate Rc
