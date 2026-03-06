@@ -306,6 +306,16 @@ define token instr128(128)
     ctrl_readb  = (113,115)
     ctrl_waitb  = (116,121)
     ctrl_reuse  = (122,125)
+    # Bits 122/123/124 are the Ra/Rb/Rc operand-reuse hints; nvdisasm renders
+    # them as a `.reuse` suffix on the operand (`IADD3 R7, R9.reuse, 0x1, RZ`).
+    # This grammar deliberately does not render them. They tell the operand
+    # collector it may reuse a register across issue slots: they change neither
+    # which register is read nor any semantics, so they carry nothing for an
+    # analysis. Rendering them would mean wrapping rd/rs1/rs2/hi_rs -- which are
+    # attached fields, not sub-tables -- in display sub-tables and rewriting the
+    # display list of 311 constructors, which is a large regression surface for
+    # a scheduling hint. Roughly a quarter of the remaining text differences
+    # against nvdisasm are this and nothing else.
 
     hi_bits     = (117,127)
 
@@ -632,6 +642,128 @@ define token instr128(128)
     g_ureg_hi_raw = (64,69)
     g_hi_rs_raw   = (64,71)   # unattached twin of hi_rs
     # --- end integer-pipe operand and modifier fields ---
+    # --- round2-float fields ---
+    # Split views of the B-slot 32-bit immediate, so the float pipe can print
+    # a literal the way nvdisasm does.  Sleigh has no float formatter, so the
+    # decimal text comes from an `attach names` table over the value's high
+    # bits; the table entries were produced by feeding every one of the 4096
+    # patterns through `nvdisasm --binary SM80` and copying what it printed.
+    #   r2f_f32se  sign : exponent : mantissa[22:20] of an FP32 immediate
+    #   r2f_f64se  sign : exponent of an FP64 immediate (its 20 stored
+    #              mantissa bits and its implicit low 32 bits are then zero)
+    #   r2f_immlo  the remaining 20 low bits; the table applies only when
+    #              they are zero, otherwise the immediate prints as hex.
+    r2f_f32se   = (52,63)
+    r2f_f64se   = (52,63)
+    r2f_immlo   = (32,51)
+
+    # The same split for the two packed FP16 halves of an HFMA2 immediate:
+    # sign : exponent : mantissa[9:7] and the low 7 mantissa bits.
+    r2f_h0se    = (39,47)
+    r2f_h0lo    = (32,38)
+    r2f_h1se    = (55,63)
+    r2f_h1lo    = (48,54)
+
+    # F2F source and destination types, 1 = F16, 2 = F32, 3 = F64.  Derived
+    # by driving both fields through `nvdisasm --binary SM80` on a real
+    # F2F.F32.F64 word: of the 256 combinations of bits[87:84] x bits[77:74]
+    # exactly the four that pair F64 with F16 or F32 decode, and they print
+    # F2F.<dst>.<src> under this mapping.  Bits 74, 77, 86 and 87 are
+    # don't-care.  F16 <-> F32 does not decode at this opcode.
+    r2f_f2f_dst = (75,76)
+    r2f_f2f_src = (84,85)
+
+    # I2F source integer width, bits[85:84]: 0 = 8-bit, 1 = 16-bit,
+    # 2 = 32-bit, 3 = 64-bit.  Signedness stays at bit 74.  All eight
+    # combinations decode through `nvdisasm --binary SM80` on a real
+    # I2F.F64.S64 word and print .U8/.S8/.U16/.S16/.U32/<none>/.U64/.S64 --
+    # 32-bit signed is the default and carries no suffix, which is why the
+    # width went unnoticed.
+    r2f_i2f_w   = (84,85)
+    # --- end round2-float fields ---
+
+    # --- round2-mem fields ---
+    # Memory scope + strength selector, bits [80:77]. One 4-bit field, but
+    # nvdisasm names its 16 values from THREE different tables depending on
+    # the opclass, so it needs three `attach names` lists over the same bits
+    # rather than one:
+    #   * the Volta/Turing opcodes (0x381 LDG, 0x386 STG, 0xB99 SULD,
+    #     0xB9D SUST) read it as two clean 2-bit fields -- scope at [78:77]
+    #     (CTA/SM/GPU/SYS) and strength at [80:79]
+    #     (CONSTANT / <default, elided> / STRONG / MMIO);
+    #   * the Ampere-and-later opcodes (0x980 LD, 0x981 LDG, 0x985 ST,
+    #     0x986 STG, 0x98E RED) read it as a packed 16-entry table that is
+    #     NOT a product of two bitfields, and whose entry 4 differs between
+    #     the load spelling (.CONSTANT) and the store/reduction spelling
+    #     (.STRONG.SM.PRIVATE).
+    # Both tables were enumerated exhaustively with
+    #   nvdisasm --binary SM75/SM80/SM90/SM100
+    # over all 16 values of the field on one real word per opcode; the
+    # transcripts are quoted in sass_memory.sinc, next to the `attach names`
+    # lists themselves.
+    r2m_seml    = (77,80)   # Ampere+ load spelling      (0x980 / 0x981)
+    r2m_sems    = (77,80)   # Ampere+ store / reduction  (0x985 / 0x986 / 0x98E)
+    r2m_semt    = (77,80)   # Volta/Turing surface       (0xB99 / 0xB9D)
+    # --- end round2-mem fields ---
+    # --- round2-int fields ---
+    # The integer pipe's carry-in (".X") selector.  IADD3 and IMAD spell
+    # .X from bit 74, NOT from the trailing predicate operand: nvdisasm
+    # prints `IADD3.X ..., !PT, !PT` for a word whose two carry-in
+    # predicates are both !PT, and prints a plain `IADD3` for a word whose
+    # trailing predicate is P0 while bit 74 is clear.  Bit 74 agrees with
+    # the printed mnemonic on all IADD3 and IMAD samples in
+    # the corpus; the trailing-predicate test does not.  (LEA already had
+    # this right -- g_lea_x is the same bit.)
+    r2i_carry_x     = (74,74)
+
+    # IADD3.X's SECOND carry-in predicate: bits 79:77, negated by bit 80.
+    # NOT bits 70:68 -- those are part of the Rc register number (hi_rs),
+    # so the old reading printed a slice of Rc as a predicate.  It came out
+    # right whenever Rc was RZ (0xff -> bits 70:68 = 7 = PT, bit 71 = 1 =
+    # negated = !PT), which is why only a few corpus instructions showed it.
+    # ISETP.EX's second predicate really is at 70:68 -- ISETP has no Rc
+    # operand, so those bits are free there.  Both were established by
+    # driving the fields through `nvdisasm --binary SM80`.
+    r2i_pacc2b      = (77,79)
+    r2i_pacc2b_raw  = (77,79)   # unattached twin, so PT (7) can be tested
+    r2i_upacc2b     = (77,79)   # same bits, uniform-predicate rendering (UIADD3.X)
+    r2i_pacc2b_neg  = (80,80)
+
+    # Unattached twin of hi_pd2, for `!=` tests on IADD3's second
+    # carry-out predicate (7 = PT = "not written", and is not printed).
+    r2i_pd2_raw     = (84,86)
+    # --- end round2-int fields ---
+    # --- round2-misc fields ---
+    # REDUX (0x3C4) -- warp-wide reduction.  The operation is a 3-bit field at
+    # [80:78]; every value was read off `nvdisasm --binary SM80` by driving the
+    # field over all eight codes on a real corpus word:
+    #   0 = (no suffix)  1 = .OR  2 = .XOR  3 = .SUM  4 = .MIN  5 = .MAX
+    #   6 / 7 = "INVALID6" / "INVALID7" -- nvdisasm's own text, so they are
+    #   left undecoded rather than aliased onto a real operation.
+    # The type suffix is bit 73, which is the existing `g_signed`.
+    r2x_redux_op    = (78,80)
+
+    # DEPBAR (0x91A).  Bit 47 selects the operand form: set = the
+    # "DEPBAR.LE SBn, count" shape, clear = a bare DEPBAR with no operands.
+    # The scoreboard index is [46:44] (SB0..SB5; 6 and 7 print as
+    # "INVALID6"/"INVALID7") and the count is the 6-bit field [43:38].
+    # [37:32] is an optional trailing scoreboard set, printed as ", {n}";
+    # it is zero in every DEPBAR in the corpus.
+    r2x_depbar_form = (47,47)
+    r2x_depbar_sb   = (44,46)   # attached to SB names for display
+    r2x_depbar_sbn  = (44,46)   # unattached twin, usable in semantics
+    r2x_depbar_cnt  = (38,43)
+    r2x_depbar_set  = (32,37)
+
+    # B2R (0x31C).  [79:78] selects the form: 1 = ".RESULT", which writes a
+    # predicate (hi_pd) instead of taking an immediate operand.  Only that
+    # form occurs in the corpus.
+    r2x_b2r_mode    = (78,79)
+
+    # SGXT (0x81A) ".W" modifier.  The signedness suffix is bit 73 again
+    # (g_signed = 0 prints ".U32"), matching FLO / UFLO.
+    r2x_sgxt_w      = (75,75)
+    # --- end round2-misc fields ---
 ;
 
 # ----------------------------------------------------------------------------

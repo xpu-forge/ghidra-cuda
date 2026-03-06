@@ -44,6 +44,17 @@
 # Negatable sources.  bit 72 negates Ra, bit 63 negates Rb (register /
 # cbuf / uniform forms only), bit 75 negates Rc.  Verified with zero
 # mismatches over the IADD3 and IMAD samples.
+#
+# ROUND 2: these three bits are IADD3's; they are NOT all IMAD's.  Driving
+# each of them through `nvdisasm --binary SM80` on a real IMAD word
+# (2472020d0900000004028e0700e40f04 = IMAD R2, R13, R9, R4) shows bit 72
+# and bit 63 change nothing at all, and only bit 75 prints `-R4`.  For
+# family B (0x424 / 0x624 / 0xE24) the roles swap with the operand slots:
+# there bit 63 negates the C source (`-c[0x0][0x28]`, `-UR5`) because C is
+# the operand living in bits 63:32, and bit 75 is inert.  Neither bit is
+# ever set on an IMAD in the corpus, so nothing was mis-rendered in
+# practice, but the IMAD constructors below now use the slot each bit
+# actually drives instead of borrowing IADD3's assignment.
 g_ra:  rs1          is rs1 & g_neg_ra=0            { export rs1; }
 g_ra: "-"^rs1       is rs1 & g_neg_ra=1            { local v:4 = -rs1;   export v; }
 g_rc:  hi_rs        is hi_rs & g_neg_rc=0          { export hi_rs; }
@@ -54,6 +65,30 @@ g_cb:  cbuf_src     is cbuf_src & g_neg_rb=0       { export cbuf_src; }
 g_cb: "-"^cbuf_src  is cbuf_src & g_neg_rb=1       { local v:4 = -cbuf_src; export v; }
 g_ub:  ureg_s2      is ureg_s2 & g_neg_rb=0        { export ureg_s2; }
 g_ub: "-"^ureg_s2   is ureg_s2 & g_neg_rb=1        { local v:4 = -ureg_s2; export v; }
+
+# The same four sources as they are spelled in a CARRY-IN (".X") form.
+# nvdisasm prints `~Ra` / `~Rb` / `~Rc` there, not `-Ra` / `-Rb` / `-Rc`:
+# the .X instruction is the high half of a multi-word subtract, and the
+# hardware chain is  a + ~b + carry,  which is one LESS than  a + (-b) +
+# carry.  So the old rendering was not merely cosmetic -- every 64-bit
+# subtraction's high word came out one too large in the p-code.
+# Established with `nvdisasm --binary SM80` on
+#   10720303050000000b247e0000c20f00  IADD3.X R3, R3, R5, R11, P0, P1
+# setting bit 72 / 63 / 75 in turn prints ~R3 / ~R5 / ~R11, and clearing
+# bit 74 (the .X selector) turns each of the three back into a minus.
+# Immediate sources are unaffected: for them bit 63 is the literal's own
+# sign bit, which is why there is no `g_iadd_b_x` entry for op_full=0x810
+# that differs from the plain one.
+g_ra_x:  rs1          is rs1 & g_neg_ra=0          { export rs1; }
+g_ra_x: "~"^rs1       is rs1 & g_neg_ra=1          { local v:4 = ~rs1;   export v; }
+g_rc_x:  hi_rs        is hi_rs & g_neg_rc=0        { export hi_rs; }
+g_rc_x: "~"^hi_rs     is hi_rs & g_neg_rc=1        { local v:4 = ~hi_rs; export v; }
+g_rb_x:  rs2          is rs2 & g_neg_rb=0          { export rs2; }
+g_rb_x: "~"^rs2       is rs2 & g_neg_rb=1          { local v:4 = ~rs2;   export v; }
+g_cb_x:  cbuf_src     is cbuf_src & g_neg_rb=0     { export cbuf_src; }
+g_cb_x: "~"^cbuf_src  is cbuf_src & g_neg_rb=1     { local v:4 = ~cbuf_src; export v; }
+g_ub_x:  ureg_s2      is ureg_s2 & g_neg_rb=0      { export ureg_s2; }
+g_ub_x: "~"^ureg_s2   is ureg_s2 & g_neg_rb=1      { local v:4 = ~ureg_s2; export v; }
 
 # The trailing predicate operand (bits 89:87 + negate at bit 90), exported
 # as a 0/1 value.  PT / !PT are folded to the constants 1 / 0 so the
@@ -69,9 +104,30 @@ g_upp: "!"^g_upacc  is g_upacc & g_pacc_raw!=7 & g_pacc_neg=1 { local v:1 = (g_u
 g_upp: "UPT"        is g_pacc_raw=7 & g_pacc_neg=0            { export 1:1; }
 g_upp: "!UPT"       is g_pacc_raw=7 & g_pacc_neg=1            { export 0:1; }
 
-# Second carry-in (bits 70:68 + negate at bit 71) -- ISETP.EX, IADD3.X.
+# ISETP.EX's second carry-in: bits 70:68 with its negate at bit 71.
+# ISETP has no Rc operand, so those bits are free there.
 g_pp2:  g_pacc2     is g_pacc2 & g_pacc2_neg=0 { export g_pacc2; }
 g_pp2: "!"^g_pacc2  is g_pacc2 & g_pacc2_neg=1 { local v:1 = (g_pacc2 == 0); export v; }
+
+# IADD3.X's second carry-in is NOT in the same place.  Bits 70:68 are the
+# top three bits of IADD3's Rc register number (hi_rs = bits 71:64), so the
+# old reading printed a slice of the third operand as a predicate.  It
+# happened to come out right whenever Rc was RZ -- 0xff gives bits 70:68 =
+# 7 = PT with bit 71 set = "!PT" -- which is why only a few corpus
+# instructions showed the defect.  The real field is bits 79:77, negated
+# by bit 80.  `nvdisasm --binary SM80` on
+#   107a07ff00090000ff247e0000e20f00  IADD3.X R7, RZ, c[0x0][0x24], RZ, P0, P1
+# walks bits 79:77 through P0..P6, PT and bit 80 through P1 / !P1, while
+# the same sweep of bits 70:68 walks the THIRD OPERAND through
+# R143..R239.  PT / !PT are folded to constants for the same reason as in
+# g_pp above.
+attach variables [ r2i_pacc2b ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+g_pp2b:  r2i_pacc2b     is r2i_pacc2b & r2i_pacc2b_raw!=7 & r2i_pacc2b_neg=0
+    { export r2i_pacc2b; }
+g_pp2b: "!"^r2i_pacc2b  is r2i_pacc2b & r2i_pacc2b_raw!=7 & r2i_pacc2b_neg=1
+    { local v:1 = (r2i_pacc2b == 0); export v; }
+g_pp2b: "PT"            is r2i_pacc2b_raw=7 & r2i_pacc2b_neg=0  { export 1:1; }
+g_pp2b: "!PT"           is r2i_pacc2b_raw=7 & r2i_pacc2b_neg=1  { export 0:1; }
 
 # Print-only wrappers (a bare token field in a display slot trips
 # Sleigh's Scalar bit-length assertion -- same reason cbuf_off exists).
@@ -1890,23 +1946,72 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # ----------------------------------------------------------------------------
 # IADD3 -- 3-input integer add
 # ----------------------------------------------------------------------------
-#   IADD3 [Rd,] [Pd,] Ra, Rb, Rc          (Rd = Ra + Rb + Rc)
-#   IADD3.X ... , Pcarry, Pcarry2         (plus the carry predicates)
+#   IADD3[.X] Rd, [Pd0,] [Pd1,] Ra, Rb, Rc [, Pcarry0, Pcarry1]
 #
 # The third source is bits 71:64.  Operand negation (`IADD3 R8, RZ, -R7,
 # RZ`) uses bit 72 for -Ra, bit 63 for -Rb in the
 # register/cbuf/uniform forms and bit 75 for -Rc; the pre-rewrite grammar
-# decoded all of them as plain additions.  Plain IADD3 encodes its
-# accumulator operand as `!PT` (bits 89:87 = 7, bit 90 = 1); anything
-# else is the .X (carry-in) form.
+# decoded all of them as plain additions.
+#
+# ROUND 2 fixed three things here:
+#
+# (1) `.X` is bit 74, not "the trailing predicate is something other than
+#     !PT".  Setting bit 74 on 107806012000000006e0910700e40f00 turns
+#     `IADD3 R6, P0, P1, R1, 0x20, R6` into
+#     `IADD3.X R6, P0, P1, R1, 0x20, R6, !PT, !PT` -- both carry-ins read
+#     !PT and it is still .X -- while walking bits 89:87 with bit 74 clear
+#     never produces a .X.  Bit 74 agrees with the printed mnemonic on all
+#     IADD3 samples in the corpus; the old test did not.
+#
+# (2) There are TWO carry-out predicates, Pd0 at bits 83:81 and Pd1 at
+#     bits 86:84, and nvdisasm prints each one that is not PT, in order,
+#     between Rd and Ra.  Sweeping bits 86:84 through 0..7 on the word
+#     above walks the second printed predicate through P0..P6 and then
+#     drops it at 7.  The grammar knew only Pd0, so every double-carry
+#     IADD3 -- the low word of a 96- or 128-bit add -- lost its second
+#     carry-out from both the text and the p-code.
+#
+# (3) In the .X form the negated sources print as `~Ra` / `~Rb` / `~Rc`
+#     and mean bitwise complement, not two's complement.  See g_ra_x.
+#
+# LEFT UNFIXED, deliberately.  nvdisasm's sm_100 / sm_120 tables print
+# BOTH carry-out predicates unconditionally, PT included:
+#   nvdisasm --binary SM75/SM80/SM90  1078020210000000ffe0f10700e20f00
+#       -> IADD3 R2, P0, R2, 0x10, RZ
+#   nvdisasm --binary SM100           (same word)
+#       -> IADD3 R2, P0, PT, R2, 0x10, RZ
+# and with both fields set to PT, SM100 still prints `IADD3 R2, PT, PT,
+# R2, 0x10, RZ`.  This file is shared by every Volta-and-later slaspec and
+# has no way to tell the architectures apart, so it follows the majority
+# spelling.  58 sm_100 instructions in the corpus therefore still differ
+# from nvdisasm by a pair of elided PTs.  Splitting them needs an arch
+# @define in the slaspecs, which this file does not own.
+#
+# SEMANTIC MODEL for the two carries.  The instruction has two carry-ins
+# and two carry-outs, which is the signature of two chained 32-bit adds:
+# Ra+Rb produces the first carry, and that sum plus Rc produces the
+# second.  That is what is modelled below.  Which physical carry nvdisasm
+# calls Pd0 and which Pd1 is NOT established by the disassembler -- the
+# two readings differ only when Rc is a real register, and every one of
+# the corpus IADD3s that write exactly one carry-out has Rc = RZ, so
+# they agree wherever the corpus can tell them apart.  The ones that write
+# both get both carries under this model.
 
 g_iadd_b: g_rb        is op_full=0x210 & g_rb       { export g_rb; }
 g_iadd_b: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
 g_iadd_b: g_cb        is op_full=0xA10 & g_cb       { export g_cb; }
 g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
 
+# Same four sources, .X spelling of the negate.  The immediate form is
+# identical because bit 63 is the literal's sign bit there, not a negate.
+g_iadd_b_x: g_rb_x      is op_full=0x210 & g_rb_x     { export g_rb_x; }
+g_iadd_b_x: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
+g_iadd_b_x: g_cb_x      is op_full=0xA10 & g_cb_x     { export g_cb_x; }
+g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
+
+# --- no carry-out written ---------------------------------------------------
 :IADD3 rd, g_ra, g_iadd_b, g_rc
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_raw=7 & g_pacc_neg=1
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
@@ -1914,140 +2019,233 @@ g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
     rd = t + g_rc;
 }
 
-:"IADD3.X" rd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_neg=0
-         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
+:"IADD3.X" rd, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
 {
     build pred_exec;
-    local t:4 = g_ra + g_iadd_b;
-    rd = t + g_rc + zext(g_pp);
+    local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
+    rd = t + g_rc_x + zext(g_pp2b);
 }
 
-:"IADD3.X" rd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw=7 & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
-{
-    build pred_exec;
-    local t:4 = g_ra + g_iadd_b;
-    rd = t + g_rc + zext(g_pp);
-}
-
+# --- Pd0 only ---------------------------------------------------------------
+# Carry-out. IADD3's Pd is what the following IADD3.X consumes to build
+# the high word of every 64-bit add and pointer increment; it was in the
+# display but never assigned, so the carry chain was severed and .X read
+# an undefined predicate.
 :IADD3 rd, hi_pd, g_ra, g_iadd_b, g_rc
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_raw=7 & g_pacc_neg=1
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc);
-    rd = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+    local w:8 = zext(g_ra) + zext(g_iadd_b);
     hi_pd = (w >> 32) != 0;
+    rd = w:4 + g_rc;
 }
 
-:"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_neg=0
-         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
+:"IADD3.X" rd, hi_pd, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + zext(g_pp);
-    rd = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
     hi_pd = (w >> 32) != 0;
+    rd = w:4 + g_rc_x + zext(g_pp2b);
 }
 
-:"IADD3.X" rd, hi_pd, g_ra, g_iadd_b, g_rc, g_pp, g_pp2
-        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & g_pd_raw!=7 & hi_pd & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & g_iadd_b & g_rc & g_pp & g_pp2
+# --- Pd1 only ---------------------------------------------------------------
+# Not seen in the corpus, but it is a decodable encoding and nvdisasm
+# prints the surviving predicate in the same slot, so it needs a
+# constructor: without one Sleigh would halt at the first such word.
+:IADD3 rd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra & g_iadd_b & g_rc
 {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + zext(g_pp);
+    local t:4 = g_ra + g_iadd_b;
+    local w:8 = zext(t) + zext(g_rc);
+    hi_pd2 = (w >> 32) != 0;
     rd = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+}
+
+:"IADD3.X" rd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
+{
+    build pred_exec;
+    local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
+    local w:8 = zext(t) + zext(g_rc_x) + zext(g_pp2b);
+    hi_pd2 = (w >> 32) != 0;
+    rd = w:4;
+}
+
+# --- both carry-outs written ------------------------------------------------
+:IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra & g_iadd_b & g_rc
+{
+    build pred_exec;
+    local w:8 = zext(g_ra) + zext(g_iadd_b);
     hi_pd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_rc);
+    hi_pd2 = (u >> 32) != 0;
+    rd = u:4;
+}
+
+:"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
+{
+    build pred_exec;
+    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
+    hi_pd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_rc_x) + zext(g_pp2b);
+    hi_pd2 = (u >> 32) != 0;
+    rd = u:4;
 }
 
 
 # ----------------------------------------------------------------------------
 # UIADD3 -- uniform 3-input integer add (0x290 register, 0x890 immediate)
 # ----------------------------------------------------------------------------
-g_uiadd_b: ureg_s2    is op_full=0x290 & ureg_s2    { export ureg_s2; }
+# The uniform datapath's copy of IADD3, and it carries all four of the same
+# round-2 defects; `nvdisasm --binary SM80` on
+#   9072053f050000003fe47f0800e20f00  UIADD3.X UR5, URZ, UR5, URZ, UP0, !UPT
+#   907204043f0000003fe1ff0f00c01f00  UIADD3 UR4, -UR4, URZ, URZ
+# reproduces each one:
+#   * bit 74 is `.X`.  Clearing it on the first word gives a plain UIADD3
+#     with no trailing predicates; setting it on the second gives
+#     `UIADD3.X UR4, ~UR4, URZ, URZ, !UPT, !UPT` -- .X with both carry-ins
+#     reading !UPT, which the old "trailing predicate is not !UPT" test
+#     could never produce.
+#   * bits 72 / 63 / 75 negate the three sources.  Some corpus instructions
+#     print a negated source that this grammar dropped entirely
+#     (`UIADD3 UR4, -UR4, URZ, URZ` came out as `UIADD3 UR4, UR4, ...`,
+#     i.e. an add where the hardware subtracts).
+#   * in the .X form those negations print, and mean, `~` (see g_ra_x).
+#   * there is a SECOND carry-in at bits 79:77 with its negate at bit 80,
+#     and a second carry-out at bits 86:84.  Sweeping 79:77 walks the last
+#     operand through !UP0..!UP6, !UPT; sweeping 86:84 adds a second
+#     uniform predicate destination after UR d.  Some corpus instructions
+#     lost the second carry-in.
+# Bits 71 and 70 are inert here (the uniform third source is only 6 bits
+# wide, 69:64), which is what made the old 70:68 reading harmless for
+# UIADD3 even though it was wrong for IADD3.
+
+attach variables [ r2i_upacc2b ] [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
+g_upp2b:  r2i_upacc2b     is r2i_upacc2b & r2i_pacc2b_raw!=7 & r2i_pacc2b_neg=0
+    { export r2i_upacc2b; }
+g_upp2b: "!"^r2i_upacc2b  is r2i_upacc2b & r2i_pacc2b_raw!=7 & r2i_pacc2b_neg=1
+    { local v:1 = (r2i_upacc2b == 0); export v; }
+g_upp2b: "UPT"            is r2i_pacc2b_raw=7 & r2i_pacc2b_neg=0  { export 1:1; }
+g_upp2b: "!UPT"           is r2i_pacc2b_raw=7 & r2i_pacc2b_neg=1  { export 0:1; }
+
+# Negatable uniform sources, plain and .X spellings.
+g_ura:    ureg_s1        is ureg_s1 & g_neg_ra=0   { export ureg_s1; }
+g_ura:   "-"^ureg_s1     is ureg_s1 & g_neg_ra=1   { local v:4 = -ureg_s1; export v; }
+g_ura_x:  ureg_s1        is ureg_s1 & g_neg_ra=0   { export ureg_s1; }
+g_ura_x: "~"^ureg_s1     is ureg_s1 & g_neg_ra=1   { local v:4 = ~ureg_s1; export v; }
+g_urc:    g_ureg_hi      is g_ureg_hi & g_neg_rc=0 { export g_ureg_hi; }
+g_urc:   "-"^g_ureg_hi   is g_ureg_hi & g_neg_rc=1 { local v:4 = -g_ureg_hi; export v; }
+g_urc_x:  g_ureg_hi      is g_ureg_hi & g_neg_rc=0 { export g_ureg_hi; }
+g_urc_x: "~"^g_ureg_hi   is g_ureg_hi & g_neg_rc=1 { local v:4 = ~g_ureg_hi; export v; }
+
+g_uiadd_b: g_ub       is op_full=0x290 & g_ub       { export g_ub; }
 g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 
-:UIADD3 ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_raw=7 & g_pacc_neg=1
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi
+g_uiadd_b_x: g_ub_x     is op_full=0x290 & g_ub_x     { export g_ub_x; }
+g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
+
+# --- no carry-out written ---------------------------------------------------
+:UIADD3 ureg_d, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
+         & ureg_d & g_ura & g_uiadd_b & g_urc
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi;
+    local t:4 = g_ura + g_uiadd_b;
+    ureg_d = t + g_urc;
 }
 
-:"UIADD3.X" ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_neg=0
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
+:"UIADD3.X" ureg_d, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi + zext(g_upp);
+    local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
+    ureg_d = t + g_urc_x + zext(g_upp2b);
 }
 
-:"UIADD3.X" ureg_d, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw=7 & g_pacc_raw!=7 & g_pacc_neg=1
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
+# --- UPd0 only --------------------------------------------------------------
+# Carry-out. UIADD3's UPd is what the following UIADD3.X consumes to build
+# the high word of every 64-bit uniform add; it was in the display but
+# never assigned, so the carry chain was severed and .X read an
+# undefined predicate.
+:UIADD3 ureg_d, g_upd, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
+         & ureg_d & g_ura & g_uiadd_b & g_urc
 {
     build pred_exec;
-    local t:4 = ureg_s1 + g_uiadd_b;
-    ureg_d = t + g_ureg_hi + zext(g_upp);
-}
-
-:UIADD3 ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_raw=7 & g_pacc_neg=1
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi
-{
-    build pred_exec;
-    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi);
-    ureg_d = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+    local w:8 = zext(g_ura) + zext(g_uiadd_b);
     g_upd = (w >> 32) != 0;
+    ureg_d = w:4 + g_urc;
 }
 
-:"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_neg=0
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
+:"UIADD3.X" ureg_d, g_upd, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
 {
     build pred_exec;
-    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi) + zext(g_upp);
-    ureg_d = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
     g_upd = (w >> 32) != 0;
+    ureg_d = w:4 + g_urc_x + zext(g_upp2b);
 }
 
-:"UIADD3.X" ureg_d, g_upd, ureg_s1, g_uiadd_b, g_ureg_hi, g_upp
-        is pred_exec & (op_full=0x290 | op_full=0x890) & g_pd_raw!=7 & g_upd & g_pacc_raw!=7 & g_pacc_neg=1
-         & ureg_d & ureg_s1 & g_uiadd_b & g_ureg_hi & g_upp
+# --- UPd1 only --------------------------------------------------------------
+:UIADD3 ureg_d, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura & g_uiadd_b & g_urc
 {
     build pred_exec;
-    local w:8 = zext(ureg_s1) + zext(g_uiadd_b) + zext(g_ureg_hi) + zext(g_upp);
+    local t:4 = g_ura + g_uiadd_b;
+    local w:8 = zext(t) + zext(g_urc);
+    g_upd2 = (w >> 32) != 0;
     ureg_d = w:4;
-    # Carry-out. IADD3's Pd is what the following IADD3.X consumes to
-    # build the high word of every 64-bit add and pointer increment;
-    # it was in the display but never assigned, so the carry chain was
-    # severed and .X read an undefined predicate.
+}
+
+:"UIADD3.X" ureg_d, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
+{
+    build pred_exec;
+    local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
+    local w:8 = zext(t) + zext(g_urc_x) + zext(g_upp2b);
+    g_upd2 = (w >> 32) != 0;
+    ureg_d = w:4;
+}
+
+# --- both carry-outs written ------------------------------------------------
+:UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura & g_uiadd_b & g_urc
+{
+    build pred_exec;
+    local w:8 = zext(g_ura) + zext(g_uiadd_b);
     g_upd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_urc);
+    g_upd2 = (u >> 32) != 0;
+    ureg_d = u:4;
+}
+
+:"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
+{
+    build pred_exec;
+    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
+    g_upd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_urc_x) + zext(g_upp2b);
+    g_upd2 = (u >> 32) != 0;
+    ureg_d = u:4;
 }
 
 
@@ -2058,134 +2256,190 @@ g_uiadd_b: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 #   family A (0x224 / 0x824 / 0xA24 / 0xC24)  Rb = source form, Rc = 71:64
 #   family B (0x424 / 0x624 / 0xE24)          Rb = 71:64,       Rc = source form
 # Bit 73 selects signed (1) vs .U32 (0) multiplication -- no mismatches
-# over the corpus samples.  nvcc spells several idioms of this instruction
-# (IMAD.MOV.U32, IMAD.IADD, IMAD.SHL.U32, IMAD.X); they are all the same
-# multiply-add, so one constructor family covers them.
+# over the corpus samples.
+#
+# ROUND 2.  IMAD was the single largest text defect left in the tree:
+# most of the integer family's mismatching instructions were an IMAD
+# whose sub-operation suffix this grammar dropped.  nvcc emits IMAD for
+# almost every move, add and shift-by-a-constant on Volta and later --
+# `IMAD.MOV.U32 R1, RZ, RZ, c[0x0][0x28]` is the standard way to load a
+# kernel parameter -- so `IMAD.MOV.U32` alone accounted for most of them.
+#
+# The suffix is NOT a field.  It is nvdisasm naming the degenerate cases
+# of the multiply from the OPERANDS, and every rule below was read off
+# `nvdisasm --binary SM80` by perturbing one operand of a real word and
+# watching the mnemonic change (identical output on SM75/SM86/SM90/
+# SM100/SM120).  Starting from
+#   2478040502000000ff008e0700e20f00  IMAD.SHL.U32 R4, R5, 0x2, RZ
+# and sweeping the 32-bit B immediate at bits 63:32:
+#     0x0 -> IMAD.MOV.U32   0x1 -> IMAD.MOV.U32   0x2 -> IMAD.SHL.U32
+#     0x3 -> IMAD.U32       0x4 -> IMAD.SHL.U32   0x5 -> IMAD.U32
+# ; setting Rc (bits 71:64) from RZ to R6 turns the 0x2 case back into a
+# plain IMAD.U32 and the 0x1 case into IMAD.IADD.U32; setting Ra (bits
+# 31:24) to RZ makes every one of them IMAD.MOV.U32.  So:
+#
+#   .MOV    the product is dead and the instruction is a move:
+#             Ra = RZ, or the B source is the register RZ, or B is the
+#             immediate 0, or B is the immediate 1 with Rc = RZ.
+#   .IADD   B is the immediate 1 and Rc is a real register: Rd = Ra + Rc.
+#   .SHL    Rc = RZ and B is the immediate 2^k: Rd = Ra << k.
+#   (none)  anything else.
+#
+# Two boundaries are worth recording because they look like bugs and are
+# not:
+#   * 2^16 is NOT spelled .SHL.  Sweeping all 32 powers of two, every one
+#     of 2^1..2^30 prints IMAD.SHL.U32 except 2^16, which prints plain
+#     IMAD.U32; 2^31 prints plain because nvdisasm renders it as the
+#     negative literal -0x80000000.  The 2^16 hole is reproducible on
+#     every architecture tested and shows up in the corpus as
+#     `IMAD.U32 R11, R11, 0x10000, RZ`.  It is a hole in nvdisasm's own
+#     alias table; the grammar copies it so the text matches.
+#   * the UNIFORM-register forms 0xC24 and 0xE24 never take a suffix at
+#     all -- not even the Ra = RZ move.  Sweeping Ra, the uniform source
+#     and Rc over RZ / URZ / real registers leaves both spelled plain
+#     IMAD or IMAD.U32.
+#
+# With these rules a Python model of the mnemonic reproduces all the
+# Volta-and-later IMAD instructions in the corpus exactly.
+#
+# `.X` (carry-in) is bit 74, the same bit LEA already used, not "the
+# trailing predicate is not !PT": forcing bits 89:87 / 90 to !PT on a word
+# with bit 74 set still prints `IMAD.X ... , !PT`.  Bit 74 agrees with the
+# printed mnemonic on all samples.  The sub-operation suffix and .X
+# are mutually exclusive -- with bit 74 set, `IMAD.X R5, RZ, RZ, R5, P2`
+# keeps its plain spelling even though Ra and Rb are both RZ.
 #
 # The pre-rewrite grammar read the addend from bits 47:40 for 0x224 /
 # 0x624 / 0x827 / 0x227, and decoded the 0x824 immediate as a
 # constant-bank load (`IMAD R7, R7, 0xaaab, RZ` came out reading
 # c[0x0][0x2a]).
 
-g_imad_b: g_rb        is op_full=0x224 & g_rb       { export g_rb; }
+# B source, family A.  Unlike IADD3 there is no negate here: bit 63 and
+# bit 72 are inert on every family-A IMAD (see the g_ra comment above).
+g_imad_b: rs2         is op_full=0x224 & rs2        { export rs2; }
 g_imad_b: imm32_disp  is op_full=0x824 & imm32_disp { export imm32_disp; }
-g_imad_b: g_cb        is op_full=0xA24 & g_cb       { export g_cb; }
-g_imad_b: g_ub        is op_full=0xC24 & g_ub       { export g_ub; }
+g_imad_b: cbuf_src    is op_full=0xA24 & cbuf_src   { export cbuf_src; }
+g_imad_b: ureg_s2     is op_full=0xC24 & ureg_s2    { export ureg_s2; }
 
+# C source, family B.  Here bit 63 DOES negate, because in family B the C
+# operand is the one occupying bits 63:32 (`IMAD.MOV.U32 R1, RZ, RZ,
+# -c[0x0][0x28]`); for the immediate form it is that literal's sign bit.
 g_imad_c: imm32_disp  is op_full=0x424 & imm32_disp { export imm32_disp; }
-g_imad_c: cbuf_src    is op_full=0x624 & cbuf_src   { export cbuf_src; }
-g_imad_c: ureg_s2     is op_full=0xE24 & ureg_s2    { export ureg_s2; }
+g_imad_c: g_cb        is op_full=0x624 & g_cb       { export g_cb; }
+g_imad_c: g_ub        is op_full=0xE24 & g_ub       { export g_ub; }
 
-:"IMAD" rd, g_ra, g_imad_b, g_rc
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & g_ra & g_imad_b & g_rc
+# ... and the .X spelling of that negate.
+g_imad_c_x: imm32_disp  is op_full=0x424 & imm32_disp { export imm32_disp; }
+g_imad_c_x: g_cb_x      is op_full=0x624 & g_cb_x     { export g_cb_x; }
+g_imad_c_x: g_ub_x      is op_full=0xE24 & g_ub_x     { export g_ub_x; }
+
+# The sub-operation suffix.  Every constructor pins rs1_raw / rs2_raw /
+# g_hi_rs_raw / imm32u explicitly so that no two of them can match the
+# same word: Sleigh picks the more specific of two overlapping patterns,
+# and specificity does not agree with nvdisasm's priority order here (a
+# word with Ra = RZ, Rc = RZ and the immediate 4 is .MOV, not .SHL, even
+# though the .SHL pattern constrains more bits).  The final constructor is
+# the catch-all; it is a strict superset of all the others, which is the
+# relation Sleigh needs to prefer them over it.
+g_imad_mod: ".MOV"  is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=0x824 | op_full=0xA24)
+                     & rs1_raw=0xff { }
+g_imad_mod: ".MOV"  is op_full=0x224 & rs1_raw!=0xff & rs2_raw=0xff { }
+g_imad_mod: ".MOV"  is (op_full=0x424 | op_full=0x624) & rs1_raw!=0xff & g_hi_rs_raw=0xff { }
+g_imad_mod: ".MOV"  is op_full=0x824 & rs1_raw!=0xff & imm32u=0x0 { }
+g_imad_mod: ".MOV"  is op_full=0x824 & rs1_raw!=0xff & imm32u=0x1 & g_hi_rs_raw=0xff { }
+g_imad_mod: ".IADD" is op_full=0x824 & rs1_raw!=0xff & imm32u=0x1 & g_hi_rs_raw!=0xff { }
+g_imad_mod: ".SHL"  is op_full=0x824 & rs1_raw!=0xff & g_hi_rs_raw=0xff
+                     & (imm32u=0x2        | imm32u=0x4        | imm32u=0x8        | imm32u=0x10
+                      | imm32u=0x20       | imm32u=0x40       | imm32u=0x80       | imm32u=0x100
+                      | imm32u=0x200      | imm32u=0x400      | imm32u=0x800      | imm32u=0x1000
+                      | imm32u=0x2000     | imm32u=0x4000     | imm32u=0x8000
+                      | imm32u=0x20000    | imm32u=0x40000    | imm32u=0x80000    | imm32u=0x100000
+                      | imm32u=0x200000   | imm32u=0x400000   | imm32u=0x800000   | imm32u=0x1000000
+                      | imm32u=0x2000000  | imm32u=0x4000000  | imm32u=0x8000000  | imm32u=0x10000000
+                      | imm32u=0x20000000 | imm32u=0x40000000) { }
+g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=0x824
+                      | op_full=0xA24 | op_full=0xC24 | op_full=0xE24) { }
+
+:"IMAD"^g_imad_mod rd, rs1, g_imad_b, g_rc
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
+         & g_signed=1 & r2i_carry_x=0
+         & rd & rs1 & g_imad_mod & g_imad_b & g_rc
 {
     build pred_exec;
-    local p:8 = sext(g_ra) * sext(g_imad_b);
+    local p:8 = sext(rs1) * sext(g_imad_b);
     rd = p:4 + g_rc;
 }
 
-:"IMAD.X" rd, g_ra, g_imad_b, g_rc, g_pp
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1 & g_pacc_neg=0
-         & rd & g_ra & g_imad_b & g_rc & g_pp
+:"IMAD"^g_imad_mod^".U32" rd, rs1, g_imad_b, g_rc
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
+         & g_signed=0 & r2i_carry_x=0
+         & rd & rs1 & g_imad_mod & g_imad_b & g_rc
 {
     build pred_exec;
-    local p:8 = sext(g_ra) * sext(g_imad_b);
-    rd = p:4 + g_rc + zext(g_pp);
-}
-
-:"IMAD.X" rd, g_ra, g_imad_b, g_rc, g_pp
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=1 & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & g_imad_b & g_rc & g_pp
-{
-    build pred_exec;
-    local p:8 = sext(g_ra) * sext(g_imad_b);
-    rd = p:4 + g_rc + zext(g_pp);
-}
-
-:"IMAD" rd, g_ra, hi_rs, g_imad_c
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & g_ra & hi_rs & g_imad_c
-{
-    build pred_exec;
-    local p:8 = sext(g_ra) * sext(hi_rs);
-    rd = p:4 + g_imad_c;
-}
-
-:"IMAD.X" rd, g_ra, hi_rs, g_imad_c, g_pp
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1 & g_pacc_neg=0
-         & rd & g_ra & hi_rs & g_imad_c & g_pp
-{
-    build pred_exec;
-    local p:8 = sext(g_ra) * sext(hi_rs);
-    rd = p:4 + g_imad_c + zext(g_pp);
-}
-
-:"IMAD.X" rd, g_ra, hi_rs, g_imad_c, g_pp
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=1 & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & hi_rs & g_imad_c & g_pp
-{
-    build pred_exec;
-    local p:8 = sext(g_ra) * sext(hi_rs);
-    rd = p:4 + g_imad_c + zext(g_pp);
-}
-
-:"IMAD.U32" rd, g_ra, g_imad_b, g_rc
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & g_ra & g_imad_b & g_rc
-{
-    build pred_exec;
-    local p:8 = zext(g_ra) * zext(g_imad_b);
+    local p:8 = zext(rs1) * zext(g_imad_b);
     rd = p:4 + g_rc;
 }
 
-:"IMAD.U32.X" rd, g_ra, g_imad_b, g_rc, g_pp
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0 & g_pacc_neg=0
-         & rd & g_ra & g_imad_b & g_rc & g_pp
+:"IMAD"^g_imad_mod rd, rs1, hi_rs, g_imad_c
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
+         & g_signed=1 & r2i_carry_x=0
+         & rd & rs1 & g_imad_mod & hi_rs & g_imad_c
 {
     build pred_exec;
-    local p:8 = zext(g_ra) * zext(g_imad_b);
-    rd = p:4 + g_rc + zext(g_pp);
-}
-
-:"IMAD.U32.X" rd, g_ra, g_imad_b, g_rc, g_pp
-        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24) & g_signed=0 & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & g_imad_b & g_rc & g_pp
-{
-    build pred_exec;
-    local p:8 = zext(g_ra) * zext(g_imad_b);
-    rd = p:4 + g_rc + zext(g_pp);
-}
-
-:"IMAD.U32" rd, g_ra, hi_rs, g_imad_c
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & g_ra & hi_rs & g_imad_c
-{
-    build pred_exec;
-    local p:8 = zext(g_ra) * zext(hi_rs);
+    local p:8 = sext(rs1) * sext(hi_rs);
     rd = p:4 + g_imad_c;
 }
 
-:"IMAD.U32.X" rd, g_ra, hi_rs, g_imad_c, g_pp
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0 & g_pacc_neg=0
-         & rd & g_ra & hi_rs & g_imad_c & g_pp
+:"IMAD"^g_imad_mod^".U32" rd, rs1, hi_rs, g_imad_c
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
+         & g_signed=0 & r2i_carry_x=0
+         & rd & rs1 & g_imad_mod & hi_rs & g_imad_c
 {
     build pred_exec;
-    local p:8 = zext(g_ra) * zext(hi_rs);
-    rd = p:4 + g_imad_c + zext(g_pp);
+    local p:8 = zext(rs1) * zext(hi_rs);
+    rd = p:4 + g_imad_c;
 }
 
-:"IMAD.U32.X" rd, g_ra, hi_rs, g_imad_c, g_pp
-        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24) & g_signed=0 & g_pacc_raw!=7 & g_pacc_neg=1
-         & rd & g_ra & hi_rs & g_imad_c & g_pp
+# The carry-in forms.  The negated addend prints (and behaves) as a
+# bitwise complement here, not a two's complement -- see g_rc_x.
+:"IMAD.X" rd, rs1, g_imad_b, g_rc_x, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
+         & g_signed=1 & r2i_carry_x=1
+         & rd & rs1 & g_imad_b & g_rc_x & g_pp
 {
     build pred_exec;
-    local p:8 = zext(g_ra) * zext(hi_rs);
-    rd = p:4 + g_imad_c + zext(g_pp);
+    local p:8 = sext(rs1) * sext(g_imad_b);
+    rd = p:4 + g_rc_x + zext(g_pp);
+}
+
+:"IMAD.U32.X" rd, rs1, g_imad_b, g_rc_x, g_pp
+        is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
+         & g_signed=0 & r2i_carry_x=1
+         & rd & rs1 & g_imad_b & g_rc_x & g_pp
+{
+    build pred_exec;
+    local p:8 = zext(rs1) * zext(g_imad_b);
+    rd = p:4 + g_rc_x + zext(g_pp);
+}
+
+:"IMAD.X" rd, rs1, hi_rs, g_imad_c_x, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
+         & g_signed=1 & r2i_carry_x=1
+         & rd & rs1 & hi_rs & g_imad_c_x & g_pp
+{
+    build pred_exec;
+    local p:8 = sext(rs1) * sext(hi_rs);
+    rd = p:4 + g_imad_c_x + zext(g_pp);
+}
+
+:"IMAD.U32.X" rd, rs1, hi_rs, g_imad_c_x, g_pp
+        is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
+         & g_signed=0 & r2i_carry_x=1
+         & rd & rs1 & hi_rs & g_imad_c_x & g_pp
+{
+    build pred_exec;
+    local p:8 = zext(rs1) * zext(hi_rs);
+    rd = p:4 + g_imad_c_x + zext(g_pp);
 }
 
 
@@ -2456,10 +2710,18 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
 # The selector predicate is at bits 89:87 with negate at bit 90 (no
 # mismatches in the samples).  The pre-rewrite grammar ignored it and always
 # produced `rd = rs1`.
+#
+# ROUND 2: SEL prints its 32-bit literal UNSIGNED, unlike IADD3 and IMAD
+# which print theirs signed.  Sweeping the literal of
+# 077804ffffffffff0000000100c20f00 through `nvdisasm --binary SM80` gives
+# 0xffffffff / 0x80000000 / 0xfffffffe / 0x7fffffff -- never a minus sign.
+# Corpus instructions rendered `SEL R4, RZ, -0x1, P2` for what
+# nvdisasm calls `SEL R4, RZ, 0xffffffff, P2`; the value is the same, the
+# text was not.
 
-g_sel_b: rs2         is op_full=0x207 & rs2        { export rs2; }
-g_sel_b: imm32_disp  is op_full=0x807 & imm32_disp { export imm32_disp; }
-g_sel_b: cbuf_src    is op_full=0xA07 & cbuf_src   { export cbuf_src; }
+g_sel_b: rs2          is op_full=0x207 & rs2         { export rs2; }
+g_sel_b: imm32u_disp  is op_full=0x807 & imm32u_disp { export imm32u_disp; }
+g_sel_b: cbuf_src     is op_full=0xA07 & cbuf_src    { export cbuf_src; }
 
 :SEL rd, rs1, g_sel_b, g_pp
         is pred_exec & (op_full=0x207 | op_full=0x807 | op_full=0xA07)
@@ -2742,7 +3004,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # Shared trailing operand: a predicate that selects the operation.
 #     ..., PT   -> MIN      (bit 90 = 0)
 #     ..., !PT  -> MAX      (bit 90 = 1)
-# and bit 72 selects .S32 (1) vs .U32 (0). Both confirmed against C source:
+# and bit 72 selects signed (1) vs .U32 (0). Both confirmed against C source:
 # every `min(a,b)` compiles to the PT form and every `max(a,b)` to the !PT
 # form, over 12 VIMNMX and 7 VIADDMNMX samples on sm_90 / sm_100 / sm_120.
 #
@@ -2756,9 +3018,22 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 #     e.g. 46 74 00 0d ff ff 07 00 0c 09 80 03 ...
 #            -> VIADDMNMX R0, R13, -R12, 0x7ffff, PT  (= min(R13 - R12, 0x7ffff))
 #
-# Only the .S32 form of 0x446 is modeled — every VIADDMNMX in the corpus has
+# Only the signed form of 0x446 is modeled — every VIADDMNMX in the corpus has
 # bit 72 set. A hypothetical .U32 form stays UNKNOWN rather than being
 # decoded with the wrong comparison.
+#
+# ROUND 2: the signed forms were spelled `.S32`, but nvdisasm leaves the
+# signed case UNSUFFIXED and writes `.U32` only for bit 72 = 0.  Driving
+# bit 72 through `nvdisasm --binary SM90` and `--binary SM100` on
+# 4674110f000060b91209800700e40f0c and 48780f110000a0460001fe0300e40f00
+# gives VIADDMNMX / VIADDMNMX.U32 and VIMNMX / VIMNMX.U32.
+# CAVEAT, recorded rather than papered over: nvdisasm's sm_120 tables DO
+# print `VIMNMX.S32` (2 instructions in fp64_math_sm_120 and matmul_sm_120),
+# and `--binary SM120` refuses these opcodes altogether, so the sm_120
+# spelling could not be reproduced from a synthetic word.  This file is
+# shared by every Volta+ slaspec and cannot tell the two apart, so it
+# follows the spelling that fits the majority: 3 sm_90 / sm_100
+# instructions unsuffixed against 2 sm_120 instructions with `.S32`.
 #
 # The register-source forms (VIMNMX 0x248 above, VIADDMNMX 0x246) are left as
 # they are; 0x246 is not modeled at all and stays UNKNOWN.
@@ -2767,7 +3042,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 vi_rb: hi_rs      is hi_rs & vi_negb=0 { export hi_rs; }
 vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 
-:"VIMNMX.S32" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
+:"VIMNMX" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=0
                                               & rd & rs1 & imm32u_disp
 {
@@ -2780,7 +3055,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.S32" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
+:"VIMNMX" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=1
                                               & rd & rs1 & imm32u_disp
 {
@@ -2819,7 +3094,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32u_disp, "PT"   is pred_exec & op_full=0x446
+:"VIADDMNMX" rd, rs1, vi_rb, imm32u_disp, "PT"   is pred_exec & op_full=0x446
                                                        & vi_signed=1 & vi_minmax=0
                                                        & rd & rs1 & vi_rb & imm32u_disp
 {
@@ -2832,7 +3107,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIADDMNMX.S32" rd, rs1, vi_rb, imm32u_disp, "!PT"  is pred_exec & op_full=0x446
+:"VIADDMNMX" rd, rs1, vi_rb, imm32u_disp, "!PT"  is pred_exec & op_full=0x446
                                                        & vi_signed=1 & vi_minmax=1
                                                        & rd & rs1 & vi_rb & imm32u_disp
 {
@@ -2859,7 +3134,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # selector and same bit-72 signedness flag as the 0x848 immediate form
 # below (the derivation).  The previous body was `rd = rs1`.
 # ----------------------------------------------------------------------------
-:"VIMNMX.S32" rd, rs1, rs2, "PT"
+:"VIMNMX" rd, rs1, rs2, "PT"
         is pred_exec & op_full=0x248 & vi_signed=1
          & g_pacc_raw=7 & g_pacc_neg=0
          & rd & rs1 & rs2
@@ -2872,7 +3147,7 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.S32" rd, rs1, rs2, "!PT"
+:"VIMNMX" rd, rs1, rs2, "!PT"
         is pred_exec & op_full=0x248 & vi_signed=1
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & rs2
