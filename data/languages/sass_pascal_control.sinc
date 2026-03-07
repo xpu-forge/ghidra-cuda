@@ -188,7 +188,7 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 #   0xE250  BRX   -- register-indirect branch, not a displacement branch
 #   0xE270  PRET  -- presets a return address and FALLS THROUGH
 #   0xE2A0  PBK   -- pushes a break target and FALLS THROUGH
-#   0xE340  no instance in the corpus at all
+#   0xE340  BRK   -- pops the break target pushed by PBK and branches to it
 #
 # PRET and PBK are the damaging pair: emitting a jump for an instruction that
 # falls through severs the real successor (the call or loop body) and invents
@@ -208,6 +208,21 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 {
     build pred_exec;
     # pushes a break target; control continues at the next instruction
+}
+
+# BRK -- pops the break target that the matching PBK pushed and branches to it.
+# The target is on the hardware's divergence stack, not in the instruction, so
+# there is nothing for SLEIGH to export as a destination; it is modelled with
+# no explicit transfer, like SSY/SYNC/PBK above.
+#
+# This was briefly withdrawn on the grounds that the opcode had no corpus
+# instance. That was wrong: the sample used to check did not include
+# branch_heavy_sm_6x, where the CUDA 11.8 oracle decodes 0xE340 as BRK. Leaving
+# it undecoded pushed 12 instructions in that kernel into UNKNOWN.
+:BRK              is pred_exec & op_full=0xE340
+{
+    build pred_exec;
+    # structured-divergence break; target comes from the divergence stack
 }
 
 # 0xD820 / 0xEB1C / 0xEB3C / 0xEED6 were decoded here as plain 32-bit global

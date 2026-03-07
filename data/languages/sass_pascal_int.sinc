@@ -31,280 +31,6 @@
 # Sources: CuAssembler Pascal tables, MaxAs SM6 RE.
 
 # ============================================================================
-# MOV — Register Move
-# ============================================================================
-:MOV rd, ra        is pred_exec & op_full=0x5C98 & rd & ra
-{
-    build pred_exec;
-    rd = ra;
-}
-
-# MOV32I -- 32-bit Immediate Move.
-#
-# The opcode is bits[63:52] = 0x010; bits[51:48] are the top nibble of the
-# literal. Pinning the 16-bit op_full to 0x0100 therefore also pinned that
-# nibble to zero, so this only ever matched immediates below 0x10000000.
-# Everything else fell through to :SCHED -- which matches on just four bits
-# and beats the UNKNOWN catch-all -- and was emitted as a scheduling no-op,
-# losing the register write entirely. 31 of the 66 MOV32I in the sm_6x corpus
-# decoded that way, with the UNKNOWN count still reading zero.
-:MOV rd, imm32     is pred_exec & p_op5263=0x010 & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
-
-# ============================================================================
-# IADD — Integer Add (multiple opcode variants observed in real cubins)
-# ============================================================================
-# 0x5C10 = register-register
-# 0x4C10 = constant-buffer source variant
-# 0x4C12 = related variant (different bit-width / saturation modifier)
-# 0x4C98 = MOV variant
-# Confirmed via DumpUnknownArch on test/cubins/pascal_war_sm_60.cubin.
-:IADD rd, ra, rb   is pred_exec & op_full=0x5C10 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb   is pred_exec & op_full=0x4C10 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb   is pred_exec & op_full=0x4C12 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:MOV rd, ra        is pred_exec & op_full=0x4C98 & rd & ra
-{
-    build pred_exec;
-    rd = ra;
-}
-
-# ============================================================================
-# Imm-source arithmetic variants observed in real cubins (Pascal 0x3XXX = imm)
-# ============================================================================
-# Confirmed via DumpUnknownArch on pascal_war_sm_60.cubin and cudatest_sm_61
-# cubins. Modeled as IADD because the encoding family carries an immediate
-# operand into a generic add. Without ground-truth nvdisasm verification of
-# each bit, we prefer a safe-but-imprecise mnemonic over UNKNOWN.
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3829 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3848 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-# 0x101F is not an instruction. Every one of the 51 words matching it in the
-# sm_6x corpus is a scheduling control word -- nvdisasm emits no instruction
-# text for any of them -- and this constructor was rendering them as register
-# moves with a fabricated immediate. Withdrawn; they are classified as SCHED
-# below instead. (Telling control words from instructions in general needs a
-# context register cycling over the four-word bundle, not a bit pattern; this
-# one is safe because no real instruction in the corpus shares the pattern.)
-
-# 0x4E00 / 0x4F10 — IMAD/IADD variants with cbuf source (0x4XXX = cbuf in Pascal)
-# 0x36F8 — comparison/logical op
-# 0xF0C8 — additional S2R variants observed (different sub-register indices
-# beyond the explicit ones in sass_pascal_memory.sinc). Generic catch-all.
-# ============================================================================
-# High-frequency cbuf-source variants observed in sm_61 cubins
-# ============================================================================
-# Pascal pattern: 0x4XXX = cbuf-source variant of register-register op.
-# These were the dominant UNKNOWN opcodes in real sm_61 disassembly. Best-
-# guess as IADD/IMAD-style operations because the encoding family ties
-# back to the 0x5XXX register-register arithmetic opcodes via low bits.
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x4C18 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-# More 0x18XX / 0x20XX / 0x28XX immediate-source variants
-:MOV32I rd, imm32       is pred_exec & op_full=0x201F & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
-
-:MOV32I rd, imm32       is pred_exec & op_full=0x281F & rd & imm32
-{
-    build pred_exec;
-    rd = imm32;
-}
-
-# 0x3XXX imm-source arithmetic
-
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3800 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-:IADD rd, ra, imm32  is pred_exec & op_full=0x3828 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-
-:IADD rd, ra, imm32  is pred_exec & op_full=0x38C0 & rd & ra & imm32
-{
-    build pred_exec;
-    rd = ra + imm32;
-}
-
-
-# 0x4BXX — DSETP / FSETP cbuf-source variants
-:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B45 & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-:DSETP pred_guard, ra, rb is pred_exec & op_full=0x4B4B & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra f== rb);
-}
-
-
-# 0x36XX additional ISETP / set-predicate variants
-:ISETP pred_guard, ra, rb is pred_exec & op_full=0x364B & pred_guard & ra & rb
-{
-    build pred_exec;
-    pred_guard = (ra == rb);
-}
-
-
-
-# ============================================================================
-# 0x5BXX FSETP / DSETP / float compare-select variants
-# ============================================================================
-# 0x5B00..0x5B2F is the FSETP / DSETP / FCMP family in Pascal. We expose
-# generic ISETP/FSETP forms because the comparison sub-op is encoded in
-# low bits we don't decode.
-# ============================================================================
-# 0x4CXX / 0x5CXX additional arithmetic variants
-# ============================================================================
-
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x4CC0 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x4CC1 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x5C11 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x5C12 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-:IADD rd, ra, rb     is pred_exec & op_full=0x5C18 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra + rb;
-}
-
-
-# IADD32I — Add with 32-bit immediate
-# IADD3 — 3-input Add
-:IADD3 rd, ra, rb, rc  is pred_exec & op_full=0x5CC0 & rd & ra & rb & rc
-{
-    build pred_exec;
-    local tmp:4 = ra + rb;
-    rd = tmp + rc;
-}
-
-# ============================================================================
-# IMUL — Integer Multiply
-# ============================================================================
-:IMUL rd, ra, rb   is pred_exec & op_full=0x5C38 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra * rb;
-}
-
-# ============================================================================
-# IMAD — Integer Multiply-Add
-# ============================================================================
-:IMAD rd, ra, rb, rc   is pred_exec & op_full=0x5A00 & rd & ra & rb & rc
-{
-    build pred_exec;
-    local product:8 = sext(ra) * sext(rb);
-    rd = product:4 + rc;
-}
-
-# ============================================================================
-# LOP — Logical Operation (sub-op encoded in low bits — generic form)
-# ============================================================================
-# ============================================================================
-# SHL / SHR — Shifts
-# ============================================================================
-:SHL rd, ra, rb    is pred_exec & op_full=0x5C48 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra << (rb & 0x1F);
-}
-
-:SHR rd, ra, rb    is pred_exec & op_full=0x5C28 & rd & ra & rb
-{
-    build pred_exec;
-    rd = ra s>> (rb & 0x1F);
-}
-
-# ============================================================================
-# POPC — Population Count
-# ============================================================================
-:POPC rd, ra       is pred_exec & op_full=0x5C08 & rd & ra
-{
-    build pred_exec;
-    rd = popcount(ra);
-}
-
-# ============================================================================
-# PRMT — Byte Permute
-# ============================================================================
-:PRMT rd, ra, rb, rc  is pred_exec & op_full=0x5BC0 & rd & ra & rb & rc
-{
-    build pred_exec;
-    rd = ra;
-}
-
-# ============================================================================
-# FLO — Find Leading One
-# ============================================================================
-:FLO rd, ra        is pred_exec & op_full=0x5C30 & rd & ra
-{
-    build pred_exec;
-    rd = ra;
-}
-
-# ============================================================================
 # I2I / I2F — Integer Conversion
 # ============================================================================
 # ============================================================================
@@ -442,6 +168,543 @@ macro pas_a_minmax_u(dst, a, b, sel) {
     local takea:1 = altb ^ (sel ^ 1);
     local m:4 = -zext(takea);
     dst = (a & m) | (b & ~m);
+}
+
+# ============================================================================
+# The 0x?C arithmetic group — evidence-derived
+# ============================================================================
+#
+# Everything between here and the compare family below was re-derived against
+# the CUDA 11.8 oracle.  What was here before assigned `IADD` to eleven
+# opcodes, five of which are not adds at all, and read three of the four
+# operand slots from the wrong bits.  Confirmed counts over the sm_60/61/62
+# corpus (3900 decoded instructions):
+#
+#     opcode   was            truth              corpus
+#     0x3829   IADD           SHR                  112
+#     0x3828   IADD           SHR.U32               14
+#     0x3848   IADD           SHL                   43
+#     0x3800   IADD           BFE.U32                2
+#     0x4C18   IADD           ISCADD                58
+#     0x5C18   IADD           ISCADD                28
+#     0x38C0   IADD           IADD3                  1
+#     0x4CC0   IADD           IADD3                  1
+#     0x4CC1   IADD           IADD3.X                1
+#     0x4B4B   DSETP          ICMP.NE                2
+#     0x4B45   DSETP          ICMP.EQ                1
+#     0x364B   ISETP          ICMP.NE                1
+#     0x5C28   SHR (signed)   SHR.U32 (logical)      2
+#     0x5C10   IADD           IADD / IADD.X        344
+#     0x4C10   IADD (Rb)      IADD / IADD.X (cbuf) 115
+#     0x5C98   MOV  (Ra)      MOV (Rb source)      217
+#     0x4C98   MOV  (Ra)      MOV (cbuf source)     69
+#     0x5CC0   IADD3          IADD3.RS / IADD3      19
+#     0x5C08   POPC (Ra)      POPC (Rb source)       3
+#     0x0100.. MOV            MOV32I                66
+#
+# ISCADD is the one that changes an analysis result rather than just a label:
+# it is `Rd = Sb + (Ra << shift)`, the scaled-index address computation nvcc
+# emits for every `p[i]` on a 4- or 8-byte element type.  Decoding it as a
+# plain IADD drops the shift, so every array address looks like stride 1 and
+# an out-of-bounds detector under-approximates the reachable range.
+#
+# Shared layout of the group (the same one the compare family below uses):
+#
+#   [7:0]    Rd          [15:8]  Ra          [19:16] guard predicate
+#   [27:20]  Rb                          (register source-B form, top byte 0x5C)
+#   [33:20]  cbuf offset, [38:34] bank  (constant-bank form,      top byte 0x4C)
+#   [38:20]+[56] 20-bit immediate       (immediate form,      bits[63:57]=0x1C)
+#   [46:39]  Rc                         (IADD3 / ICMP third source)
+#   [47]     .CC (write the carry flag) -- or ".W" in the shift subgroup
+#   [48]     negate source B  -- or the signedness bit in SHR / ICMP / BFE
+#   [49]     negate source A
+#   [51]     selects ISCADD over IADD (1) and SHL/SHR over LOP/IMNMX (1)
+#   [55:52]  operation: 0 = BFE, 1 = IADD/ISCADD, 2 = IMNMX/SHR, 4 = LOP/SHL,
+#            5 = ISET, 6 = ISETP, 9 = MOV, 0xA = SEL, 0xC = IADD3
+#
+# Every bit above was read back from
+#   docker run --rm -v /tmp:/tmp nvidia/cuda:11.8.0-devel-ubuntu22.04 \
+#       nvdisasm --binary SM60 <raw-words>
+# with each probe word placed at a bundle slot that is not a multiple of four.
+# Worked examples are quoted at the constructor that uses them.
+#
+# The immediate source form is decoded only where the corpus (or a probe)
+# shows it: SHL/SHR/BFE/IADD3/ICMP.  IADD and ISCADD are restricted to the
+# register and constant-bank forms, and their sub-tables are total over
+# exactly the opcode set each head pins -- SLEIGH does not backtrack, so a
+# head that admits a word its operand sub-table cannot resolve stops
+# disassembly dead at that address with the UNKNOWN count still at zero.
+
+define pcodeop BitFieldExtract;
+define pcodeop BytePermute;
+define pcodeop FindLeadingOne;
+define pcodeop IAdd3Shift;
+define pcodeop MovByteSelect;
+
+# ----------------------------------------------------------------------------
+# Operand sub-tables for the group
+# ----------------------------------------------------------------------------
+
+# Source B with the [48] negate flag: register and constant-bank forms only.
+q_srcbn: rb              is p_op5663=0x5C & p_sgn=0 & rb      { export rb; }
+q_srcbn: "-"^rb          is p_op5663=0x5C & p_sgn=1 & rb      { local v:4 = -rb; export v; }
+q_srcbn: p_cbuf          is p_op5663=0x4C & p_sgn=0 & p_cbuf  { export p_cbuf; }
+q_srcbn: "-"^p_cbuf      is p_op5663=0x4C & p_sgn=1 & p_cbuf
+    { local v:4 = -p_cbuf; export v; }
+
+# Source B where [48] is not a negate flag (shifts, BFE, IADD3, ICMP): all
+# three source forms, no sign decoration.
+q_srcb3: rb              is p_op5663=0x5C & rb      { export rb; }
+q_srcb3: p_cbuf          is p_op5663=0x4C & p_cbuf  { export p_cbuf; }
+q_srcb3: p_imm           is p_op5763=0x1C & p_imm   { export p_imm; }
+
+# Source A with the [49] negate flag.
+q_a:     p_ra            is r2x_p_nega=0 & p_ra  { export p_ra; }
+q_a:     "-"^p_ra        is r2x_p_nega=1 & p_ra  { local v:4 = -p_ra; export v; }
+
+# ISCADD's scale, printed as a plain hex literal.
+q_sh:    r2x_p_iscadd_sh is r2x_p_iscadd_sh
+    { export *[const]:4 r2x_p_iscadd_sh; }
+
+# MOV's byte-select mask, printed only when it is not 0xF.
+q_movsel: r2x_p_movsel   is r2x_p_movsel
+    { export *[const]:4 r2x_p_movsel; }
+
+# ".W" -- wrap the shift count modulo 32 instead of flushing to zero.
+q_w:                     is r2x_p_shr_w=0 { }
+q_w:     ".W"            is r2x_p_shr_w=1 { }
+
+# ----------------------------------------------------------------------------
+# MOV — register / constant-bank source
+# ----------------------------------------------------------------------------
+# The source is the Rb slot [27:20], NOT Ra [15:8].  Ra is zero in all 217
+# register-form MOV in the corpus, so `MOV rd, ra` rendered every one of them
+# as `MOV Rd, R0` -- a fabricated operand on the single most common Pascal
+# instruction after IADD.  cudatest_sm_61 `5c98078001170004` is
+# "MOV R4, R17": [27:20] = 0x11 = 17, [15:8] = 0.
+#
+# The constant-bank form 0x4C98 had the same defect with a worse result: its
+# source is a cbuf reference, and `ra` printed a register that does not exist
+# in the instruction.  atomic_histogram_sm_60 @0x0008 `4c98078000870001` is
+# "MOV R1, c[0x0][0x20]" and decoded as "MOV R1, R0".
+#
+# [42:39] is a byte-select mask; nvdisasm elides it when it is 0xF, which it
+# is in all 286 corpus MOV.  5c9800800ff70002 -> "MOV R2, RZ, 0x1" pins the
+# non-default rendering.
+:MOV p_rd, rb           is pred_exec & op_full=0x5C98 & r2x_p_movsel=0xF & p_rd & rb
+{
+    build pred_exec;
+    p_rd = rb;
+}
+
+:MOV p_rd, rb, q_movsel is pred_exec & op_full=0x5C98 & r2x_p_movsel!=0xF
+                         & p_rd & rb & q_movsel
+{
+    build pred_exec;
+    p_rd = MovByteSelect(rb, q_movsel);
+}
+
+:MOV p_rd, p_cbuf       is pred_exec & op_full=0x4C98 & r2x_p_movsel=0xF
+                         & p_rd & p_cbuf
+{
+    build pred_exec;
+    p_rd = p_cbuf;
+}
+
+:MOV p_rd, p_cbuf, q_movsel is pred_exec & op_full=0x4C98 & r2x_p_movsel!=0xF
+                         & p_rd & p_cbuf & q_movsel
+{
+    build pred_exec;
+    p_rd = MovByteSelect(p_cbuf, q_movsel);
+}
+
+# ----------------------------------------------------------------------------
+# MOV32I — 32-bit immediate move
+# ----------------------------------------------------------------------------
+# The opcode is bits[63:52] = 0x010; bits[51:48] are the top nibble of the
+# literal, which is why pinning a 16-bit op_full here used to drop every
+# immediate above 0x10000000 into :SCHED.  Two further corrections:
+#   * the mnemonic is MOV32I, not MOV;
+#   * the literal is unsigned.  `010fffffffa7f006` is "MOV32I R6, 0xfffffffa";
+#     read through the signed `imm32` it printed as -0x6.
+# [15:8] is 0xF0 in all 66 corpus MOV32I (it is the byte-select mask again,
+# all-bytes); pinning it keeps this pattern off the scheduling control words,
+# which are the reason the withdrawn 0x201F / 0x281F constructors existed.
+:"MOV32I" p_rd, e_imm32u   is pred_exec & p_op5263=0x010 & ra_raw=0xF0
+                            & p_rd & e_imm32u
+{
+    build pred_exec;
+    p_rd = e_imm32u;
+}
+
+# 0x201F and 0x281F carried `MOV32I` constructors.  Neither opcode occurs in
+# the corpus; both patterns match scheduling control words, and the file's own
+# note at the bottom records them as two of the 28 control words that decode
+# as instructions.  Withdrawn -- the real MOV32I is the 0x010 group above.
+
+# ----------------------------------------------------------------------------
+# IADD — integer add, register and constant-bank source
+# ----------------------------------------------------------------------------
+# `.X` (bit 43) takes the carry in, `.CC` (bit 47) writes it out.  Both were
+# dropped, so all 261 `IADD.X` in the corpus decoded as a plain `IADD` --
+# which is precisely the high half of every 64-bit address computation, added
+# without its carry.  atomic_histogram_sm_60 @0x0088 `4c10080005170005` is
+# "IADD.X R5, R0, c[0x0][0x144]"; @0x0078's `4c10800005270404` is
+# "IADD R4.CC, R4, c[0x0][0x148]".  Probe:
+#   5c10080000370405 -> IADD.X R5, R4, R3
+#   5c10800000370405 -> IADD R5.CC, R4, R3
+#   5c10880000370405 -> IADD.X R5.CC, R4, R3
+# CC is modelled here (it was modelled nowhere before), so the
+# `IADD Rd.CC` / `IADD.X` pair that forms a 64-bit add now lifts as one.
+:IADD p_rdcc, q_a, q_srcbn
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=0 & p_wrcc=0
+         & p_rdcc & q_a & q_srcbn
+{
+    build pred_exec;
+    p_rdcc = q_a + q_srcbn;
+}
+
+:IADD p_rdcc, q_a, q_srcbn
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=0 & p_wrcc=1
+         & p_rdcc & q_a & q_srcbn
+{
+    build pred_exec;
+    local x:4 = q_a;
+    local y:4 = q_srcbn;
+    CC = carry(x, y);
+    p_rdcc = x + y;
+}
+
+:"IADD.X" p_rdcc, q_a, q_srcbn
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=1 & p_wrcc=0
+         & p_rdcc & q_a & q_srcbn
+{
+    build pred_exec;
+    p_rdcc = q_a + q_srcbn + zext(CC);
+}
+
+:"IADD.X" p_rdcc, q_a, q_srcbn
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=1 & p_wrcc=1
+         & p_rdcc & q_a & q_srcbn
+{
+    build pred_exec;
+    local x:4 = q_a;
+    local y:4 = q_srcbn + zext(CC);
+    CC = carry(x, y);
+    p_rdcc = x + y;
+}
+
+# ----------------------------------------------------------------------------
+# ISCADD — scaled add:  Rd = Sb + (Ra << shift)
+# ----------------------------------------------------------------------------
+# 86 in the corpus, every one of them decoded as `IADD Rd, Ra, Sb` with the
+# shift silently dropped (and, for the 58 constant-bank ones, with the cbuf
+# operand rendered as a register).  cudatest_sm_61 `5c18818000670006` is
+# "ISCADD R6.CC, R0, R6, 0x3" and `4c18810005070304` is
+# "ISCADD R4.CC, R3, c[0x0][0x140], 0x2".
+#
+# The scale is [43:39]; driving it over its range gives 0x0, 0x1, 0x2, 0x3,
+# 0x4, 0x10, 0x1f in the printed text and nothing else moves.  Bit 47 is .CC.
+# Bits 49 and 50 negate Ra and select ".PO"; both are zero in all 86 and are
+# pinned, so those forms fall to UNKNOWN rather than being printed as if they
+# were absent.
+:ISCADD p_rdcc, p_ra, q_srcbn, q_sh
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=1 & r2x_p_nega=0 & r2x_p_po=0 & p_wrcc=0
+         & p_rdcc & p_ra & q_srcbn & q_sh
+{
+    build pred_exec;
+    local scaled:4 = p_ra << q_sh;
+    p_rdcc = q_srcbn + scaled;
+}
+
+:ISCADD p_rdcc, p_ra, q_srcbn, q_sh
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
+         & p_op5255=1 & e_op51=1 & r2x_p_nega=0 & r2x_p_po=0 & p_wrcc=1
+         & p_rdcc & p_ra & q_srcbn & q_sh
+{
+    build pred_exec;
+    local scaled:4 = p_ra << q_sh;
+    local y:4 = q_srcbn;
+    CC = carry(scaled, y);
+    p_rdcc = y + scaled;
+}
+
+# ----------------------------------------------------------------------------
+# SHL / SHR — shifts
+# ----------------------------------------------------------------------------
+# Bit 48 is the signedness bit, and it is 0 at 0x5C28 and 0x3828: those are
+# the LOGICAL .U32 forms, and the grammar lifted 0x5C28 with an arithmetic
+# `s>>`.  The signed encoding 0x5C29 had no constructor at all.  Both readings
+# are confirmed directly:
+#   5c28000000400606 -> SHR.U32 R6, R6, R4      (this is the corpus form)
+#   5c29000000400606 -> SHR     R6, R6, R4
+#   3828000001e70300 -> SHR.U32 R0, R3, 0x1e
+#   3829000001e70300 -> SHR     R0, R3, 0x1e
+# Bit 48 has no effect on SHL (3848/3849 and 5c48/5c49 all print "SHL"), so
+# the left shift is decoded without it.
+#
+# Bit 47 is ".W": with it the shift count wraps modulo 32, without it a count
+# of 32 or more produces zero (5c28008000400606 -> "SHR.U32.W R6, R6, R4").
+# It is clear in all 176 corpus shifts, so the plain forms below implement the
+# flush-to-zero behaviour rather than the masked one the old code assumed.
+:"SHR.U32"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=0 & r2x_p_shr_w=0
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    local n:4 = q_srcb3;
+    local inrange:4 = -zext(n < 32);
+    p_rd = (p_ra >> (n & 0x1f)) & inrange;
+}
+
+:"SHR.U32"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=0 & r2x_p_shr_w=1
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    p_rd = p_ra >> (q_srcb3 & 0x1f);
+}
+
+:"SHR"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=1 & r2x_p_shr_w=0
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    local n:4 = q_srcb3;
+    local inrange:4 = -zext(n < 32);
+    local k:4 = (n & inrange) | (31 & ~inrange);
+    p_rd = p_ra s>> k;
+}
+
+:"SHR"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=1 & r2x_p_shr_w=1
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    p_rd = p_ra s>> (q_srcb3 & 0x1f);
+}
+
+:"SHL"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=1 & r2x_p_shr_w=0
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    local n:4 = q_srcb3;
+    local inrange:4 = -zext(n < 32);
+    p_rd = (p_ra << (n & 0x1f)) & inrange;
+}
+
+:"SHL"^q_w p_rd, p_ra, q_srcb3
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=1 & r2x_p_shr_w=1
+         & q_w & p_rd & p_ra & q_srcb3
+{
+    build pred_exec;
+    p_rd = p_ra << (q_srcb3 & 0x1f);
+}
+
+# ----------------------------------------------------------------------------
+# BFE — bit-field extract (immediate source form)
+# ----------------------------------------------------------------------------
+# 0x3800 was declared `IADD rd, ra, imm32`.  Both cudatest_sm_61 instances are
+# "BFE.U32 R2, R0, 0x817" / "BFE.U32 R12, R0, 0x517": the operand is not an
+# addend, it is a packed (position, width) descriptor.  3900000081770002 shows
+# bit 56 is still the immediate's sign bit here.
+# Only the immediate source form is observed, so only it is decoded, and the
+# extraction itself is a pcodeop: nothing in the corpus pins down which half
+# of the literal is the position and which is the width, and inventing a
+# shift/mask pair would be a guess dressed as semantics.
+:"BFE.U32" p_rd, p_ra, p_imm
+        is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+         & p_sgn=0 & p_rd & p_ra & p_imm
+{
+    build pred_exec;
+    p_rd = BitFieldExtract(p_ra, p_imm);
+}
+
+:"BFE" p_rd, p_ra, p_imm
+        is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+         & p_sgn=1 & p_rd & p_ra & p_imm
+{
+    build pred_exec;
+    p_rd = BitFieldExtract(p_ra, p_imm);
+}
+
+# ----------------------------------------------------------------------------
+# IADD3 — three-input add
+# ----------------------------------------------------------------------------
+# 0x38C0, 0x4CC0 and 0x4CC1 were all declared `IADD`, dropping the third
+# source entirely, and 0x4CC1's carry-in with it.  0x5CC0 kept the mnemonic
+# but dropped `.RS`, which 18 of its 19 corpus instances carry.
+#   5cc0012000470702 -> IADD3.RS R2, R7, R4, R2   (bit 37)
+#   5cc0004000470702 -> IADD3.LS R2, R7, R4, R0   (bit 38)
+#   5cc1000000470702 -> IADD3.X  R2, R7, R4, R0   (bit 48)
+#   4cc0020005270600 -> IADD3    R0, R6, c[0x0][0x148], R4
+#   38c0830002070106 -> IADD3    R6.CC, R1, 0x20, R6
+# Bits [36:32] are per-operand .H0/.H1 half-selects and [51:49] negate the
+# three sources; all are zero in the corpus and are pinned, so a half-select
+# or a negated operand falls to UNKNOWN instead of being printed as absent.
+#
+# `.RS` / `.LS` apply a 16-bit shift somewhere in the three-way sum.  Which
+# partial sum it lands on is not established by anything available here, so
+# those two forms lift to a pcodeop rather than to an addition that would be
+# wrong in a way no reader could see.
+:IADD3 p_rdcc, p_ra, q_srcb3, e_rc
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=0
+         & r2x_p_i3_x=0 & r2x_p_i3_neg=0
+         & p_rdcc & p_ra & q_srcb3 & e_rc
+{
+    build pred_exec;
+    local t:4 = p_ra + q_srcb3;
+    p_rdcc = t + e_rc;
+}
+
+:"IADD3.X" p_rdcc, p_ra, q_srcb3, e_rc
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=0
+         & r2x_p_i3_x=1 & r2x_p_i3_neg=0
+         & p_rdcc & p_ra & q_srcb3 & e_rc
+{
+    build pred_exec;
+    local t:4 = p_ra + q_srcb3;
+    p_rdcc = t + e_rc + zext(CC);
+}
+
+:"IADD3.RS" p_rdcc, p_ra, q_srcb3, e_rc
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=1 & r2x_p_i3_ls=0
+         & r2x_p_i3_x=0 & r2x_p_i3_neg=0
+         & p_rdcc & p_ra & q_srcb3 & e_rc
+{
+    build pred_exec;
+    p_rdcc = IAdd3Shift(p_ra, q_srcb3, e_rc);
+}
+
+:"IADD3.LS" p_rdcc, p_ra, q_srcb3, e_rc
+        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=1
+         & r2x_p_i3_x=0 & r2x_p_i3_neg=0
+         & p_rdcc & p_ra & q_srcb3 & e_rc
+{
+    build pred_exec;
+    p_rdcc = IAdd3Shift(p_ra, q_srcb3, e_rc);
+}
+
+# ----------------------------------------------------------------------------
+# ICMP — compare the third source against zero and select
+# ----------------------------------------------------------------------------
+#   ICMP.<cmp>[.U32] Rd, Ra, Sb, Rc     ->     Rd = (Rc <cmp> 0) ? Ra : Sb
+#
+# 0x4B4B and 0x4B45 were declared `DSETP` -- a DOUBLE-PRECISION float compare
+# writing into the guard predicate -- and 0x364B was declared `ISETP`.  All
+# four corpus instances are integer compare-and-selects:
+#   4b4b060801970605 -> ICMP.NE R5, R6, c[0x2][0x64], R12
+#   4b45060801570303 -> ICMP.EQ R3, R3, c[0x2][0x54], R12
+#   364b04000011ff04 -> @P1 ICMP.NE R4, RZ, 0x1, R8
+# The comparison sits in exactly the bits the ISET/ISETP family uses: bit 48
+# is the signedness and [51:49] the (LT, EQ, GT) selector.  Sweeping the
+# nibble on 4b40060801970605 reproduces the full ladder
+# F/LT/EQ/LE/GT/NE/GE/T against .U32 and signed, which is what fixes the
+# family here instead of the three one-off opcodes.
+:"ICMP."^p_cmp_disp p_rd, p_ra, cmp_srcb, e_rc
+        is pred_exec & p_op5255=4 & p_sgn=1
+         & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
+         & p_cmp & p_cmp_disp & p_rd & p_ra & cmp_srcb & e_rc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    local zero:4 = 0;
+    pas_a_cmp_s(c, cc, e_rc, zero);
+    local m:4 = -zext(c);
+    p_rd = (p_ra & m) | (cmp_srcb & ~m);
+}
+
+:"ICMP."^p_cmp_disp^".U32" p_rd, p_ra, cmp_srcb, e_rc
+        is pred_exec & p_op5255=4 & p_sgn=0
+         & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
+         & p_cmp & p_cmp_disp & p_rd & p_ra & cmp_srcb & e_rc
+{
+    build pred_exec;
+    local cc:1 = p_cmp;
+    local c:1 = 0;
+    local zero:4 = 0;
+    pas_a_cmp_u(c, cc, e_rc, zero);
+    local m:4 = -zext(c);
+    p_rd = (p_ra & m) | (cmp_srcb & ~m);
+}
+
+# ============================================================================
+# IMUL / IMAD — multiply forms
+# ============================================================================
+# Neither opcode occurs in the corpus.  Both keep their (correct) operand
+# slots, but nvdisasm spells them with an explicit pair of source types:
+#   5c38000000400606 -> IMUL.U32.U32 R6, R6, R4
+#   5a00000000470702 -> IMAD.U32.U32 R2, R7, R4, R0
+# so the bare `IMUL` / `IMAD` text could never match.  The type bits are not
+# in [51:48] (all four values there print the same), and with no corpus
+# instance to fit them against they are left undecoded: these two constructors
+# now render the one spelling the encoding is known to produce.
+:"IMUL.U32.U32" p_rd, p_ra, rb   is pred_exec & op_full=0x5C38 & p_rd & p_ra & rb
+{
+    build pred_exec;
+    p_rd = p_ra * rb;
+}
+
+:"IMAD.U32.U32" p_rd, p_ra, rb, e_rc
+        is pred_exec & op_full=0x5A00 & p_rd & p_ra & rb & e_rc
+{
+    build pred_exec;
+    local product:8 = zext(p_ra) * zext(rb);
+    p_rd = product:4 + e_rc;
+}
+
+# ============================================================================
+# POPC / FLO / PRMT — single- and three-source bit operations
+# ============================================================================
+# All three read their source from the Rb slot [27:20], not from Ra.  POPC's
+# three corpus instances (`5c08000000770000` = "POPC R0, R7") had Ra = 0, so
+# the old `POPC rd, ra` printed R0 for all of them.  FLO does not occur in the
+# corpus; 5c30000000770000 decodes as "FLO.U32 R0, R7" and 5c31000000770000
+# as "FLO R0, R7", so bit 48 is the signedness here as everywhere else in the
+# group.  FLO's body was a register copy: find-leading-one returns a bit index
+# in [0,31] (or -1), and modelling it as a copy tells every range analysis
+# that a 5-bit value is an arbitrary 32-bit one.  PRMT's body was `rd = ra`,
+# which is neither the operation nor the right operand.
+:POPC p_rd, rb           is pred_exec & op_full=0x5C08 & p_rd & rb
+{
+    build pred_exec;
+    p_rd = popcount(rb);
+}
+
+:"FLO.U32" p_rd, rb      is pred_exec & op_full=0x5C30 & p_rd & rb
+{
+    build pred_exec;
+    p_rd = FindLeadingOne(rb);
+}
+
+:FLO p_rd, rb            is pred_exec & op_full=0x5C31 & p_rd & rb
+{
+    build pred_exec;
+    p_rd = FindLeadingOne(rb);
+}
+
+:PRMT p_rd, p_ra, rb, e_rc
+        is pred_exec & op_full=0x5BC0 & p_rd & p_ra & rb & e_rc
+{
+    build pred_exec;
+    p_rd = BytePermute(p_ra, rb, e_rc);
 }
 
 # ----------------------------------------------------------------------------
@@ -1269,13 +1532,91 @@ e_cvt_src: "-|"^p_cbuf^"|"  is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=1 & p_cbu
     p_rd = IntToFloat(e_cvt_src);
 }
 
-:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, e_cvt_src
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
-         & p_op5255=0xE & e_op5051=0 & p_sgn=0 & e_cvt_hi=0
-         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & e_cvt_src
+# I2I's body used to be `p_rd = e_cvt_src` -- one 32-bit register copy,
+# identical for all 64 descriptor combinations the display decodes.  The
+# descriptor is the whole point of the instruction: `I2I.S32.S16 Rd, Rb` on
+# 0x0000FFFF must produce -1, and the copy produced 0x0000FFFF.  Losing that
+# sign extension hides exactly the negative index that the CWE-125 / CWE-787
+# detectors need to see, and the same copy silently drops the truncation on
+# every narrowing conversion.
+#
+# The conversion is now modelled in two steps, which is what the descriptor
+# says it is:
+#   1. take the low `source width` bits of the operand and extend them to 32
+#      by the source signedness  (`q_i2i_src` below);
+#   2. truncate to the destination width and extend back to 32 by the
+#      destination signedness (one constructor per destination type).
+# Saturation is NOT applied: `.SAT` is a separate modifier (bit 50 --
+# 5ce6000000073a0b decodes as "I2I.S32.S32.SAT"), and the existing
+# `e_op5051=0` guard already keeps those encodings out of these constructors.
+#
+# 64-bit destinations occupy a register pair, which this grammar does not
+# model anywhere; e_cvt_dw=3 is therefore handled as the 32-bit case, and is
+# marked here rather than silently.
+#
+# Only descriptor 0x3A (S32 <- S32) occurs in the corpus, so step 1 and step 2
+# are both no-ops on every instruction that is actually observed -- this is a
+# fix to what the grammar claims for the other 63 descriptors it decodes.
+
+q_i2i_src: e_cvt_src  is e_cvt_sw=0 & e_cvt_ssgn=1 & e_cvt_src
+    { local t:4 = e_cvt_src; local n:1 = t:1; local v:4 = sext(n); export v; }
+q_i2i_src: e_cvt_src  is e_cvt_sw=0 & e_cvt_ssgn=0 & e_cvt_src
+    { local t:4 = e_cvt_src; local n:1 = t:1; local v:4 = zext(n); export v; }
+q_i2i_src: e_cvt_src  is e_cvt_sw=1 & e_cvt_ssgn=1 & e_cvt_src
+    { local t:4 = e_cvt_src; local n:2 = t:2; local v:4 = sext(n); export v; }
+q_i2i_src: e_cvt_src  is e_cvt_sw=1 & e_cvt_ssgn=0 & e_cvt_src
+    { local t:4 = e_cvt_src; local n:2 = t:2; local v:4 = zext(n); export v; }
+q_i2i_src: e_cvt_src  is e_cvt_sw=2 & e_cvt_src  { export e_cvt_src; }
+q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
+
+@define I2I_HEAD "pred_exec & (p_op5663=0x5C | p_op5663=0x4C) & p_op5255=0xE & e_op5051=0 & p_sgn=0 & e_cvt_hi=0"
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
+        is $(I2I_HEAD) & e_cvt_dw=0 & e_cvt_dsgn=1
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
 {
     build pred_exec;
-    p_rd = e_cvt_src;
+    local t:4 = q_i2i_src;
+    local n:1 = t:1;
+    p_rd = sext(n);
+}
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
+        is $(I2I_HEAD) & e_cvt_dw=0 & e_cvt_dsgn=0
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
+{
+    build pred_exec;
+    local t:4 = q_i2i_src;
+    local n:1 = t:1;
+    p_rd = zext(n);
+}
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
+        is $(I2I_HEAD) & e_cvt_dw=1 & e_cvt_dsgn=1
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
+{
+    build pred_exec;
+    local t:4 = q_i2i_src;
+    local n:2 = t:2;
+    p_rd = sext(n);
+}
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
+        is $(I2I_HEAD) & e_cvt_dw=1 & e_cvt_dsgn=0
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
+{
+    build pred_exec;
+    local t:4 = q_i2i_src;
+    local n:2 = t:2;
+    p_rd = zext(n);
+}
+
+:"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
+        is $(I2I_HEAD) & (e_cvt_dw=2 | e_cvt_dw=3)
+         & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
+{
+    build pred_exec;
+    p_rd = q_i2i_src;
 }
 
 # ============================================================================

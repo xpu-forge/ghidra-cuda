@@ -288,6 +288,54 @@ define token instr64(64)
 
     e_sr        = (20,27)        # S2R special-register index
     # --- end Pascal conversion and special-register fields ---
+    # --- round2-misc fields ---
+    # Modifier bits of the Maxwell/Pascal 0x?C ALU group.  Every position was
+    # established by driving the field over its range on a real corpus word
+    # and reading the result back from
+    #   docker run --rm -v /tmp:/tmp nvidia/cuda:11.8.0-devel-ubuntu22.04 \
+    #       nvdisasm --binary SM60 <raw-words>
+    # with each probe word placed at a bundle slot that is not a multiple of
+    # four (slot 0 of every 32-byte bundle is the scheduling control word and
+    # is never printed).
+
+    # ISCADD scale.  5 bits; observed values in the corpus are 1..4, and the
+    # probe confirms the field reads straight through to the printed shift:
+    #   5c180f8000470303 -> ISCADD R3, R3, R4, 0x1f
+    r2x_p_iscadd_sh = (39,43)
+
+    # IADD carry-in (".X").  Same bit for the register and constant-bank
+    # forms: 4c10080005170005 -> IADD.X R5, R0, c[0x0][0x144].
+    r2x_p_iadd_x    = (43,43)
+
+    # MOV byte-select mask.  0xF (every byte) is elided by nvdisasm; any other
+    # value is printed as a third operand:
+    #   5c9807800ff70002 -> MOV R2, RZ        (mask 0xF)
+    #   5c9800800ff70002 -> MOV R2, RZ, 0x1   (mask 0x1)
+    r2x_p_movsel    = (39,42)
+
+    # Shift wrap modifier (".W") -- SHL/SHR only; without it a shift count of
+    # 32 or more produces zero rather than wrapping modulo 32:
+    #   5c28008000400606 -> SHR.U32.W R6, R6, R4
+    r2x_p_shr_w     = (47,47)
+
+    # Negate source A (IADD "-Ra", ISCADD "-Ra").  Bit 48 (the existing
+    # p_sgn) negates source B in the same group:
+    #   5c12...  -> IADD R8, -R7, RZ        5c11... -> IADD R2, R2, -R9
+    #   5c1a810000670406 -> ISCADD R6.CC, -R4, R6, 0x2
+    r2x_p_nega      = (49,49)
+    # ISCADD ".PO":  5c1b810000670406 -> ISCADD.PO R6.CC, R4, R6, 0x2
+    r2x_p_po        = (50,50)
+
+    # IADD3 modifiers.  5cc0002000470702 -> IADD3.RS, 5cc0004000470702 ->
+    # IADD3.LS, 5cc1000000470702 -> IADD3.X, and [36:32] carry the per-operand
+    # .H0/.H1 half-selects (5cc0000800470702 -> IADD3 R2, R7.H0, R4, R0).
+    # [51:49] negate Ra / Rb / Rc.
+    r2x_p_i3_half   = (32,36)
+    r2x_p_i3_rs     = (37,37)
+    r2x_p_i3_ls     = (38,38)
+    r2x_p_i3_x      = (48,48)
+    r2x_p_i3_neg    = (49,51)
+    # --- end round2-misc fields ---
 ;
 
 # ----------------------------------------------------------------------------
