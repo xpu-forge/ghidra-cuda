@@ -333,6 +333,38 @@ def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
 # Lifted from sass_base.sinc's `define token instr128(128)` declaration.
 # Register fields (rd, rs1, rs2, rs3, hi_rs) get their own RZ default below.
 _VOLTA_FIELD_BITS = {
+    # --- round-2 fields (see the matching blocks in sass_base.sinc) ---
+    # A field the generator does not know is emitted as zero, so any
+    # constructor pinning it to a non-zero value is built with bits that
+    # match nothing and comes back UNKNOWN.
+    "r2f_f32se": ("lo", 52, 12),
+    "r2f_f64se": ("lo", 52, 12),
+    "r2f_immlo": ("lo", 32, 20),
+    "r2f_h0se": ("lo", 39, 9),
+    "r2f_h0lo": ("lo", 32, 7),
+    "r2f_h1se": ("lo", 55, 9),
+    "r2f_h1lo": ("lo", 48, 7),
+    "r2f_f2f_dst": ("hi", 11, 2),
+    "r2f_f2f_src": ("hi", 20, 2),
+    "r2f_i2f_w": ("hi", 20, 2),
+    "r2m_seml": ("hi", 13, 4),
+    "r2m_sems": ("hi", 13, 4),
+    "r2m_semt": ("hi", 13, 4),
+    "r2i_carry_x": ("hi", 10, 1),
+    "r2i_pacc2b": ("hi", 13, 3),
+    "r2i_pacc2b_raw": ("hi", 13, 3),
+    "r2i_upacc2b": ("hi", 13, 3),
+    "r2i_pacc2b_neg": ("hi", 16, 1),
+    "r2i_pd2_raw": ("hi", 20, 3),
+    "r2x_redux_op": ("hi", 14, 3),
+    "r2x_depbar_form": ("lo", 47, 1),
+    "r2x_depbar_sb": ("lo", 44, 3),
+    "r2x_depbar_sbn": ("lo", 44, 3),
+    "r2x_depbar_cnt": ("lo", 38, 6),
+    "r2x_depbar_set": ("lo", 32, 6),
+    "r2x_b2r_mode": ("hi", 14, 2),
+    "r2x_sgxt_w": ("hi", 11, 1),
+    # --- end round-2 fields ---
     "mov_lanemask": ("hi", 8, 4),
     "hi_signbit": ("hi", 9, 1),
     "hi_cmp": ("hi", 12, 3),

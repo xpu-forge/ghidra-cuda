@@ -1717,7 +1717,13 @@ hdcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1
 # DADD 0x429 and DFMA 0x82B immediates in the corpus.  Total: the second
 # constructor constrains nothing.
 hdimm:   r2f_f64se                is r2f_f64se & r2f_immlo=0 & imm32u { local t:4 = imm32u; local v:8 = zext(t); v = v << 32; export v; }
-hdimm:   imm32u                   is imm32u                           { local t:4 = imm32u; local v:8 = zext(t); v = v << 32; export v; }
+# The display piece must be the const-exporting wrapper, not the bare field.
+# This rule exports an 8-byte local, so with `imm32u` in the display position
+# Sleigh sizes the operand handle from the parent 16-byte instr128 token and
+# throws "Bit length must be >= 1 and <= 64" while rendering -- a crash, not a
+# mismatch, on every FP64 immediate whose value is not in the name table.
+# Same reason imm32_disp and mem_off24_d exist.
+hdimm:   imm32u_disp              is imm32u_disp & imm32u              { local t:4 = imm32u; local v:8 = zext(t); v = v << 32; export v; }
 
 # Packed FP16x2 immediate halves (HFMA2): h1 = bits[63:48] printed first,
 # h0 = bits[47:32] printed second.
