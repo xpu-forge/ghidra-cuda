@@ -14,6 +14,8 @@ A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU mac
 | Hopper    | sm_90, sm_90a        | `sass_sm90` (Ampere + TMA / wgmma / mbarrier) |
 | Blackwell | sm_100               | `sass_sm100` (Hopper + tcgen05 / UMMA / FP8/FP6/FP4) |
 
+The grammar is measured by comparing its output against `nvdisasm` operand by operand, over a wider cubin corpus spanning sm_60 through sm_120.
+
 Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Across all `.sinc` files the grammar defines **483 SLEIGH constructors covering ~380 unique `op_full` values** (see `docs/GAP_AUDIT.md`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Cubins for Maxwell (sm_50/52/53) and earlier are rejected rather than silently misdisassembled.
 
 ## Status
@@ -192,6 +194,12 @@ scripts/
 ```
 
 ## Instruction Coverage
+
+The tables in this section report **decode rate** -- the share of instructions that
+produce a decode rather than an unknown opcode. That is a coverage measure, not a
+correctness one: a constructor with the wrong operands or the wrong semantics still
+decodes. For correctness, see the operand-level agreement figures in
+[docs/ACCURACY.md](docs/ACCURACY.md).
 
 ### Test kernels (sm_80)
 
