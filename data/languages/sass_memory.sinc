@@ -55,15 +55,21 @@
 # reduction other CTAs are guaranteed to observe and one they are not, and
 # `.CONSTANT` marks a load the compiler has proved read-only for the kernel's
 # lifetime. A race detector that cannot see the strength of a RED cannot rank
-# it. The reductions and global loads/stores on the Ampere opcodes are
-# recovered here; the 175 on the Turing opcodes are not, for the reason under
-# WHAT IS STILL DELIBERATELY NOT RENDERED below.
+# it. All of them are recovered: the reductions and global loads/stores on
+# the Ampere opcodes, plus those on the Turing opcodes 0x381/0x386 that
+# used to print a bare `LDG` / `STG`.
 #
 # The field is four bits at [80:77] on every load, store, reduction and
-# surface op. What differs is how nvdisasm NAMES the 16 values:
+# surface op. What differs is how nvdisasm NAMES the 16 values -- and the
+# choice of table is a property of the ARCHITECTURE, not of the opcode. The
+# same word, byte for byte, is named from the Turing table under SM75 and the
+# Ampere table under SM80, whichever opcode it carries; opcode 0x3A9, which
+# nvcc emits from sm_70 all the way to sm_120, is read both ways. That is why
+# the two lists are now selected by p3m_TURING_SEM (set in the sm_70 and
+# sm_75 slaspecs) rather than by opclass:
 #
-#   Volta/Turing opclasses (0x381 LDG, 0x386 STG, 0xB99 SULD, 0xB9D SUST) --
-#   two clean 2-bit fields, scope at [78:77] and strength at [80:79]:
+#   Volta/Turing (sm_70/72/75) -- two clean 2-bit fields, scope at [78:77]
+#   and strength at [80:79]:
 #       $ nvdisasm --binary SM75 <0x381 word, bits[80:77] swept 0..15>
 #        0 LDG.E.CONSTANT.CTA   4 LDG.E.CTA     8 LDG.E.STRONG.CTA  12 LDG.E.MMIO.CTA
 #        1 LDG.E.CONSTANT.SM    5 LDG.E.SM      9 LDG.E.STRONG.SM   13 LDG.E.MMIO.SM
@@ -83,24 +89,20 @@
 #   (0x980/0x981) and `.STRONG.SM.PRIVATE` on the stores and reductions
 #   (0x985/0x986/0x98E). Hence the two name tables r2m_seml / r2m_sems below.
 #
-# WHAT THIS COSTS ON TURING
-# -------------------------
-# The two tables disagree on the values that actually occur (Turing 7 = .SYS
-# is Ampere 7 = .STRONG.GPU; Turing 10 = .STRONG.GPU is Ampere 10 =
-# .STRONG.SYS), and one .sla is built per slaspec with no way to tell sm_75
-# from sm_80 inside a file both include. The split is therefore by opcode:
-# 0x381/0x386/0xB99/0xB9D take the Turing table (only Turing emits them --
-# the corpus's LDG/STG and SULD/SUST there are all sm_75, none sm_80+),
-# 0x98x take the Ampere table.
-# The residue is the handful of sm_75 kernels that use the Ampere-numbered
-# opcodes anyway: 2 LDG at 0x981 and 10 RED at 0x98E in cudatest_sm_75 /
-# atomic_histogram_sm_75 carry the Ampere spelling of the same bits (7 of
-# them land in the aligned corpus, as `.STRONG.SYS` where nvdisasm says
-# `.STRONG.GPU` and `.STRONG.GPU` where it says `.SYS`). They were unnamed
-# before and are misnamed now; separating them needs an architecture @define
-# in the slaspecs, which this file does not own. Choosing the other table
-# instead would misname the sm_80+ instructions, which is why this is the
-# side to be wrong on.
+# HOW THE TWO TABLES ARE KEPT APART
+# ---------------------------------
+# The tables disagree on exactly the values that occur (Turing 7 = .SYS is
+# Ampere 7 = .STRONG.GPU; Turing 10 = .STRONG.GPU is Ampere 10 =
+# .STRONG.SYS), so reading both with one list misnames whichever side the
+# list is not calibrated for. Splitting by OPCODE -- the previous attempt --
+# cannot work, because 0x3A9 and 0x98E are emitted on both sides of the line
+# and are named differently there; it left sm_70/72/75 loads and
+# reductions spelled `.STRONG.SYS` where nvdisasm says `.STRONG.GPU`.
+# The split is therefore by architecture, on p3m_TURING_SEM, which the sm_70
+# and sm_75 slaspecs define ahead of their includes. It has to be set there:
+# this file is included before sass_volta.sinc and sass_turing.sinc in every
+# spec, Sleigh has no forward references, and no include that runs earlier
+# than this one differs between sm_75 and sm_80.
 #
 # THE HOPPER/BLACKWELL DESCRIPTOR -- `desc[URn][...]`
 # ---------------------------------------------------
@@ -130,17 +132,21 @@
 #    and the second predicate operand at [67:64]. None of them occurs in the
 #    corpus, so there is nothing to calibrate against beyond the single-bit
 #    sweep, and each would widen the display of 40+ constructors.
-#  * `LDG.E.SYS` / `STG.E.SYS` on the Turing opcodes 0x381/0x386 (the
-#    memory mismatches left after this change, all but a handful of
-#    them). The scope IS
-#    decodable there -- see the Turing table above -- but those constructors
-#    are also what a binary rewriter assembles through, by the literal text
-#    `LDG Rd, [Rs.64]` (pinned by that rewriter's
-#    own tests). Renaming them to
-#    `LDG.E.SYS` makes `assembleLine` fail and breaks that rewriter on
-#    the T4. Fixing this needs a matching change on the rewriter side; it is
-#    not a grammar-only decision.
+#  * Width 7 (`.U.128`) and `.PRIVATE` (bit 76) on the 0x381/0x386 family.
 #  * The `.U` flag on LDS (bit 76 on sm_70..75 only; ignored on Ampere+).
+#
+# WHAT THE 0x381/0x386 RENAME MEANS FOR THE REWRITER
+# --------------------------------------------------
+# Those constructors are what a binary rewriter assembles through, and they
+# now print `LDG.E.SYS Rd, [Ra]` where they used to print `LDG Rd, [Rs.64]`.
+# The BYTES are unchanged -- `assembleLine` returns the same sixteen bytes
+# for the new text as it did for the old, 0x381 with bytes[8:12] = 00 e9 1e
+# 00 -- but the text is not, and the `.64` suffix in particular must go: it
+# is what tells the assembler to pick the Ampere opclass 0x981 instead, whose
+# bytes the T4 rejects at launch.
+#     assembleLine("LDG Rd, [Rs.64]")       before -> 0x381, 00 e9 1e 00
+#     assembleLine("LDG.E.SYS Rd, [Rs]")    after  -> 0x381, 00 e9 1e 00
+#     assembleLine("LDG.E.SYS Rd, [Rs.64]") after  -> 0x981, 00 f9 00 0c  (wrong)
 #
 # Common opcodes:
 #   LD  = 0x980   LDG = 0x981 (0x381 on sm_70/72/75)   LDL = 0x983
@@ -299,6 +305,64 @@ lm_addrs: "["^rs1^mem_disp4^"]"         is rs1 & mem_disp4
 #             entry 4 is .STRONG.SM.PRIVATE
 # Every other entry is identical between the two, and identical under
 # nvdisasm SM80, SM90 and SM100. Entry 0 is the elided default, hence "".
+# WHICH TABLE APPLIES IS A PROPERTY OF THE ARCHITECTURE, NOT OF THE OPCODE.
+# That was the missing piece: the same word, byte for byte, is named from the
+# Turing table under `nvdisasm --binary SM75` and from the Ampere table under
+# SM80, whatever opcode it carries.  Sweeping bits [80:77] of one LDG word
+# (81 73 02 02 00 00 00 00 00 e9 1e 00 ...) over all sixteen values:
+#
+#     SM75                        SM80
+#      0 LDG.E.CONSTANT.CTA        0 LDG.E
+#      4 LDG.E.CTA                 4 LDG.E.CONSTANT
+#      7 LDG.E.SYS                 7 LDG.E.STRONG.GPU
+#     10 LDG.E.STRONG.GPU         10 LDG.E.STRONG.SYS
+#
+# and of one ATOMG word (a9 73 ff 08 02 00 00 00 03 e1 1e 00 ...), whose
+# opcode 0x3A9 nvcc emits on EVERY architecture from sm_70 to sm_120:
+#
+#     SM75  7 ATOMG.E.CAS.SYS      SM80  7 ATOMG.E.CAS.STRONG.GPU
+#          10 ATOMG.E.CAS.STRONG.GPU     10 ATOMG.E.CAS.STRONG.SYS
+#
+# The corpus agrees: every sm_70/72/75 reduction and atomic carries field
+# value 10 and is printed `.STRONG.GPU`, while the sm_80+ ones carry 7 and are
+# printed `.STRONG.GPU` too.  Reading both with one table misnames whichever
+# side it is not calibrated for -- which is what left 22 reductions and loads
+# on sm_70/72/75 spelled `.STRONG.SYS` where nvdisasm says `.STRONG.GPU`.
+#
+# So the two name lists are selected by p3m_TURING_SEM, which the sm_70 and
+# sm_75 slaspecs define and the sm_80/90/100 ones do not.  It has to come from
+# the slaspec: this file is included before sass_volta.sinc and sass_turing.sinc
+# in every spec, Sleigh has no forward references (a sub-table must be defined
+# before the constructor that names it), and no include that runs *earlier*
+# than this file differs between sm_75 and sm_80.  The only alternative was to
+# relocate the whole 0x98x load/store/reduction family into sass_misc.sinc,
+# which is included last -- 700 lines moved out of the file that describes
+# memory, to select two name lists.
+#
+# Turing spelling: scope at [78:77] (CTA/SM/GPU/SYS) crossed with strength at
+# [80:79] (CONSTANT / <plain> / STRONG / MMIO).  Entry 4-7 is the plain form.
+# The load and store spellings differ only in entries 0-3, where the store
+# side has no CONSTANT and nvdisasm prints its own "INVALID0":
+#     $ nvdisasm --binary SM75 <0x386 word, bits[80:77]=0>
+#       STG.E.INVALID0.CTA [R4], R7
+@ifdef p3m_TURING_SEM
+
+attach names r2m_seml [
+    ".CONSTANT.CTA"         ".CONSTANT.SM"          ".CONSTANT.GPU"    ".CONSTANT.SYS"
+    ".CTA"                  ".SM"                   ".GPU"             ".SYS"
+    ".STRONG.CTA"           ".STRONG.SM"            ".STRONG.GPU"      ".STRONG.SYS"
+    ".MMIO.CTA"             ".MMIO.SM"              ".MMIO.GPU"        ".MMIO.SYS"
+];
+
+attach names r2m_sems [
+    ".INVALID0.CTA"         ".INVALID0.SM"          ".INVALID0.GPU"    ".INVALID0.SYS"
+    ".CTA"                  ".SM"                   ".GPU"             ".SYS"
+    ".STRONG.CTA"           ".STRONG.SM"            ".STRONG.GPU"      ".STRONG.SYS"
+    ".MMIO.CTA"             ".MMIO.SM"              ".MMIO.GPU"        ".MMIO.SYS"
+];
+
+@else
+
 attach names r2m_seml [
     ""                      ".CONSTANT.PRIVATE"     ".CONSTANT.CTA"    ".CONSTANT.CTA.PRIVATE"
     ".CONSTANT"             ".STRONG.SM"            ".STRONG.GPU.PRIVATE" ".STRONG.GPU"
@@ -312,6 +376,8 @@ attach names r2m_sems [
     ".MMIO.GPU"             ".CONSTANT.SM"          ".STRONG.SYS"      ".CONSTANT.SM.PRIVATE"
     ".MMIO.SYS"             ".CONSTANT.VC"          ".CONSTANT.VC.PRIVATE" ".CONSTANT.GPU"
 ];
+
+@endif
 
 # The Volta/Turing spelling of the same four bits, used by SULD/SUST (0xB99 /
 # 0xB9D). Scope at [78:77], strength at [80:79], strength 1 being the elided
@@ -414,9 +480,38 @@ g_addrs: g_descs^"["^addr64^g_urh^mem_disp^"]"  is g_descs & addr64 & g_urh & me
 r_base: addr64        is mem_ra64=1 & addr64   { export addr64; }
 r_base: rs1           is mem_ra64=0 & rs1      { local v:8 = zext(rs1); export v; }
 
-r_addr: r_desc^"["^r_base^mem_disp^"]"    is r_desc & r_base & mem_disp
+# The uniform-register addend, bits [69:64], enabled by bit 71 going LOW --
+# and only in the register-pair addressing mode (mem_ra64 = 1).  With a
+# single-register base the same bits carry nothing: driving [91:90] to 0 on
+# the sm_75 word above turns `[UR4]` back into a plain `[RZ]`.
+# On Hopper and Blackwell those same bits are the descriptor handle that
+# r_desc already prints, and adding them a second time as an addend would
+# double-count them, so the addend only exists off that seam.
+@ifdef MEM_DESC_ADDRESSING
+r_ur:                      is epsilon                          { export 0:8; }
+@else
+r_ur:                      is mem_ra64=0                       { export 0:8; }
+r_ur:                      is mem_ra64=1 & p3m_mem_ur_off=1    { export 0:8; }
+r_ur: "+"^ureg_hi          is mem_ra64=1 & p3m_mem_ur_off=0 & ureg_hi
 {
-    local a:8 = r_base + mem_disp;
+    local v:8 = zext(ureg_hi);
+    export v;
+}
+@endif
+
+# An RZ base with a uniform addend prints as the addend alone -- `[UR4]`, not
+# `[RZ.64+UR4]`. Some sm_75 reductions in the corpus take this shape.
+r_addr: r_desc^"["^ureg_hi^mem_disp^"]"   is rs1_raw=0xff & mem_ra64=1
+                                           & p3m_mem_ur_off=0
+                                           & r_desc & ureg_hi & mem_disp
+{
+    local a:8 = zext(ureg_hi) + mem_disp;
+    export a;
+}
+
+r_addr: r_desc^"["^r_base^r_ur^mem_disp^"]"    is r_desc & r_base & r_ur & mem_disp
+{
+    local a:8 = r_base + r_ur + mem_disp;
     export a;
 }
 
@@ -545,121 +640,182 @@ ureg_quad: ureg_d  is ureg_d & ureg_d_raw
 # LDG / STG on the Volta+Turing opcodes 0x381 / 0x386
 # ============================================================================
 # sm_70/72/75 nvcc emits op_full=0x381 for LDG and 0x386 for STG, where sm_80+
-# emits 0x981/0x986. These constructors pin the whole modifier byte
-# (hi_stg_flags_lo, bits [79:72]) rather than just the width, because they are
-# also what a binary rewriter assembles through: emitting 0x981 there
-# produces bytes the T4 sm_75 driver rejects as illegal-instruction at launch,
-# and leaving bytes 9-10 unconstrained makes nvdisasm read the result as
-# `.EF.U8.INVALID0.CTA`-style garbage that traps at execution.
+# emits 0x981/0x986. Corpus memory instructions do land here,
+# every one of them sm_70, sm_72 or sm_75.
 #
-# The four pinned values are the only ones that occur across every sm_70/72/75
-# cubin in the corpus (355 instructions): 0xe1 = .U8, 0xe9 = 32-bit,
-# 0xeb = .64, 0xed = .128, all with the .SYS scope nvcc uses on Turing.
-# Verified against nvdisasm:
-#   LDG.E.SYS     R2, [R2]  ->  81 73 02 02 00 00 00 00 00 e9 1e ...
-#   LDG.E.64.SYS  R2, [R2]  ->  81 73 02 02 00 00 00 00 00 eb 1e ...
-#   LDG.E.U8.SYS  R5, [R4]  ->  81 73 05 04 00 00 00 00 00 e1 1e ...
-#   LDG.E.128.SYS R4, [R2]  ->  81 73 04 02 00 00 00 00 00 ed 1e ...
-# Left as-is on purpose; the generic width machinery below covers 0x981/0x986.
+# These used to pin the whole modifier byte (hi_stg_flags_lo, bits [79:72]) to
+# one of four literal values and print a bare `LDG` / `STG`, which dropped the
+# .E flag and the scope on all 355. The byte is not opaque -- every field in
+# it was read off `nvdisasm --binary SM75` by driving it on one real word,
+#   saxpy_sm_75 @0x00a0  81 73 02 02 00 00 00 00 00 e9 1e 00 00 a8 0e 00
+#                        -> LDG.E.SYS R2, [R2]
+#   saxpy_sm_75 @0x00d0  86 73 00 04 07 00 00 00 00 e9 10 00 00 e2 0f 00
+#                        -> STG.E.SYS [R4], R7
+# giving
+#   bit  72      .E  (extended/64-bit addressing).  Clearing it prints `LDG.SYS`.
+#   bits [75:73] width: 0 .U8  1 .S8  2 .U16  3 .S16  4 (32, no suffix)
+#                       5 .64  6 .128  7 .U.128
+#   bit  76      .PRIVATE
+#   bits [80:77] scope + strength, named from the architecture's table --
+#                see the p3m_TURING_SEM block above.  Value 7 = `.SYS` on
+#                Turing, which is what nvcc emits and what all 355 carry.
+#   bits [83:81] predicate destination (7 = PT = not printed) on LDG; unused
+#                and zero on STG.
+#   bit  84      0 = .EF     bit 85  = .LU     bit 86 = .NA
+#   bit  91      must be 0; nvdisasm rejects the word outright when it is set.
+# So 0xe9 is exactly `.E` + width 4 + no .PRIVATE + scope 7, and 0xe1/0xeb/0xed
+# are the same with width 0/5/6. Naming the fields instead of the byte adds
+# .S8/.U16/.S16 and all sixteen scopes at no cost in constructor count.
+#
+# THE ADDRESS OPERAND HAS NO `.64` HERE. nvdisasm prints `[R2]` on 0x381/0x386
+# and `[R2.64]` on 0x981/0x986: the suffix comes from mem_a64 (bits [91:90]),
+# which is 3 on the Ampere opclass and 0 on every Turing global access in the
+# corpus. That is why this family cannot share g_addr, and why the rewriter's
+# assembly text changes shape -- see the note in the file header.
+#
+# NOT DECODED: width 7 (`.U.128`), .PRIVATE, .EF, .LU and .NA. None occurs in
+# the corpus and each would widen fourteen constructors to calibrate nothing.
 
-# The sm_70/72/75 LDG/STG family (0x381/0x386) used the 16-bit mem_offset
-# (bits[55:40]). The displacement is really bits[63:40] signed -- the same
-# mem_off24 the Ampere+ family already uses. With the 16-bit field an
-# offset of 0x10000 has bits[55:40] == 0, so the zero-displacement
-# constructor matched and the displacement was silently dropped; anything
-# beyond +-0x8000 sign-flipped.
-:LDG rd, [addr64 + mem_off24_d]  is pred_exec & op_full=0x381 & rd & addr64 & mem_off24_d
-                                 & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
-
+# The Turing global address operand. Total over rs1 x mem_off24, so it can
+# never fail to resolve and halt the disassembler.
+# nvdisasm elides an RZ base when there is a displacement to print in its
+# place (`[0x1010]`), but prints the base itself when there is not (`[RZ]`):
+#   $ nvdisasm --binary SM75 81 73 02 ff 00 00 00 00 00 e9 1e 00 ...
+#       LDG.E.SYS R2, [RZ]
+#   $ nvdisasm --binary SM75 81 73 02 ff 00 10 10 00 00 e9 1e 00 ...
+#       LDG.E.SYS R2, [0x1010]
+p3m_taddr: "["^rs1^"]"           is rs1_raw=0xff & mem_off24=0 & rs1 & rs1_raw
 {
-    build pred_exec;
-    local off:8 = sext(mem_off24_d);
-    local addr:8 = addr64 + off;
-    rd = *[global]:4 addr;
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
 }
 
-:LDG rd, [addr64]               is pred_exec & op_full=0x381 & rd & addr64 & mem_off24=0
-                                 & hi_stg_flags_lo=0xe9 & hi_pd=7 & hi_pd2=1
-
+p3m_taddr: "["^mem_off24_d^"]"   is rs1_raw=0xff & mem_off24 & mem_off24_d
 {
-    build pred_exec;
-    rd = *[global]:4 addr64;
+    local a:8 = sext(mem_off24_d);
+    export a;
 }
 
-:LDG.64 rd64, [addr64]    is pred_exec & op_full=0x381 & rd64 & addr64 & mem_off24=0
-                           & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
+p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 {
-    build pred_exec;
-    rd64 = *[global]:8 addr64;
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    local base:8 = *[register]:8 regoff;
+    local a:8 = base + mem_disp;
+    export a;
 }
 
-:LDG.64 rd64, [addr64 + mem_off24_d]  is pred_exec & op_full=0x381 & rd64 & addr64
-                           & mem_off24_d & hi_stg_flags_lo=0xeb & hi_pd=7 & hi_pd2=1
+:"LDG.E.U8"^r2m_seml rd, p3m_taddr   is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    local off:8 = sext(mem_off24_d);
-    local addr:8 = addr64 + off;
-    rd64 = *[global]:8 addr;
+    rd = zext(*[global]:1 p3m_taddr);
 }
 
-:LDG.U8 rd, [addr64]      is pred_exec & op_full=0x381 & rd & addr64 & mem_off24=0
-                           & hi_stg_flags_lo=0xe1 & hi_pd=7 & hi_pd2=1
+:"LDG.E.S8"^r2m_seml rd, p3m_taddr   is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=1 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    rd = zext(*[global]:1 addr64);
+    rd = sext(*[global]:1 p3m_taddr);
 }
 
-:LDG.128 rd128, [addr64]  is pred_exec & op_full=0x381 & rd128 & addr64 & mem_off24=0
-                           & hi_stg_flags_lo=0xed & hi_pd=7 & hi_pd2=1
+:"LDG.E.U16"^r2m_seml rd, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=2 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    rd128 = *[global]:16 addr64;
+    rd = zext(*[global]:2 p3m_taddr);
 }
 
-:STG [addr64], rs2        is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24=0
-                           & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+:"LDG.E.S16"^r2m_seml rd, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=3 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    *[global]:4 addr64 = rs2;
+    rd = sext(*[global]:2 p3m_taddr);
 }
 
-:STG [addr64 + mem_off24_d], rs2  is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24_d
-                                  & hi_stg_flags_lo=0xe9 & hi_stg_flag_bit84=1
+:"LDG.E"^r2m_seml rd, p3m_taddr      is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=4 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    local off:8 = sext(mem_off24_d);
-    local addr:8 = addr64 + off;
-    *[global]:4 addr = rs2;
+    rd = *[global]:4 p3m_taddr;
 }
 
-:STG.64 [addr64], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64 & mem_off24=0
-                           & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
+:"LDG.E.64"^r2m_seml rd64, p3m_taddr is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=5 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd64 & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    *[global]:8 addr64 = rs2_64;
+    rd64 = *[global]:8 p3m_taddr;
 }
 
-:STG.64 [addr64 + mem_off24_d], rs2_64  is pred_exec & op_full=0x386 & addr64 & rs2_64
-                           & mem_off24_d & hi_stg_flags_lo=0xeb & hi_stg_flag_bit84=1
+:"LDG.E.128"^r2m_seml rd128, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=6 & mem_gur=0 & hi_pd=7 & hi_pd2=1
+                           & rd128 & p3m_taddr & r2m_seml
 {
     build pred_exec;
-    local off:8 = sext(mem_off24_d);
-    local addr:8 = addr64 + off;
-    *[global]:8 addr = rs2_64;
+    rd128 = *[global]:16 p3m_taddr;
 }
 
-:STG.U8 [addr64], rs2     is pred_exec & op_full=0x386 & addr64 & rs2 & mem_off24=0
-                           & hi_stg_flags_lo=0xe1 & hi_stg_flag_bit84=1
+:"STG.E.U8"^r2m_sems p3m_taddr, rs2  is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2 & r2m_sems
 {
     build pred_exec;
-    *[global]:1 addr64 = rs2:1;
+    *[global]:1 p3m_taddr = rs2:1;
 }
 
-:STG.128 [addr64], rs2_128  is pred_exec & op_full=0x386 & addr64 & rs2_128 & mem_off24=0
-                             & hi_stg_flags_lo=0xed & hi_stg_flag_bit84=1
+:"STG.E.S8"^r2m_sems p3m_taddr, rs2  is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=1 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2 & r2m_sems
 {
     build pred_exec;
-    *[global]:16 addr64 = rs2_128;
+    *[global]:1 p3m_taddr = rs2:1;
+}
+
+:"STG.E.U16"^r2m_sems p3m_taddr, rs2 is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=2 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    *[global]:2 p3m_taddr = rs2:2;
+}
+
+:"STG.E.S16"^r2m_sems p3m_taddr, rs2 is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=3 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    *[global]:2 p3m_taddr = rs2:2;
+}
+
+:"STG.E"^r2m_sems p3m_taddr, rs2     is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=4 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    *[global]:4 p3m_taddr = rs2;
+}
+
+:"STG.E.64"^r2m_sems p3m_taddr, rs2_64  is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=5 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2_64 & r2m_sems
+{
+    build pred_exec;
+    *[global]:8 p3m_taddr = rs2_64;
+}
+
+:"STG.E.128"^r2m_sems p3m_taddr, rs2_128  is pred_exec & op_full=0x386 & mem_e=1
+                           & mem_width=6 & mem_gur=0 & hi_pd2=1
+                           & p3m_taddr & rs2_128 & r2m_sems
+{
+    build pred_exec;
+    *[global]:16 p3m_taddr = rs2_128;
 }
 
 

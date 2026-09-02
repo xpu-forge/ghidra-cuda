@@ -2,20 +2,34 @@
 # NVIDIA SASS Miscellaneous Instructions
 # ============================================================================
 
-# CS2R — Move Special Register to Register (64-bit variant)
-:CS2R rd, "SR_CLOCKLO"    is pred_exec & op_full=0x805 & rs1=0x50 & rd
-
+# ============================================================================
+# CS2R — Move Special Register to Register (opcode 0x805)
+# ============================================================================
+# The selector is bits [79:72], the SAME field S2R uses, not the Ra byte the
+# old constructors read.  With the selector taken from [31:24] every CS2R in
+# the corpus -- all `CS2R Rd, SRZ` -- rendered as `CS2R Rd, R0`,
+# naming a general-purpose register the instruction does not touch.
+# Driving [79:72] on
+#   example      05 78 06 00 00 00 00 00 00 ff 01 00 00 e4 0f 00
+# through `nvdisasm --binary SM80` walks the same 256-name space as S2R:
+#   0x00 SR_LANEID   0x21 SR_TID.X   0x25 SR_CTAID.X
+#   0x50 SR_CLOCKLO  0x51 SR_CLOCKHI 0x52 SR_GLOBALTIMERLO   0xff SRZ
+# so this reuses sr_src, the total 256-entry sub-table sass_memory.sinc
+# already builds for S2R (that file is included ahead of this one in every
+# slaspec).  Bit 80 is the width: set = the 64-bit default, printed with no
+# suffix, clear = ".32".  All in the corpus are the 64-bit form.
+:CS2R rd64, sr_src         is pred_exec & op_full=0x805 & p3m_cs2r_w=1
+                            & rd64 & sr_src
 {
     build pred_exec;
-    rd = SR_CLOCKLO;
+    rd64 = zext(sr_src);
 }
 
-# CS2R generic — for special registers we don't have specific constructors for
-:CS2R rd, rs1              is pred_exec & op_full=0x805 & rd & rs1
-
+:"CS2R.32" rd, sr_src      is pred_exec & op_full=0x805 & p3m_cs2r_w=0
+                            & rd & sr_src
 {
     build pred_exec;
-    rd = ReadSpecialReg(rs1);
+    rd = sr_src;
 }
 
 # ============================================================================
@@ -75,12 +89,38 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
     DepBarrier();
 }
 
-# WARPSYNC — Synchronize Threads in Warp
-:WARPSYNC rs1             is pred_exec & op_full=0x948 & rs1
+# ============================================================================
+# WARPSYNC — Synchronize Threads in Warp (0x348 register, 0x948 immediate)
+# ============================================================================
+# Two defects, one in each form:
+#   * 0x948 is the IMMEDIATE form.  Its operand is imm32, bits [63:32], not a
+#     register; the old constructor printed the Ra byte, which is always zero
+#     here, so every `WARPSYNC 0xffffffff` rendered as `WARPSYNC R0`.
+#   * 0x348 is the register form, and its source is Rb, bits [39:32], not Ra.
+#     Same symptom.
+# Both read off `nvdisasm --binary SM80`:
+#   example      48 79 00 00 ff ff ff ff 00 00 80 03 00 e6 0f 00
+#       -> WARPSYNC 0xffffffff ; driving [63:32] walks the mask
+#   example      48 73 00 00 0c 00 00 00 00 00 80 03 00 e2 0f 00
+#       -> WARPSYNC R12        ; driving [39:32] walks the register
+# The opcode's [11:9] field is the usual source selector -- 1 = register,
+# 4 = immediate, 5 = constant bank (0xB48, `WARPSYNC c[0x1f][-0x4]`, which no
+# corpus kernel emits and which is left undecoded).
+#
+# Both forms also take an OPTIONAL leading predicate operand, bits [89:87]
+# with bit 90 negating: `WARPSYNC P6, R10` / `WARPSYNC !PT, R10`.  PT with no
+# negation is the elided default, and is what every corpus instruction
+# carries.  p3m_wpred is total over those four bits, so it can never fail to
+# resolve and halt the disassembler.
+p3m_wpred:                  is g_pacc_raw=7 & g_pacc_neg=0             { }
+p3m_wpred: g_pacc^","       is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0   { }
+p3m_wpred: "!"^g_pacc^","   is g_pacc & g_pacc_neg=1                   { }
 
+:WARPSYNC p3m_wpred^imm32u_disp  is pred_exec & op_full=0x948 & p3m_wpred
+                                  & imm32u & imm32u_disp
 {
     build pred_exec;
-    WarpSync(rs1:4);
+    WarpSync(imm32u_disp);
 }
 
 # ============================================================================
@@ -418,35 +458,128 @@ redux_ty:                 is g_signed=0 { }
 }
 
 # ============================================================================
-# ATOMG.E.CAS — Atomic Compare-and-Swap (opcode 0x3A9)
+# ATOMG — global atomics (0x3A9 CAS, 0x3A8 / 0x9A8 EXCH)
 # ============================================================================
-:ATOMG.E.CAS rd, rs1, rs2, rs3  is pred_exec & op_full=0x3A9 & rd & rs1 & rs2 & rs3
-
+# The old constructors printed `ATOMG.E.CAS Rd, Ra, Rb, Rc` with Rc read from
+# the wrong slot, no brackets around the address, no predicate result and no
+# scope, against nvdisasm's
+#     ATOMG.E.CAS.STRONG.GPU PT, RZ, [R8], R2, R3
+# -- one in every kernel in the corpus that does an atomic.
+# Every field below was driven on
+#   atomic_histogram_sm_100 @  a9 73 ff 08 02 00 00 00 03 e1 1e 00 00 64 03 00
+#   atomic_histogram_sm_80  @  a8 79 ff 04 03 00 00 00 c6 e1 1e 0c 00 e2 0f 00
+# through `nvdisasm --binary`:
+#   bit  72       .E
+#   bits [76:73]  data type: 0 = (none) 1 = .S32 2 = .64 3 = .F32.FTZ.RN
+#                 4 = .F16x2.RN 5 = .S64 6 = .F64.RN, 7-15 print "INVALIDn".
+#                 Only type 0 occurs in the corpus; the rest are left
+#                 undecoded rather than guessed at operand width.
+#   bits [80:77]  scope + strength, from the architecture's table (the same
+#                 r2m_sems the reductions use -- ATOMG is a store spelling,
+#                 entry 4 is .STRONG.SM.PRIVATE on Ampere).  This is why the
+#                 sm_70/72/75 atomics, which carry field value 10, printed
+#                 nothing at all before: the suffix was simply absent.
+#   bits [83:81]  the predicate RESULT operand, printed first (PT when unused)
+#   bit  84       0 = .EF     bit 85 = .LU     bit 86 = .NA
+#   bits [39:32]  Rb -- the swap/exchange value
+#   bits [71:64]  Rc -- CAS's compare value (`[71:64]=3` prints R3, `=0xff`
+#                 prints RZ); on 0x9A8 the same bits are the uniform-register
+#                 / descriptor slot instead, which is why EXCH takes a
+#                 different address form from CAS.
+#
+# Addressing splits three ways, and all three are in the corpus:
+#   0x3A9 CAS   -- `[R8]`, no `.64` suffix, 24-bit displacement.  Every
+#                  architecture from sm_70 to sm_120 emits this opcode.
+#   0x3A8 EXCH  -- same shape, sm_70/72/75 only.
+#   0x9A8 EXCH  -- `[R4.64]`, and `desc[UR6][R4.64]` from Hopper on, sm_80+.
+p3m_aoff23_d: p3m_atom_off23  is p3m_atom_off23
 {
-    build pred_exec;
-    rd = AtomicCAS(rs1, rs2, rs3);
+    export *[const]:4 p3m_atom_off23;
 }
 
-# ============================================================================
-# ATOMG.E.EXCH — Atomic Exchange (opcode 0x9A8)
-# ============================================================================
-:ATOMG.E.EXCH rd, rs1, rs2  is pred_exec & op_full=0x9A8 & rd & rs1 & rs2
-
+@ifdef p3m_BLACKWELL
+p3m_adisp:                        is p3m_atom_off23=0                     { export 0:8; }
+p3m_adisp: "+"^p3m_aoff23_d       is p3m_atom_off23 & p3m_aoff23_d
 {
-    build pred_exec;
-    rd = AtomicExch(rs1, rs2);
+    local d:8 = p3m_atom_off23;
+    export d;
+}
+@else
+p3m_adisp:                        is mem_off24=0                          { export 0:8; }
+p3m_adisp: "+"^mem_off24_d        is mem_off24 & mem_off24_d
+{
+    local d:8 = mem_off24;
+    export d;
+}
+@endif
+
+# The descriptor prefix on 0x9A8. Unlike the loads and stores this is not
+# gated on a bit: the same word prints `[R4.64]` under SM80 and
+# `desc[UR6][R4.64]` under SM90/SM100, so it follows the same
+# MEM_DESC_ADDRESSING seam sass_memory.sinc derives from the slaspec.
+@ifdef MEM_DESC_ADDRESSING
+p3m_adesc: "desc["^ureg_hi^"]"    is ureg_hi   { }
+@else
+p3m_adesc:                        is epsilon   { }
+@endif
+
+p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
+{
+    local a:8 = addr64 + p3m_adisp;
+    export a;
 }
 
-# Volta/Turing spelling of the same operation. nvcc emits 0x3A8 for
-# `ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R4], R3` on sm_70/72/75, where sm_80+
-# uses 0x9A8 above; without this every kernel doing an atomic exchange
-# decodes with UNKNOWN.
-:ATOMG.E.EXCH rd, rs1, rs2  is pred_exec & op_full=0x3A8 & rd & rs1 & rs2
-
+:"ATOMG.E.CAS"^r2m_sems hi_pd, rd, p3m_taddr, rs2, hi_rs
+                          is pred_exec & op_full=0x3A9 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_taddr & rs2 & hi_rs & r2m_sems
 {
     build pred_exec;
-    rd = AtomicExch(rs1, rs2);
+    rd = AtomicCAS(p3m_taddr, rs2, hi_rs);
 }
+
+# Volta/Turing spelling of the exchange. nvcc emits 0x3A8 on sm_70/72/75,
+# where sm_80+ uses 0x9A8 below.
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_taddr, rs2
+                          is pred_exec & op_full=0x3A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_taddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_taddr, rs2);
+}
+
+# Blackwell rebuilt this opclass's upper half. Bit 76, which sm_80..sm_90
+# read as the top bit of a 4-bit type selector, is the descriptor switch
+# there, and bit 63 -- the displacement's sign bit everywhere else -- is a
+# mode selector nvdisasm rejects the word without:
+#   $ nvdisasm -b SM100 a8 79 ff 08 03 04 00 80 06 f1 1e 0c ...
+#       ATOMG.E.EXCH.STRONG.GPU PT, RZ, desc[UR6][R8.64+0x4], R3
+#     bit 76 -> 0 gives [R8.64+UR6+0x4]; bit 63 -> 0 is rejected outright;
+#     bit 71 -> 1 gives desc[UR134], so the handle is the full byte [71:64].
+#   $ nvdisasm -b SM90  <same bytes>
+#       ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R8.U32+UR6+-0x7ffffc], R3
+# Only the descriptor form (bit 76 set) occurs; the addend form it would take
+# with bit 76 clear is left undecoded rather than guessed.
+@ifdef p3m_BLACKWELL
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=1 & hi_pd2=1
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@else
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@endif
 
 # ============================================================================
 # CREDUX — Cross-lane reduction into a uniform register (opcode 0x2CC)
@@ -477,11 +610,18 @@ redux_ty:                 is g_signed=0 { }
 # ============================================================================
 # POPC — Population Count (opcode 0x309)
 # ============================================================================
-:POPC rd, rs1             is pred_exec & op_full=0x309 & rd & rs1
+# The source is Rb, bits [39:32], not the Ra byte: driving [39:32] on
+#   warp_reduce_sm_80  09 73 00 00 08 00 00 00 00 00 00 00 00 62 0e 00
+#     -> POPC R0, R8   (0x08 -> R8, 0x09 -> R9, 0xff -> RZ)
+# walks the printed source, while driving [31:24] changes nothing.  Every
+# POPC in the corpus, on every architecture from sm_70 to sm_120, named R0
+# before this.  (The uniform-source form at 0xD09 already reads ureg_s2, which
+# is the same slot.)
+:POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
 
 {
     build pred_exec;
-    rd = popcount(rs1);
+    rd = popcount(rs2);
 }
 
 # ============================================================================
@@ -654,11 +794,91 @@ define pcodeop B2rResult;
 # ============================================================================
 # WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
 # ============================================================================
-:WARPSYNC rs1             is pred_exec & op_full=0x348 & rs1
+:WARPSYNC p3m_wpred^rs2   is pred_exec & op_full=0x348 & p3m_wpred & rs2
 
 {
     build pred_exec;
-    WarpSync(rs1:4);
+    WarpSync(rs2:4);
+}
+
+
+# ============================================================================
+# TEX — texture fetch (opcode 0xB60)
+# ============================================================================
+# Undecoded before this: the two TEX in cudatest_sm_75 were the last Volta+
+# instructions in the corpus that came back UNKNOWN.  The layout is in the
+# p3m_tex_* block of sass_base.sinc; the name lists below are verbatim
+# `nvdisasm --binary SM75` output for every value of each field, taken on
+#   cudatest_sm_75  60 7b 06 04 0b 5e 00 30 ff 01 9e 01 00 48 01 04
+#   -> TEX.SCR.LL RZ, R6, R4, R11, 0x0, 0x5e, 2D, 0x1
+#
+#   [90:87] swept 0..15:
+#     0 (none)  1 .LZ  2 .LB  3 .LL  4 .LC  5 .LB.LC  6 .LC.FDV  7 INVALID7
+#     and the same eight again with .NODEP appended for 8..15
+#   [80:76] swept 0..31: the low three bits are .AOFFI / .NDV / .DC, printed
+#     .AOFFI.DC.NDV, and the top two are "" / .F16.RN / .F16.RZ / .INVALID3
+#   [86:84] swept 0..7: .EF (none) .EL .LU .EU .NA INVALID6 INVALID7
+#   [63:59] swept 0..31: [60:59] is "" / .B / .SCR / .SCR.B and [63:61] is
+#     the dimensionality
+#
+# The printed order is TEX <[60:59]> <[80:79]> <[90:87]> <[78:76]> <[86:84]>.
+# No sampled word carries two of those groups at once except the .F16/.AOFFI
+# pair quoted above, so the relative position of .NODEP and the [86:84]
+# suffix is the one thing here taken on the pattern rather than on a
+# transcript.
+define pcodeop TextureFetch;
+
+attach names p3m_tex_sb  [ ""  ".B"  ".SCR"  ".SCR.B" ];
+attach names p3m_tex_fmt [ ""  ".F16.RN"  ".F16.RZ"  ".INVALID3" ];
+attach names p3m_tex_off [
+    ""              ".AOFFI"        ".NDV"          ".AOFFI.NDV"
+    ".DC"           ".AOFFI.DC"     ".DC.NDV"       ".AOFFI.DC.NDV"
+];
+attach names p3m_tex_ex  [
+    ".EF"           ""              ".EL"           ".LU"
+    ".EU"           ".NA"           ".INVALID6"     ".INVALID7"
+];
+attach names p3m_tex_lod [
+    ""              ".LZ"           ".LB"           ".LL"
+    ".LC"           ".LB.LC"        ".LC.FDV"       ".INVALID7"
+    ".NODEP"        ".LZ.NODEP"     ".LB.NODEP"     ".LL.NODEP"
+    ".LC.NODEP"     ".LB.LC.NODEP"  ".LC.FDV.NODEP" ".INVALID7.NODEP"
+];
+attach names p3m_tex_dim [
+    "1D"            "2D"            "3D"            "CUBE"
+    "ARRAY_1D"      "ARRAY_2D"      "INVALID6"      "ARRAY_CUBE"
+];
+
+# Print-only wrappers: a bare token field in a display list makes Sleigh hand
+# addHandleObject the parent instr128 token's width -- see the imm32_disp
+# note in sass_base.sinc.
+p3m_tex_hnd_d: p3m_tex_hnd  is p3m_tex_hnd  { export *[const]:4 p3m_tex_hnd; }
+p3m_tex_smp_d: p3m_tex_smp  is p3m_tex_smp  { export *[const]:4 p3m_tex_smp; }
+p3m_tex_cm_d:  p3m_tex_cm   is p3m_tex_cm   { export *[const]:4 p3m_tex_cm;  }
+
+# Three operands are conditionally absent. Each sub-table is total over its
+# field, so none of them can fail to resolve and halt the disassembler.
+p3m_tex_pd:                 is g_pd_raw=7            { }
+p3m_tex_pd: hi_pd^","       is hi_pd & g_pd_raw!=7   { }
+
+p3m_tex_rb:                 is rs2_raw=0xff           { }
+p3m_tex_rb: rs2^","         is rs2 & rs2_raw!=0xff    { }
+
+p3m_tex_cmo:                is p3m_tex_cm=15          { }
+p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
+
+:"TEX"^p3m_tex_sb^p3m_tex_fmt^p3m_tex_lod^p3m_tex_off^p3m_tex_ex
+    p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo
+                          is pred_exec & op_full=0xB60 & p3m_tex_r91=0
+                           & p3m_tex_sb & p3m_tex_fmt & p3m_tex_lod
+                           & p3m_tex_off & p3m_tex_ex & p3m_tex_dim
+                           & p3m_tex_pd & p3m_tex_rb & p3m_tex_cmo
+                           & hi_rs & rd & rs1 & p3m_tex_smp_d & p3m_tex_hnd_d
+{
+    build pred_exec;
+    local h:4 = p3m_tex_hnd_d;
+    hi_rs = TextureFetch(rs1, h);
+    rd = TextureFetch(rs1, h);
 }
 
 # ============================================================================

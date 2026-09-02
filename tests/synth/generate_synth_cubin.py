@@ -365,6 +365,22 @@ _VOLTA_FIELD_BITS = {
     "r2x_b2r_mode": ("hi", 14, 2),
     "r2x_sgxt_w": ("hi", 11, 1),
     # --- end round-2 fields ---
+    # --- pass3-mem fields (see the matching block in sass_base.sinc) ---
+    # ("lo", bit, width) for bits 0-63; ("hi", bit-64, width) for bits 64-127.
+    "p3m_cs2r_w": ("hi", 16, 1),  # bit 80     — CS2R 64-bit vs ".32"
+    "p3m_atom_off23": ("lo", 40, 23),  # bits 62-40 — Blackwell ATOMG displacement
+    "p3m_mem_ur_off": ("hi", 7, 1),  # bit 71     — RED uniform addend, active low
+    "p3m_tex_hnd": ("lo", 40, 14),  # bits 53-40 — TEX texture handle
+    "p3m_tex_smp": ("lo", 54, 5),  # bits 58-54 — TEX sampler index
+    "p3m_tex_sb": ("lo", 59, 2),  # bits 60-59 — TEX .SCR / .B
+    "p3m_tex_dim": ("lo", 61, 3),  # bits 63-61 — TEX dimensionality
+    "p3m_tex_cm": ("hi", 8, 4),  # bits 75-72 — TEX component mask
+    "p3m_tex_off": ("hi", 12, 3),  # bits 78-76 — TEX .AOFFI / .DC / .NDV
+    "p3m_tex_fmt": ("hi", 15, 2),  # bits 80-79 — TEX .F16.RN / .F16.RZ
+    "p3m_tex_ex": ("hi", 20, 3),  # bits 86-84 — TEX .EF / .EL / .LU / .EU / .NA
+    "p3m_tex_lod": ("hi", 23, 4),  # bits 90-87 — TEX LOD mode x .NODEP
+    "p3m_tex_r91": ("hi", 27, 1),  # bit 91     — TEX reserved, must be 0
+    # --- end pass3-mem fields ---
     # --- pass3-alu fields (see the matching block in sass_base.sinc) ---
     # ("lo", bit, width) for bits 0-63; ("hi", bit-64, width) for bits 64-127.
     # p3a_cdisp (34,81) straddles the two halves, but no constructor pins it

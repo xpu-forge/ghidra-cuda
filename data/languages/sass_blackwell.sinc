@@ -376,3 +376,11 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     build pred_exec;
     if (upred_idx == 0) goto bra_target;
 }
+
+# --- pass3-mem ---
+# Marker: this spec is Blackwell (sm_100 / sm_120).  sass_misc.sinc is
+# included after this file in every slaspec, so a constructor there can select
+# the Blackwell field layout for an opclass that moved -- see the ATOMG
+# address form, whose 64-bit-pair selector Blackwell relocated to bit 63.
+@define p3m_BLACKWELL "1"
+# --- end pass3-mem ---

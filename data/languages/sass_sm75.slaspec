@@ -13,6 +13,17 @@
 # in upper 64 bits). Most opcodes are shared. Turing-specific additions live
 # in sass_turing.sinc.
 
+# --- pass3-mem ---
+# Volta and Turing name the memory scope+strength field, bits [80:77], from a
+# different 16-entry table than Ampere and later do -- same bits, same
+# opcodes, different names (nvdisasm --binary SM75 vs SM80 on one unchanged
+# word; the two transcripts are in sass_memory.sinc next to the two lists).
+# sass_memory.sinc is included before every file that could carry an
+# architecture marker of its own, and Sleigh has no forward references, so the
+# selector has to be set here, ahead of the includes.
+@define p3m_TURING_SEM "1"
+# --- end pass3-mem ---
+
 @include "sass_base.sinc"
 @include "sass_int.sinc"
 @include "sass_float.sinc"
