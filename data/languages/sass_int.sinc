@@ -1328,7 +1328,7 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
 # the third source from bits 47:40 instead of 71:64.
 
 g_shf_b: rs2         is op_full=0x219 & rs2        { export rs2; }
-g_shf_b: imm32_disp  is op_full=0x819 & imm32_disp { export imm32_disp; }
+g_shf_b: imm32u_disp is op_full=0x819 & imm32u_disp { export imm32u_disp; }
 g_shf_b: cbuf_src    is op_full=0xA19 & cbuf_src   { export cbuf_src; }
 g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
@@ -1886,6 +1886,22 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # pre-rewrite grammar read bits 31:24 (`rs1`) for 0x202 and 0xC02, a byte
 # that is zero in every observed MOV, so every register/uniform MOV
 # decoded as `MOV Rd, R0`.  Bits 75:72 (the lane mask) are 0xF in all
+# --- 32-bit immediates: which opcodes print them signed ---
+# nvdisasm's rendering is per-opcode, not global.  Setting the whole [63:32]
+# field to 0xffffffff on one real corpus word per opcode and decoding with
+# `nvdisasm --binary SM80` (SM90 for the Hopper vector ops) splits them:
+#
+#   SIGNED   ("-0x1")        0x424 IMAD.MOV  0x80C ISETP  0x810 IADD3
+#                            0x817 IMNMX  0x824/0x825/0x827 IMAD
+#                            0x848 VIMNMX  0x88C UISETP  0x890 UIADD3
+#   UNSIGNED ("0xffffffff")  0x802 MOV  0x807 SEL  0x811 LEA  0x812 LOP3
+#                            0x819 SHF  0x836 VIADD  0x446 VIADDMNMX
+#                            0x882 UMOV  0x892 ULOP3
+#
+# MOV, LEA and SHF were on the signed field and are moved here; the other
+# nine already matched.  MOV is the one the corpus can see:
+# `MOV R15, 0xffffffff` in the corpus printed as `MOV R15, -0x1`.
+#
 # immediate MOVs; the strict forms below keep that pin plus the canonical
 # nvcc scheduling word so Sleigh's ASSEMBLER still emits GPU-accepted
 # bytes, and the second, scheduling-agnostic set below catches every other
@@ -1907,14 +1923,14 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = rs2;
 }
 
-:MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
+:MOV rd, imm32u_disp is pred_exec & op_full=0x802 & rd & imm32u_disp
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
                 & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     build pred_exec;
-    local val:4 = imm32_disp;
+    local val:4 = imm32u_disp;
     rd = val;
 }
 
@@ -1931,16 +1947,46 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 :MOV rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
 { build pred_exec; rd = rs2; }
 
-:MOV rd, imm32_disp  is pred_exec & op_full=0x802 & rd & imm32_disp
-{ build pred_exec; local val:4 = imm32_disp; rd = val; }
+:MOV rd, imm32u_disp is pred_exec & op_full=0x802 & rd & imm32u_disp
+{ build pred_exec; local val:4 = imm32u_disp; rd = val; }
 
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
 { build pred_exec; rd = cbuf_src; }
 
+# The uniform register pair in the Rb slot, printed unsuffixed.  Same shape
+# as g_ureg64 further down this file; declared here because Sleigh resolves
+# sub-tables in source order and MOV comes first.
+p3a_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw=0x3f { export 0:8; }
+p3a_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw {
+    local raw:1 = ureg_s2_raw;
+    local o:4 = 0x400 + (zext(raw) * 4);
+    export *[register]:8 o;
+}
+
 # MOV from a uniform register (0xC02).  The source is
 # UR<bits 37:32>, e.g. `MOV R5, UR5`.
+@ifdef P3A_BLACKWELL_ALU
+# On sm_120 bit 80 of this opcode is a `.64` selector: the move is a
+# register-pair copy from a uniform register pair.  `nvdisasm --binary SM120`
+# on 027c040014000000000f010800e42f00 prints `MOV.64 R4, UR20`, and clearing
+# bit 80 prints `MOV R4, UR20`.  sm_100's tables ignore the bit entirely and
+# print `MOV` either way, which is why this sits behind the Blackwell define
+# rather than being unconditional -- and why sm_100 would take the sm_120
+# spelling if such a word ever appeared in an sm_100 binary.  It does not:
+# across the whole corpus bit 80 is set on exactly 7 MOVs, all sm_120, all
+# spelled `MOV.64`, and clear on all other MOV / UMOV instructions on
+# every architecture.  nvdisasm prints the operands unsuffixed (`R4`, not
+# `R4.64`), which is what rd64 and g_ureg64 render.
+:MOV rd, ureg_s2   is pred_exec & op_full=0xC02 & p3a_mov64=0 & rd & ureg_s2
+{ build pred_exec; rd = ureg_s2; }
+
+:"MOV.64" rd64, p3a_ureg64  is pred_exec & op_full=0xC02 & p3a_mov64=1
+                             & rd64 & p3a_ureg64
+{ build pred_exec; rd64 = p3a_ureg64; }
+@else
 :MOV rd, ureg_s2   is pred_exec & op_full=0xC02 & rd & ureg_s2
 { build pred_exec; rd = ureg_s2; }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -2009,6 +2055,119 @@ g_iadd_b_x: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
 g_iadd_b_x: g_cb_x      is op_full=0xA10 & g_cb_x     { export g_cb_x; }
 g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 
+@ifdef P3A_BLACKWELL_ALU
+# Blackwell spelling: nvdisasm's sm_100 / sm_120 tables print BOTH carry-out
+# predicates unconditionally, PT included, where sm_75 / sm_80 / sm_90 print
+# only the ones that are written.  The same word decodes both ways:
+#     nvdisasm --binary SM75/SM80/SM90  1078020210000000ffe0f10700e20f00
+#         -> IADD3 R2, P0, R2, 0x10, RZ
+#     nvdisasm --binary SM100/SM120     (same word)
+#         -> IADD3 R2, P0, PT, R2, 0x10, RZ
+# and driving [83:81] / [86:84] to 3 walks the two printed predicates
+# independently on both, so the fields are the same -- only the elision rule
+# differs.  Corpus IADD3, IADD3.X, UIADD3 and UIADD3.X instructions
+# hang on this.
+#
+# There is nothing in the instruction word to switch on, so the switch is the
+# architecture.  P3A_BLACKWELL_ALU is expected to come from sass_sm100.slaspec
+# (which produces the .sla both sm_100 and sm_120 load); without it this block
+# is inert and the pre-Blackwell spelling below is used everywhere, exactly as
+# before.
+# --- no carry-out written ---------------------------------------------------
+:IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
+         & rd & g_ra & g_iadd_b & g_rc & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local t:4 = g_ra + g_iadd_b;
+    rd = t + g_rc;
+}
+
+:"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
+    rd = t + g_rc_x + zext(g_pp2b);
+}
+
+# --- Pd0 only ---------------------------------------------------------------
+# Carry-out. IADD3's Pd is what the following IADD3.X consumes to build
+# the high word of every 64-bit add and pointer increment; it was in the
+# display but never assigned, so the carry chain was severed and .X read
+# an undefined predicate.
+:IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
+         & rd & g_ra & g_iadd_b & g_rc & hi_pd2
+{
+    build pred_exec;
+    local w:8 = zext(g_ra) + zext(g_iadd_b);
+    hi_pd = (w >> 32) != 0;
+    rd = w:4 + g_rc;
+}
+
+:"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd2
+{
+    build pred_exec;
+    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
+    hi_pd = (w >> 32) != 0;
+    rd = w:4 + g_rc_x + zext(g_pp2b);
+}
+
+# --- Pd1 only ---------------------------------------------------------------
+# Not seen in the corpus, but it is a decodable encoding and nvdisasm
+# prints the surviving predicate in the same slot, so it needs a
+# constructor: without one Sleigh would halt at the first such word.
+:IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra & g_iadd_b & g_rc & hi_pd
+{
+    build pred_exec;
+    local t:4 = g_ra + g_iadd_b;
+    local w:8 = zext(t) + zext(g_rc);
+    hi_pd2 = (w >> 32) != 0;
+    rd = w:4;
+}
+
+:"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd
+{
+    build pred_exec;
+    local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
+    local w:8 = zext(t) + zext(g_rc_x) + zext(g_pp2b);
+    hi_pd2 = (w >> 32) != 0;
+    rd = w:4;
+}
+
+# --- both carry-outs written ------------------------------------------------
+:IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra & g_iadd_b & g_rc
+{
+    build pred_exec;
+    local w:8 = zext(g_ra) + zext(g_iadd_b);
+    hi_pd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_rc);
+    hi_pd2 = (u >> 32) != 0;
+    rd = u:4;
+}
+
+:"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
+        is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
+         & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
+{
+    build pred_exec;
+    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
+    hi_pd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_rc_x) + zext(g_pp2b);
+    hi_pd2 = (u >> 32) != 0;
+    rd = u:4;
+}
+@else
 # --- no carry-out written ---------------------------------------------------
 :IADD3 rd, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
@@ -2103,6 +2262,8 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (u >> 32) != 0;
     rd = u:4;
 }
+@endif
+
 
 
 # ----------------------------------------------------------------------------
@@ -2157,6 +2318,102 @@ g_uiadd_b_x: g_ub_x     is op_full=0x290 & g_ub_x     { export g_ub_x; }
 g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 
 # --- no carry-out written ---------------------------------------------------
+@ifdef P3A_BLACKWELL_ALU
+# Blackwell spelling -- see the IADD3 block above.  Same rule for the uniform
+# datapath: `nvdisasm --binary SM80` on 90720504ff000000ffe1ff0f00c60f00
+# prints `UIADD3 UR5, -UR4, URZ, URZ` and `--binary SM100` prints
+# `UIADD3 UR5, UPT, UPT, -UR4, URZ, URZ` for the same word.
+:UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
+         & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd & g_upd2
+{
+    build pred_exec;
+    local t:4 = g_ura + g_uiadd_b;
+    ureg_d = t + g_urc;
+}
+
+:"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd & g_upd2
+{
+    build pred_exec;
+    local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
+    ureg_d = t + g_urc_x + zext(g_upp2b);
+}
+
+# --- UPd0 only --------------------------------------------------------------
+# Carry-out. UIADD3's UPd is what the following UIADD3.X consumes to build
+# the high word of every 64-bit uniform add; it was in the display but
+# never assigned, so the carry chain was severed and .X read an
+# undefined predicate.
+:UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
+         & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd2
+{
+    build pred_exec;
+    local w:8 = zext(g_ura) + zext(g_uiadd_b);
+    g_upd = (w >> 32) != 0;
+    ureg_d = w:4 + g_urc;
+}
+
+:"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd2
+{
+    build pred_exec;
+    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
+    g_upd = (w >> 32) != 0;
+    ureg_d = w:4 + g_urc_x + zext(g_upp2b);
+}
+
+# --- UPd1 only --------------------------------------------------------------
+:UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd
+{
+    build pred_exec;
+    local t:4 = g_ura + g_uiadd_b;
+    local w:8 = zext(t) + zext(g_urc);
+    g_upd2 = (w >> 32) != 0;
+    ureg_d = w:4;
+}
+
+:"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd
+{
+    build pred_exec;
+    local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
+    local w:8 = zext(t) + zext(g_urc_x) + zext(g_upp2b);
+    g_upd2 = (w >> 32) != 0;
+    ureg_d = w:4;
+}
+
+# --- both carry-outs written ------------------------------------------------
+:UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura & g_uiadd_b & g_urc
+{
+    build pred_exec;
+    local w:8 = zext(g_ura) + zext(g_uiadd_b);
+    g_upd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_urc);
+    g_upd2 = (u >> 32) != 0;
+    ureg_d = u:4;
+}
+
+:"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
+        is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
+         & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
+{
+    build pred_exec;
+    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
+    g_upd = (w >> 32) != 0;
+    local u:8 = zext(w:4) + zext(g_urc_x) + zext(g_upp2b);
+    g_upd2 = (u >> 32) != 0;
+    ureg_d = u:4;
+}
+@else
 :UIADD3 ureg_d, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc
@@ -2247,6 +2504,8 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (u >> 32) != 0;
     ureg_d = u:4;
 }
+@endif
+
 
 
 # ----------------------------------------------------------------------------
@@ -2552,7 +2811,7 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
 # entirely, so every scaled address computation was off by 2^shift.
 
 g_lea_b: rs2         is op_full=0x211 & rs2        { export rs2; }
-g_lea_b: imm32_disp  is op_full=0x811 & imm32_disp { export imm32_disp; }
+g_lea_b: imm32u_disp is op_full=0x811 & imm32u_disp { export imm32u_disp; }
 g_lea_b: cbuf_src    is op_full=0xA11 & cbuf_src   { export cbuf_src; }
 g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
 
@@ -2842,15 +3101,116 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # itself is left opaque; what matters here is that both real sources are
 # read (the pre-rewrite body was `rd = rs1`, which dropped Rc entirely
 # and read bits 47:40 for it).
-:PRMT rd, rs1, imm32_disp, hi_rs
-        is pred_exec & op_full=0x816 & rd & rs1 & imm32_disp & hi_rs
+# --- PRMT's mode suffix, bits [74:72] ---
+# The old constructor left the field unread, so every `PRMT.B4E` in the
+# corpus printed as plain `PRMT`.  Sweeping [74:72] over all eight values on
+# 16780303030000000302000000e20f00 through `nvdisasm --binary SM80` gives,
+# in order: <none>, .F4E, .B4E, .RC8, .ECL, .ECR, .RC16, "INVALID7".
+# Value 7 is nvdisasm's own INVALID marker and is left undecoded -- such a
+# word falls through to UNKNOWN rather than being given a mode name.
+#
+# The semantics are the same `Prmt` pcodeop for every mode; the mode selects
+# which bytes it gathers, which this module does not model beyond naming it.
+
+:"PRMT" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=0
+         & rd & rs1 & imm32_disp & hi_rs
 {
     build pred_exec;
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
 
-:P2R rd, rs1, imm32_disp  is pred_exec & op_full=0x803 & rd & rs1 & imm32_disp
+:"PRMT.F4E" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=1
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:"PRMT.B4E" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=2
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:"PRMT.RC8" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=3
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:"PRMT.ECL" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=4
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:"PRMT.ECR" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=5
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+:"PRMT.RC16" rd, rs1, imm32_disp, hi_rs
+        is pred_exec & op_full=0x816 & p3a_prmt_mode=6
+         & rd & rs1 & imm32_disp & hi_rs
+{
+    build pred_exec;
+    local sel:4 = imm32_disp;
+    rd = Prmt(rs1, sel, hi_rs);
+}
+
+# --- P2R names the predicate FILE it reads, and has byte-lane variants ---
+# nvdisasm spells this `P2R Rd, PR, Ra, mask`; the `PR` operand was missing.
+# `nvdisasm --binary SM80` on 03780fff400000000000000000e20f00 prints
+# `P2R R15, PR, RZ, 0x40`, and nothing in bits [95:60] changes the `PR` --
+# it is a fixed literal at this opcode.  Bits [77:76] are a byte-lane
+# selector: sweeping them gives <none> / .B1 / .B2 / .B3.
+:"P2R" rd, "PR", rs1, imm32_disp
+        is pred_exec & op_full=0x803 & p3a_p2r_lane=0
+         & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local mask:4 = imm32_disp;
+    rd = Pred2Reg(rs1, mask);
+}
+
+:"P2R.B1" rd, "PR", rs1, imm32_disp
+        is pred_exec & op_full=0x803 & p3a_p2r_lane=1
+         & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local mask:4 = imm32_disp;
+    rd = Pred2Reg(rs1, mask);
+}
+
+:"P2R.B2" rd, "PR", rs1, imm32_disp
+        is pred_exec & op_full=0x803 & p3a_p2r_lane=2
+         & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local mask:4 = imm32_disp;
+    rd = Pred2Reg(rs1, mask);
+}
+
+:"P2R.B3" rd, "PR", rs1, imm32_disp
+        is pred_exec & op_full=0x803 & p3a_p2r_lane=3
+         & rd & rs1 & imm32_disp
 {
     build pred_exec;
     local mask:4 = imm32_disp;
@@ -3042,12 +3402,23 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 vi_rb: hi_rs      is hi_rs & vi_negb=0 { export hi_rs; }
 vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 
-:"VIMNMX" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
+@ifdef P3A_BLACKWELL_ALU
+# Blackwell spelling -- see the IADD3 block.  `nvdisasm --binary SM90` on
+# 4872020d000000000001fe0700c80f00 prints `VIMNMX R2, R13, R0, !PT` and
+# `--binary SM100` prints `VIMNMX R2, PT, PT, R13, R0, !PT`; driving [83:81]
+# and [86:84] to 3 walks the two printed predicates independently.
+#
+# CAVEAT, recorded rather than papered over: `--binary SM120` prints
+# `VIMNMX.S32 R2, R13, R0, !PT` for that same word -- no carry-outs, but a
+# `.S32` suffix.  sass.ldefs maps sm_100 and sm_120 to ONE .sla, so only one
+# of the two can be right; this follows sm_100, matching the IADD3 choice
+# above.  3 sm_120 VIMNMX instructions in the corpus stay wrong either way.
+:"VIMNMX" rd, hi_pd, hi_pd2, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=0
-                                              & rd & rs1 & imm32u_disp
+                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
 {
     build pred_exec;
-    local v:4 = imm32u_disp;
+    local v:4 = imm32_disp;
     local r:4 = rs1;
     if (r s< v) goto <done>;
     r = v;
@@ -3055,12 +3426,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
+:"VIMNMX" rd, hi_pd, hi_pd2, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
                                               & vi_signed=1 & vi_minmax=1
-                                              & rd & rs1 & imm32u_disp
+                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
 {
     build pred_exec;
-    local v:4 = imm32u_disp;
+    local v:4 = imm32_disp;
     local r:4 = rs1;
     if (r s> v) goto <done>;
     r = v;
@@ -3068,12 +3439,12 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.U32" rd, rs1, imm32u_disp, "PT"    is pred_exec & op_full=0x848
+:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
                                               & vi_signed=0 & vi_minmax=0
-                                              & rd & rs1 & imm32u_disp
+                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
 {
     build pred_exec;
-    local v:4 = imm32u_disp;
+    local v:4 = imm32_disp;
     local r:4 = rs1;
     if (r < v) goto <done>;
     r = v;
@@ -3081,18 +3452,72 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
     rd = r;
 }
 
-:"VIMNMX.U32" rd, rs1, imm32u_disp, "!PT"   is pred_exec & op_full=0x848
+:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
                                               & vi_signed=0 & vi_minmax=1
-                                              & rd & rs1 & imm32u_disp
+                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
 {
     build pred_exec;
-    local v:4 = imm32u_disp;
+    local v:4 = imm32_disp;
     local r:4 = rs1;
     if (r > v) goto <done>;
     r = v;
   <done>
     rd = r;
 }
+@else
+:"VIMNMX" rd, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
+                                              & vi_signed=1 & vi_minmax=0
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r s< v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX" rd, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
+                                              & vi_signed=1 & vi_minmax=1
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r s> v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
+                                              & vi_signed=0 & vi_minmax=0
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r < v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
+                                              & vi_signed=0 & vi_minmax=1
+                                              & rd & rs1 & imm32_disp
+{
+    build pred_exec;
+    local v:4 = imm32_disp;
+    local r:4 = rs1;
+    if (r > v) goto <done>;
+    r = v;
+  <done>
+    rd = r;
+}
+@endif
+
 
 :"VIADDMNMX" rd, rs1, vi_rb, imm32u_disp, "PT"   is pred_exec & op_full=0x446
                                                        & vi_signed=1 & vi_minmax=0
@@ -3134,6 +3559,60 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # selector and same bit-72 signedness flag as the 0x848 immediate form
 # below (the derivation).  The previous body was `rd = rs1`.
 # ----------------------------------------------------------------------------
+@ifdef P3A_BLACKWELL_ALU
+# Blackwell spelling of the register-source form -- see the note above.
+:"VIMNMX" rd, hi_pd, hi_pd2, rs1, rs2, "PT"
+        is pred_exec & op_full=0x248 & vi_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & rs2 & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r s<= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX" rd, hi_pd, hi_pd2, rs1, rs2, "!PT"
+        is pred_exec & op_full=0x248 & vi_signed=1
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & rs2 & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r s>= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, rs2, "PT"
+        is pred_exec & op_full=0x248 & vi_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=0
+         & rd & rs1 & rs2 & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r <= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+
+:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, rs2, "!PT"
+        is pred_exec & op_full=0x248 & vi_signed=0
+         & g_pacc_raw=7 & g_pacc_neg=1
+         & rd & rs1 & rs2 & hi_pd & hi_pd2
+{
+    build pred_exec;
+    local r:4 = rs1;
+    if (r >= rs2) goto <done>;
+    r = rs2;
+  <done>
+    rd = r;
+}
+@else
 :"VIMNMX" rd, rs1, rs2, "PT"
         is pred_exec & op_full=0x248 & vi_signed=1
          & g_pacc_raw=7 & g_pacc_neg=0
@@ -3185,6 +3664,8 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
   <done>
     rd = r;
 }
+@endif
+
 
 
 # ----------------------------------------------------------------------------

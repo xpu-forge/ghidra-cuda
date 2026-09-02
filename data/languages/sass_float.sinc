@@ -90,6 +90,23 @@ define pcodeop FloatConvert;
 # to the final constructor of each table and prints as a hex word, which is
 # unambiguous but does not agree with nvdisasm.
 #
+# RESIDUAL (an earlier, wider cubin corpus, all instructions
+# Ghidra reaches).  This class is the ENTIRE remaining FP disagreement:
+# FP32 literals with a non-zero low-20-bit
+# mantissa, for example --
+#   0x00400402  0x035b7333  0x00055555
+#   (0x3eb33333 0.35, 0x3f22f983 1/(2*pi), 0x47ce4780 105615, 0xbfc90fda
+#    -pi/2, 0xbe2aaaa8 -1/6, 0x3c0885e4, 0xbab607ed, 0xb3a22168, 0xa7c234c5)
+# -- i.e. libdevice polynomial coefficients and denormal thresholds.  Every
+# FP64 and FP16 immediate in the corpus is exact.
+#
+# There is no cheap way to close it.  Printing these needs all 23 mantissa
+# bits, so a name table would have to span r2f_f32se x r2f_immlo = 2^32
+# entries against a .sla budget with little headroom.  Writing one
+# constructor per observed constant would fit, but it would only ever be
+# right for the literals this corpus happens to contain -- a lookup
+# of the test set, not a grammar -- so it is deliberately not done.
+#
 # EVERY string below is nvdisasm's own output, not a re-derivation of it: each
 # table index was assembled into a real instruction word and decoded with
 #     nvdisasm --binary SM80 <word>
@@ -3508,6 +3525,15 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     hfrd = Hfma2(hfa, pk, hhc);
 }
 
+# KNOWN SPELLING DIVERGENCE, recorded because it was turned up while
+# settling the ownership of opcode 0x344 (see sass_control.sinc).  nvdisasm
+# spells this opcode `F2FP.PACK_AB` on SM80 but `F2FP.F16.F32.PACK_AB` on
+# SM100 and SM120 -- it names the destination and source types explicitly
+# from Blackwell on.  Verified with `nvdisasm --binary` on
+# 3e720205000000000000000000e40f00.  The F2FP instructions in the corpus
+# are sm_80, so nothing is mis-rendered today and the sm_80 spelling stands;
+# a Blackwell binary that used F2FP would need the same architecture guard
+# the integer pipe uses for IADD3's carry-outs.
 :"F2FP.PACK_AB" hfrd, hfa, hfb  is pred_exec & op_full=0x23E & hf_bf16=0 & hf_f2fp_merge=0 & hfrd & hfa & hfb
 {
     build pred_exec;

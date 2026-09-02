@@ -365,6 +365,23 @@ _VOLTA_FIELD_BITS = {
     "r2x_b2r_mode": ("hi", 14, 2),
     "r2x_sgxt_w": ("hi", 11, 1),
     # --- end round-2 fields ---
+    # --- pass3-alu fields (see the matching block in sass_base.sinc) ---
+    # ("lo", bit, width) for bits 0-63; ("hi", bit-64, width) for bits 64-127.
+    # p3a_cdisp (34,81) straddles the two halves, but no constructor pins it
+    # -- it is only ever an operand -- so it needs no entry here.
+    "p3a_bar_idx": ("lo", 54, 4),
+    "p3a_bar_cnt": ("lo", 42, 12),
+    "p3a_bar_cntr": ("lo", 42, 12),
+    "p3a_bar_red": ("hi", 10, 2),
+    "p3a_bar_mode": ("hi", 13, 3),
+    "p3a_bar_defer": ("hi", 16, 1),
+    "p3a_ret_abs": ("hi", 21, 1),
+    "p3a_nodec": ("hi", 22, 1),
+    "p3a_call_ur": ("hi", 27, 1),
+    "p3a_prmt_mode": ("hi", 8, 3),
+    "p3a_p2r_lane": ("hi", 12, 2),
+    "p3a_mov64": ("hi", 16, 1),
+    # --- end pass3-alu fields ---
     "mov_lanemask": ("hi", 8, 4),
     "hi_signbit": ("hi", 9, 1),
     "hi_cmp": ("hi", 12, 3),

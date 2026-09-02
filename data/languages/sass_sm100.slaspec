@@ -19,6 +19,16 @@
 # BRA and CALL (see the SPLIT_BRANCH_OFFSET block in sass_control.sinc).
 @define SPLIT_BRANCH_OFFSET "1"
 
+# --- pass3-alu ---
+# nvdisasm's Blackwell tables print IADD3's carry-out operands unconditionally,
+# including PT, where sm_75/80/90 omit them: the same word decodes as
+#   IADD3 R2, P0, R2, 0x10, RZ        under --binary SM80
+#   IADD3 R2, P0, PT, R2, 0x10, RZ    under --binary SM100 and SM120
+# One define covers both, because sass.ldefs maps sm_100 and sm_120 to this
+# same .sla. The guarded blocks in sass_int.sinc are inert without it.
+@define P3A_BLACKWELL_ALU "1"
+# --- end pass3-alu ---
+
 @include "sass_base.sinc"
 @include "sass_int.sinc"
 @include "sass_float.sinc"
