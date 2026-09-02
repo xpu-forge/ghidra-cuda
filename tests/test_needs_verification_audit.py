@@ -32,7 +32,11 @@ EXPECTED = {
     "sass_volta.sinc": 3,
     "sass_turing.sinc": 2,
     "sass_hopper.sinc": 25,
-    "sass_blackwell.sinc": 17,
+    # 17 -> 16: F2FP.E2M1 at 0x344 was withdrawn rather than verified. The
+    # oracle decodes 0x344 as CALL.REL.NOINC on every architecture and rejects
+    # every F2FP-shaped word there; the real F2FP is 0x23E. See the withdrawal
+    # note in sass_blackwell.sinc.
+    "sass_blackwell.sinc": 16,
 }
 
 
@@ -66,13 +70,18 @@ def test_baseline_unverified_counts_match():
     )
 
 
-def test_total_unverified_is_audit_47():
-    """Headline figure from GAP_AUDIT: 47 unverified ctors on Volta+."""
+def test_total_unverified_is_audit_total():
+    """Headline figure from GAP_AUDIT, less what has since been resolved.
+
+    Started at 47. Now 46: F2FP.E2M1 at 0x344 was withdrawn rather than
+    verified -- the oracle decodes 0x344 as CALL.REL.NOINC on every
+    architecture, and the real F2FP is 0x23E.
+    """
     total = sum(_count_needs_verification(LANG_DIR / name) for name in EXPECTED)
-    assert total == 47, (
-        f"Total 'needs verification' count is {total}, not the 47 the "
-        f"GAP_AUDIT recorded. If this is intentional, update both "
-        f"docs/GAP_AUDIT.md and EXPECTED in this file."
+    assert total == 46, (
+        f"Total 'needs verification' count is {total}, not the 46 expected. "
+        f"If this is intentional, update both docs/GAP_AUDIT.md and EXPECTED "
+        f"in this file."
     )
 
 

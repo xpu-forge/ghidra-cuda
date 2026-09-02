@@ -185,14 +185,31 @@
     rd = F2Fp6(rs1);
 }
 
-# F2FP4.E2M1 — float → 4-bit float, E2M1 format
-# Opcode 0x344 — needs verification.
-:"F2FP.E2M1" rd, rs1                     is pred_exec & op_full=0x344 & rd & rs1
-
-{
-    build pred_exec;
-    rd = F2Fp4(rs1);
-}
+# F2FP4.E2M1 — WITHDRAWN. There is no F2FP form at 0x344 on any architecture.
+#
+# This constructor claimed op_full=0x344 and was marked unverified. It does
+# not survive checking against the oracle:
+#
+#   * the one real 0x344 word in the corpus decodes as CALL.REL.NOINC under
+#     nvdisasm --binary on SM75, SM80, SM90, SM100 and SM120 alike;
+#   * 2048 further 0x344 words, swept over both source slots and bits [79:64],
+#     are rejected as illegal instructions on SM100 -- there is no F2FP-shaped
+#     0x344 at all;
+#   * F2FP really lives at 0x23E, decoded in sass_float.sinc, where all of
+#     the corpus's F2FP instructions are. nvdisasm spells it F2FP.PACK_AB on
+#     SM80 and F2FP.F16.F32.PACK_AB on SM100/SM120.
+#
+# So this is not an architecture-discriminated alias like 0x835
+# (HFMA2.MMA / IADD.64), where two real decodings share an opcode. It is one
+# real decoding and one invention, and the invention is removed on the same
+# basis as the 37 fabricated constructors this module withdrew before it.
+#
+# 0x344 is CALL.REL.NOINC. The pre-Hopper form is decoded in sass_control.sinc.
+# The Hopper+ form uses the same split displacement as BRA/CALL 0x944
+# (ubra_hi * 0x400 + ubra_lo * 4, printed from inst_start, so 16 less than the
+# delta from inst_next); it is derived but not added here, because no corpus
+# object has a 0x344 on sm_90 or later and an unexercised constructor is what
+# this file is being cleaned of.
 
 # FP82F — 8-bit float → 32-bit float (reverse conversion)
 # Opcode 0x345 — needs verification.

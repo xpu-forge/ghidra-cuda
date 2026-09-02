@@ -121,11 +121,18 @@ Actions — CI consumes committed cubins only.
 
 ### Grammar coverage
 
-- **47 constructors are explicitly marked `needs verification`** across the
-  arch-specific layers: 17 in `sass_blackwell.sinc`, 25 in `sass_hopper.sinc`,
+- **46 constructors are explicitly marked `needs verification`** across the
+  arch-specific layers: 16 in `sass_blackwell.sinc`, 25 in `sass_hopper.sinc`,
   3 in `sass_volta.sinc`, 2 in `sass_turing.sinc`. Bit-level encodings are
   best-effort from public RE sources; no per-opcode diff against `nvdisasm`
   output has been recorded.
+
+  Was 47. The first one checked did not survive: `F2FP.E2M1` at `0x344` in
+  `sass_blackwell.sinc` was withdrawn, not verified. `nvdisasm --binary`
+  decodes `0x344` as `CALL.REL.NOINC` on SM75, SM80, SM90, SM100 and SM120
+  alike and rejects every F2FP-shaped word there, and the real `F2FP` is
+  `0x23E`. That is one data point, not a rate, but it is the reason the
+  remaining 46 should be treated as claims rather than as coverage.
 - **No HMMA / IMMA / BMMA test kernels**. `sass_volta.sinc` defines
   `HMMA.884`, `sass_turing.sinc` defines `HMMA.16816.F16.F16` and `.F32.F16`,
   but `test/cuda/*.cu` contains no kernel that emits any HMMA/IMMA. Same for
