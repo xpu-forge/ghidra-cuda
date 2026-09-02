@@ -14,14 +14,14 @@ A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU mac
 | Hopper    | sm_90, sm_90a        | `sass_sm90` (Ampere + TMA / wgmma / mbarrier) |
 | Blackwell | sm_100               | `sass_sm100` (Hopper + tcgen05 / UMMA / FP8/FP6/FP4) |
 
-The grammar is measured by comparing its output against `nvdisasm` operand by operand, over a wider cubin corpus spanning sm_60 through sm_120.
+The grammar is measured by comparing its output against `nvdisasm` operand by operand, over a wider cubin corpus. Pascal (sm_60/61/62) is served by separate files and is not in these numbers; its last measurement was 90% and needs redoing. See [docs/ACCURACY.md](docs/ACCURACY.md) for the per-family breakdown, both conventions, and how to reproduce the measurement.
 
 Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Across all `.sinc` files the grammar defines **483 SLEIGH constructors covering ~380 unique `op_full` values** (see `docs/GAP_AUDIT.md`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Cubins for Maxwell (sm_50/52/53) and earlier are rejected rather than silently misdisassembled.
 
 ## Status
 
 - **Grammar size**: 483 constructors / ~380 unique `op_full` values across 15 `.sinc` files. The earlier "~160 opcodes" figure referred to sm_80 alone and has been retired.
-- **Needs-verification density**: 47 constructors are explicitly tagged `needs verification` — 25 in `sass_hopper.sinc`, 17 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc`. The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
+- **Needs-verification density**: 46 constructors are explicitly tagged `needs verification` — 25 in `sass_hopper.sinc`, 16 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc`. Read that as claims outstanding rather than coverage: the first one anyone checked, `F2FP.E2M1` at `0x344`, turned out not to exist and was withdrawn (`0x344` is `CALL.REL` on every architecture; the real `F2FP` is `0x23E`). The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
 - **Missing language IDs**: `data/languages/sass.ldefs` does **not** include `sm_87` (Jetson Orin) or a standalone `sm_120` entry. Cubins targeting those SMs cannot be loaded today.
 - **Validation gaps**: only sm_80 has mnemonic-level `.nvdisasm` goldens under `test/cuda/`; sm_86/89/90/100 cubins are checked for UNKNOWN-count only. The synth-grammar reachability self-test currently passes on Pascal (sm_60) and `xfail`s on Volta+ (sm_70/75/80/90/100) pending an instr128 token-merge fix.
 
