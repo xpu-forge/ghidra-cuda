@@ -442,6 +442,47 @@ g_ur: "+"^ureg_s2     is mem_gur=0 & ureg_s2   { local v:8 = zext(ureg_s2); expo
 g_urh:                is mem_gur=1             { export 0:8; }
 g_urh: "+"^ureg_hi    is mem_gur=0 & ureg_hi   { local v:8 = zext(ureg_hi); export v; }
 
+# --------------------------------------------------------------------------
+# Global load/store modifiers that are not part of the width or scope suffix.
+# Every value below is what `nvdisasm --binary` prints for that field value on
+# an LDG word; 6 and 7 of the eviction field really are spelled INVALID6 and
+# INVALID7 by nvdisasm, and are named here so a word carrying them is not
+# rendered as though it carried none.
+# --------------------------------------------------------------------------
+mem_evd:  ".EF"         is mem_evict=0 { }
+mem_evd:                is mem_evict=1 { }
+mem_evd:  ".EL"         is mem_evict=2 { }
+mem_evd:  ".LU"         is mem_evict=3 { }
+mem_evd:  ".EU"         is mem_evict=4 { }
+mem_evd:  ".NA"         is mem_evict=5 { }
+mem_evd:  ".INVALID6"   is mem_evict=6 { }
+mem_evd:  ".INVALID7"   is mem_evict=7 { }
+
+mem_ltcd:               is mem_ltc=0 { }
+mem_ltcd: ".LTC64B"     is mem_ltc=1 { }
+mem_ltcd: ".LTC128B"    is mem_ltc=2 { }
+mem_ltcd: ".LTC256B"    is mem_ltc=3 { }
+
+# Trailing source predicate.  The field holds the ONE'S COMPLEMENT of the
+# predicate index in its low three bits, with bit 3 the negate flag, so 0 is
+# PT and nvdisasm prints nothing for it.
+mem_psd:                is mem_psrc=0  { }
+mem_psd:  ",P6"         is mem_psrc=1  { }
+mem_psd:  ",P5"         is mem_psrc=2  { }
+mem_psd:  ",P4"         is mem_psrc=3  { }
+mem_psd:  ",P3"         is mem_psrc=4  { }
+mem_psd:  ",P2"         is mem_psrc=5  { }
+mem_psd:  ",P1"         is mem_psrc=6  { }
+mem_psd:  ",P0"         is mem_psrc=7  { }
+mem_psd:  ",!PT"        is mem_psrc=8  { }
+mem_psd:  ",!P6"        is mem_psrc=9  { }
+mem_psd:  ",!P5"        is mem_psrc=10 { }
+mem_psd:  ",!P4"        is mem_psrc=11 { }
+mem_psd:  ",!P3"        is mem_psrc=12 { }
+mem_psd:  ",!P2"        is mem_psrc=13 { }
+mem_psd:  ",!P1"        is mem_psrc=14 { }
+mem_psd:  ",!P0"        is mem_psrc=15 { }
+
 g_addr: "["^ureg_s2^mem_disp^"]"        is rs1_raw=0xff & mem_gur=0 & ureg_s2 & mem_disp
 {
     local a:8 = zext(ureg_s2) + mem_disp;
@@ -706,57 +747,64 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     export a;
 }
 
-:"LDG.E.U8"^r2m_seml rd, p3m_taddr   is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=0 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd = zext(*[global]:1 p3m_taddr);
 }
 
-:"LDG.E.S8"^r2m_seml rd, p3m_taddr   is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=1 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=1 & mem_gur=0 & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd = sext(*[global]:1 p3m_taddr);
 }
 
-:"LDG.E.U16"^r2m_seml rd, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=2 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=2 & mem_gur=0 & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd = zext(*[global]:2 p3m_taddr);
 }
 
-:"LDG.E.S16"^r2m_seml rd, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=3 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=3 & mem_gur=0 & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd = sext(*[global]:2 p3m_taddr);
 }
 
-:"LDG.E"^r2m_seml rd, p3m_taddr      is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=4 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=4 & mem_gur=0 & rd & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd = *[global]:4 p3m_taddr;
 }
 
-:"LDG.E.64"^r2m_seml rd64, p3m_taddr is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=5 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd64 & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=5 & mem_gur=0 & rd64 & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd64 = *[global]:8 p3m_taddr;
 }
 
-:"LDG.E.128"^r2m_seml rd128, p3m_taddr  is pred_exec & op_full=0x381 & mem_e=1
-                           & mem_width=6 & mem_gur=0 & hi_pd=7 & hi_pd2=1
-                           & rd128 & p3m_taddr & r2m_seml
+:"LDG.E"^mem_evd^mem_ltcd^".128"^r2m_seml g_pdout rd128, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=6 & mem_gur=0 & rd128 & p3m_taddr & r2m_seml
 {
     build pred_exec;
     rd128 = *[global]:16 p3m_taddr;
@@ -823,7 +871,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # LDG.E -- opcode 0x981 -- global load (Ampere/Hopper/Blackwell spelling)
 # --------------------------------------------------------------------------
 
-:"LDG.E.U8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x981 & mem_width=0 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=0 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -831,7 +881,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = zext(*[global]:1 g_addr);
 }
 
-:"LDG.E.S8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x981 & mem_width=1 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=1 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -839,7 +891,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = sext(*[global]:1 g_addr);
 }
 
-:"LDG.E.U16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x981 & mem_width=2 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=2 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -847,7 +901,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = zext(*[global]:2 g_addr);
 }
 
-:"LDG.E.S16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x981 & mem_width=3 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=3 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -855,7 +911,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = sext(*[global]:2 g_addr);
 }
 
-:"LDG.E"^r2m_seml rd, g_addr  is pred_exec & op_full=0x981 & mem_width=4 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=4 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -863,7 +921,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = *[global]:4 g_addr;
 }
 
-:"LDG.E.64"^r2m_seml rd64, g_addr  is pred_exec & op_full=0x981 & mem_width=5 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=5 & mem_e=1 & mem_a64=3
                               & rd64 & g_addr
                               & r2m_seml
 {
@@ -871,7 +931,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd64 = *[global]:8 g_addr;
 }
 
-:"LDG.E.128"^r2m_seml rd128, g_addr  is pred_exec & op_full=0x981 & mem_width=6 & mem_e=1 & mem_a64=3
+:"LDG.E"^mem_evd^mem_ltcd^".128"^r2m_seml g_pdout rd128, g_addr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x981 & mem_width=6 & mem_e=1 & mem_a64=3
                               & rd128 & g_addr
                               & r2m_seml
 {

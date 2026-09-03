@@ -19,6 +19,146 @@ failed.
 
 ## Current measurement
 
+## Beyond the corpus: measuring the declared encoding space
+
+The corpus measurement is made on compiler output. That is the right corpus
+for "will this grammar read the binaries people actually hand it" and the
+wrong one for "is this grammar correct". Compiler output visits one opcode per
+instruction it needed and, within that opcode, only the operand and modifier
+shapes `ptxas` happens to emit.
+
+So the grammar is also driven with words no compiler produced.
+
+### Method
+
+`nvdisasm --binary SM80 words.bin` decodes raw instruction words with no ELF
+container around them, which makes it an oracle over arbitrary 128-bit words
+rather than only over cubins. Every word goes through it and through the
+compiled `.sla` loaded into a real Ghidra (`analyzeHeadless`, one
+`PseudoDisassembler` call per 16-byte slot so a word Ghidra cannot decode cannot
+halt the rest of the run), and the two renderings are compared under the same
+three normalisations the corpus harness uses and no others.
+
+`nvdisasm` emits no disassembly at all when its input holds a word it rejects,
+but it names every offending address on stderr. A batch is therefore run, each
+rejected word is replaced in place by a filler word that architecture accepts
+(replaced, not removed, so surviving words keep their addresses -- and because a
+word one generation accepts another rejects, the filler is per-architecture),
+and the batch re-run until it is accepted. Words split into two populations that
+are scored on their own terms:
+
+* the oracle decoded it -- Ghidra must render it character-for-character
+  identically;
+* the oracle rejected it -- Ghidra must **not** name an instruction. Naming a
+  wrong instruction for an invalid word is worse than decoding nothing.
+
+A third, small outcome exists and is excluded from both: `nvdisasm` accepts a
+word with no diagnostic and then renders nothing for it. The oracle has no
+opinion there, so neither does the measurement.
+
+Words are chosen four ways, in increasing distance from compiler output:
+
+| population | how the word is built |
+|---|---|
+| `ctor-*` | for each of the grammar's own constructors, a word satisfying that constructor's pattern and the pattern of every link in the chain that reaches it; the bits no constraint pins are left canonical (`canon`), or randomised over the operand slots (`operand`), the modifier bits (`modifier`), or everything (`fuzz`) |
+| `mutate` | a real corpus word with 1-4 random bit flips |
+| `opsweep` | every one of the 4,096 values of `op_full` (bits 0-11), canonical elsewhere and randomised elsewhere |
+| `random` | a uniformly random 128-bit word |
+
+### What the wrong decodes are
+
+Where both disassemblers decode a word and the renderings differ, the
+difference is an operand value, a modifier suffix, a floating-point immediate,
+a field value `nvdisasm` names as invalid (`.INVALID6`, `.???0`), the operand
+count, or the mnemonic.
+
+Two of those classes are structural rather than unfixed:
+
+* **Floating-point immediates.** `nvdisasm` prints the decimal value of a 16-,
+  32- or 64-bit float held in the instruction word; the grammar prints the hex.
+  Rendering an arbitrary float as decimal needs arithmetic the SLEIGH display
+  section cannot do, and a name table would need 2^16 entries for the FP16 case
+  alone -- far past the `.sla` budget. This is the same limitation the corpus
+  measurement records, at the far larger scale a random sweep produces.
+* **Fields `nvdisasm` marks invalid.** For an undefined value of a modifier
+  field, `nvdisasm` prints a placeholder (`FMUL.INVALID0`, `I2F.???0`). The
+  grammar prints nothing. Matching that spelling would mean asserting an
+  encoding this project has no evidence for, so it is left as a disagreement.
+
+The rest are real, unfixed gaps: modifier bits no constructor reads, operand
+forms no corpus cubin uses, and opcodes where the grammar names a different
+instruction from the oracle.
+
+### Naming an instruction for a word the oracle rejects
+
+Some oracle-rejected words still produce a decode in Ghidra. How many is a
+property of how the populations were chosen, so it has to be read per
+population: few uniformly random words do, and almost every `ctor-fuzz` word --
+words deliberately built to satisfy a constructor's pattern while every
+unpinned bit is randomised -- does.
+
+That is the honest shape of the problem. A SLEIGH constructor matches on the
+bits its pattern names and ignores the rest, so every reserved bit a constructor
+does not pin is a bit on which this grammar is more permissive than the
+hardware. Pinning them all is not a small edit: five of the six `.sla` files sit
+at 98% of Ghidra's 16 MiB uncompressed cap, and a range constraint in an
+instruction constructor costs roughly 5 KB. The measurement is recorded here
+rather than closed.
+
+### Defects this pass fixed
+
+Each was established by driving the field through `nvdisasm --binary` and
+reading the rendering back, not inferred from a cubin. None of them changes a
+single decode on the corpus -- verified word-for-word against the pre-change
+grammar -- which is exactly why the corpus never caught them.
+
+| defect | evidence | scope |
+|---|---|---|
+| The ALU-pipe constant operand `c[b][off]` read bits [53:38] as a byte offset. Bits [39:38] are not part of it: the offset is the 14-bit word index at [53:40] times four. | Driving [39:38] through all four values leaves `nvdisasm`'s printed offset unchanged at `c[0x0][0x3fc]`; walking [53:40] steps it `0x0, 0x4, 0x8, 0xc`. The LDC/ULDC constant operand *is* byte-granular under the same probe, so `ldc_off` keeps its low bits. | every ALU and float constructor taking a constant-bank source |
+| `cx[URn][off]` -- the form that takes the constant bank from a uniform register -- was not decoded at all; those words rendered as `c[0x0][off]`. | Bit 91 flips `c[0x0][0x3fc]` to `cx[URZ][0x3fc]` and back on ISETP, SHF, IADD3 and DMUL. | `cbuf_src` |
+| `.FTZ` was printed after the rounding mode. `nvdisasm` prints it before. | Bits 80 and 78 set together give `FADD.FTZ.RM`, and `F2F.FTZ.F64.F16.RM`. No corpus cubin carries a rounded-and-flushed FADD/FMUL/FFMA. | FADD, FMUL, FFMA, F2F |
+| `.SAT` (bit 77) was not decoded on the FP32 pipe. | Bit 77 gives `FADD.SAT` and `FFMA.SAT`; it changes nothing on FMNMX and FSEL, which is why those move to the FTZ-only table. | FADD, FMUL, FFMA |
+| `SHF`/`USHF` `.W` (bit 75) was not decoded. | `SHF.L.W.S64` with bit 75 set. | 44 SHF/USHF constructors |
+| `LOP3.LUT` `.PAND` (bit 80) was not decoded. | `LOP3.LUT.PAND` with bit 80 set. | 20 LOP3 constructors |
+| `MUFU` `.F16` (bit 73) was not decoded. | `MUFU.COS.F16` with bit 73 set. | 30 MUFU constructors |
+| `FLO`, `IMAD.WIDE` and `IMAD.HI` dropped the carry-out / result predicate operand. | Bits [83:81] print as an extra operand for every value but 7, which is PT and prints as nothing. | FLO, IMAD.WIDE, IMAD.HI |
+| `LDG` dropped three fields entirely: the L2 policy at [69:68], the eviction priority at [86:84], and the trailing source predicate at [67:64]. | Each field driven through every value: `.LTC64B/.LTC128B/.LTC256B`; `.EF/-/.EL/.LU/.EU/.NA/.INVALID6/.INVALID7`; and a trailing predicate whose low three bits are the one's complement of the index with bit 3 the negate flag. | 14 LDG constructors |
+
+### Open disagreements
+
+Recorded, not closed, because closing them would mean inventing an encoding or
+spending `.sla` budget that does not exist:
+
+* **`LDS.U` / `LDS` shared-address forms.** With an RZ base and an immediate
+  address, `nvdisasm` prints neither the `.U` at bit 76 nor the `.X4`/`.X8`
+  scale at [79:78]; with a register base it prints both, and this grammar
+  renders the corpus's register-base `LDS.U` and `.X4`/`.X8` forms right. The
+  condition under which the suffixes are suppressed is not established, so
+  nothing was changed.
+* **`SULD`/`SUST` scope**: `nvdisasm` renders `.EF` where this grammar renders
+  `.CTA` on the same word. Which field each reads is not established.
+* **`ATOMS` shared-address scale**, same shape as the `LDS` case.
+* **`TEX` / `TLD` / `FOOTPRINT` modifier order** differs from `nvdisasm`'s on
+  words with several modifiers set at once.
+* **`STG` and the shared/local families** were not given the eviction, L2 and
+  predicate fields that `LDG` now has; the fields are visible in the same
+  probes, but the store-side operand order was not established.
+* **The FP16x2 family** (`HADD2` / `HMUL2` / `HFMA2`) carries the same `.SAT` at
+  bit 77 that `FADD` now decodes, and `MUFU.*.F16` takes a `.H0`/`.H1` half
+  selector on its source that this grammar does not render. Both are visible in
+  the probes; neither was changed, because the FP16 family also needs the
+  immediate rendering above and would be measured against a moving target.
+* Words where the two disassemblers name **different mnemonics**. These are
+  individually unresolved and are the most interesting residue in the sweep.
+
+### Reproducing
+
+The harness lives outside the repository (it needs a private Ghidra install, a
+CUDA 11.8 `nvdisasm` for Pascal, a CUDA 12.6 one for Volta, and CUDA 13 for
+Turing and later, since no single release accepts every architecture). What it
+does is fully described above: generate words, run both disassemblers, compare
+under the three normalisations, and ask Ghidra which constructors it used.
+
 ### Pascal is not in the figure above
 
 sm_60 / sm_61 / sm_62 are served by `sass_pascal_*.sinc`, which the third pass
@@ -29,6 +169,12 @@ poorly (3,153 of roughly 5,000 instructions fail to match, because `nvdisasm`
 omits the scheduling control words Ghidra decodes), so re-running it there
 produces a figure that reflects the harness rather than the grammar. Pascal
 needs its own measurement before any claim is made about it.
+
+The encoding-space pass below gives Pascal one, on a harness that does not
+have the alignment problem: each distinct instruction word from the Pascal
+corpus is decoded on its own rather than as part of a stream. On those words
+the grammar agrees with `nvdisasm` on **82.7% (sm_60), 81.0% (sm_61) and 78.4%
+(sm_62)**.
 
 ### Why this is not 100%, and will not become 100%
 

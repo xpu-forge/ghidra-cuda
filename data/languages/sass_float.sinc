@@ -1718,7 +1718,8 @@ hdrd:    rd                       is rd & rd_raw { local rn:1 = rd_raw; local ro
 # (The old cbuf_src rendered bits[47:40] -- i.e. offset/4 truncated to 8 bits --
 # and hard-coded bank 0, so c[0x2][0x10] printed as c[0x0][0x4].)
 hfcbnk:  hf_cbank                 is hf_cbank { export *[const]:4 hf_cbank; }
-hfcoff:  hf_coff                  is hf_coff  { export *[const]:4 hf_coff; }
+hfcoff:  val                      is hf_coff_w  [ val = hf_coff_w * 4; ]
+                                              { export *[const]:4 val; }
 hfcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; export cv; }
 hfcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = abs(cv); export cv; }
 hfcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = f- cv; export cv; }
@@ -1877,14 +1878,43 @@ hfpd1:   hi_pd2                   is hi_pd2 & hf_pd1r!=7 { export hi_pd2; }
 hfpd1:   hi_pd2                   is hi_pd2 & hf_pd1r=7  { local t:1 = 0; export t; }
 
 # Rounding-mode / FTZ mnemonic suffixes.  TOTAL over hf_round x hf_ftz.
+# nvdisasm prints .FTZ BEFORE the rounding mode, not after: driving bits 80
+# and 78 together through `nvdisasm --binary` gives FADD.FTZ.RM, and the same
+# order holds for FFMA, FMUL and F2F (F2F.FTZ.F64.F16.RM).  No corpus cubin
+# carries a rounded-and-flushed FADD/FMUL/FFMA, which is why the order went
+# unnoticed.
 hfmod:                            is hf_round=0 & hf_ftz=0 { }
 hfmod:   ".FTZ"                   is hf_round=0 & hf_ftz=1 { }
 hfmod:   ".RM"                    is hf_round=1 & hf_ftz=0 { }
-hfmod:   ".RM.FTZ"                is hf_round=1 & hf_ftz=1 { }
+hfmod:   ".FTZ.RM"                is hf_round=1 & hf_ftz=1 { }
 hfmod:   ".RP"                    is hf_round=2 & hf_ftz=0 { }
-hfmod:   ".RP.FTZ"                is hf_round=2 & hf_ftz=1 { }
+hfmod:   ".FTZ.RP"                is hf_round=2 & hf_ftz=1 { }
 hfmod:   ".RZ"                    is hf_round=3 & hf_ftz=0 { }
-hfmod:   ".RZ.FTZ"                is hf_round=3 & hf_ftz=1 { }
+hfmod:   ".FTZ.RZ"                is hf_round=3 & hf_ftz=1 { }
+
+# FADD / FMUL / FFMA additionally carry .SAT at bit 77, printed last:
+# FADD.FTZ.RM.SAT.  FMNMX and FSEL do NOT -- bits 77-79 change nothing in
+# their rendering -- so they take hf2ftz instead of this table.
+hfmods:                           is hf_round=0 & hf_ftz=0 & hf_sat=0 { }
+hfmods:  ".FTZ"                   is hf_round=0 & hf_ftz=1 & hf_sat=0 { }
+hfmods:  ".RM"                    is hf_round=1 & hf_ftz=0 & hf_sat=0 { }
+hfmods:  ".FTZ.RM"                is hf_round=1 & hf_ftz=1 & hf_sat=0 { }
+hfmods:  ".RP"                    is hf_round=2 & hf_ftz=0 & hf_sat=0 { }
+hfmods:  ".FTZ.RP"                is hf_round=2 & hf_ftz=1 & hf_sat=0 { }
+hfmods:  ".RZ"                    is hf_round=3 & hf_ftz=0 & hf_sat=0 { }
+hfmods:  ".FTZ.RZ"                is hf_round=3 & hf_ftz=1 & hf_sat=0 { }
+hfmods:  ".SAT"                   is hf_round=0 & hf_ftz=0 & hf_sat=1 { }
+hfmods:  ".FTZ.SAT"               is hf_round=0 & hf_ftz=1 & hf_sat=1 { }
+hfmods:  ".RM.SAT"                is hf_round=1 & hf_ftz=0 & hf_sat=1 { }
+hfmods:  ".FTZ.RM.SAT"            is hf_round=1 & hf_ftz=1 & hf_sat=1 { }
+hfmods:  ".RP.SAT"                is hf_round=2 & hf_ftz=0 & hf_sat=1 { }
+hfmods:  ".FTZ.RP.SAT"            is hf_round=2 & hf_ftz=1 & hf_sat=1 { }
+hfmods:  ".RZ.SAT"                is hf_round=3 & hf_ftz=0 & hf_sat=1 { }
+hfmods:  ".FTZ.RZ.SAT"            is hf_round=3 & hf_ftz=1 & hf_sat=1 { }
+
+# MUFU carries .F16 at bit 73, printed after the sub-op: MUFU.COS.F16.
+hfmuf16:                          is hf_mufu16=0 { }
+hfmuf16: ".F16"                   is hf_mufu16=1 { }
 
 hdmod:                            is hf_round=0 { }
 hdmod:   ".RM"                    is hf_round=1 { }
@@ -2049,7 +2079,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 # ---------------------------------------------------------------------------
 # FADD / FMUL / FFMA  (FP32)
 # ---------------------------------------------------------------------------
-:"FADD"^hfmod hfrd, hfa, hfb  is pred_exec & op_full=0x221 & hfmod & hfrd & hfa & hfb
+:"FADD"^hfmods hfrd, hfa, hfb  is pred_exec & op_full=0x221 & hfmods & hfrd & hfa & hfb
 {
     build pred_exec;
     build hfa;
@@ -2057,7 +2087,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f+ hfb;
 }
 
-:"FADD"^hfmod hfrd, hfa, hfimm  is pred_exec & op_full=0x421 & hfmod & hfrd & hfa & hfimm
+:"FADD"^hfmods hfrd, hfa, hfimm  is pred_exec & op_full=0x421 & hfmods & hfrd & hfa & hfimm
 {
     build pred_exec;
     build hfa;
@@ -2065,7 +2095,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f+ hfimm;
 }
 
-:"FADD"^hfmod hfrd, hfa, hfcb  is pred_exec & op_full=0x621 & hfmod & hfrd & hfa & hfcb
+:"FADD"^hfmods hfrd, hfa, hfcb  is pred_exec & op_full=0x621 & hfmods & hfrd & hfa & hfcb
 {
     build pred_exec;
     build hfa;
@@ -2073,7 +2103,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f+ hfcb;
 }
 
-:"FMUL"^hfmod hfrd, hfa, hfb  is pred_exec & op_full=0x220 & hfmod & hfrd & hfa & hfb
+:"FMUL"^hfmods hfrd, hfa, hfb  is pred_exec & op_full=0x220 & hfmods & hfrd & hfa & hfb
 {
     build pred_exec;
     build hfa;
@@ -2081,7 +2111,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f* hfb;
 }
 
-:"FMUL"^hfmod hfrd, hfa, hfimm  is pred_exec & op_full=0x820 & hfmod & hfrd & hfa & hfimm
+:"FMUL"^hfmods hfrd, hfa, hfimm  is pred_exec & op_full=0x820 & hfmods & hfrd & hfa & hfimm
 {
     build pred_exec;
     build hfa;
@@ -2089,7 +2119,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f* hfimm;
 }
 
-:"FMUL"^hfmod hfrd, hfa, hfcb  is pred_exec & op_full=0xA20 & hfmod & hfrd & hfa & hfcb
+:"FMUL"^hfmods hfrd, hfa, hfcb  is pred_exec & op_full=0xA20 & hfmods & hfrd & hfa & hfcb
 {
     build pred_exec;
     build hfa;
@@ -2097,14 +2127,14 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa f* hfcb;
 }
 
-:"FMUL"^hfmod hfrd, hfa, ureg_s2  is pred_exec & op_full=0xC20 & hfmod & hfrd & hfa & ureg_s2
+:"FMUL"^hfmods hfrd, hfa, ureg_s2  is pred_exec & op_full=0xC20 & hfmods & hfrd & hfa & ureg_s2
 {
     build pred_exec;
     build hfa;
     hfrd = hfa f* ureg_s2;
 }
 
-:"FFMA"^hfmod hfrd, hfa, hfb, hfc  is pred_exec & op_full=0x223 & hfmod & hfrd & hfa & hfb & hfc
+:"FFMA"^hfmods hfrd, hfa, hfb, hfc  is pred_exec & op_full=0x223 & hfmods & hfrd & hfa & hfb & hfc
 {
     build pred_exec;
     build hfa;
@@ -2113,7 +2143,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = (hfa f* hfb) f+ hfc;
 }
 
-:"FFMA"^hfmod hfrd, hfa, hfc, hfimm  is pred_exec & op_full=0x423 & hfmod & hfrd & hfa & hfc & hfimm
+:"FFMA"^hfmods hfrd, hfa, hfc, hfimm  is pred_exec & op_full=0x423 & hfmods & hfrd & hfa & hfc & hfimm
 {
     build pred_exec;
     build hfa;
@@ -2127,7 +2157,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = (hfa f* hfc) f+ hfimm;
 }
 
-:"FFMA"^hfmod hfrd, hfa, hfimm, hfc  is pred_exec & op_full=0x823 & hfmod & hfrd & hfa & hfimm & hfc
+:"FFMA"^hfmods hfrd, hfa, hfimm, hfc  is pred_exec & op_full=0x823 & hfmods & hfrd & hfa & hfimm & hfc
 {
     build pred_exec;
     build hfa;
@@ -2136,7 +2166,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = (hfa f* hfimm) f+ hfc;
 }
 
-:"FFMA"^hfmod hfrd, hfa, hfcb, hfc  is pred_exec & op_full=0xA23 & hfmod & hfrd & hfa & hfcb & hfc
+:"FFMA"^hfmods hfrd, hfa, hfcb, hfc  is pred_exec & op_full=0xA23 & hfmods & hfrd & hfa & hfcb & hfc
 {
     build pred_exec;
     build hfa;
@@ -2145,7 +2175,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = (hfa f* hfcb) f+ hfc;
 }
 
-:"FFMA"^hfmod hfrd, hfa, ureg_s2, hfc  is pred_exec & op_full=0xC23 & hfmod & hfrd & hfa & ureg_s2 & hfc
+:"FFMA"^hfmods hfrd, hfa, ureg_s2, hfc  is pred_exec & op_full=0xC23 & hfmods & hfrd & hfa & ureg_s2 & hfc
 {
     build pred_exec;
     build hfa;
@@ -2891,7 +2921,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     <fsel_done>
 }
 
-:"FMNMX"^hfmod hfrd, hfa, hfb, hfpc  is pred_exec & op_full=0x209 & hfmod & hfrd & hfa & hfb & hfpc
+:"FMNMX"^hf2ftz hfrd, hfa, hfb, hfpc  is pred_exec & op_full=0x209 & hf2ftz & hfrd & hfa & hfb & hfpc
 {
     build pred_exec;
     build hfa;
@@ -2906,7 +2936,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     <fmnmx_done>
 }
 
-:"FMNMX"^hfmod hfrd, hfa, hfimm, hfpc  is pred_exec & op_full=0x809 & hfmod & hfrd & hfa & hfimm & hfpc
+:"FMNMX"^hf2ftz hfrd, hfa, hfimm, hfpc  is pred_exec & op_full=0x809 & hf2ftz & hfrd & hfa & hfimm & hfpc
 {
     build pred_exec;
     build hfa;
@@ -2924,35 +2954,35 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 # ---------------------------------------------------------------------------
 # MUFU -- transcendental unit.  Sub-op = bits[77:74].
 # ---------------------------------------------------------------------------
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=0 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=0 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuCos(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=1 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=1 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuSin(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=2 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=2 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuEx2(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=3 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=3 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuLg2(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=4 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=4 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
@@ -2960,7 +2990,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ hfb;
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=5 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=5 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
@@ -2969,63 +2999,63 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ sq;
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuRcp64H(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuRsq64H(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=8 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=8 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = sqrt(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfb  is pred_exec & op_full=0x308 & hf_mufu=9 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=9 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuTanh(hfb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=0 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=0 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuCos(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=1 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=1 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuSin(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=2 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=2 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuEx2(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=3 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=3 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuLg2(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=4 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=4 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
@@ -3033,7 +3063,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ hfimm;
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=5 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=5 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
@@ -3042,63 +3072,63 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ sq;
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=6 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=6 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuRcp64H(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=7 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=7 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuRsq64H(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=8 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=8 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = sqrt(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfimm  is pred_exec & op_full=0x908 & hf_mufu=9 & hf_mufud & hfrd & hfimm
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=9 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuTanh(hfimm);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=0 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=0 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuCos(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=1 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=1 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuSin(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=2 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=2 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuEx2(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=3 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=3 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuLg2(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=4 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=4 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
@@ -3106,7 +3136,7 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ hfcb;
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=5 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=5 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
@@ -3115,28 +3145,28 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = one f/ sq;
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=6 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=6 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuRcp64H(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=7 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=7 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = MufuRsq64H(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=8 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=8 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = sqrt(hfcb);
 }
 
-:"MUFU."^hf_mufud hfrd, hfcb  is pred_exec & op_full=0xB08 & hf_mufu=9 & hf_mufud & hfrd & hfcb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=9 & hf_mufud & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
@@ -3412,7 +3442,7 @@ hflot:                            is hf_absa=1 { }
 hflosh:                           is hf_flosh=0 { }
 hflosh:  ".SH"                    is hf_flosh=1 { }
 
-:"FLO"^hflot^hflosh hfrd, hflosrc  is pred_exec & op_full=0x300 & hflot & hflosh & hfrd & hflosrc
+:"FLO"^hflot^hflosh hfrd, g_pdout hflosrc  is pred_exec & op_full=0x300 & g_pdout & hflot & hflosh & hfrd & hflosrc
 {
     build pred_exec;
     build hflosrc;

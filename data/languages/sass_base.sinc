@@ -221,7 +221,8 @@ define token instr128(128)
 
     # (cbuf_bank / cbuf_offset used to be declared here with Pascal's bit
     # positions. They were never referenced and were wrong for Volta+, where
-    # the correct ranges are hf_cbank = (54,58) and hf_coff = (38,53) signed.
+    # the correct ranges are hf_cbank = (54,58) and hf_coff_w = (40,53) signed,
+    # the latter scaled by four.
     # Removed so they cannot be picked up by mistake.
 
     mod_bit48   = (48,48)
@@ -421,7 +422,15 @@ define token instr128(128)
     # sub-table renders bits[47:40] = offset/4 truncated to 8 bits with the
     # bank hard-wired to 0, so c[0x2][0x10] printed as c[0x0][0x4].)
     hf_cbank    = (54,58)
-    hf_coff     = (38,53) signed
+    # The offset is bits [53:40] TIMES FOUR, not bits [53:38].  Driving
+    # [39:38] through all four values under `nvdisasm --binary` on
+    # FADD/DMUL/ISETP/IADD3 words leaves the printed offset unchanged, and
+    # walking [53:40] steps it 0x0, 0x4, 0x8, 0xc: the ALU-pipe constant
+    # operand is a 14-bit WORD index, always rendered 4-byte aligned.  (The
+    # LDC/ULDC operand is a different field and IS byte-granular -- the same
+    # probe walks c[0x0][0x3fc] .. c[0x0][0x3ff] there -- which is why
+    # `ldc_off` below keeps bits [39:38].)
+    hf_coff_w   = (40,53) signed
 
     # Packed FP16x2 immediate halves (HFMA2 immediate forms).  nvdisasm
     # prints h1 first, then h0.
@@ -434,6 +443,12 @@ define token instr128(128)
     hf_f2is     = (72,72)
     hf_i2fs     = (74,74)
     hf_flosh    = (74,74)    # FLO .SH modifier
+
+    # .SAT on the FP32 pipe (bit 77) and .F16 on MUFU (bit 73), both
+    # established by driving the single bit through `nvdisasm --binary`:
+    # FADD.SAT / FFMA.SAT and MUFU.COS.F16 appear and disappear with it.
+    hf_sat      = (77,77)
+    hf_mufu16   = (73,73)
 
     # FP16x2 half-lane selectors (HADD2 / HFMA2): A-operand lane at bits
     # [75:74], B-operand lane at bits [61:60].  0 = no suffix, 1 = .F32,
@@ -509,6 +524,17 @@ define token instr128(128)
     # `.E` extended (64-bit) addressing flag. 1 on LDG/STG/LD/ST/RED/ATOMG,
     # 0 on LDS/STS/LDL/STL. Clearing it makes nvdisasm print `.???0`.
     mem_e       = (72,72)
+
+    # Global-load modifiers this grammar used to drop on the floor.  All
+    # three were read off `nvdisasm --binary` by driving the field through
+    # every one of its values on an LDG word:
+    #   [69:68] L2 cache-line policy   0 -, 1 .LTC64B, 2 .LTC128B, 3 .LTC256B
+    #   [86:84] eviction priority      0 .EF, 1 -, 2 .EL, 3 .LU, 4 .EU,
+    #                                  5 .NA, 6/7 nvdisasm prints INVALID6/7
+    #   [67:64] trailing source predicate; 0 is PT and prints as nothing
+    mem_ltc     = (68,69)
+    mem_evict   = (84,86)
+    mem_psrc    = (64,67)
     # Byte displacement. 24-bit SIGNED, bits [63:40] — not the 16-bit
     # (40,55) `mem_offset` the older constructors use.
     mem_off24   = (40,63) signed
@@ -609,6 +635,12 @@ define token instr128(128)
     g_upacc       = (87,89)   # same bits, uniform-predicate rendering
     g_upacc2      = (68,70)
     g_pd_raw      = (81,83)   # unattached twin of hi_pd (for != tests)
+    # The ALU-pipe constant operand can take its bank from a uniform
+    # register instead of an immediate bank number, which nvdisasm spells
+    # cx[URn][off].  Bit 91 selects it: flipping that one bit on an ISETP,
+    # SHF, IADD3 or DMUL word under `nvdisasm --binary` turns c[0x0][x]
+    # into cx[URZ][x] and back, with the offset unchanged.
+    g_cbuf_ur     = (91,91)   # 1 = cx[URn][off], 0 = c[bank][off]
     g_upd         = (81,83)   # uniform predicate destination
     g_upd2        = (84,86)
 
@@ -624,6 +656,10 @@ define token instr128(128)
     g_shf_dir     = (76,76)   # 1 = .R, 0 = .L
     g_shf_uns     = (73,73)   # 1 = .U32/.U64, 0 = .S32/.S64
     g_shf_w32     = (74,74)   # 1 = 32-bit type, 0 = 64-bit type
+    # SHF .W (wrap the shift amount, bit 75) and LOP3 .PAND (bit 80), both
+    # established by driving the single bit through `nvdisasm --binary`.
+    g_shf_wrap    = (75,75)   # .W -- shift amount is taken modulo the width
+    g_lop3_pand   = (80,80)   # .PAND -- fold the predicate input with AND
     g_shf_hi      = (80,80)   # .HI -- result is the high word of the shift
 
     # LEA / ULEA.
@@ -1213,15 +1249,32 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg
 # backtrack, so an operand that fails to resolve halts disassembly at that
 # address with the UNKNOWN count still reading zero. Keep this total.
 cbuf_bnk_d: hf_cbank  is hf_cbank { export *[const]:4 hf_cbank; }
-cbuf_off_d: hf_coff   is hf_coff  { export *[const]:4 hf_coff; }
+cbuf_off_d: val      is hf_coff_w  [ val = hf_coff_w * 4; ]
+                                  { export *[const]:4 val; }
 
-cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is cbuf_bnk_d & cbuf_off_d {
-    # Banks are modelled 64 KiB apart in constmem. hf_coff is signed, so a
+cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is g_cbuf_ur=0 & cbuf_bnk_d & cbuf_off_d {
+    # Banks are modelled 64 KiB apart in constmem. The offset is signed, so a
     # negative offset would borrow into the bank; no corpus instruction has
     # one (offsets observed run 0..0x3a0).
     local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
     export *[constmem]:4 ca;
 }
+
+# Uniform-indexed form.  The bank comes from a uniform register (the operand
+# slot at bits[37:32]) rather than the immediate bank field, and nvdisasm
+# spells it cx[URn][off].  No cubin in the corpus uses it, which is why it was
+# missing; both alternatives together are total over bit 91, so the sub-table
+# still resolves for every word.
+cbuf_src: "cx["^ureg_s2^"]["^cbuf_off_d^"]"  is g_cbuf_ur=1 & ureg_s2 & cbuf_off_d {
+    local ca:4 = (zext(ureg_s2) << 16) + cbuf_off_d;
+    export *[constmem]:4 ca;
+}
+
+# Trailing carry-out / result predicate.  nvdisasm suppresses it when the
+# field holds PT, and prints it as an extra operand otherwise -- verified by
+# driving bits[83:81] through `nvdisasm --binary` on FLO and IMAD.WIDE words.
+g_pdout:                is g_pd_raw=7 { }
+g_pdout: hi_pd^","      is g_pd_raw!=7 & hi_pd { }
 
 # ----------------------------------------------------------------------------
 # Immediate / Memory-Offset Display Wrappers

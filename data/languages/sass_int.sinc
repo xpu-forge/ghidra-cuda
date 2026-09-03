@@ -848,8 +848,19 @@ g_lop3_b: imm32u_disp is op_full=0x812 & imm32u_disp { export imm32u_disp; }
 g_lop3_b: cbuf_src    is op_full=0xA12 & cbuf_src   { export cbuf_src; }
 g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw=7
+# SHF .W -- bit 75, printed between the direction and the type
+# (SHF.L.W.S64).  Established by driving the bit through
+# `nvdisasm --binary`; four SHF.*.W instructions exist in the corpus, all of
+# them on paths this table now covers.
+g_shfw:                    is g_shf_wrap=0 { }
+g_shfw:  ".W"              is g_shf_wrap=1 { }
+
+# LOP3 .PAND -- bit 80, printed straight after .LUT (LOP3.LUT.PAND).
+g_lop3p:                   is g_lop3_pand=0 { }
+g_lop3p: ".PAND"           is g_lop3_pand=1 { }
+
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -862,8 +873,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -876,8 +887,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -890,8 +901,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -904,8 +915,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -918,8 +929,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -932,8 +943,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -946,8 +957,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -960,8 +971,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -974,8 +985,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw=7
+:"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -999,8 +1010,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     rd = r;
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1014,8 +1025,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1029,8 +1040,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1044,8 +1055,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1059,8 +1070,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1074,8 +1085,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1089,8 +1100,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1104,8 +1115,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1119,8 +1130,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1134,8 +1145,8 @@ g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
     hi_pd = (r != 0);
 }
 
-:"LOP3.LUT" hi_pd, rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
-        is pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw!=7 & hi_pd
+:"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
+        is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
          & rd & rs1 & g_lop3_b & hi_rs
 {
@@ -1332,8 +1343,8 @@ g_shf_b: imm32u_disp is op_full=0x819 & imm32u_disp { export imm32u_disp; }
 g_shf_b: cbuf_src    is op_full=0xA19 & cbuf_src   { export cbuf_src; }
 g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
-:"SHF.L.S64" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".S64" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1344,8 +1355,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.S64.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".S64.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1356,8 +1367,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.S32" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".S32" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1368,8 +1379,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.S32.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".S32.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1380,8 +1391,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.U64" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".U64" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1392,8 +1403,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.U64.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".U64.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1404,8 +1415,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.U32" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".U32" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1416,8 +1427,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.U32.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.L"^g_shfw^".U32.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1428,8 +1439,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.S64" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".S64" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1440,8 +1451,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.S64.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".S64.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1452,8 +1463,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.S32" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".S32" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1464,8 +1475,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.S32.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".S32.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1476,8 +1487,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.U64" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".U64" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1488,8 +1499,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.U64.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".U64.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1500,8 +1511,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.U32" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".U32" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1512,8 +1523,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.U32.HI" rd, rs1, g_shf_b, hi_rs
-        is pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
+:"SHF.R"^g_shfw^".U32.HI" rd, rs1, g_shf_b, hi_rs
+        is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & g_shf_b & hi_rs
 {
@@ -1528,8 +1539,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # amount is in bits 71:64 and Rc is the constant-bank operand -- the
 # same slot swap the 0x6xx form uses for IMAD.WIDE.
 
-:"SHF.L.S64" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1540,8 +1551,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.S64.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1552,8 +1563,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.S32" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1564,8 +1575,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.S32.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1576,8 +1587,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.U64" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1588,8 +1599,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.U64.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1600,8 +1611,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.L.U32" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1612,8 +1623,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.L.U32.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.L"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1624,8 +1635,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.S64" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1636,8 +1647,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.S64.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1648,8 +1659,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.S32" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1660,8 +1671,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.S32.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1672,8 +1683,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.U64" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1684,8 +1695,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.U64.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1696,8 +1707,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s(4);
 }
 
-:"SHF.R.U32" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1708,8 +1719,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     rd = s:4;
 }
 
-:"SHF.R.U32.HI" rd, rs1, hi_rs, cbuf_src
-        is pred_exec & op_full=0x619
+:"SHF.R"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
+        is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & rd & rs1 & hi_rs & cbuf_src
 {
@@ -1728,8 +1739,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
 
 
-:"USHF.L.S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1740,8 +1751,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.L.S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1752,8 +1763,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s(4);
 }
 
-:"USHF.L.U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1764,8 +1775,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.L.U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1776,8 +1787,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s(4);
 }
 
-:"USHF.L.U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1788,8 +1799,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.L.U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.L"^g_shfw^".U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1802,8 +1813,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
 
 
-:"USHF.R.S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1814,8 +1825,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.R.S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1826,8 +1837,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s(4);
 }
 
-:"USHF.R.U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1838,8 +1849,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.R.U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1850,8 +1861,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s(4);
 }
 
-:"USHF.R.U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -1862,8 +1873,8 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     ureg_d = s:4;
 }
 
-:"USHF.R.U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
-        is pred_exec & op_full=0x899
+:"USHF.R"^g_shfw^".U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
+        is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
          & ureg_d & ureg_s1 & imm32_disp & g_ureg_hi
 {
@@ -2706,8 +2717,8 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
 g_imadhi_b: rs2         is op_full=0x227 & rs2        { export rs2; }
 g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
 
-:"IMAD.HI" rd, rs1, g_imadhi_b, g_rc
-        is pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=1
+:"IMAD.HI" rd, g_pdout rs1, g_imadhi_b, g_rc
+        is g_pdout & pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=1
          & rd & rs1 & g_imadhi_b & g_rc
 {
     build pred_exec;
@@ -2716,8 +2727,8 @@ g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
     rd = h + g_rc;
 }
 
-:"IMAD.HI.U32" rd, rs1, g_imadhi_b, g_rc
-        is pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=0
+:"IMAD.HI.U32" rd, g_pdout rs1, g_imadhi_b, g_rc
+        is g_pdout & pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=0
          & rd & rs1 & g_imadhi_b & g_rc
 {
     build pred_exec;
@@ -2753,8 +2764,8 @@ g_wide_b: ureg_s2     is op_full=0xC25 & ureg_s2    { export ureg_s2; }
 g_wide_c: g_cbuf64    is op_full=0x625 & g_cbuf64   { export g_cbuf64; }
 g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
 
-:"IMAD.WIDE" rd, rs1, g_wide_b, g_rc64
-        is pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
+:"IMAD.WIDE" rd, g_pdout rs1, g_wide_b, g_rc64
+        is g_pdout & pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
          & g_signed=1 & rd & rd_raw & rs1 & g_wide_b & g_rc64
 {
     build pred_exec;
@@ -2764,8 +2775,8 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     *[register]:8 dst = r;
 }
 
-:"IMAD.WIDE" rd, rs1, hi_rs, g_wide_c
-        is pred_exec & (op_full=0x625 | op_full=0xE25)
+:"IMAD.WIDE" rd, g_pdout rs1, hi_rs, g_wide_c
+        is g_pdout & pred_exec & (op_full=0x625 | op_full=0xE25)
          & g_signed=1 & rd & rd_raw & rs1 & hi_rs & g_wide_c
 {
     build pred_exec;
@@ -2775,8 +2786,8 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     *[register]:8 dst = r;
 }
 
-:"IMAD.WIDE.U32" rd, rs1, g_wide_b, g_rc64
-        is pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
+:"IMAD.WIDE.U32" rd, g_pdout rs1, g_wide_b, g_rc64
+        is g_pdout & pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
          & g_signed=0 & rd & rd_raw & rs1 & g_wide_b & g_rc64
 {
     build pred_exec;
@@ -2786,8 +2797,8 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     *[register]:8 dst = r;
 }
 
-:"IMAD.WIDE.U32" rd, rs1, hi_rs, g_wide_c
-        is pred_exec & (op_full=0x625 | op_full=0xE25)
+:"IMAD.WIDE.U32" rd, g_pdout rs1, hi_rs, g_wide_c
+        is g_pdout & pred_exec & (op_full=0x625 | op_full=0xE25)
          & g_signed=0 & rd & rd_raw & rs1 & hi_rs & g_wide_c
 {
     build pred_exec;

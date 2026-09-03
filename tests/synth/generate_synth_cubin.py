@@ -50,6 +50,7 @@ SM_CODES = {
     "sm_89": 0x59,
     "sm_90": 0x5A,
     "sm_100": 0x64,
+    "sm_120": 0x78,
 }
 
 # SM variants whose grammar uses the 64-bit (Pascal) instruction encoding
@@ -333,6 +334,19 @@ def parse_slaspec(slaspec_path: Path) -> list[Constructor]:
 # Lifted from sass_base.sinc's `define token instr128(128)` declaration.
 # Register fields (rd, rs1, rs2, rs3, hi_rs) get their own RZ default below.
 _VOLTA_FIELD_BITS = {
+    # --- pass4 encoding-space fields (see the matching blocks in
+    # sass_base.sinc). Every one of these was established by driving the
+    # field through `nvdisasm --binary` rather than found in a cubin. ---
+    "hf_coff_w": ("lo", 40, 14),  # bits 53-40 — ALU constant offset / 4
+    "hf_sat": ("hi", 13, 1),  # bit 77     — FADD/FMUL/FFMA .SAT
+    "hf_mufu16": ("hi", 9, 1),  # bit 73     — MUFU .F16
+    "g_shf_wrap": ("hi", 11, 1),  # bit 75     — SHF/USHF .W
+    "g_lop3_pand": ("hi", 16, 1),  # bit 80     — LOP3 .PAND
+    "g_cbuf_ur": ("hi", 27, 1),  # bit 91     — cx[URn][off] constant form
+    "mem_ltc": ("hi", 4, 2),  # bits 69-68 — LDG .LTC64B/.LTC128B/.LTC256B
+    "mem_evict": ("hi", 20, 3),  # bits 86-84 — LDG eviction priority
+    "mem_psrc": ("hi", 0, 4),  # bits 67-64 — LDG trailing source predicate
+    # --- end pass4 encoding-space fields ---
     # --- round-2 fields (see the matching blocks in sass_base.sinc) ---
     # A field the generator does not know is emitted as zero, so any
     # constructor pinning it to a non-zero value is built with bits that

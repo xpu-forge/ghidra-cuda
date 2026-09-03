@@ -218,6 +218,23 @@ Spot-checked against PTX 8.x and SASS RE notes — not present as constructors:
 - **`tcgen05.mma` shape/type sub-variants** — single `op_full=0xD22`
   catch-all with no shape/precision decoding.
 
+### Update: the corpus is not the encoding space (2026-09-02)
+
+The counts above -- and the `needs verification` markers they track -- were
+derived from what the cubin corpus exercises. That understates the gap: a
+compiler-output corpus reaches only a fraction of the constructors the grammar
+defines.
+
+`docs/ACCURACY.md` now describes a second measurement that drives the grammar
+against synthesised words with `nvdisasm --binary` as the oracle, one per
+constructor the grammar defines and more. It found and fixed
+nine encoding defects that change zero decodes on the corpus, and it lists the
+disagreements left open. **`needs verification` counts are unchanged by that
+pass** -- none of the arch-specific constructors it covers were retired or
+confirmed -- but the sweep is now the cheapest way to retire them, and M2 below
+should be read as "capture goldens the sweep cannot reach" rather than as the
+only route.
+
 ## 3. Recommended next milestones
 
 **M2 — Tensor-core ground truth.** Add `tensor_hmma.cu` (sm_70/75/80),
