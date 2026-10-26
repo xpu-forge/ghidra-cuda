@@ -199,6 +199,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     export m;
 }
 
+@ifndef GEN_SM90
 :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
                                  & p3a_cpredc & bra_target
 
@@ -206,6 +207,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     goto bra_target;
 }
+@endif
 
 # BRA.DIV / BRA.CONV are two-way: the fall-through slot is live code in
 # every observed case (a corpus cubin `BRA.DIV ~URZ, .L_x_2` falls
@@ -213,6 +215,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # block *after* it). Modelling them as unconditional `goto` would delete
 # that edge, so they get a real condition. What the hardware does with the
 # lane mask is not modelled beyond "some lanes take this branch".
+@ifndef GEN_SM90
 :BRA.DIV p3a_cpredc^bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
                                   & p3a_cpredc & bra_umask & bra_target
 
@@ -221,7 +224,9 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     local take:1 = BranchDivergent(bra_umask);
     if (take != 0) goto bra_target;
 }
+@endif
 
+@ifndef GEN_SM90
 :BRA.CONV p3a_cpredc^bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
                                   & p3a_cpredc & bra_umask & bra_target
 
@@ -230,6 +235,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     local take:1 = BranchDivergent(bra_umask);
     if (take != 0) goto bra_target;
 }
+@endif
 
 @endif
 
@@ -238,12 +244,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # ============================================================================
 # Terminates the current thread
 
+@ifndef GEN_SM90
 :EXIT p3a_cpred  is pred_exec & op_full=0x94D & p3a_cpred
 
 {
     build pred_exec;
     return [pc];
 }
+@endif
 
 # ============================================================================
 # CALL.ABS.NOINC — Call an absolute address (opcode 0x943)
@@ -265,6 +273,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # absolute address has no architecture-specific displacement encoding. The
 # corpus contains no 0x943 on sm_90+, so the Hopper split-displacement model
 # for this opcode was inferred, never observed.
+@ifndef GEN_SM90
 :CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
 
 {
@@ -272,6 +281,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     local target:8 = zext(imm32_disp);
     call [target];
 }
+@endif
 
 # ============================================================================
 # CALL.REL.NOINC — PC-relative call (opcode 0x944)
@@ -281,12 +291,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # the Hopper+ displacement model below is unchanged.
 @ifdef SPLIT_BRANCH_OFFSET
 
+@ifndef GEN_SM90
 :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
     call bra_target;
 }
+@endif
 
 @else
 
@@ -336,6 +348,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # deliberately not repeated here: tests/test_needs_verification_audit.py
 # counts it per file, and quoting it in this file would register as an
 # unverified constructor that does not exist.)
+@ifndef GEN_SM90
 :"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
          & p3a_cpredc & rs1 & p3a_ret_target
@@ -344,7 +357,9 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     call p3a_ret_target;
 }
+@endif
 
+@ifndef GEN_SM90
 :"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
          & p3a_cpredc & rs1 & p3a_ret_target
@@ -353,6 +368,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     call p3a_ret_target;
 }
+@endif
 
 # --- 0x944 is CALL.REL.NOINC — same displacement fix as BRA ------
 # All CALL.REL.NOINC sites on sm_70..sm_89 whose callee appears in the
@@ -362,12 +378,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # does not define, so they cannot be checked either way.) The tag bits are
 # 0 for every one. Direct `call` so Ghidra builds a real call edge
 # and creates the function.
+@ifndef GEN_SM90
 :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
     call bra_target;
 }
+@endif
 
 @endif
 
@@ -400,6 +418,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # cannot be read off the disassembler.  Rather than guess, bit 85 is pinned
 # to 0 and such a word falls through to UNKNOWN.  No corpus instruction sets
 # it.
+@ifndef GEN_SM90
 :"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
@@ -408,6 +427,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     return [pc];
 }
+@endif
 
 :"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
@@ -431,12 +451,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # alignment; an analyst reading the decomp gets dozens of ``Nop();``
 # lines per function in large cubins. Empty body
 # lets the decompiler elide the instruction entirely.
+@ifndef GEN_SM90
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
                 & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     # no semantics — this is a scheduling no-op
 }
+@endif
 
 # The constructor above pins the whole scheduling control word, which is the
 # canonical form Sleigh's ASSEMBLER emits (nvcc's `00 c0 0f 00`). But nvcc
@@ -451,10 +473,12 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # canonical form when the control word matches, and the assembler keeps
 # emitting canonical bytes. Semantics are identical (empty) either way, so
 # which one wins can never change the meaning of a decoded NOP.
+@ifndef GEN_SM90
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
 {
     # no semantics — this is a scheduling no-op
 }
+@endif
 
 # ============================================================================
 # BAR — Thread Barrier Synchronization
@@ -511,6 +535,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 # is zero in all BAR instructions in the corpus.  A `BAR` with a
 # non-zero count therefore falls through to UNKNOWN rather than being
 # rendered without its second operand.
+@ifndef GEN_SM90
 :"BAR.SYNC" p3a_baridx
         is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=0
          & p3a_bar_cntr=0 & p3a_baridx
@@ -519,7 +544,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.SYNC.DEFER_BLOCKING" p3a_baridx
         is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=1
          & p3a_bar_cntr=0 & p3a_baridx
@@ -528,21 +555,27 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.SYNCALL"
         is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=0
 {
     build pred_exec;
     BarrierSync(0:4);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.SYNCALL.DEFER_BLOCKING"
         is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=1
 {
     build pred_exec;
     BarrierSync(0:4);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.POPC" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -551,7 +584,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.POPC.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -560,7 +595,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.AND" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -569,7 +606,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.AND.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -578,7 +617,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.OR" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -587,7 +628,9 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
+@ifndef GEN_SM90
 :"BAR.RED.OR.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
@@ -596,6 +639,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 
 # ============================================================================
 # BSSY — Set Convergence Barrier
@@ -628,6 +672,7 @@ bssy_target: reloc   is imm32
     export *:8 reloc;
 }
 
+@ifndef GEN_SM90
 :BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
 
@@ -635,7 +680,9 @@ bssy_target: reloc   is imm32
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
 
+@ifndef GEN_SM90
 :BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target   is pred_exec & op_full=0x945
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
 
@@ -643,6 +690,7 @@ bssy_target: reloc   is imm32
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
 
 # ============================================================================
 # BSYNC — Synchronize at Convergence Barrier
@@ -652,6 +700,7 @@ bssy_target: reloc   is imm32
 # BarrierSync, so every BSYNC looked like it synchronised barrier 0. Same
 # Rd-byte field and same bit-73 .RECONVERGENT flag as BSSY above; all
 # barrier registers match nvdisasm.
+@ifndef GEN_SM90
 :BSYNC p3a_cpredc^bar_bidx     is pred_exec & op_full=0x941
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0
 
@@ -659,7 +708,9 @@ bssy_target: reloc   is imm32
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
 
+@ifndef GEN_SM90
 :BSYNC.RECONVERGENT p3a_cpredc^bar_bidx   is pred_exec & op_full=0x941
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0
 
@@ -667,16 +718,19 @@ bssy_target: reloc   is imm32
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
 
 # ============================================================================
 # YIELD — Yield Execution
 # ============================================================================
+@ifndef GEN_SM90
 :YIELD p3a_cpred is pred_exec & op_full=0x946 & p3a_cpred
 
 {
     build pred_exec;
     Yield();
 }
+@endif
 
 # ============================================================================
 # BREAK — Break from Convergence Barrier (opcode 0x942)
@@ -690,8 +744,10 @@ bssy_target: reloc   is imm32
 # evidence it means the same thing here. A hypothetical
 # `BREAK.RECONVERGENT` therefore renders as plain `BREAK` -- an omitted
 # modifier rather than a guessed one.
+@ifndef GEN_SM90
 :BREAK p3a_cpredc^bar_bidx     is pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
 
 {
     build pred_exec;
 }
+@endif
