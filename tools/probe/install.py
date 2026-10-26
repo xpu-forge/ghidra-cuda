@@ -10,7 +10,7 @@ Ghidra copy:
 and writes into <repo>/data/languages:
   sass_gen_sm<arch>.sinc         comments reduced to the rendered seed text
   hand-written files             replaced root constructors removed
-  sass_gen_fields*.sinc          union of all installed archs' fields
+  sass_gen_fields_sm<arch>.sinc  that arch's fields (included under @ifdef GEN_SM<arch>)
 Nothing in the output names the seed classes the words were chosen from.
 """
 
@@ -56,6 +56,38 @@ def neutral(text: str) -> str:
         m = re.match(r"^# \S+: (.*)$", ln)
         out.append(f"# {m.group(1)}" if m else ln)
     return HEADER + "\n".join(out) + "\n"
+
+
+PART_BYTES = 450_000  # the repository refuses files over 500 KB
+
+
+def write_split(dst: Path, stem: str, text: str) -> None:
+    """Write <stem>.sinc, as consecutive parts it @includes when the text is
+    larger than PART_BYTES.  Parts break only between statements, never inside
+    a constructor body, and keep their order (SLEIGH has no forward
+    references)."""
+    for old in dst.glob(f"{stem}_part*.sinc"):
+        old.unlink()
+    if len(text.encode()) <= PART_BYTES:
+        (dst / f"{stem}.sinc").write_text(text)
+        return
+    parts, cur, size, depth = [], [], 0, 0
+    for ln in text.splitlines(keepends=True):
+        # a boundary: any line that starts a new statement outside a body
+        if size > PART_BYTES * 0.9 and depth == 0 and ln[:1] not in (" ", "\t", "}"):
+            parts.append("".join(cur))
+            cur, size = [], 0
+        cur.append(ln)
+        size += len(ln.encode())
+        code = re.sub(r'"[^"]*"', "", ln.split("#", 1)[0])
+        depth += code.count("{") - code.count("}")
+    parts.append("".join(cur))
+    names = [f"{stem}_part{i + 1}.sinc" for i in range(len(parts))]
+    for n, t in zip(names, parts):
+        (dst / n).write_text(t)
+    (dst / f"{stem}.sinc").write_text(
+        HEADER + "".join(f'@include "{n}"\n' for n in names)
+    )
 
 
 def dropped_roots(marked: Path) -> list[int]:
@@ -132,11 +164,18 @@ def main(repo: Path, archs: list[int]) -> None:
     fields128, fields64 = set(), set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
-        (dst / f"sass_gen_sm{a}.sinc").write_text(
-            neutral((L / f"sass_gen_sm{a}.sinc").read_text())
+        write_split(
+            dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
-        (fields128 if a >= 70 else fields64).update(x for x in f if x.strip())
+        if a >= 70:
+            # each language gets its own fields, so none pays for another's
+            (dst / f"sass_gen_fields_sm{a}.sinc").write_text(
+                "\n".join(sorted(x for x in f if x.strip())) + "\n"
+            )
+            fields128.add(a)
+        else:
+            fields64.update(x for x in f if x.strip())
         for hw in HW.get(a, []):
             marked = L / f"m{a}_{hw}"
             if marked.exists():
@@ -150,12 +189,8 @@ def main(repo: Path, archs: list[int]) -> None:
         (dst / hw).write_text(guard(orig, drops))
         print(f"{hw}: {len(drops)} root constructors guarded")
     if fields128:
-        old = dst / "sass_gen_fields.sinc"
-        if old.exists():  # keep the fields of archs installed earlier
-            fields128.update(x for x in old.read_text().splitlines() if x.strip())
-        (dst / "sass_gen_fields.sinc").write_text("\n".join(sorted(fields128)) + "\n")
-        _include_in_token(
-            dst / "sass_base.sinc", "define token instr128(128)", "sass_gen_fields.sinc"
+        _arch_fields_in_token(
+            dst / "sass_base.sinc", "define token instr128(128)", fields128
         )
     if fields64:
         old = dst / "sass_gen64_fields.sinc"
@@ -184,6 +219,42 @@ def _include_in_token(path: Path, token_line: str, inc: str) -> None:
         + "\n",
         1,
     )
+    path.write_text(s)
+
+
+def _arch_fields_in_token(path: Path, token_line: str, archs: set[int]) -> None:
+    """Inside the token, include each installed arch's field file under
+    @ifdef GEN_SM<arch>; drop the old shared include."""
+    s = path.read_text()
+    s = s.replace(
+        "    # fields used by the generated constructors (sass_gen_sm*.sinc)\n"
+        '@include "sass_gen_fields.sinc"\n',
+        "",
+    )
+    shared = path.parent / "sass_gen_fields.sinc"
+    if shared.exists():
+        shared.unlink()
+    have = set(
+        int(x) for x in re.findall(r'@include "sass_gen_fields_sm(\d+)\.sinc"', s)
+    )
+    add = "".join(
+        f'@ifdef GEN_SM{a}\n@include "sass_gen_fields_sm{a}.sinc"\n@endif\n'
+        for a in sorted(archs - have)
+    )
+    if add:
+        if not have:
+            add = (
+                "    # fields of each language's generated constructors (sass_gen_sm*.sinc)\n"
+                + add
+            )
+            s = s.replace(token_line + "\n", token_line + "\n" + add, 1)
+        else:
+            last = max(
+                s.rindex(f'@include "sass_gen_fields_sm{a}.sinc"\n@endif\n')
+                for a in have
+            )
+            k = s.index("@endif\n", last) + len("@endif\n")
+            s = s[:k] + add + s[k:]
     path.write_text(s)
 
 

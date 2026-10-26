@@ -9,6 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, ".")
 import model  # noqa: E402
+import nv  # noqa: E402
 
 
 def fit(arch, cls, w):
@@ -24,6 +25,18 @@ def fit(arch, cls, w):
         model.refine(m)
         model.repair(m)
         bad = model.exactness_failures(model.verify(m, 96))
+    if bad:
+        # retry from a generic seed (no special numbers, no RZ)
+        w2 = model.dense_seed(m)
+        if w2 is not None and nv.decode(arch, [w2])[0][0] == "ok":
+            m2 = model.probe(arch, w2, m.width, m.guard_bits)
+            bad2 = model.exactness_failures(model.verify(m2, 96))
+            if bad2:
+                model.refine(m2)
+                model.repair(m2)
+                bad2 = model.exactness_failures(model.verify(m2, 96))
+            if len(bad2) < len(bad):
+                m, bad = m2, bad2
     # special numeric values that alias (IMAD.SHL, IMAD.MOV ...)
     if model.numeric_aliases(m):
         bad = model.exactness_failures(model.verify(m, 96))
@@ -87,7 +100,6 @@ def seeds(arch):
     recs = [
         json.loads(ln) for ln in open(__import__("config").SEEDS / f"sm_{arch}.jsonl")
     ]
-    import nv
 
     by = collections.defaultdict(list)
     for x in recs:

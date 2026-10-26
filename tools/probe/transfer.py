@@ -65,7 +65,7 @@ def one(args):
     for c, m in src:
         m = copy.deepcopy(m)
         try:
-            ok = retarget(m, arch)
+            ok = retarget(m, arch) and not model.needs_reprobe(m)
             if ok:
                 model.numeric_aliases(m)
                 ok = not model.exactness_failures(model.verify(m, 96))

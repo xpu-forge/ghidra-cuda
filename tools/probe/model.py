@@ -258,6 +258,36 @@ def align(seed_atoms: list[str], other: list[str]):
     return [op for op in sm.get_opcodes() if op[0] != "equal"]
 
 
+def _subseq(a: tuple, b: tuple) -> bool:
+    it = iter(b)
+    return all(x in it for x in a)
+
+
+def optional_operand(k0: tuple, k1: tuple) -> bool:
+    """Two renderings differ only by operands one of them omits (nvdisasm
+    leaves out a PT predicate output, for instance): the bits are a field
+    with an optional operand, not part of the form's identity."""
+    (m0, o0), (m1, o1) = k0, k1
+    if m0 != m1 or len(o0) == len(o1):
+        return False
+    return _subseq(o0, o1) if len(o0) < len(o1) else _subseq(o1, o0)
+
+
+def needs_reprobe(m: Model) -> bool:
+    """m holds a bit fixed whose flip only adds or drops an operand: it was
+    probed before optional operands were recognised."""
+    if not m.text:
+        return False
+    k0 = kinds(m.text)
+    pinned = getattr(m, "pinned", {})
+    bits = [b for b in m.fixed if b not in pinned]
+    res = nv.decode(m.arch, [m.seed ^ (1 << b) for b in bits])
+    for k, t in res:
+        if k == "ok" and "INVALID" not in t and optional_operand(k0, kinds(strip_guard(t))):
+            return True
+    return any(needs_reprobe(c) for c in m.children)
+
+
 def _unfitted(m: Model) -> list[Group]:
     return [
         g
@@ -304,7 +334,60 @@ def probe(
             m2.notes.append(
                 f"re-probed from {seed2:#x}: seed number was a special value"
             )
-            return m2
+            m = m2
+            break
+    return split_wide(m)
+
+
+def split_wide(m: Model) -> Model:
+    """A wide group that fits no numeric rule because a few outlying bits
+    joined it (a flag that also touches the number's text, e.g. bit 91 next
+    to a memory offset): fit the longest run alone, enumerate the rest."""
+    import copy
+
+    for gi, g in enumerate(list(m.groups)):
+        if g not in _unfitted(m):
+            continue
+        runs = _runs(g.bits)
+        lo, hi = max(runs, key=lambda r: r[1] - r[0])
+        main = list(range(lo, hi + 1))
+        rest = [b for b in g.bits if b not in main]
+        if len(main) < 8 or not rest or len(rest) > 6:
+            continue
+        m2 = copy.deepcopy(m)
+        g1 = Group(bits=main)
+        fit_numeric(m2, g1)
+        if g1.numeric is None:
+            continue
+        # the outlying bits select a different layout of the field (bit 91:
+        # a uniform register takes over part of the offset): hold them at the
+        # seed's value and probe every other value as a form of its own
+        m2.groups = m2.groups[:gi] + [g1] + m2.groups[gi + 1 :]
+        for b in rest:
+            m2.fixed[b] = (m.seed >> b) & 1
+        sv = group_value(m.seed, rest)
+        for v in range(1 << len(rest)):
+            if v == sv:
+                continue
+            pins = dict(getattr(m, "pinned", {}))
+            pins.update({b: (v >> k) & 1 for k, b in enumerate(rest)})
+            w = m.seed
+            for b, bv in pins.items():
+                w = (w & ~(1 << b)) | (bv << b)
+            try:
+                m2.children.append(probe(m.arch, w, m.width, m.guard_bits, pins))  # type: ignore[attr-defined]
+            except ValueError:
+                continue
+        try:
+            before = len(exactness_failures(verify(m, 48)))
+            after = len(exactness_failures(verify(m2, 48)))
+        except Exception:  # noqa: S112 - keep the model as probed
+            continue
+        if after < before:
+            m2.notes.append(
+                f"split wide group {g.bits}: run {lo}..{hi} numeric, {rest} as forms"
+            )
+            m = m2
     return m
 
 
@@ -351,7 +434,7 @@ def _probe1(
         if canon(t) == canon(t0):
             ignored.append(b)
             continue
-        if kinds(t) != k0:
+        if kinds(t) != k0 and not optional_operand(k0, kinds(t)):
             fixed[b] = (seed >> b) & 1
             continue
         live[b] = align(a0, atoms(t))
@@ -676,7 +759,7 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
                 continue
             # an alias renames the instruction (IMAD.MOV, IMAD.SHL); any other
             # disagreement is the model's own business (repair, refine)
-            if p is not None and _mnem(p) == _mnem(t):
+            if p is None or _mnem(p) == _mnem(t):
                 continue
             if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
                 continue
@@ -1087,6 +1170,69 @@ def extract_segments(skel, at, segs):
             return None
         out.append("".join(at[left:right]))
     return out
+
+
+def special_values(n: int) -> set[int]:
+    return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
+
+
+def dense_seed(m: Model) -> int | None:
+    """The seed made generic: every run of eight or more bits in a wide
+    unfitted group, or in a numeric group sitting at a special value, is set
+    to a value with several bits set, so no single flip reaches a special
+    value (0, 1, a power of two) whose alias would merge the run with the
+    mnemonic; and a register field at RZ/URZ is moved to a real register.
+    None when nothing changes."""
+    w, hit = m.seed, False
+    zero_regs = ("RZ", "URZ")
+    for g in m.groups:
+        if getattr(g, "literal", False) or not g.bits:
+            continue
+        sv = group_value(m.seed, g.bits)
+        if g.numeric is None and g.values and len(g.bits) <= ENUM_LIMIT:
+            # a zero register hides what other fields do to the operand
+            # (the .64 / .U32 suffix of an address register)
+            seg = g.values.get(sv, [])
+            regs = sum(
+                1
+                for segs in g.values.values()
+                if any(re.fullmatch(r"U?R\d+", t) for t in segs)
+            )
+            if any(t in zero_regs for t in seg) or (
+                not any(seg) and regs * 2 > len(g.values)
+            ):
+                alt = [
+                    v
+                    for v, segs in sorted(g.values.items())
+                    if v >= 8 and all(re.fullmatch(r"U?R\d+", t) for t in segs if t)
+                ]
+                if alt:
+                    v = alt[len(alt) // 2]
+                    for k, b in enumerate(g.bits):
+                        w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
+                    hit = True
+            continue
+        if g.numeric is not None and (
+            len(g.bits) < 8 or sv not in special_values(len(g.bits))
+        ):
+            continue
+        bs = sorted(g.bits)
+        runs, cur = [], [bs[0]]
+        for b in bs[1:]:
+            if b == cur[-1] + 1:
+                cur.append(b)
+            else:
+                runs.append(cur)
+                cur = [b]
+        runs.append(cur)
+        for r in runs:
+            if len(r) < 8:
+                continue
+            v = 0x2A3C5 & ((1 << (len(r) - 1)) - 1)
+            for k, b in enumerate(r):
+                w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
+            hit = True
+    return w if hit and w != m.seed else None
 
 
 def fit_numeric(m: Model, g: Group) -> None:
