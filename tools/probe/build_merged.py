@@ -45,6 +45,8 @@ HW = {
         [],
     ),
 }
+for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
+    HW[_a] = HW[80]
 
 
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
@@ -82,18 +84,35 @@ def intercepts(arch: int, lid: str) -> set[str]:
     return {loc for loc, n in stolen.items() if n >= right[loc]}
 
 
-def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
+LIMIT_MIB = 15.5
+KEPT_WORDS: dict = {}  # hand-written root -> observed words it renders better
+
+
+def sla_mib(arch: int) -> float:
+    import zlib
+
+    d = (L / f"sass_merged_sm{arch}.sla").read_bytes()
+    return len(zlib.decompress(d[d.index(b"x") :])) / 2**20
+
+
+def heavy_roots(files: list[str]) -> set[str]:
+    """file:line of the hand-written IMAD root constructors."""
+    out = set()
+    for f in files:
+        for i, ln in enumerate((L / f).read_text(errors="replace").splitlines(), 1):
+            if re.match(r'^:"IMAD[".^]', ln):
+                out.add(f"{f}:{i}")
+    return out
+
+
+def droppable_roots(arch: int, R0) -> set[str]:
     """Hand-written root constructors (file:line) every one of whose observed
     words the generated layer renders exactly."""
     import ctors as CT
     import nv
 
-    # generated-only language from the same emission
-    E.write(str(L / f"sass_gen_sm{arch}"))
-    (
-        L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
-    ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-    errs = BA.compile_lang(arch)
+    # generated-only language from the same models
+    _, errs = BA.write_compile(arch, R0, None, lambda: BA.compile_lang(arch))
     if errs:
         raise SystemExit(errs[:2000])
     glid = BA.register_language(arch)
@@ -120,6 +139,10 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
         ok_by_loc[locs[0]][1] += gexact
         ok_by_loc[locs[0]][2] += hexact
     drop = {loc for loc, (n, ge, he) in ok_by_loc.items() if n and ge >= he}
+    KEPT_WORDS.clear()
+    KEPT_WORDS.update(
+        {loc: he - ge for loc, (n, ge, he) in ok_by_loc.items() if he > ge}
+    )
     GEN_EXACT.clear()
     for w, (k, t), g in zip(words, ref, gen):
         g = g.split("\u0001")[0]
@@ -190,7 +213,7 @@ def main(arch: int):
 
     E = BA.emit_arch(arch, load())
     covered = set() if "--keep-all" in sys.argv else form_ops(E, arch)
-    drop_locs = droppable_roots(arch, E) if "--by-words" in sys.argv else None
+    drop_locs = droppable_roots(arch, R0) if "--by-words" in sys.argv else None
     base, files, extra = HW[arch]
     inc = [base]
     tot = collections.Counter()
@@ -225,42 +248,48 @@ def main(arch: int):
         return "\n".join(
             ln
             for ln in (p.stdout + p.stderr).splitlines()
-            if re.search(r"^Error|ERROR|onflict", ln)
+            if re.search(r"^Error|ERROR|onflict|constructor from", ln)
         )
 
-    ov = {}
-    errs = write_and_compile(E)
+    ov: dict = {}
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+
+    def build(ov):
+        for _ in range(10):
+            Em = BA.emit_arch(arch, R0, ov)
+            errs = write_and_compile(Em)
+            if BA.impossible(arch, errs, sinc):
+                print("leaving out impossible or duplicate constructors")
+                continue
+            tags = BA.error_tags(errs, sinc)
+            if not tags or not BA.demote(arch, tags, ov):
+                break
+            print(f"{len(tags)} constructors fall back to simpler semantics")
+        return Em, errs
+
+    E, errs = build(ov)
+    if not errs and drop_locs is not None and sla_mib(arch) > LIMIT_MIB:
+        # Ghidra cannot load a .sla above 16 MiB: give up the hand-written
+        # roots that cost the most (the IMAD family) and report what that loses
+        heavy = heavy_roots(files)
+        lost = sum(KEPT_WORDS.get(loc, 0) for loc in heavy - drop_locs)
+        print(
+            f"merged .sla {sla_mib(arch):.2f} MiB is over {LIMIT_MIB} MiB: dropping "
+            f"{len(heavy - drop_locs)} kept IMAD roots ({lost} observed words they rendered "
+            f"better than the generated layer)"
+        )
+        drop_locs |= heavy
+        for f in files:
+            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+        E, errs = build(ov)
     if "--transplant" in sys.argv and not errs:
         BA.HW_FILES[arch] = files
         _register(lid, arch)
         cw = BA.corpus_words(arch)
-        own = BA.corpus_owners(arch, lid, L / f"sass_gen_sm{arch}.sinc", cw)
+        own = BA.corpus_owners(arch, lid, sinc, cw)
         print(f"{len(own)} of {len(cw)} corpus words owned by generated constructors")
         ov = BA.choose_semantics(arch, E, own)
-        E = BA.emit_arch(arch, load(), ov)
-        errs = write_and_compile(E)
-    for _ in range(8):
-        bad = sorted(
-            {int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)}
-        )
-        if not bad:
-            break
-        text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
-        drop = set()
-        for ln in bad:
-            for k in range(ln - 1, max(ln - 6, 0), -1):
-                mm = re.match(r"^# (\S+): ", text[k - 1])
-                if mm:
-                    drop.add(mm.group(1))
-                    break
-        drop &= set(ov)
-        if not drop:
-            break
-        print(f"falling back to generic semantics for {len(drop)} constructors")
-        for t in drop:
-            ov.pop(t)
-        E = BA.emit_arch(arch, load(), ov)
-        errs = write_and_compile(E)
+        E, errs = build(ov)
     if errs:
         print(errs[:3000])
         return

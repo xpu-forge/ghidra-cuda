@@ -80,6 +80,14 @@ class Emitter:
     _reg_field: dict = field(default_factory=dict)
     opkind: dict = field(default_factory=dict)
     sem_override: dict = field(default_factory=dict)
+    sem_generic: set = field(default_factory=set)
+    skip: set = field(
+        default_factory=set
+    )  # "display is pattern" keys sleigh found impossible
+    # tag -> [{bit: value}]: extra copies of a constructor restricted to the
+    # overlap with another form whose pattern sleigh cannot tell apart from it
+    special: dict = field(default_factory=dict)
+    node_of: dict = field(default_factory=dict)  # tag -> model node it renders
     samples: dict = field(default_factory=dict)
     tags: list = field(default_factory=list)
     optabs_of: dict = field(default_factory=dict)
@@ -380,7 +388,8 @@ class Emitter:
             disp += " " + ",".join(optabs)
         mn_syms = [x for x in mn if not x.startswith('"')]
         syms = mn_syms + optabs
-        pins = dict(m.fixed)
+        pins = dict(getattr(m, "_inherit", {}))
+        pins.update(m.fixed)
         cons = ["pred_exec"] + self.constraint(pins) + sorted(set(syms))
         eff = dict(pins)
         for g in m.groups:
@@ -407,13 +416,17 @@ class Emitter:
             mods,
             [(t, self.opkind.get(t, "other")) for t in optabs],
             self.pcodeops,
+            generic=tag in self.sem_generic,
         )
         override = self.sem_override.get(tag)
         if override is not None:
             tb, extra = override
             sem = tb.replace("build pred_exec;", "")
             cons = cons + [x for x in extra if x not in cons]
-        line = f"# {tag}: {m.text}\n:{disp} is {' & '.join(cons)} {{ build pred_exec; {sem} }}\n"
+        head = f":{disp} is {' & '.join(cons)}"
+        if head in self.skip:
+            return
+        line = f"# {tag}: {m.text}\n{head} {{ build pred_exec; {sem} }}\n"
         if key in seen:
             idx, odisp, om = seen[key]
             if odisp != disp:
@@ -423,14 +436,27 @@ class Emitter:
                 if score(m) > score(om):
                     self.ctors[idx] = line
                     seen[key] = (idx, disp, m)
+                    self.node_of[tag] = m
             return
         seen[key] = (len(self.ctors), disp, m)
         self.ctors.append(line)
+        self.node_of[tag] = m
+        # a form restricted to an overlap takes its alias children with it,
+        # or the restricted copy would hide them there
+        anc = [tag[:i] for i, ch in enumerate(tag) if ch in ".["] + [tag]
+        for extra in [e for a in anc for e in self.special.get(a, [])]:
+            more = self.constraint({b: v for b, v in extra.items() if b not in pins})
+            h2 = f"{head} & {' & '.join(more)}" if more else head
+            if h2 not in self.skip:
+                self.ctors.append(
+                    f"# {tag}: {m.text}\n{h2} {{ build pred_exec; {sem} }}\n"
+                )
         self.tags.append(tag)
         self.optabs_of[tag] = optabs
         import random as _r
+        import zlib as _z
 
-        rng = _r.Random(hash(tag) & 0xFFFF)
+        rng = _r.Random(_z.crc32(tag.encode()) & 0xFFFF)
         ws = []
         for a in M._assigns(m, 6, rng):
             w = m.word_for(a)
@@ -571,10 +597,25 @@ class Emitter:
                 return False
         return all(Emitter.emittable(c) for c in m.children)
 
-    def model_tree(self, m: M.Model, tag: str) -> None:
+    def model_tree(self, m: M.Model, tag: str, inherit: dict | None = None) -> None:
+        """Emit m and its alias children.  A child must be a sub-pattern of
+        its parent, or sleigh cannot prefer it: it inherits every bit the
+        parent holds constant (fixed, or the same in every value of one of
+        the parent's groups), unless the child pins that bit itself."""
+        inherit = {b: v for b, v in (inherit or {}).items() if b not in m.fixed}
+        m._inherit = inherit  # type: ignore[attr-defined]
         self.form(m, tag)
+        lifted = dict(inherit)
+        lifted.update(m.fixed)
+        for g in m.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+                continue
+            for k, b in enumerate(g.bits):
+                vs = {(v >> k) & 1 for v in g.values}
+                if len(vs) == 1:
+                    lifted[b] = vs.pop()
         for i, c in enumerate(m.children):
-            self.model_tree(c, f"{tag}.{i}")
+            self.model_tree(c, f"{tag}.{i}", lifted)
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:

@@ -258,7 +258,67 @@ def align(seed_atoms: list[str], other: list[str]):
     return [op for op in sm.get_opcodes() if op[0] != "equal"]
 
 
+def _unfitted(m: Model) -> list[Group]:
+    return [
+        g
+        for g in m.groups
+        if g.numeric is None
+        and not getattr(g, "literal", False)
+        and len(g.bits) > ENUM_LIMIT
+    ]
+
+
 def probe(
+    arch: int,
+    seed: int,
+    width: int,
+    guard_bits: list[int],
+    pinned: dict[int, int] | None = None,
+) -> Model:
+    """Probe one form.  A seed whose number is a special value (0, 1, a power
+    of two) makes flips of that number change the mnemonic too (IMAD.MOV,
+    IMAD.SHL), which welds the number to the mnemonic bits.  When a wide group
+    is left unfitted, the form is probed again with each long run of that
+    group set to a generic value, and the better model is kept."""
+    m = _probe1(arch, seed, width, guard_bits, pinned)
+    for g in _unfitted(m):
+        runs = [
+            (lo, hi)
+            for lo, hi in _runs(g.bits)
+            if hi - lo + 1 >= 8 and not any(lo <= b <= hi for b in (pinned or {}))
+        ]
+        if not runs:
+            continue
+        seed2 = seed
+        for lo, hi in runs:
+            gv = _generic_value(hi - lo + 1)
+            for k in range(hi - lo + 1):
+                seed2 = (seed2 & ~(1 << (lo + k))) | (((gv >> k) & 1) << (lo + k))
+        if seed2 == seed:
+            continue
+        try:
+            m2 = _probe1(arch, seed2, width, guard_bits, pinned)
+        except ValueError:
+            continue
+        if len(_unfitted(m2)) < len(_unfitted(m)):
+            m2.notes.append(
+                f"re-probed from {seed2:#x}: seed number was a special value"
+            )
+            return m2
+    return m
+
+
+def _runs(bits: list[int]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for b in sorted(bits):
+        if out and b == out[-1][1] + 1:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((b, b))
+    return out
+
+
+def _probe1(
     arch: int,
     seed: int,
     width: int,
@@ -581,29 +641,50 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
     IMAD.MOV ...): split each such value off as a pinned child."""
     if depth > 2:
         return 0
-    added = 0
+    added = reseed_generic(m)
     for g in m.groups:
         if g.numeric is None or not g.bits:
             continue
+        if g.numeric.get("pcrel") or g.numeric.get("float"):
+            continue
         n = len(g.bits)
-        specials = sorted({0, 1, (1 << n) - 1} | {1 << k for k in range(n)})
-        words = []
-        for v in specials:
-            w = m.seed
-            for k, b in enumerate(g.bits):
-                w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
-            words.append(w)
-        res = nv.decode(m.arch, words)
-        for v, w, (k, t) in zip(specials, words, res):
-            if k != "ok" or "INVALID" in t:
+        specials = sorted(_specials(n))
+        # the alias may also need a zero register elsewhere (IMAD.SHL: c == RZ)
+        zregs: list[dict[int, int]] = [{}]
+        for h in m.groups:
+            if h is g or h.numeric is not None or getattr(h, "literal", False):
                 continue
-            if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
+            for hv, segs in h.values.items():
+                if segs and segs[0] in ("RZ", "URZ", "PT", "UPT"):
+                    zregs.append({b: (hv >> k_) & 1 for k_, b in enumerate(h.bits)})
+        words, pinsets = [], []
+        for v in specials:
+            for z in zregs:
+                w = m.seed
+                pv = {b: (v >> k) & 1 for k, b in enumerate(g.bits)}
+                pv.update(z)
+                for b, bv in pv.items():
+                    w = (w & ~(1 << b)) | (bv << b)
+                words.append(w)
+                pinsets.append(pv)
+        res = nv.decode(m.arch, words)
+        for pv, w, (k, t) in zip(pinsets, words, res):
+            if k != "ok" or "INVALID" in t:
                 continue
             p = m.predict(w)
             if p is not None and canon(p) == canon(t):
                 continue
+            # an alias renames the instruction (IMAD.MOV, IMAD.SHL); any other
+            # disagreement is the model's own business (repair, refine)
+            if p is not None and _mnem(p) == _mnem(t):
+                continue
+            if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
+                continue
+            if added >= 40:
+                break
+            v = group_value(w, g.bits)
             pins = dict(m.pinned)  # type: ignore[attr-defined]
-            pins.update({b: (v >> k_) & 1 for k_, b in enumerate(g.bits)})
+            pins.update(pv)
             try:
                 c = probe(m.arch, w, m.width, m.guard_bits, pins)  # type: ignore[attr-defined]
             except ValueError:
@@ -617,6 +698,56 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
     for c in list(m.children):
         added += numeric_aliases(c, depth + 1) if depth + 1 <= 2 else 0
     return added
+
+
+def _mnem(t: str) -> str:
+    return strip_guard(t).split(" ", 1)[0]
+
+
+def _specials(n: int) -> set[int]:
+    return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
+
+
+def _generic_value(n: int) -> int | None:
+    """A value of an n-bit field that is none of 0, 1, a power of two or all-ones."""
+    for v in (0x2B, 0x13, 0x5, 0x3):
+        v &= (1 << n) - 1
+        if v not in _specials(n):
+            return v
+    return None
+
+
+def reseed_generic(m: Model) -> int:
+    """A form probed from a special numeric value (IMAD.SHL is only IMAD.SHL
+    while its multiplier is a power of two) describes that value, not the
+    field.  When a generic value renders differently, re-probe the form from
+    the generic value, so the special values become its alias children."""
+    for g in m.groups:
+        if g.numeric is None or not g.bits or g.numeric.get("pcrel"):
+            continue
+        n = len(g.bits)
+        sv = group_value(m.seed, g.bits)
+        gv = _generic_value(n)
+        if gv is None or sv not in _specials(n):
+            continue
+        w = m.seed
+        for k, b in enumerate(g.bits):
+            w = (w & ~(1 << b)) | (((gv >> k) & 1) << b)
+        k_, t = nv.decode(m.arch, [w])[0]
+        if k_ != "ok" or "INVALID" in t:
+            continue
+        p = m.predict(w)
+        if p is not None and canon(p) == canon(t):
+            continue
+        try:
+            m2 = probe(m.arch, w, m.width, m.guard_bits, dict(m.pinned))  # type: ignore[attr-defined]
+        except ValueError:
+            continue
+        notes = m.notes + [f"re-probed from generic value {gv:#x} of bits {g.bits}"]
+        m.__dict__.update(m2.__dict__)
+        m.notes = notes
+        return 1
+    return 0
 
 
 def refit(m: Model) -> None:
@@ -982,24 +1113,32 @@ def fit_numeric(m: Model, g: Group) -> None:
         m.notes.append(f"group {g.bits}: wide group, nothing accepted")
         g.rejected = set(samples)
         return
-    own = set()
-    for at in obs.values():
-        for _, i1, i2, _, _ in align(m.skel, at):
-            own.update(range(i1, i2))
-    consts = [i for i in range(len(m.skel)) if i not in own]
-    vals, gapsets = {}, {}
-    for v, at in obs.items():
-        gaps = split_on_constants([m.skel[i] for i in consts], at)
-        if gaps is not None:
-            gapsets[v] = gaps
-    if not gapsets:
-        m.notes.append(f"group {g.bits}: wide group keeps no skeleton")
-        return
-    ngap = len(next(iter(gapsets.values())))
-    live = [k for k in range(ngap) if len({gs[k] for gs in gapsets.values()}) > 1]
-    if len(live) != 1:
-        m.notes.append(f"group {g.bits}: wide group drives {len(live)} segments")
-        g.unfit = gapsets  # type: ignore[attr-defined]
+    # special values (0, 1, powers of two) may be aliases that change the text
+    # elsewhere (IMAD.MOV, IMAD.SHL); numeric_aliases splits those off later,
+    # so fit the field on the other values when all of them do not agree
+    generic = {v: at for v, at in obs.items() if v not in _specials(n)}
+    for attempt in (obs, generic):
+        if len(attempt) < 8:
+            continue
+        own = set()
+        for at in attempt.values():
+            for _, i1, i2, _, _ in align(m.skel, at):
+                own.update(range(i1, i2))
+        consts = [i for i in range(len(m.skel)) if i not in own]
+        vals, gapsets = {}, {}
+        for v, at in attempt.items():
+            gaps = split_on_constants([m.skel[i] for i in consts], at)
+            if gaps is not None:
+                gapsets[v] = gaps
+        if not gapsets:
+            continue
+        ngap = len(next(iter(gapsets.values())))
+        live = [k for k in range(ngap) if len({gs[k] for gs in gapsets.values()}) > 1]
+        if len(live) == 1:
+            break
+    else:
+        m.notes.append(f"group {g.bits}: wide group drives several segments")
+        g.unfit = obs  # type: ignore[attr-defined]
         return
     k = live[0]
     lo = consts[k - 1] + 1 if k > 0 else 0

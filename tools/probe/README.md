@@ -36,6 +36,22 @@ Floating-point immediates are displayed as their IEEE bit pattern, because
 SLEIGH cannot print floats. The comparison counts such a word as matching only
 when that pattern encodes exactly the value nvdisasm prints.
 
+Some forms need more than one seed. A numeric field probed at a special value
+(0, 1 or a power of two) moves the mnemonic as well as the number
+(`IMAD.MOV`, `IMAD.IADD`, `IMAD.SHL`), so such a form is probed again from a
+generic value and the special values, alone and with each source register at
+`RZ`, become alias children. A seed word that differs from every form of its
+class in bits those forms hold fixed is probed as a form of its own.
+
+## Telling forms apart
+
+SLEIGH chooses between two constructors only when one pattern is contained in
+the other. An alias child therefore inherits every bit its parent holds
+constant. Where two generated forms still overlap and SLEIGH cannot order them
+(`sleigh -l`), words in the overlap are decoded by nvdisasm and the form that
+renders them correctly gets an extra copy restricted to the overlap, with its
+alias children, so it is the more specific one there.
+
 ## Semantics
 
 `transplant.py` finds, for each generated constructor, the hand-written
@@ -68,6 +84,7 @@ architecture.
 export PROBE_WORK=/path/to/workspace        # see config.py for its layout
 export PROBE_NVDISASM=/path/to/cuda-12.6/bin/nvdisasm
 python3 batch.py 80                         # probe every seed form -> models_sm80.pkl
+python3 transfer.py 80 86                   # reuse sm_80 models that verify on sm_86
 python3 build_merged.py 80 --by-words --transplant
 python3 install.py ../.. 80
 ```

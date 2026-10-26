@@ -70,7 +70,10 @@ def corpus_words(arch: int) -> list[int]:
     import nv
 
     fam = {
-        80: ["sm80", "sm_86", "sm_89"],
+        80: ["sm80"],
+        86: ["sm_86"],
+        87: ["sm_87"],
+        89: ["sm_89"],
         90: ["sm_90"],
         75: ["sm_75"],
         70: ["sm_70", "sm_72"],
@@ -94,6 +97,10 @@ def corpus_words(arch: int) -> list[int]:
                 if m2:
                     words.add((int(m2.group(1), 16) << 64) | int(m.group(2), 16))
     return sorted(words)
+
+
+for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
+    HW_FILES[_a] = HW_FILES[80]
 
 
 def corpus_owners(
@@ -170,38 +177,135 @@ def choose_semantics(
 _PREPARED: dict = {}
 
 
-def prepare(arch: int, R):
-    """Repair / post-process / verify once; returns the emittable models."""
+def _prepare_one(item):
+    """Repair / post-process / verify one class model; None if unusable."""
+    cls, m, nbad, _bad, err = item
+    if m is None:
+        return None
+    if nbad != 0 and model.numeric_aliases(m):
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0:
+        model.refit(m)
+        model.dedupe_tokens(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0:
+        model.interact_merge(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0 and model.repair(m) != 0:
+        return None
+    model.numeric_aliases(m)
+    model.post(m)
+    if not emit.Emitter.emittable(m):
+        return None
+    if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
+        return None
+    return (cls, m)
+
+
+def prepare(arch: int, R, pkl: str | None = None):
+    """Repair / post-process / verify once; returns the emittable models.
+    The result is kept next to the source pickle (models_sm<arch>.prepared.pkl)
+    and reused while the source is unchanged."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
     key = (arch, id(R))
     if key in _PREPARED:
         return _PREPARED[key]
-    keep = []
-    for cls, m, nbad, _bad, err in R:
-        if m is None:
-            continue
-        if nbad != 0:
-            model.refit(m)
-            model.dedupe_tokens(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0:
-            model.interact_merge(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0 and model.repair(m) != 0:
-            continue
-        model.numeric_aliases(m)
-        model.post(m)
-        if not emit.Emitter.emittable(m):
-            continue
-        if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
-            continue
-        keep.append((cls, m))
+    src = config.WORK / (pkl or f"models_sm{arch}.pkl")
+    cache = src.with_suffix(".prepared.pkl")
+    if cache.exists() and src.exists() and cache.stat().st_mtime > src.stat().st_mtime:
+        keep = pickle.load(open(cache, "rb"))  # written below, from our own models
+    else:
+        with ProcessPoolExecutor(
+            max_workers=int(os.environ.get("BATCH_PROCS", "6"))
+        ) as ex:
+            keep = [k for k in ex.map(_prepare_one, R, chunksize=4) if k is not None]
+        pickle.dump(keep, open(cache, "wb"))
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
     return keep
 
 
+GENERIC: dict[int, set] = {}  # arch -> tags whose semantic template failed to compile
+
+
+def error_tags(errs: str, sinc: Path) -> set[str]:
+    """Generated constructor tags named by the sleigh errors in `errs`."""
+    bad = sorted({int(x) for x in re.findall(rf"{re.escape(sinc.name)}:(\d+)", errs)})
+    if not bad:
+        return set()
+    text = sinc.read_text().splitlines()
+    out = set()
+    for ln in bad:
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                out.add(mm.group(1))
+                break
+    return out
+
+
+SKIP: dict[int, set] = {}  # arch -> constructor heads sleigh reports as impossible
+
+
+def impossible(arch: int, errs: str, sinc: Path) -> bool:
+    """Record generated constructors to leave out: patterns that can never
+    match, and the duplicate of two forms with one pattern.  True if any were new."""
+    lines = sorted(
+        {
+            int(x)
+            for x in re.findall(
+                rf"Impossible pattern.*?{re.escape(sinc.name)}:(\d+)", errs
+            )
+        }
+    )
+    # two generated forms with one pattern: keep the shallower one (a child
+    # alias that repeats another form's pattern adds nothing)
+    pairs = re.findall(
+        rf"identical patterns:\s*table \"instruction\" constructor from "
+        rf"{re.escape(sinc.name)}:(\d+)\s*table \"instruction\" constructor from "
+        rf"{re.escape(sinc.name)}:(\d+)",
+        errs,
+    )
+    if not lines and not pairs:
+        return False
+    text = sinc.read_text().splitlines()
+
+    def depth(ln: int) -> tuple:
+        mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
+        t = mm.group(1) if mm else ""
+        return (t.count(".") + t.count("["), ln)
+
+    for a, b in pairs:
+        lines.append(max(int(a), int(b), key=depth))
+    skip = SKIP.setdefault(arch, set())
+    n = len(skip)
+    for ln in lines:
+        skip.add(text[ln - 1].split(" { build pred_exec;", 1)[0])
+    return len(skip) > n
+
+
+def demote(arch: int, tags: set[str], ov: dict | None) -> bool:
+    """Fall back for constructors that do not compile: a transplanted body
+    goes first, then the generic template.  False when nothing is left to try."""
+    gen = GENERIC.setdefault(arch, set())
+    changed = False
+    for t in tags:
+        if ov is not None and t in ov:
+            ov.pop(t)
+            changed = True
+        elif t not in gen:
+            gen.add(t)
+            changed = True
+    return changed
+
+
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
+    E.sem_generic = GENERIC.setdefault(arch, set())
+    E.skip = SKIP.setdefault(arch, set())
+    E.special = SPECIAL.setdefault(arch, {})
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R):
@@ -223,84 +327,186 @@ def compile_lang(arch: int) -> str:
     return "\n".join(
         ln
         for ln in (p.stdout + p.stderr).splitlines()
-        if re.search(r"^Error|ERROR|onflict", ln)
+        if re.search(r"^Error|ERROR|onflict|constructor from", ln)
     )
+
+
+def write_compile(
+    arch: int, R, ov: dict | None, compile_fn, spec: str | None = None
+) -> tuple:
+    """Emit, write and compile; demote constructors that do not compile, and
+    resolve pairs of forms whose patterns sleigh cannot tell apart, until it
+    compiles clean.  Returns (emitter, errors)."""
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    spec = spec or f"sass_gen_sm{arch}.slaspec"
+    fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
+    rounds = 0
+    for _ in range(40):
+        E = emit_arch(arch, R, ov)
+        E.write(str(L / f"sass_gen_sm{arch}"))
+        # the field include inside the token is shared; point it at this arch's fields
+        (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+        errs = compile_fn()
+        if impossible(arch, errs, sinc):
+            print("leaving out impossible or duplicate constructors")
+            continue
+        tags = error_tags(errs, sinc)
+        if tags:
+            if not demote(arch, tags, ov):
+                break
+            print(f"{len(tags)} constructors fall back to simpler semantics")
+            continue
+        if errs or rounds >= 8:
+            break
+        rounds += 1
+        pairs = conflicts(spec)
+        n = resolve(arch, E, pairs, sinc)
+        print(f"{len(pairs)} indistinguishable constructor pairs; {n} resolved")
+        if not n:
+            break
+    return E, errs
+
+
+SPECIAL: dict[int, dict] = {}  # arch -> Emitter.special
+PAT_RE = re.compile(
+    r'InstructionPattern\{([01. ]+)\} table "instruction" constructor from (\S+?):(\d+)'
+)
+
+
+def conflicts(spec: str) -> list:
+    """Pairs of root constructors sleigh reports as indistinguishable:
+    [((mask, value, file, line), (mask, value, file, line))]."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir=config.TMP) as d:
+        p = subprocess.run(
+            [str(G / "support" / "sleigh"), "-l", spec, str(Path(d) / "x.sla")],
+            cwd=L,
+            capture_output=True,
+            text=True,
+        )
+    out, seen = [], set()
+    for chunk in (p.stdout + p.stderr).split("cannot be distinguished")[1:]:
+        ms = PAT_RE.findall(chunk)[:2]
+        if len(ms) < 2:
+            continue
+        pair = []
+        for pat, f, ln in ms:
+            bits = pat.replace(" ", "")
+            mask = val = 0
+            for i, ch in enumerate(bits):
+                b = 8 * (i // 8) + 7 - (i % 8)
+                if ch in "01":
+                    mask |= 1 << b
+                    val |= (ch == "1") << b
+            pair.append((mask, val, f, int(ln)))
+        key = tuple(sorted((x[2], x[3]) for x in pair))
+        if key not in seen:
+            seen.add(key)
+            out.append(tuple(pair))
+    return out
+
+
+def _own_predict(node, w):
+    """What node's own constructor displays for w (a constructor shows its
+    own text; routing to alias children is sleigh's job, by specificity)."""
+    if any(((w >> b) & 1) != v for b, v in node.fixed.items()):
+        return None
+    a = {gi: model.group_value(w, g.bits) for gi, g in enumerate(node.groups)}
+    return node.render(a)
+
+
+def resolve(arch: int, E: emit.Emitter, pairs: list, sinc: Path) -> int:
+    """For each indistinguishable pair of generated forms, sample words in
+    their overlap, ask nvdisasm, and give the form that renders them right an
+    extra copy restricted to the overlap: that copy is more specific than
+    both, so sleigh prefers it there."""
+    import random
+
+    import nv
+
+    text = sinc.read_text().splitlines()
+
+    def tag_at(ln):
+        for k in range(ln - 1, max(ln - 4, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1])
+            if mm:
+                return mm.group(1)
+        return None
+
+    spec = SPECIAL.setdefault(arch, {})
+    added = 0
+    log: list[str] = []
+    for (ma, va, fa, la), (mb, vb, fb, lb) in pairs:
+        if fa != sinc.name or fb != sinc.name or (va ^ vb) & ma & mb:
+            continue
+        ta, tb = tag_at(la), tag_at(lb)
+        na, nb = E.node_of.get(ta), E.node_of.get(tb)
+        if na is None or nb is None:
+            continue
+        mask, val = ma | mb, va | vb
+        rng = random.Random(la * 7919 + lb)
+        words = []
+        for node in (na, nb):
+            assigns = [{}] + model._assigns(node, 6, rng)
+            # special numeric values too: that is where aliases live
+            for gi, g in enumerate(node.groups):
+                if g.numeric is not None and not g.numeric.get("float"):
+                    assigns += [{gi: v} for v in (0, 1, 2, 4)]
+            for a in assigns:
+                words.append((node.word_for(a) & ~mask) | val)
+        res = nv.decode(arch, words)
+        sc = []
+        for node in (na, nb):
+            ok = 0
+            for w, (k, t) in zip(words, res):
+                p = _own_predict(node, w)
+                if k == "ok" and "INVALID" not in t:
+                    ok += p is not None and model.canon(p) == model.canon(t)
+            sc.append(ok)
+        log.append(f"{ta} | {tb} | {sc[0]} {sc[1]} | {na.text} | {nb.text}")
+        valid = sum(1 for k, t in res if k == "ok" and "INVALID" not in t)
+        if sc[0] == sc[1] and sc[0] in (0, valid):
+            continue  # both wrong, or both right: nothing to choose
+
+        def size(n):
+            return 1 + sum(size(c) for c in n.children)
+
+        def under(x, y):  # x is y or in y's subtree
+            return x is y or any(under(x, c) for c in y.children)
+
+        if sc[0] != sc[1]:
+            a_wins = sc[0] > sc[1]
+        elif under(na, nb) != under(nb, na):
+            a_wins = under(na, nb)  # the deeper form is the specific one
+        elif size(na) != size(nb):
+            a_wins = size(na) > size(nb)
+        else:
+            a_wins = bin(ma).count("1") >= bin(mb).count("1")
+        if a_wins:
+            tw, mw, ml = ta, ma, mb
+        else:
+            tw, mw, ml = tb, mb, ma
+        extra = {
+            b: (val >> b) & 1 for b in range(128) if (ml >> b) & 1 and not (mw >> b) & 1
+        }
+        if extra and extra not in spec.setdefault(tw, []):
+            spec[tw].append(extra)
+            added += 1
+    (config.TMP / f"conflicts_sm{arch}.txt").write_text("\n".join(log) + "\n")
+    return added
 
 
 def main(arch: int):
-    # models_sm*.pkl are written by batch.py in this directory; never loaded from elsewhere
-    R = pickle.load(
-        open(
-            config.WORK
-            / (
-                f"models_sm{arch}.pkl"
-                if len(sys.argv) < 3 or sys.argv[2].startswith("--")
-                else sys.argv[2]
-            ),
-            "rb",
-        )
+    pkl = next(
+        (a for a in sys.argv[2:] if not a.startswith("--")), f"models_sm{arch}.pkl"
     )
-    E = emit_arch(arch, R)
+    # models_sm*.pkl are written by batch.py into PROBE_WORK; never loaded from elsewhere
+    R = pickle.load(open(config.WORK / pkl, "rb"))
+    ov = None
     if "--transplant" in sys.argv:
-        ov = choose_semantics(arch, E)
-        R = pickle.load(
-            open(
-                config.WORK
-                / (
-                    f"models_sm{arch}.pkl"
-                    if len(sys.argv) < 3 or sys.argv[2].startswith("--")
-                    else sys.argv[2]
-                ),
-                "rb",
-            )
-        )
-        E = emit_arch(arch, R, ov)
-        E.write(str(L / f"sass_gen_sm{arch}"))
-        fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
-        (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-        for _ in range(6):
-            errs = compile_lang(arch)
-            bad_lines = sorted(
-                {int(x) for x in re.findall(r"sass_gen_sm\d+\.sinc:(\d+)", errs)}
-            )
-            if not bad_lines:
-                break
-            text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
-            drop = set()
-            for ln in bad_lines:
-                for k in range(ln - 1, max(ln - 4, 0), -1):
-                    mm = (
-                        re.match(r"^# (\S+): ", text[k - 1])
-                        if k - 1 < len(text)
-                        else None
-                    )
-                    if mm:
-                        drop.add(mm.group(1))
-                        break
-            if not drop:
-                print(errs[:2000])
-                break
-            print(f"dropping {len(drop)} transplanted bodies that do not compile")
-            for t in drop:
-                ov.pop(t, None)
-            R = pickle.load(
-                open(
-                    config.WORK
-                    / (
-                        f"models_sm{arch}.pkl"
-                        if len(sys.argv) < 3 or sys.argv[2].startswith("--")
-                        else sys.argv[2]
-                    ),
-                    "rb",
-                )
-            )
-            E = emit_arch(arch, R, ov)
-            E.write(str(L / f"sass_gen_sm{arch}"))
-    E.write(str(L / f"sass_gen_sm{arch}"))
-    # the field include inside instr128 is shared; point it at this arch's fields
-    fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
-    (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-    errs = compile_lang(arch)
+        ov = choose_semantics(arch, emit_arch(arch, R))
+    E, errs = write_compile(arch, R, ov, lambda: compile_lang(arch))
     print(
         f"emitted {len(E.ctors)} constructors, {len(E.tables)} tables, {len(E.fields)} fields;"
         f" {len(getattr(E, 'dup_conflicts', []))} same-pattern/different-display pairs dropped"

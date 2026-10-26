@@ -41,12 +41,21 @@ def ext(mods: list[str]) -> str:
 
 
 def body(
-    base: str, mods: list[str], ops: list[tuple[str, str]], ops_used: set[str]
+    base: str,
+    mods: list[str],
+    ops: list[tuple[str, str]],
+    ops_used: set[str],
+    generic: bool = False,
 ) -> str:
-    """Return the semantic statements (after `build pred_exec;`)."""
+    """Return the semantic statements (after `build pred_exec;`).
+
+    With `generic`, skip the templates and keep only the data flow; used for
+    constructors whose template does not compile (operand sizes disagree)."""
     names = [n for n, _ in ops]
     kinds = [k for _, k in ops]
     srcs = [n for n, k in ops[1:] if k not in ("other",)]
+    if generic:
+        return _generic(base, ops, names, srcs, ops_used, kinds)
 
     def dest_ok():
         return bool(ops) and kinds[0] in WRITABLE
@@ -121,10 +130,14 @@ def body(
     if base in ("FFMA",) and dest_ok() and len(ops) >= 4:
         return f"{names[0]} = ({names[1]} f* {names[2]}) f+ {names[3]};"
     # ---- everything else: keep the data flow ------------------------------
+    return _generic(base, ops, names, srcs, ops_used, kinds)
+
+
+def _generic(base, ops, names, srcs, ops_used, kinds) -> str:
     op = pcodeop_name(base)
     ops_used.add(op)
     args = ", ".join(srcs)
-    if dest_ok():
+    if ops and kinds[0] in WRITABLE:
         return f"{names[0]} = {op}({args});"
     allargs = ", ".join(n for n, k in ops if k != "other")
     return f"{op}({allargs});"
