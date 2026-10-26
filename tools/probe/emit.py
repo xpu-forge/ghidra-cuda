@@ -455,7 +455,7 @@ class Emitter:
             tb, extra = override
             sem = tb.replace("build pred_exec;", "")
             cons = cons + [x for x in extra if x not in cons]
-        if tag in self.skip:
+        if tag in self.skip or f":{disp} is {' & '.join(cons)}" in self.skip:
             return
         line = f"# {tag}: {m.text}\n:{disp} is {' & '.join(cons)} {{ build pred_exec; {sem} }}\n"
         if key in seen:
@@ -476,7 +476,7 @@ class Emitter:
             if f"{tag}!{k}" in self.skip:
                 continue
             more = self.constraint({b: v for b, v in ex.items() if b not in pins})
-            if more:
+            if more and f":{disp} is {' & '.join(cons + more)}" not in self.skip:
                 self.ctors.append(
                     f"# {tag}!{k}: {m.text}\n:{disp} is {' & '.join(cons + more)}"
                     f" {{ build pred_exec; {sem} }}\n"

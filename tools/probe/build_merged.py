@@ -106,10 +106,29 @@ def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
     return ops
 
 
+LIMIT_MIB = 15.5  # Ghidra cannot load a .sla that inflates past 16 MiB
 drop_locs_observed: list = []
 HW_RES: list = []  # (word, hand-written (text, locs), nvdisasm raw) per observed word
 GEN_EXACT: dict = {}
 WORDS: list = []
+
+
+def sla_mib(arch: int) -> float:
+    import zlib
+
+    d = (L / f"sass_merged_sm{arch}.sla").read_bytes()
+    return len(zlib.decompress(d[d.index(b"x") :])) / 2**20
+
+
+def heavy_roots(files: list[str]) -> set[str]:
+    """file:line of the hand-written IMAD root constructors, which cost the
+    most .sla."""
+    out = set()
+    for f in files:
+        for i, ln in enumerate((L / f).read_text(errors="replace").splitlines(), 1):
+            if re.match(r'^:"IMAD[".^]', ln):
+                out.add(f"{f}:{i}")
+    return out
 
 
 def intercepts(arch: int, lid: str) -> set[str]:
@@ -345,6 +364,25 @@ def main(arch: int):
         drop_locs = restore_roots(
             arch, lid, drop_locs, files, covered, E, write_and_compile
         )
+        if sla_mib(arch) > LIMIT_MIB:
+            # give up the kept hand-written IMAD roots and report what it costs
+            heavy = heavy_roots(files) - drop_locs
+            before = exact_count(arch, lid)[0]
+            print(
+                f"merged .sla {sla_mib(arch):.2f} MiB is over {LIMIT_MIB} MiB: "
+                f"dropping {len(heavy)} kept IMAD roots"
+            )
+            drop_locs |= heavy
+            for f in files:
+                strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+            errs = write_and_compile(E)
+            if errs:
+                print(errs[:2000])
+                return
+            after = exact_count(arch, lid)[0]
+            print(f"observed words exact: {before} -> {after}")
+    if sla_mib(arch) > LIMIT_MIB:
+        print(f"merged .sla {sla_mib(arch):.2f} MiB is still over {LIMIT_MIB} MiB")
     _score(lid, arch, ov)
 
 
@@ -428,7 +466,7 @@ def _score(lid, arch, ov):
     ]
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)
-    print(f"sm_{arch} merged: {dict(c)}  exact {100*c['exact']/max(1,len(rows)):.2f}%")
+    print(f"sm_{arch} merged: {dict(c)}  exact {100*c['exact']/max(1, len(rows)):.2f}%")
     json.dump(
         [(hex(w), t, g, v) for w, t, g, v in rows],
         open(BA.config.WORK / f"check_merged_sm{arch}.json", "w"),

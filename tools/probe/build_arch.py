@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import collections
 import json
+import os
 import pickle
 import re
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -206,6 +208,35 @@ def choose_semantics(
 _PREPARED: dict = {}
 
 
+def _prepare_one(item):
+    """Repair / post-process / verify one model; None if it is not usable."""
+    cls, m, nbad, _bad, err = item
+    if m is None:
+        return None
+    if nbad != 0:
+        model.refit(m)
+        model.dedupe_tokens(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0:
+        model.interact_merge(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0:
+        model.repair(m)
+        if model.wrong_renderings(model.verify(m, 128)) and model.prune_wrong(m):
+            return None
+    model.numeric_aliases(m)
+    model.post(m)
+    if not emit.Emitter.emittable(m):
+        return None
+    if (
+        nbad != 0
+        and model.wrong_renderings(model.verify(m, 128))
+        and model.prune_wrong(m)
+    ):
+        return None
+    return (cls, m)
+
+
 def prepare(arch: int, R, src: Path | None = None):
     """Repair / post-process / verify once; returns the emittable models.
 
@@ -224,37 +255,13 @@ def prepare(arch: int, R, src: Path | None = None):
             print(f"{len(keep)} of {len(R)} class models kept (memo)")
             _PREPARED[key] = keep
             return keep
-    keep = []
     expanded = []
     for cls, m, nbad, _bad, err in R:
         expanded.append((cls, m, nbad, _bad, err))
         for i, a in enumerate(getattr(m, "alternates", []) if m else []):
             expanded.append((f"{cls}#{i + 1}", a, 0, [], None))
-    for cls, m, nbad, _bad, err in expanded:
-        if m is None:
-            continue
-        if nbad != 0:
-            model.refit(m)
-            model.dedupe_tokens(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0:
-            model.interact_merge(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0:
-            model.repair(m)
-            if model.wrong_renderings(model.verify(m, 128)) and model.prune_wrong(m):
-                continue
-        model.numeric_aliases(m)
-        model.post(m)
-        if not emit.Emitter.emittable(m):
-            continue
-        if (
-            nbad != 0
-            and model.wrong_renderings(model.verify(m, 128))
-            and model.prune_wrong(m)
-        ):
-            continue
-        keep.append((cls, m))
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
+        keep = [k for k in ex.map(_prepare_one, expanded, chunksize=2) if k is not None]
     keep = observed_feedback(arch, keep)
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
@@ -481,6 +488,20 @@ def compile_lang(arch: int) -> str:
 EXTRAS: dict = {}  # tag -> overlap constraints, kept across re-emissions
 
 
+def impossible(errs: str, sinc: Path) -> set[str]:
+    """Heads of generated constructors whose pattern SLEIGH reports can never
+    match (a constraint contradicting one of its own operand tables): they
+    decode nothing, so they are left out."""
+    lines = {
+        int(x)
+        for x in re.findall(rf"Impossible pattern.*?{re.escape(sinc.name)}:(\d+)", errs)
+    }
+    if not lines:
+        return set()
+    text = sinc.read_text().splitlines()
+    return {text[ln - 1].split(" { build pred_exec;", 1)[0] for ln in lines}
+
+
 def resolve_clashes(
     arch: int, R, ov, compile_fn, spec: str | None = None
 ) -> tuple[emit.Emitter, str]:
@@ -492,12 +513,16 @@ def resolve_clashes(
     orders = 0
     for _ in range(16):
         c = clashes(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
+        imp = impossible(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
+        if imp:
+            print(f"leaving out {len(imp)} constructors whose patterns cannot match")
+            SKIP.update(imp)
         if c:
             print(f"leaving out {len(c)} forms whose patterns clash with another form")
             SKIP.update(c)
-        elif errs or spec is None or orders >= 4:
+        if not (c or imp) and (errs or spec is None or orders >= 4):
             break
-        else:
+        if not (c or imp):
             orders += 1
             n = order_overlaps(arch, E, spec)
             if INTERCEPT_WORDS.get(arch):
@@ -797,7 +822,7 @@ def main(arch: int):
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)
     print(
-        f"sm_{arch} generated-only: {dict(c)}  exact {100*c['exact']/max(1,len(rows)):.2f}%"
+        f"sm_{arch} generated-only: {dict(c)}  exact {100*c['exact']/max(1, len(rows)):.2f}%"
     )
     json.dump(
         [(hex(w), t, g, v) for w, t, g, v in rows],
