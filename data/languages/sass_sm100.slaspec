@@ -1,5 +1,5 @@
 # ============================================================================
-# NVIDIA SASS Processor Module — sm_100 (Blackwell) / sm_120
+# NVIDIA SASS Processor Module — sm_100 (Blackwell, datacenter)
 # Main Sleigh Specification
 # ============================================================================
 #
@@ -24,11 +24,12 @@
 # including PT, where sm_75/80/90 omit them: the same word decodes as
 #   IADD3 R2, P0, R2, 0x10, RZ        under --binary SM80
 #   IADD3 R2, P0, PT, R2, 0x10, RZ    under --binary SM100 and SM120
-# One define covers both, because sass.ldefs maps sm_100 and sm_120 to this
-# same .sla. The guarded blocks in sass_int.sinc are inert without it.
+# sm_100 and sm_120 each set it in their own .slaspec. The guarded blocks in
+# sass_int.sinc are inert without it.
 @define P3A_BLACKWELL_ALU "1"
 # --- end pass3-alu ---
 
+@define GEN_SM100 "1"
 @include "sass_base.sinc"
 @include "sass_int.sinc"
 @include "sass_float.sinc"
@@ -39,3 +40,4 @@
 @include "sass_hopper.sinc"
 @include "sass_blackwell.sinc"
 @include "sass_misc.sinc"
+@include "sass_sm100_gen.sinc"

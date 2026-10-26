@@ -207,6 +207,42 @@ in the wrong position, so this grammar models predication in p-code
 The headline figure therefore excludes the guard, and the strict figure
 charging it is given alongside.
 
+## Blackwell: the probe-derived generated layer
+
+sm_100 and sm_120 each carry a generated layer (`sass_sm100_gen.sinc`,
+`sass_sm120_gen.sinc`) derived by black-box probing of `nvdisasm --binary` from
+CUDA 12.9 (see PROVENANCE.md). Hand-written root constructors that the layer
+renders at least as well are compiled out for that architecture with
+`@ifndef GEN_SM<arch>`; Volta through Hopper are unaffected (their rendering
+was checked word for word against the unmodified grammar on 64,476 words).
+
+Measured against `nvdisasm` 12.9 on the probe words (up to sixteen per form,
+spanning every form the black-box seeding found) and on the real cubins in
+`test/cubins`. "Exact or equivalent" counts a float immediate shown as its
+IEEE bit pattern (SLEIGH cannot print floating point) and an exact text whose
+Ghidra operand count differs.
+
+| language | probe words | hand-written alone | with generated layer | real-cubin words | .sla (inflated) |
+|---|---:|---:|---:|---:|---:|
+| sm_100 | 9,490 | 21.13% | **92.71%** | 288 -> **296 of 296** | 2.68 MiB |
+| sm_120 | 9,404 | 20.64% | **91.31%** | (no sm_120 cubins) | 3.05 MiB |
+
+sm_120 has its own `.sla` now: `nvdisasm` renders about 15% of sm_100 words
+differently under SM120 (refused, extra operands, different modifiers), so the
+two can no longer share one grammar.
+
+What remains, by cause:
+
+* forms whose model does not verify (about 10% of forms): mostly memory,
+  atomic and surface operations whose cache-policy modifiers interact across
+  fields, and value-dependent elisions (`+RZ`, `a[0x0+...]`) not yet split
+  into their own forms;
+* negative absolute branch targets: `nvdisasm` prints them signed, a SLEIGH
+  constant export prints the unsigned 64-bit value. Compiled code never has
+  them;
+* opcode slots `nvdisasm` accepts but prints with no mnemonic (45 on sm_100,
+  38 on sm_120): black-box probing has nothing to name them with.
+
 ## Method
 
 For each cubin, the same bytes are decoded twice -- once by Ghidra with this

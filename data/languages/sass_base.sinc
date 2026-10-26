@@ -183,6 +183,18 @@ define register offset=0x0611 size=1 [ B0 B1 B2 B3 B4 B5 ];
 # bytes 12-15 of the instruction (bits 96-127), confirmed empirically against
 # nvcc's NOP scheduling word `00 c0 0f 00`.
 define token instr128(128)
+@ifdef GEN_SM103
+@include "sass_sm103_gen_fields.sinc"
+@endif
+@ifdef GEN_SM101
+@include "sass_sm101_gen_fields.sinc"
+@endif
+@ifdef GEN_SM120
+@include "sass_sm120_gen_fields.sinc"
+@endif
+@ifdef GEN_SM100
+@include "sass_sm100_gen_fields.sinc"
+@endif
     # ---- Lower half (bits 0..63): opcode + operands ----
     op_full     = (0,11)
     op_lo6      = (0,5)

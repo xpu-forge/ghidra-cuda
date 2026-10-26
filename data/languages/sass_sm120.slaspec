@@ -1,0 +1,43 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_120 (Blackwell, consumer)
+# Main Sleigh Specification
+# ============================================================================
+#
+# Blackwell extends Hopper with:
+#   - 5th-generation tensor cores (UMMA / TMEM-resident accumulators)
+#   - FP8 (E4M3, E5M2), FP6, FP4 data types and conversions
+#   - tcgen05 instruction family (tensor memory generation 5)
+#   - Tensor Memory (TMEM) — new 256KB-per-SM memory hierarchy
+#   - Cluster launch control extensions
+#   - Enhanced TMA (gen2) with new modifiers
+#   - LDCU (load constant uniform, replaces ULDC at this opcode position)
+#
+# We include the sm_90 grammar (which already pulls in sm_80) and layer
+# Blackwell-specific instructions on top via sass_blackwell.sinc.
+
+# Hopper/Blackwell use the split, 4-byte-scaled PC-relative displacement for
+# BRA and CALL (see the SPLIT_BRANCH_OFFSET block in sass_control.sinc).
+@define SPLIT_BRANCH_OFFSET "1"
+
+# --- pass3-alu ---
+# nvdisasm's Blackwell tables print IADD3's carry-out operands unconditionally,
+# including PT, where sm_75/80/90 omit them: the same word decodes as
+#   IADD3 R2, P0, R2, 0x10, RZ        under --binary SM80
+#   IADD3 R2, P0, PT, R2, 0x10, RZ    under --binary SM100 and SM120
+# sm_100 and sm_120 each set it in their own .slaspec. The guarded blocks in
+# sass_int.sinc are inert without it.
+@define P3A_BLACKWELL_ALU "1"
+# --- end pass3-alu ---
+
+@define GEN_SM120 "1"
+@include "sass_base.sinc"
+@include "sass_int.sinc"
+@include "sass_float.sinc"
+@include "sass_memory.sinc"
+@include "sass_control.sinc"
+@include "sass_volta.sinc"
+@include "sass_turing.sinc"
+@include "sass_hopper.sinc"
+@include "sass_blackwell.sinc"
+@include "sass_misc.sinc"
+@include "sass_sm120_gen.sinc"

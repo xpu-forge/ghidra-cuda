@@ -76,12 +76,20 @@
 
 # tcgen05.st [TMEM_addr], Rs2
 # Opcode 0xD24 — needs verification.
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"TCGEN05.ST" "[" rs1 "]", rs2          is pred_exec & op_full=0xD24 & rs1 & rs2
 
 {
     build pred_exec;
     Tcgen05St(rs1, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
 # tcgen05.cp [TMEM_addr], [smem_addr], size
 # Opcode 0xD25 — needs verification.
@@ -151,12 +159,20 @@
 
 # F2FP8.E4M3 — float → 8-bit float, E4M3 format
 # Opcode 0x340 — needs verification.
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"F2FP.E4M3" rd, rs1                     is pred_exec & op_full=0x340 & rd & rs1
 
 {
     build pred_exec;
     rd = F2Fp8(rs1);
 }
+@endif
+@endif
+@endif
+@endif
 
 # F2FP8.E5M2 — float → 8-bit float, E5M2 format
 # Opcode 0x341 — needs verification.
@@ -178,12 +194,20 @@
 
 # F2FP6.E3M2 — float → 6-bit float, E3M2 format
 # Opcode 0x343 — needs verification.
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"F2FP.E3M2" rd, rs1                     is pred_exec & op_full=0x343 & rd & rs1
 
 {
     build pred_exec;
     rd = F2Fp6(rs1);
 }
+@endif
+@endif
+@endif
+@endif
 
 # F2FP4.E2M1 — WITHDRAWN. There is no F2FP form at 0x344 on any architecture.
 #
@@ -290,19 +314,23 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # mov64_mod is pinned so a future third form at either opcode decodes as
 # UNKNOWN rather than silently rendering with the wrong destination file.
 
+@ifndef GEN_SM120
 :"MOV.64" rd64, imm64_disp    is pred_exec & op_full=0x402 & mov64_mod=0x00
                                  & rd64 & imm64_disp
 {
     build pred_exec;
     rd64 = imm64_disp;
 }
+@endif
 
+@ifndef GEN_SM120
 :"UMOV.64" ureg_d64, imm64_disp  is pred_exec & op_full=0x482 & mov64_mod=0x08
                                     & ureg_d64 & imm64_disp
 {
     build pred_exec;
     ureg_d64 = imm64_disp;
 }
+@endif
 
 # ============================================================================
 # IADD.64 — native 64-bit integer add (opcode 0x?35)
@@ -327,19 +355,23 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # removing it is a shared-grammar change outside this file's scope. Until
 # then 0x835 stays as-is rather than colliding.
 
+@ifndef GEN_SM120
 :"IADD.64" rd64, rs1_64, rs2_64      is pred_exec & op_full=0x235
                                         & rd64 & rs1_64 & rs2_64
 {
     build pred_exec;
     rd64 = rs1_64 + rs2_64;
 }
+@endif
 
+@ifndef GEN_SM120
 :"IADD.64" rd64, rs1_64, ureg_s2_64  is pred_exec & op_full=0xC35
                                         & rd64 & rs1_64 & ureg_s2_64
 {
     build pred_exec;
     rd64 = rs1_64 + ureg_s2_64;
 }
+@endif
 
 # ============================================================================
 # BRA.U — branch on a uniform predicate (opcode 0x547)
@@ -380,19 +412,35 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # the SPLIT_BRANCH_OFFSET guard) because plain BRA / CALL use the identical
 # split field on Hopper and Blackwell — only the [33:32] tag differs.
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"BRA.U" upred_idx, bra_target        is pred_exec & op_full=0x547 & ubra_tag=1
                                          & upred_neg=0 & upred_idx & bra_target
 {
     build pred_exec;
     if (upred_idx != 0) goto bra_target;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"BRA.U" "!"^upred_idx, bra_target    is pred_exec & op_full=0x547 & ubra_tag=1
                                          & upred_neg=1 & upred_idx & bra_target
 {
     build pred_exec;
     if (upred_idx == 0) goto bra_target;
 }
+@endif
+@endif
+@endif
+@endif
 
 # --- pass3-mem ---
 # Marker: this spec is Blackwell (sm_100 / sm_120).  sass_misc.sinc is
