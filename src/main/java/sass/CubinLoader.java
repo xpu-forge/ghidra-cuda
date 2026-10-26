@@ -243,16 +243,16 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      *
      * We try byte 0 first; if it doesn't map to a known SM, fall back to
      * byte 1, then byte 2. The first byte that maps to a recognized SM
-     * (>= 0x3C / Pascal) wins.
+     * (>= 0x32 / Maxwell) wins.
      */
     static int extractSmCode(int flags) {
         int b0 = flags & 0xFF;
         int b1 = (flags >> 8) & 0xFF;
         int b2 = (flags >> 16) & 0xFF;
         // Prefer byte 0 when it's clearly a real SM; otherwise try byte 1.
-        if (b0 >= 0x3C) return b0;
-        if (b1 >= 0x3C) return b1;
-        if (b2 >= 0x3C) return b2;
+        if (b0 >= 0x32) return b0;
+        if (b1 >= 0x32) return b1;
+        if (b2 >= 0x32) return b2;
         return b0;  // surface byte 0 even if unrecognized so the rejection log makes sense
     }
 
@@ -262,13 +262,16 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      * 80 decimal, sm_75 = 0x4B, sm_100 = 0x64).
      *
      * Coverage:
-     *   - sm_60/61/62 (Pascal):       sass_sm60 grammar (64-bit instruction encoding)
+     *   - sm_60 (Pascal):             sass_sm60 grammar (64-bit instruction encoding)
+     *   - sm_61/62 (Pascal):          sass_sm61 grammar (sm_60 plus IDP)
      *   - sm_70/72 (Volta):           sass_sm70 grammar (128-bit format)
      *   - sm_75 (Turing):             sass_sm75 grammar (Volta + IMMA)
      *   - sm_80/86/87/89 (Ampere):    sass_sm80 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
      *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
-     *   - sm_50/52/53 (Maxwell) and earlier: not supported.
+     *   - sm_50 (Maxwell):            sass_sm50 grammar (generated layer only)
+     *   - sm_52/53 (Maxwell):         sass_sm52 grammar (generated layer only)
+     *   - Kepler and earlier:         not supported.
      */
     static String getSmVariant(int smCode) {
         if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
@@ -278,8 +281,13 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
         if (smCode >= 0x50) return "sm_80";       // Ampere base (sm_80)
         if (smCode >= 0x4B) return "sm_75";       // Turing (sm_75)
         if (smCode >= 0x46) return "sm_70";       // Volta (sm_70, sm_72)
-        if (smCode >= 0x3C) return "sm_60";       // Pascal (sm_60, sm_61, sm_62)
-        return null;                               // Maxwell and earlier: not supported
+        if (smCode >= 0x3E) return "sm_62";       // Pascal (sm_62: Tegra X2)
+        if (smCode >= 0x3D) return "sm_61";       // Pascal (sm_61: adds IDP)
+        if (smCode >= 0x3C) return "sm_60";       // Pascal (sm_60)
+        if (smCode >= 0x35) return "sm_53";       // Maxwell (sm_53: Tegra X1)
+        if (smCode >= 0x34) return "sm_52";       // Maxwell (sm_52)
+        if (smCode >= 0x32) return "sm_50";       // Maxwell (sm_50)
+        return null;                               // Kepler and earlier: not supported
     }
 
     private String readString(byte[] data, int offset) {

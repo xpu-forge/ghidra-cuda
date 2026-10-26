@@ -94,6 +94,7 @@
 }
 @endif
 
+@ifndef GEN_SM60
 :"LDG"^".E.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
@@ -101,7 +102,9 @@
     local a:8 = pb_ra_p;
     pb_rd_p = *[global]:8 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :"LDG"^".E.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
@@ -109,6 +112,7 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     pb_rd_p = *[global]:8 a;
 }
+@endif
 
 @ifndef GEN_SM60
 :"LDG"^".E.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24=0
@@ -153,6 +157,7 @@
 }
 @endif
 
+@ifndef GEN_SM60
 :"STG"^".E.64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
@@ -160,7 +165,9 @@
     local a:8 = pb_ra_p;
     *[global]:8 a = pb_rd_p;
 }
+@endif
 
+@ifndef GEN_SM60
 :"STG"^".E.64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
@@ -168,6 +175,7 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     *[global]:8 a = pb_rd_p;
 }
+@endif
 
 @ifndef GEN_SM60
 :"STG"^".E.128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24=0
@@ -192,6 +200,7 @@
 # ----------------------------------------------------------------------------
 # LDS - shared memory load
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :"LDS"^".U.32" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra
 {
@@ -199,7 +208,9 @@
     local a:4 = pb_ra;
     pb_rd = *[shared]:4 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.32" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -207,6 +218,7 @@
     local a:4 = pb_ra + pb_moff24;
     pb_rd = *[shared]:4 a;
 }
+@endif
 
 :"LDS"^".U.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p
@@ -224,6 +236,7 @@
     pb_rd_p = *[shared]:8 a;
 }
 
+@ifndef GEN_SM60
 :"LDS"^".U.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q
 {
@@ -231,7 +244,9 @@
     local a:4 = pb_ra;
     pb_rd_q = *[shared]:16 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
@@ -239,6 +254,7 @@
     local a:4 = pb_ra + pb_moff24;
     pb_rd_q = *[shared]:16 a;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # STS - shared memory store
@@ -889,6 +905,7 @@
 # live and their meaning for RED is unknown, so rather than silently dropping
 # a non-zero value the instruction is left undecoded in that case.
 
+@ifndef GEN_SM60
 :"RED"^".E.ADD" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
                               & pb_red_type=0 & pb_red_op=0 & pb_red_rsvd=0
                               & pb_rd & pb_ra & pb_ra_p
@@ -898,6 +915,7 @@
     local v:4 = *[global]:4 a;
     *[global]:4 a = v + pb_rd;
 }
+@endif
 
 :"RED"^".E.ADD.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
                               & pb_red_type=1 & pb_red_op=0 & pb_red_rsvd=0
@@ -924,6 +942,7 @@
   <done>
 }
 
+@ifndef GEN_SM60
 :"RED"^".E.MIN.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
                               & pb_red_type=1 & pb_red_op=1 & pb_red_rsvd=0
                               & pb_rd & pb_ra & pb_ra_p
@@ -938,6 +957,7 @@
     *[global]:4 a = x;
   <done>
 }
+@endif
 
 :"RED"^".E.MAX" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
                               & pb_red_type=0 & pb_red_op=2 & pb_red_rsvd=0
@@ -954,6 +974,7 @@
   <done>
 }
 
+@ifndef GEN_SM60
 :"RED"^".E.MAX.S32" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEBF9
                               & pb_red_type=1 & pb_red_op=2 & pb_red_rsvd=0
                               & pb_rd & pb_ra & pb_ra_p
@@ -968,6 +989,7 @@
     *[global]:4 a = x;
   <done>
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # ATOM - global atomics
@@ -988,6 +1010,7 @@
     *[global]:4 a = pb_rb;
 }
 
+@ifndef GEN_SM60
 :"ATOM.E.CAS" pb_rd, [pb_ra], pb_rb  is pb_pred_exec & pb_op=0xEEF1
                               & pb_rd & pb_ra & pb_rb & pb_ra_p & pb_rb_p
 {
@@ -995,6 +1018,7 @@
     local a:8 = pb_ra_p;
     pb_rd = AtomicCAS(a, pb_rb_p);
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # Deliberately NOT decoded here

@@ -263,8 +263,44 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
-| sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
+| sm_60 | 94.0% exact, plus 5.6% float-equivalent¹; 0 of 8,552 wrong, 31 not decoded² | 97.63% → 99.57% (465 words); 98.19% → 99.80% (992 words, second corpus³) | 6.20 MiB |
+| sm_61 / sm_62 (`sass_sm61`) | 94.2% exact, plus 5.5% float-equivalent¹; 0 of 8,503 wrong, 31 not decoded² | sm_61: 97.10% → 99.35% (310 words); sm_62: 98.32% → 100.00% (716 words, second corpus³) | 6.22 MiB |
+| sm_50 (`sass_sm50`, generated only) | 94.2% exact, plus 5.4% float-equivalent¹; 0 of 8,259 wrong, 35 not decoded² | no Maxwell corpus⁴ | 5.67 MiB |
+| sm_52 / sm_53 (`sass_sm52`, generated only) | 94.3% exact, plus 5.3% float-equivalent¹; 0 of 8,392 wrong, 31 not decoded² (identical on sm_53's words) | no Maxwell corpus⁴ | 5.88 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
 encodes exactly the value `nvdisasm` prints.
+
+² 24 of the words not decoded are `TXQ` words whose query prints as a name:
+single flips of two of the query's bits are refused, so they stay fixed at the
+probed word's values and the form covers only the queries that print as
+numbers. The other seven are `CCTLL` with an out-of-range cache-op value and
+`ATOMS.CAS`/`ATOMS.CAST` forms whose second source is `RZ`.
+
+³ "Before" is the hand-written grammar alone. The second corpus is 28
+sm_60/61/62 cubins built from nine small kernels; it is not in the
+repository. The remaining corpus misses are
+two `TEXS` words: the second coordinate register is printed only when it is
+not `RZ`, an operand in the middle of the list that the generated layer does
+not yet model as optional.
+
+⁴ No Maxwell cubins are in either corpus, and CUDA 13 can no longer build them,
+so Maxwell is measured on probe words only. sm_50 also has five `SULD.P` words
+not decoded, from the same refused-flip pattern as `TXQ`.
+
+Maxwell has no hand-written grammar: `sass_sm50` and `sass_sm52` are
+`sass_pascal_base.sinc` (registers, tokens and the scheduling control word)
+plus a generated layer, so every instruction's p-code is the generic data-flow
+body (see `tools/probe/README.md`). sm_52 is not sm_50 plus additions: it adds
+FP16 and sparse-load forms, and `nvdisasm` renders some sm_50 words
+differently (a word sm_52 prints as `ATOM.ADD PT, …` is `ATOMS.CAS.SPIN`
+under sm_50), so it has its own language; sm_53 decodes exactly as sm_52.
+
+Each 64-bit language includes only its own generated fields
+(`sass_gen_sm<arch>_fields.sinc`, guarded by `GEN_SM<arch>` in the token).
+
+sm_61 and sm_62 decode as sm_60 plus the integer dot products (`IDP.2A`,
+`IDP.4A`), which `nvdisasm -b SM60` refuses. They therefore have their own
+language, `sass_sm61`: the sm_60 grammar plus `sass_gen_sm61.sinc`, which holds
+only those forms. Under it, sm_62 words decode exactly as sm_61 words do.

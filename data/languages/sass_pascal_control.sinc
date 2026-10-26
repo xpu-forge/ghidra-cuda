@@ -102,11 +102,13 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # ============================================================================
 # RET — Return from Subroutine
 # ============================================================================
+@ifndef GEN_SM60
 :RET              is pred_exec & op_full=0xE320
 {
     build pred_exec;
     return [pc];
 }
+@endif
 
 # ============================================================================
 # EXIT — Exit Kernel
@@ -187,10 +189,12 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # ============================================================================
 # BPT — Breakpoint
 # ============================================================================
+@ifndef GEN_SM60
 :BPT              is op_full=0xE3A0
 {
     Bpt();
 }
+@endif
 
 # ============================================================================
 # 0xE2XX / 0xE3XX additional control-flow variants observed in real cubins
@@ -241,11 +245,13 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # instance. That was wrong: the sample used to check did not include
 # branch_heavy_sm_6x, where the CUDA 11.8 oracle decodes 0xE340 as BRK. Leaving
 # it undecoded pushed 12 instructions in that kernel into UNKNOWN.
+@ifndef GEN_SM60
 :BRK              is pred_exec & op_full=0xE340
 {
     build pred_exec;
     # structured-divergence break; target comes from the divergence stack
 }
+@endif
 
 # 0xD820 / 0xEB1C / 0xEB3C / 0xEED6 were decoded here as plain 32-bit global
 # loads and stores with a zero-extended 32-bit address. Against the CUDA 11.8

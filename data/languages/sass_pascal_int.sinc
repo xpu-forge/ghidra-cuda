@@ -364,6 +364,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 #   5c10880000370405 -> IADD.X R5.CC, R4, R3
 # CC is modelled here (it was modelled nowhere before), so the
 # `IADD Rd.CC` / `IADD.X` pair that forms a 64-bit add now lifts as one.
+@ifndef GEN_SM60
 :IADD p_rdcc, q_a, q_srcbn
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=0 & p_wrcc=0
@@ -372,7 +373,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     build pred_exec;
     p_rdcc = q_a + q_srcbn;
 }
+@endif
 
+@ifndef GEN_SM60
 :IADD p_rdcc, q_a, q_srcbn
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=0 & p_wrcc=1
@@ -384,7 +387,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     CC = carry(x, y);
     p_rdcc = x + y;
 }
+@endif
 
+@ifndef GEN_SM60
 :"IADD.X" p_rdcc, q_a, q_srcbn
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=1 & e_op51=0 & r2x_p_iadd_x=1 & p_wrcc=0
@@ -393,6 +398,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     build pred_exec;
     p_rdcc = q_a + q_srcbn + zext(CC);
 }
+@endif
 
 :"IADD.X" p_rdcc, q_a, q_srcbn
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
@@ -420,6 +426,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # Bits 49 and 50 negate Ra and select ".PO"; both are zero in all 86 and are
 # pinned, so those forms fall to UNKNOWN rather than being printed as if they
 # were absent.
+@ifndef GEN_SM60
 :ISCADD p_rdcc, p_ra, q_srcbn, q_sh
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=1 & e_op51=1 & r2x_p_nega=0 & r2x_p_po=0 & p_wrcc=0
@@ -429,7 +436,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local scaled:4 = p_ra << q_sh;
     p_rdcc = q_srcbn + scaled;
 }
+@endif
 
+@ifndef GEN_SM60
 :ISCADD p_rdcc, p_ra, q_srcbn, q_sh
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=1 & e_op51=1 & r2x_p_nega=0 & r2x_p_po=0 & p_wrcc=1
@@ -441,6 +450,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     CC = carry(scaled, y);
     p_rdcc = y + scaled;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # SHL / SHR — shifts
@@ -460,6 +470,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # of 32 or more produces zero (5c28008000400606 -> "SHR.U32.W R6, R6, R4").
 # It is clear in all 176 corpus shifts, so the plain forms below implement the
 # flush-to-zero behaviour rather than the masked one the old code assumed.
+@ifndef GEN_SM60
 :"SHR.U32"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=2 & e_op51=1 & p_sgn=0 & r2x_p_shr_w=0
@@ -470,6 +481,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local inrange:4 = -zext(n < 32);
     p_rd = (p_ra >> (n & 0x1f)) & inrange;
 }
+@endif
 
 :"SHR.U32"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
@@ -480,6 +492,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_rd = p_ra >> (q_srcb3 & 0x1f);
 }
 
+@ifndef GEN_SM60
 :"SHR"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=2 & e_op51=1 & p_sgn=1 & r2x_p_shr_w=0
@@ -491,6 +504,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local k:4 = (n & inrange) | (31 & ~inrange);
     p_rd = p_ra s>> k;
 }
+@endif
 
 :"SHR"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
@@ -501,6 +515,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_rd = p_ra s>> (q_srcb3 & 0x1f);
 }
 
+@ifndef GEN_SM60
 :"SHL"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=4 & e_op51=1 & r2x_p_shr_w=0
@@ -511,6 +526,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local inrange:4 = -zext(n < 32);
     p_rd = (p_ra << (n & 0x1f)) & inrange;
 }
+@endif
 
 :"SHL"^q_w p_rd, p_ra, q_srcb3
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
@@ -532,6 +548,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # extraction itself is a pcodeop: nothing in the corpus pins down which half
 # of the literal is the position and which is the width, and inventing a
 # shift/mask pair would be a guess dressed as semantics.
+@ifndef GEN_SM60
 :"BFE.U32" p_rd, p_ra, p_imm
         is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
          & p_sgn=0 & p_rd & p_ra & p_imm
@@ -539,6 +556,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     build pred_exec;
     p_rd = BitFieldExtract(p_ra, p_imm);
 }
+@endif
 
 :"BFE" p_rd, p_ra, p_imm
         is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
@@ -567,6 +585,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # partial sum it lands on is not established by anything available here, so
 # those two forms lift to a pcodeop rather than to an addition that would be
 # wrong in a way no reader could see.
+@ifndef GEN_SM60
 :IADD3 p_rdcc, p_ra, q_srcb3, e_rc
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=0
@@ -577,7 +596,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local t:4 = p_ra + q_srcb3;
     p_rdcc = t + e_rc;
 }
+@endif
 
+@ifndef GEN_SM60
 :"IADD3.X" p_rdcc, p_ra, q_srcb3, e_rc
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=0
@@ -588,7 +609,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local t:4 = p_ra + q_srcb3;
     p_rdcc = t + e_rc + zext(CC);
 }
+@endif
 
+@ifndef GEN_SM60
 :"IADD3.RS" p_rdcc, p_ra, q_srcb3, e_rc
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=1 & r2x_p_i3_ls=0
@@ -598,6 +621,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     build pred_exec;
     p_rdcc = IAdd3Shift(p_ra, q_srcb3, e_rc);
 }
+@endif
 
 :"IADD3.LS" p_rdcc, p_ra, q_srcb3, e_rc
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
@@ -668,12 +692,15 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # in [51:48] (all four values there print the same), and with no corpus
 # instance to fit them against they are left undecoded: these two constructors
 # now render the one spelling the encoding is known to produce.
+@ifndef GEN_SM60
 :"IMUL.U32.U32" p_rd, p_ra, rb   is pred_exec & op_full=0x5C38 & p_rd & p_ra & rb
 {
     build pred_exec;
     p_rd = p_ra * rb;
 }
+@endif
 
+@ifndef GEN_SM60
 :"IMAD.U32.U32" p_rd, p_ra, rb, e_rc
         is pred_exec & op_full=0x5A00 & p_rd & p_ra & rb & e_rc
 {
@@ -681,6 +708,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local product:8 = zext(p_ra) * zext(rb);
     p_rd = product:4 + e_rc;
 }
+@endif
 
 # ============================================================================
 # POPC / FLO / PRMT — single- and three-source bit operations
@@ -694,23 +722,29 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # in [0,31] (or -1), and modelling it as a copy tells every range analysis
 # that a 5-bit value is an arbitrary 32-bit one.  PRMT's body was `rd = ra`,
 # which is neither the operation nor the right operand.
+@ifndef GEN_SM60
 :POPC p_rd, rb           is pred_exec & op_full=0x5C08 & p_rd & rb
 {
     build pred_exec;
     p_rd = popcount(rb);
 }
+@endif
 
+@ifndef GEN_SM60
 :"FLO.U32" p_rd, rb      is pred_exec & op_full=0x5C30 & p_rd & rb
 {
     build pred_exec;
     p_rd = FindLeadingOne(rb);
 }
+@endif
 
+@ifndef GEN_SM60
 :FLO p_rd, rb            is pred_exec & op_full=0x5C31 & p_rd & rb
 {
     build pred_exec;
     p_rd = FindLeadingOne(rb);
 }
+@endif
 
 @ifndef GEN_SM60
 :PRMT p_rd, p_ra, rb, e_rc
@@ -831,6 +865,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # Confirmed by nvcc's `(a < b) ? 1 : 0` codegen, which follows every ISET with
 # `LOP32I.AND Rd, Rd, 0x1` to squash the all-ones result down to 1.
 
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".AND" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -843,6 +878,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
 
 :"ISET."^p_cmp_disp^".OR" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=1 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
@@ -926,35 +962,45 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 #     (0x39xx vs 0x38xx is bit 56 = the immediate's sign bit, not an opcode
 #      difference — hence the two constructors per signedness.)
 
+@ifndef GEN_SM60
 :IMNMX p_rd, p_ra, rb, p_psrc      is pred_exec & op_full=0x5C21 & p_rd & p_ra & rb & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, rb, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :"IMNMX.U32" p_rd, p_ra, rb, p_psrc is pred_exec & op_full=0x5C20 & p_rd & p_ra & rb & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, rb, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :IMNMX p_rd, p_ra, p_cbuf, p_psrc  is pred_exec & op_full=0x4C21 & p_rd & p_ra & p_cbuf & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, p_cbuf, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :"IMNMX.U32" p_rd, p_ra, p_cbuf, p_psrc is pred_exec & op_full=0x4C20 & p_rd & p_ra & p_cbuf & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, p_cbuf, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3821 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
 }
+@endif
 
 :IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3921 & p_rd & p_ra & p_imm & p_psrc
 {
@@ -962,11 +1008,13 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
 }
 
+@ifndef GEN_SM60
 :"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3820 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, p_imm, p_psrc);
 }
+@endif
 
 :"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3920 & p_rd & p_ra & p_imm & p_psrc
 {
@@ -1138,35 +1186,43 @@ macro pas_e_sel(dst, a, b, sel) {
 # 0x4BD7 / 0x36D7 forms (identical [55:48] = 0xD7, shift in the Rc slot) and
 # is the only constructor here that rests on inference rather than observation.
 
+@ifndef GEN_SM60
 :LEA p_rdcc, p_ra, rb, e_rcnum      is pred_exec & op_full=0x5BD7 & p_rdcc & p_ra & rb & e_rcnum
 {
     build pred_exec;
     p_rdcc = rb + (p_ra << e_rcnum);
 }
+@endif
 
+@ifndef GEN_SM60
 :LEA p_rdcc, p_ra, p_cbuf, e_rcnum  is pred_exec & op_full=0x4BD7 & p_rdcc & p_ra & p_cbuf & e_rcnum
 {
     build pred_exec;
     p_rdcc = p_cbuf + (p_ra << e_rcnum);
 }
+@endif
 
+@ifndef GEN_SM60
 :LEA p_rdcc, p_ra, p_imm, e_rcnum   is pred_exec & op_full=0x36D7 & p_rdcc & p_ra & p_imm & e_rcnum
 {
     build pred_exec;
     p_rdcc = p_imm + (p_ra << e_rcnum);
 }
+@endif
 
 macro pas_e_leahi(dst, a, b, c, n) {
     local down:4 = 32 - n;
     dst = b + ((a >> down) | (c << n));
 }
 
+@ifndef GEN_SM60
 :"LEA.HI" p_rd, p_ra, rb, e_rc, e_lea_shr
         is pred_exec & op_full=0x5BDF & p_rd & p_ra & rb & e_rc & e_lea_shr
 {
     build pred_exec;
     pas_e_leahi(p_rd, p_ra, rb, e_rc, e_lea_shr);
 }
+@endif
 
 :"LEA.HI" p_rd, p_ra, p_cbuf, e_rc, e_lea_shc
         is pred_exec & p_op5663=0x18 & e_lea_lo3=7 & p_wrcc=0
@@ -1318,6 +1374,7 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     dst = pr + c + add;
 }
 
+@ifndef GEN_SM60
 :"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_br, e_rc
         is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=0
          & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_br & e_rc
@@ -1325,7 +1382,9 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     build pred_exec;
     pas_e_xmad(p_rd, xm_a, xm_br, e_rc, xm_psl, xm_mode, xm_cbcc);
 }
+@endif
 
+@ifndef GEN_SM60
 :"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_br, e_rc
         is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=1
          & e_xm_psl=0 & e_xm_b52=0 & e_op5051=0
@@ -1335,7 +1394,9 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     local pr:4 = xm_a * xm_br + e_rc;
     p_rd = (pr & 0xffff) | (rb << 16);
 }
+@endif
 
+@ifndef GEN_SM60
 :"XMAD"^xm_type^xm_mode p_rd, xm_a, xm_bc, e_rc
         is pred_exec & p_op5663=0x4E & e_op5455=0
          & xm_type & xm_mode & p_rd & xm_a & xm_bc & e_rc
@@ -1343,7 +1404,9 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     build pred_exec;
     pas_e_xmad(p_rd, xm_a, xm_bc, e_rc, 0:4, xm_mode, 0:4);
 }
+@endif
 
+@ifndef GEN_SM60
 :"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_bc, e_rc
         is pred_exec & p_op5663=0x4F & e_op5455=0 & e_op5051=0
          & xm_type & p_rd & xm_a & xm_bc & e_rc & p_cbuf
@@ -1352,7 +1415,9 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     local pr:4 = xm_a * xm_bc + e_rc;
     p_rd = (pr & 0xffff) | (p_cbuf << 16);
 }
+@endif
 
+@ifndef GEN_SM60
 :"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_bi, e_rc
         is pred_exec & p_op5663=0x36 & e_op5455=0
          & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_bi & e_rc
@@ -1360,6 +1425,7 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
     build pred_exec;
     pas_e_xmad(p_rd, xm_a, xm_bi, e_rc, xm_psl, xm_mode, xm_cbcc);
 }
+@endif
 
 # ============================================================================
 # LOP / LOP32I — bitwise logic
@@ -1409,29 +1475,37 @@ e_lop_b: "~"^p_cbuf     is p_op5663=0x4C & e_lop_notb=1 & p_cbuf { local v:4 = ~
 e_lop_b: p_imm          is p_op5763=0x1C & e_lop_notb=0 & p_imm  { export p_imm; }
 e_lop_b: "~"^p_imm      is p_op5763=0x1C & e_lop_notb=1 & p_imm  { local v:4 = ~p_imm; export v; }
 
+@ifndef GEN_SM60
 :"LOP.AND" p_rd, e_lop_a, e_lop_b
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=4 & e_op51=0 & e_lop_op=0 & e_lop_mode=0
          & p_rd & e_lop_a & e_lop_b
 { build pred_exec; p_rd = e_lop_a & e_lop_b; }
+@endif
 
+@ifndef GEN_SM60
 :"LOP.OR" p_rd, e_lop_a, e_lop_b
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=4 & e_op51=0 & e_lop_op=1 & e_lop_mode=0
          & p_rd & e_lop_a & e_lop_b
 { build pred_exec; p_rd = e_lop_a | e_lop_b; }
+@endif
 
+@ifndef GEN_SM60
 :"LOP.XOR" p_rd, e_lop_a, e_lop_b
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=4 & e_op51=0 & e_lop_op=2 & e_lop_mode=0
          & p_rd & e_lop_a & e_lop_b
 { build pred_exec; p_rd = e_lop_a ^ e_lop_b; }
+@endif
 
+@ifndef GEN_SM60
 :"LOP.PASS_B" p_rd, e_lop_a, e_lop_b
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
          & p_op5255=4 & e_op51=0 & e_lop_op=3 & e_lop_mode=0
          & p_rd & e_lop_a & e_lop_b
 { build pred_exec; p_rd = e_lop_b; }
+@endif
 
 :"LOP.AND.NZ" e_lop_pd, p_rd, e_lop_a, e_lop_b
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)

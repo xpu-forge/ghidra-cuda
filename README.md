@@ -18,7 +18,7 @@ The grammar is measured by comparing its output against `nvdisasm` operand by op
 
 That measurement is over compiler output, and compiler output visits only a fraction of what the grammar declares. So the grammar is also driven against words no compiler produced -- one per defined constructor and per opcode value, plus bit-flipped words and uniform random words -- with `nvdisasm --binary` as the oracle, since it decodes raw instruction words with no ELF container. `docs/ACCURACY.md` describes that method, the nine encoding defects it found and fixed (none of which changes a single corpus decode), and the disagreements deliberately left open.
 
-Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Across all `.sinc` files the grammar defines **483 SLEIGH constructors covering ~380 unique `op_full` values** (see `docs/GAP_AUDIT.md`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Cubins for Maxwell (sm_50/52/53) and earlier are rejected rather than silently misdisassembled.
+Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Across all `.sinc` files the grammar defines **483 SLEIGH constructors covering ~380 unique `op_full` values** (see `docs/GAP_AUDIT.md`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Maxwell (sm_50/52/53) is decoded by grammars made entirely of probe-derived constructors (`sass_sm50`, `sass_sm52`; see `docs/ACCURACY.md`); cubins for Kepler and earlier are rejected rather than silently misdisassembled.
 
 ## Status
 
@@ -235,7 +235,7 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - **Everything from Volta onward decodes its whole corpus cleanly** — sm_70,
   sm_72, sm_75, sm_80, sm_86, sm_89, sm_90, sm_100 and sm_120 all reach zero
   UNKNOWN across every test kernel.
-- **Maxwell and earlier unsupported** — sm_50/52/53 cubins are rejected by the loader (different again from Pascal's 64-bit encoding)
+- **Kepler and earlier unsupported** — pre-sm_50 cubins are rejected by the loader. Maxwell (sm_50/52/53) has only probe-derived constructors, whose p-code is a generic data-flow body rather than hand-written semantics
 
 ## References
 
