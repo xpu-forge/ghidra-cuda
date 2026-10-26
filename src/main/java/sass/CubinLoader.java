@@ -265,7 +265,9 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      *   - sm_60/61/62 (Pascal):       sass_sm60 grammar (64-bit instruction encoding)
      *   - sm_70/72 (Volta):           sass_sm70 grammar (128-bit format)
      *   - sm_75 (Turing):             sass_sm75 grammar (Volta + IMMA)
-     *   - sm_80/86/87/89 (Ampere):    sass_sm80 grammar
+     *   - sm_80 (Ampere):             sass_sm80 grammar
+     *   - sm_86/87 (Ampere):          sass_sm86 grammar (one encoding for both)
+     *   - sm_89 (Ada Lovelace):       sass_sm89 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
      *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
      *   - sm_50/52/53 (Maxwell) and earlier: not supported.
@@ -274,7 +276,8 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
         if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
-        if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86, sm_87)
+        if (smCode >= 0x57) return "sm_87";       // Ampere (sm_87, Jetson Orin)
+        if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86)
         if (smCode >= 0x50) return "sm_80";       // Ampere base (sm_80)
         if (smCode >= 0x4B) return "sm_75";       // Turing (sm_75)
         if (smCode >= 0x46) return "sm_70";       // Volta (sm_70, sm_72)
