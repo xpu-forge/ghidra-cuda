@@ -291,32 +291,40 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # [42:39] is a byte-select mask; nvdisasm elides it when it is 0xF, which it
 # is in all 286 corpus MOV.  5c9800800ff70002 -> "MOV R2, RZ, 0x1" pins the
 # non-default rendering.
+@ifndef GEN_SM60
 :MOV p_rd, rb           is pred_exec & op_full=0x5C98 & r2x_p_movsel=0xF & p_rd & rb
 {
     build pred_exec;
     p_rd = rb;
 }
+@endif
 
+@ifndef GEN_SM60
 :MOV p_rd, rb, q_movsel is pred_exec & op_full=0x5C98 & r2x_p_movsel!=0xF
                          & p_rd & rb & q_movsel
 {
     build pred_exec;
     p_rd = MovByteSelect(rb, q_movsel);
 }
+@endif
 
+@ifndef GEN_SM60
 :MOV p_rd, p_cbuf       is pred_exec & op_full=0x4C98 & r2x_p_movsel=0xF
                          & p_rd & p_cbuf
 {
     build pred_exec;
     p_rd = p_cbuf;
 }
+@endif
 
+@ifndef GEN_SM60
 :MOV p_rd, p_cbuf, q_movsel is pred_exec & op_full=0x4C98 & r2x_p_movsel!=0xF
                          & p_rd & p_cbuf & q_movsel
 {
     build pred_exec;
     p_rd = MovByteSelect(p_cbuf, q_movsel);
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # MOV32I — 32-bit immediate move
@@ -617,6 +625,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # nibble on 4b40060801970605 reproduces the full ladder
 # F/LT/EQ/LE/GT/NE/GE/T against .U32 and signed, which is what fixes the
 # family here instead of the three one-off opcodes.
+@ifndef GEN_SM60
 :"ICMP."^p_cmp_disp p_rd, p_ra, cmp_srcb, e_rc
         is pred_exec & p_op5255=4 & p_sgn=1
          & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
@@ -630,7 +639,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local m:4 = -zext(c);
     p_rd = (p_ra & m) | (cmp_srcb & ~m);
 }
+@endif
 
+@ifndef GEN_SM60
 :"ICMP."^p_cmp_disp^".U32" p_rd, p_ra, cmp_srcb, e_rc
         is pred_exec & p_op5255=4 & p_sgn=0
          & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
@@ -644,6 +655,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local m:4 = -zext(c);
     p_rd = (p_ra & m) | (cmp_srcb & ~m);
 }
+@endif
 
 # ============================================================================
 # IMUL / IMAD — multiply forms
@@ -700,12 +712,14 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_rd = FindLeadingOne(rb);
 }
 
+@ifndef GEN_SM60
 :PRMT p_rd, p_ra, rb, e_rc
         is pred_exec & op_full=0x5BC0 & p_rd & p_ra & rb & e_rc
 {
     build pred_exec;
     p_rd = BytePermute(p_ra, rb, e_rc);
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # ISETP — Integer Set Predicate
@@ -721,6 +735,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # count still reading zero. It also left these patterns undecidable against
 # :SCHED and LEA.HI.X, which "sleigh -l" reports as an error and plain sleigh
 # accepts silently, picking a winner at random.
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -733,7 +748,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c & pv;
     p_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -746,6 +763,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c | pv;
     p_pu = (c ^ 1) | pv;
 }
+@endif
 
 :"ISETP."^p_cmp_disp^".XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
@@ -760,6 +778,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pu = (c ^ 1) ^ pv;
 }
 
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".U32.AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -772,7 +791,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c & pv;
     p_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".U32.OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -785,7 +806,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c | pv;
     p_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".U32.XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -798,6 +821,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c ^ pv;
     p_pu = (c ^ 1) ^ pv;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # ISET — Integer Set (predicate result written to a GPR)
@@ -846,6 +870,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_rdcc = -z;
 }
 
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.AND" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -858,7 +883,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
 
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.OR" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -871,7 +898,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
 
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -884,6 +913,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # IMNMX — Integer Min/Max
@@ -1043,29 +1073,37 @@ macro pas_e_sel(dst, a, b, sel) {
     dst = (a & m) | (b & ~m);
 }
 
+@ifndef GEN_SM60
 :SEL p_rd, p_ra, rb, p_psrc      is pred_exec & op_full=0x5CA0 & p_rd & p_ra & rb & p_psrc
 {
     build pred_exec;
     pas_e_sel(p_rd, p_ra, rb, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :SEL p_rd, p_ra, p_cbuf, p_psrc  is pred_exec & op_full=0x4CA0 & p_rd & p_ra & p_cbuf & p_psrc
 {
     build pred_exec;
     pas_e_sel(p_rd, p_ra, p_cbuf, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :SEL p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x38A0 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_e_sel(p_rd, p_ra, p_imm, p_psrc);
 }
+@endif
 
+@ifndef GEN_SM60
 :SEL p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x39A0 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_e_sel(p_rd, p_ra, p_imm, p_psrc);
 }
+@endif
 
 # ============================================================================
 # LEA / LEA.HI / LEA.HI.X — shift-and-add address arithmetic
@@ -1522,6 +1560,7 @@ e_cvt_src: "|"^p_cbuf^"|"   is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=0 & p_cbu
 e_cvt_src: "-|"^p_cbuf^"|"  is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=1 & p_cbuf
     { local t:4 = p_cbuf; local m:4 = t s>> 31; local v:4 = m - (t ^ m); export v; }
 
+@ifndef GEN_SM60
 :"I2F."^e_cvt_fw^"."^e_cvt_ssg^e_cvt_iws^e_cvt_rm p_rd, e_cvt_src
         is pred_exec & (p_op5663=0x5C | p_op5663=0x4C)
          & p_op5255=0xB & e_op5051=2 & p_sgn=0
@@ -1531,6 +1570,7 @@ e_cvt_src: "-|"^p_cbuf^"|"  is p_op5663=0x4C & e_cvt_abs=1 & e_cvt_neg=1 & p_cbu
     build pred_exec;
     p_rd = IntToFloat(e_cvt_src);
 }
+@endif
 
 # I2I's body used to be `p_rd = e_cvt_src` -- one 32-bit register copy,
 # identical for all 64 descriptor combinations the display decodes.  The
@@ -1581,6 +1621,7 @@ q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
     p_rd = sext(n);
 }
 
+@ifndef GEN_SM60
 :"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
         is $(I2I_HEAD) & e_cvt_dw=0 & e_cvt_dsgn=0
          & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
@@ -1590,6 +1631,7 @@ q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
     local n:1 = t:1;
     p_rd = zext(n);
 }
+@endif
 
 :"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
         is $(I2I_HEAD) & e_cvt_dw=1 & e_cvt_dsgn=1
@@ -1611,6 +1653,7 @@ q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
     p_rd = zext(n);
 }
 
+@ifndef GEN_SM60
 :"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
         is $(I2I_HEAD) & (e_cvt_dw=2 | e_cvt_dw=3)
          & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src
@@ -1618,6 +1661,7 @@ q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
     build pred_exec;
     p_rd = q_i2i_src;
 }
+@endif
 
 # ============================================================================
 # S2R — read a special register
@@ -1661,11 +1705,13 @@ e_srname: "SR_GTMASK"   is e_sr=0x3b { export SR_GTMASK; }
 e_srname: "SR_GEMASK"   is e_sr=0x3c { export SR_GEMASK; }
 e_srname: e_sr          is e_sr      { export *[const]:4 e_sr; }
 
+@ifndef GEN_SM60
 :S2R p_rd, e_srname     is pred_exec & op_full=0xF0C8 & p_rd & e_srname
 {
     build pred_exec;
     p_rd = e_srname;
 }
+@endif
 
 # ============================================================================
 # NOTE — Pascal control words are positional, not encoded

@@ -381,6 +381,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # shares the 0x5C-group operand-modifier bits ([49]=|b|, [48]=-a, [46]=|a|,
 # [45]=-b) - see "Pascal 0x5C ALU operand modifiers".
 
+@ifndef GEN_SM60
 :DADD pb_rd, pb_ra, pb_cb64  is pb_pred_exec & pb_op=0x4C70 & pb_rd & pb_ra & pb_cb64
                                 & pb_rd_p & pb_ra_p
 {
@@ -388,6 +389,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local c:8 = pb_cb64;
     pb_rd_p = pb_ra_p f+ c;
 }
+@endif
 
 :DADD pb_rd, pb_ra, pb_dimm  is pb_pred_exec & pb_op=0x3870 & pb_rd & pb_ra & pb_dimm
                                 & pb_rd_p & pb_ra_p
@@ -759,6 +761,7 @@ pd_mufu: ".SQRT"    is pd_mufu_op=8 { }
 # rather than inventing a name for them.
 pd_mufu:            is pd_mufu_op>8 { }
 
+@ifndef GEN_SM60
 :"MUFU"^pd_mufu pb_rd, pb_ra   is pb_pred_exec & pb_op=0x5080 & pd_mufu & pd_mufu_op
                                   & pb_rd & pb_ra
 {
@@ -766,6 +769,7 @@ pd_mufu:            is pd_mufu_op>8 { }
     local k:4 = pd_mufu_op;
     pb_rd = MufuOp(pb_ra, k);
 }
+@endif
 
 # ============================================================================
 # F2I / F2F - float conversions
@@ -1081,6 +1085,7 @@ macro pd_fcmp(res, cc, a, b) {
 # FSETP - FP32 compare into a predicate pair
 # ----------------------------------------------------------------------------
 # --- srcB in a register ---
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1095,7 +1100,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1110,7 +1117,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1125,7 +1134,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
 # --- srcB in a constant bank ---
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1140,7 +1151,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1155,7 +1168,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1170,7 +1185,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
 # --- srcB in a FP immediate ---
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1185,7 +1202,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1200,7 +1219,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa32 & pd_pb32 & pd_psrc
@@ -1215,6 +1236,7 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # DSETP - FP64 compare into a predicate pair
@@ -1222,6 +1244,7 @@ macro pd_fcmp(res, cc, a, b) {
 # FP64 has no flush-to-zero mode, so bit [47] is pinned to 0 rather than
 # decoded as .FTZ.
 # --- srcB in a register ---
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1236,7 +1259,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1251,7 +1276,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1266,7 +1293,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
 # --- srcB in a constant bank ---
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1281,7 +1310,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1296,7 +1327,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1311,7 +1344,9 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
 # --- srcB in a FP immediate ---
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1326,6 +1361,7 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c & pv;
     pd_pu = (c ^ 1) & pv;
 }
+@endif
 
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
@@ -1361,6 +1397,7 @@ macro pd_fcmp(res, cc, a, b) {
 # FSET / DSET - compare into a GPR
 # ----------------------------------------------------------------------------
 # --- FSET, srcB in a register ---
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1376,7 +1413,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1392,7 +1431,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1408,7 +1449,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 # --- FSET, srcB in a constant bank ---
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1424,7 +1467,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1440,7 +1485,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_sftzs & pd_settrue & pb_rd & pd_sa32 & pd_sb32 & pd_psrc
@@ -1456,7 +1503,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 # --- DSET, srcB in a register ---
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1472,7 +1521,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1488,7 +1539,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1504,7 +1557,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 # --- DSET, srcB in a constant bank ---
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1520,7 +1575,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1536,7 +1593,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
+@ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_settrue & pb_rd & pd_sa64 & pd_sb64 & pd_psrc
@@ -1552,6 +1611,7 @@ macro pd_fcmp(res, cc, a, b) {
     local m:4 = -zext(r);
     pb_rd = m & pd_settrue;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # DADD - FP64 add, register source (with operand modifiers)
@@ -2200,6 +2260,7 @@ pd_f2frd: ".RZ"    is pd_cv_rnd=3 { }
 pd_f2fw:  "F32"    is pd_cv_dw=2 { }
 pd_f2fw:  "F64"    is pd_cv_dw=3 { }
 
+@ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
@@ -2208,7 +2269,9 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     build pb_pred_exec;
     pb_rd = pd_cvr32;
 }
+@endif
 
+@ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
@@ -2217,7 +2280,9 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     build pb_pred_exec;
     pb_rd = float2float(pd_cvr64);
 }
+@endif
 
+@ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
@@ -2226,7 +2291,9 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     build pb_pred_exec;
     pb_rd_p = float2float(pd_cvr32);
 }
+@endif
 
+@ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cv_dsgn=0 & pd_cv_ftz=0 & pd_f2fw & pd_cvsw & pd_f2frd
@@ -2235,6 +2302,7 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     build pb_pred_exec;
     pb_rd_p = pd_cvr64;
 }
+@endif
 
 # ============================================================================
 # Blocked by fabricated constructors in sass_pascal_int.sinc

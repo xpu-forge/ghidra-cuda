@@ -74,6 +74,7 @@
 # ----------------------------------------------------------------------------
 # LDG - global memory load
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :"LDG"^".E" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
@@ -81,7 +82,9 @@
     local a:8 = pb_ra_p;
     pb_rd = *[global]:4 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :"LDG"^".E" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
@@ -89,6 +92,7 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     pb_rd = *[global]:4 a;
 }
+@endif
 
 :"LDG"^".E.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
@@ -106,6 +110,7 @@
     pb_rd_p = *[global]:8 a;
 }
 
+@ifndef GEN_SM60
 :"LDG"^".E.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
@@ -113,7 +118,9 @@
     local a:8 = pb_ra_p;
     pb_rd_q = *[global]:16 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :"LDG"^".E.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
@@ -121,10 +128,12 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     pb_rd_q = *[global]:16 a;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # STG - global memory store
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :"STG"^".E" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
@@ -132,7 +141,9 @@
     local a:8 = pb_ra_p;
     *[global]:4 a = pb_rd;
 }
+@endif
 
+@ifndef GEN_SM60
 :"STG"^".E" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
@@ -140,6 +151,7 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     *[global]:4 a = pb_rd;
 }
+@endif
 
 :"STG"^".E.64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
@@ -157,6 +169,7 @@
     *[global]:8 a = pb_rd_p;
 }
 
+@ifndef GEN_SM60
 :"STG"^".E.128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
@@ -164,7 +177,9 @@
     local a:8 = pb_ra_p;
     *[global]:16 a = pb_rd_q;
 }
+@endif
 
+@ifndef GEN_SM60
 :"STG"^".E.128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
@@ -172,6 +187,7 @@
     local a:8 = pb_ra_p + sext(pb_moff24:4);
     *[global]:16 a = pb_rd_q;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # LDS - shared memory load
@@ -227,6 +243,7 @@
 # ----------------------------------------------------------------------------
 # STS - shared memory store
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :STS [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra
 {
@@ -234,7 +251,9 @@
     local a:4 = pb_ra;
     *[shared]:4 a = pb_rd;
 }
+@endif
 
+@ifndef GEN_SM60
 :STS [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -242,6 +261,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:4 a = pb_rd;
 }
+@endif
 
 :"STS"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p
@@ -278,6 +298,7 @@
 # ----------------------------------------------------------------------------
 # LDL - local memory load
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :LDL pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra
 {
@@ -285,7 +306,9 @@
     local a:4 = pb_ra;
     pb_rd = *[local]:4 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :LDL pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -293,6 +316,7 @@
     local a:4 = pb_ra + pb_moff24;
     pb_rd = *[local]:4 a;
 }
+@endif
 
 :"LDL"^".64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF45 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p
@@ -329,6 +353,7 @@
 # ----------------------------------------------------------------------------
 # STL - local memory store
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM60
 :STL [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra
 {
@@ -336,7 +361,9 @@
     local a:4 = pb_ra;
     *[local]:4 a = pb_rd;
 }
+@endif
 
+@ifndef GEN_SM60
 :STL [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -344,6 +371,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[local]:4 a = pb_rd;
 }
+@endif
 
 :"STL"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p
@@ -353,6 +381,7 @@
     *[local]:8 a = pb_rd_p;
 }
 
+@ifndef GEN_SM60
 :"STL"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
@@ -360,6 +389,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[local]:8 a = pb_rd_p;
 }
+@endif
 
 :"STL"^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF56 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q
@@ -819,6 +849,7 @@
 # plain BYTE offset at [35:20], not a word index. Only the one non-zero
 # offset above is available, so the field is treated as unsigned - a negative
 # constant-bank displacement would decode as a large positive one.
+@ifndef GEN_SM60
 :LDC pb_rd, "c["^pb_ldc_bank^"]["^pb_ra^"]"  is pb_pred_exec & pb_op=0xEF94
                               & pb_ldc_off=0 & pb_ldc_bank & pb_rd & pb_ra
 {
@@ -826,7 +857,9 @@
     local a:4 = pb_ldc_bank * 0x10000 + pb_ra;
     pb_rd = *[constmem]:4 a;
 }
+@endif
 
+@ifndef GEN_SM60
 :LDC pb_rd, "c["^pb_ldc_bank^"]["^pb_ra^"+"^pb_ldc_off^"]"  is pb_pred_exec & pb_op=0xEF94
                               & pb_ldc_off & pb_ldc_bank & pb_rd & pb_ra
 {
@@ -834,6 +867,7 @@
     local a:4 = pb_ldc_bank * 0x10000 + pb_ra + pb_ldc_off;
     pb_rd = *[constmem]:4 a;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # RED - reduction to global memory (no result register)

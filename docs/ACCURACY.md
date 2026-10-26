@@ -253,3 +253,18 @@ invariants: `tests/test_synth_grammars.py` exercises every constructor,
 `tests/test_real_cubin_decode.py` holds a per-cubin unknown budget and an
 instruction floor that catches a silent decode halt, and the CI
 `test-real-cubins` matrix compiles fresh cubins and asserts against both.
+
+## Probe-derived constructors (`sass_gen_sm*.sinc`)
+
+`tools/probe` generates constructors from black-box probing of `nvdisasm`
+(see `tools/probe/README.md`). A generated constructor replaces a hand-written
+root only where it renders at least as many observed words exactly. Figures are
+against CUDA 12.6 `nvdisasm`, one word at a time.
+
+| Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
+|---|---|---|---|
+| sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
+
+¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
+the IEEE bit pattern. A word counts as float-equivalent only when that pattern
+encodes exactly the value `nvdisasm` prints.
