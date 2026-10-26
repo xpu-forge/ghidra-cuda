@@ -178,6 +178,7 @@ g_isetp_b: imm32_disp  is op_full=0x80C & imm32_disp { export imm32_disp; }
 g_isetp_b: cbuf_src    is op_full=0xA0C & cbuf_src   { export cbuf_src; }
 g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
 
+@ifndef GEN_SM80
 :"ISETP.LT.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -187,7 +188,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s< g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -197,7 +200,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s< g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -207,7 +212,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s< g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -217,7 +224,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 < g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -227,7 +236,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 < g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -237,7 +248,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 < g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -247,7 +260,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -257,7 +272,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -267,7 +284,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -277,7 +296,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -287,7 +308,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -297,7 +320,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 == g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -307,7 +332,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s<= g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -317,7 +344,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s<= g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -327,7 +356,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s<= g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -337,7 +368,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 <= g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -347,7 +380,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 <= g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -357,7 +392,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 <= g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -367,7 +404,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s> g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -377,7 +416,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s> g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -387,7 +428,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s> g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -397,7 +440,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 > g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -407,7 +452,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 > g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -417,7 +464,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 > g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -427,7 +476,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -437,7 +488,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -447,7 +500,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -457,7 +512,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -467,7 +524,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -477,7 +536,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 != g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -487,7 +548,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s>= g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=1 & g_isetp_bop=1 & g_isetp_ex=0
@@ -497,7 +560,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s>= g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=1 & g_isetp_bop=2 & g_isetp_ex=0
@@ -507,7 +572,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 s>= g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.U32.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -517,7 +584,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 >= g_isetp_b);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.U32.OR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=0 & g_isetp_bop=1 & g_isetp_ex=0
@@ -527,7 +596,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 >= g_isetp_b);
     hi_pd = c | g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.U32.XOR" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=0 & g_isetp_bop=2 & g_isetp_ex=0
@@ -537,6 +608,7 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = (rs1 >= g_isetp_b);
     hi_pd = c ^ g_pp;
 }
+@endif
 
 # ISETP .EX -- the high half of a 64-bit compare.  The result is the
 # strict (not-equal-component) comparison of the high words, OR the
@@ -544,6 +616,7 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
 # by the low-half compare.  Only the .AND accumulator form occurs in the
 # corpus; .OR/.XOR .EX forms are left undecoded rather than guessed.
 
+@ifndef GEN_SM80
 :"ISETP.LT.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -555,7 +628,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LT.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -567,7 +642,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -578,7 +655,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = eq && (g_pp2 != 0);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.EQ.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -589,7 +668,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = eq && (g_pp2 != 0);
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -601,7 +682,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.LE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -613,7 +696,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -625,7 +710,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GT.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -637,7 +724,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -649,7 +738,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.NE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -661,7 +752,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=1
@@ -673,7 +766,9 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ISETP.GE.U32.AND.EX" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp, g_pp2
         is pred_exec & (op_full=0x20C | op_full=0x80C | op_full=0xA0C | op_full=0xC0C)
          & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=1
@@ -685,6 +780,7 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
     local c:1 = st || (eq && (g_pp2 != 0));
     hi_pd = c & g_pp;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -698,6 +794,7 @@ g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
 g_uisetp_b: ureg_s2    is op_full=0x28C & ureg_s2    { export ureg_s2; }
 g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
 
+@ifndef GEN_SM80
 :"UISETP.LT.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=1 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -707,7 +804,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 s< g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.LT.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=1 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -717,7 +816,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 < g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.EQ.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=2 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -727,7 +828,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 == g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.EQ.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=2 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -737,7 +840,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 == g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.LE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=3 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -747,7 +852,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 s<= g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.LE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=3 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -757,7 +864,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 <= g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.GT.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=4 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -767,7 +876,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 s> g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.GT.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=4 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -777,7 +888,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 > g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.NE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=5 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -787,7 +900,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 != g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.NE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=5 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -797,7 +912,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 != g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.GE.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=6 & g_signed=1 & g_isetp_bop=0 & g_isetp_ex=0
@@ -807,7 +924,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 s>= g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UISETP.GE.U32.AND" g_upd, g_upd2, ureg_s1, g_uisetp_b, g_upp
         is pred_exec & (op_full=0x28C | op_full=0x88C)
          & hi_cmp=6 & g_signed=0 & g_isetp_bop=0 & g_isetp_ex=0
@@ -817,6 +936,7 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
     local c:1 = (ureg_s1 >= g_uisetp_b);
     g_upd = c & g_upp;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # LOP3 -- 3-input logical operation
@@ -859,6 +979,7 @@ g_shfw:  ".W"              is g_shf_wrap=1 { }
 g_lop3p:                   is g_lop3_pand=0 { }
 g_lop3p: ".PAND"           is g_lop3_pand=1 { }
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -872,7 +993,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a & b;
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -886,7 +1009,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a | b;
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -900,7 +1025,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a ^ b;
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -914,7 +1041,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = ~b;
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -928,7 +1057,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a | (b & c);
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -942,7 +1073,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = b & (a ^ c);
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -956,7 +1089,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = (a & b) | ((~b) & c);
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -970,7 +1105,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a & (~b);
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -984,7 +1121,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     local r:4 = a & c;
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw=7
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1009,6 +1148,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     r = r | ((a  & b  & c ) * ((g_lut >> 7) & 1));
     rd = r;
 }
+@endif
 
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw!=7 & hi_pd
@@ -1025,6 +1165,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     hi_pd = (r != 0);
 }
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xfc & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1039,7 +1180,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x3c", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x3c & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1054,7 +1197,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x33", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x33 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1069,7 +1214,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xf8", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xf8 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1084,7 +1231,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x48", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x48 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1099,7 +1248,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xe2", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xe2 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1114,7 +1265,9 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0x30", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0x30 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1129,6 +1282,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xa0", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xa0 & g_pd_raw!=7 & hi_pd
@@ -1145,6 +1299,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     hi_pd = (r != 0);
 }
 
+@ifndef GEN_SM80
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, g_lut_d, "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut & g_lut_d & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1170,6 +1325,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -1178,6 +1334,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
 g_ulop3_b: ureg_s2    is op_full=0x292 & ureg_s2    { export ureg_s2; }
 g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xc0", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xc0 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1190,7 +1347,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a & b;
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xfc", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xfc & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1203,7 +1362,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a | b;
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x3c", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x3c & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1216,7 +1377,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a ^ b;
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x33", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x33 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1229,7 +1392,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = ~b;
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xf8", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xf8 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1242,7 +1407,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a | (b & c);
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x48", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x48 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1255,7 +1422,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = b & (a ^ c);
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xe2", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xe2 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1268,7 +1437,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = (a & b) | ((~b) & c);
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0x30", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0x30 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1281,7 +1452,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a & (~b);
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, "0xa0", "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut=0xa0 & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1294,7 +1467,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     local r:4 = a & c;
     ureg_d = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULOP3.LUT" ureg_d, ureg_s1, g_ulop3_b, g_ureg_hi, g_lut_d, "!UPT"
         is pred_exec & (op_full=0x292 | op_full=0x892) & g_lut & g_lut_d & g_pacc_raw=7 & g_pacc_neg=1
          & ureg_d & ureg_s1 & g_ulop3_b & g_ureg_hi
@@ -1318,6 +1493,7 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
     r = r | ((a  & b  & c ) * ((g_lut >> 7) & 1));
     ureg_d = r;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -1343,6 +1519,7 @@ g_shf_b: imm32u_disp is op_full=0x819 & imm32u_disp { export imm32u_disp; }
 g_shf_b: cbuf_src    is op_full=0xA19 & cbuf_src   { export cbuf_src; }
 g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S64" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1354,7 +1531,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S64.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1366,7 +1545,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S32" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1378,7 +1559,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S32.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1390,7 +1573,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U64" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1402,7 +1587,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U64.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1414,7 +1601,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U32" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1426,7 +1615,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U32.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1438,7 +1629,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S64" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1450,7 +1643,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S64.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1462,7 +1657,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S32" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1474,7 +1671,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S32.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1486,7 +1685,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U64" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1498,7 +1699,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U64.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1510,7 +1713,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U32" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1522,7 +1727,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U32.HI" rd, rs1, g_shf_b, hi_rs
         is g_shfw & pred_exec & (op_full=0x219 | op_full=0x819 | op_full=0xA19 | op_full=0xC19)
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1534,11 +1741,13 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
 # SHF with a constant-bank third source (op 0x619): here the SHIFT
 # amount is in bits 71:64 and Rc is the constant-bank operand -- the
 # same slot swap the 0x6xx form uses for IMAD.WIDE.
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1550,7 +1759,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1562,7 +1773,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1574,7 +1787,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1586,7 +1801,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1598,7 +1815,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1610,7 +1829,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1622,7 +1843,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.L"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1634,7 +1857,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1646,7 +1871,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1658,7 +1885,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1670,7 +1899,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1682,7 +1913,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1694,7 +1927,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1706,7 +1941,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1718,7 +1955,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"SHF.R"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1730,6 +1969,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -1739,6 +1979,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
 
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1750,7 +1991,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1762,7 +2005,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1774,7 +2019,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1786,7 +2033,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1798,7 +2047,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.L"^g_shfw^".U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1810,9 +2061,11 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     ureg_d = s(4);
 }
+@endif
 
 
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".S32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1824,7 +2077,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".S32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1836,7 +2091,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     ureg_d = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".U64" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1848,7 +2105,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".U64.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1860,7 +2119,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     ureg_d = s(4);
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".U32" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1872,7 +2133,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     ureg_d = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"USHF.R"^g_shfw^".U32.HI" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is g_shfw & pred_exec & op_full=0x899
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1884,6 +2147,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     ureg_d = s(4);
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # MOV -- Move
@@ -1924,6 +2188,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # print MOV with identical semantics, so which one wins cannot change
 # the meaning of a decoded MOV.
 
+@ifndef GEN_SM80
 :MOV rd, rs2    is pred_exec & op_full=0x202 & rd & rs2
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
@@ -1933,7 +2198,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     rd = rs2;
 }
+@endif
 
+@ifndef GEN_SM80
 :MOV rd, imm32u_disp is pred_exec & op_full=0x802 & rd & imm32u_disp
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
@@ -1944,7 +2211,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local val:4 = imm32u_disp;
     rd = val;
 }
+@endif
 
+@ifndef GEN_SM80
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
@@ -1954,15 +2223,22 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     rd = cbuf_src;
 }
+@endif
 
+@ifndef GEN_SM80
 :MOV rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
 { build pred_exec; rd = rs2; }
+@endif
 
+@ifndef GEN_SM80
 :MOV rd, imm32u_disp is pred_exec & op_full=0x802 & rd & imm32u_disp
 { build pred_exec; local val:4 = imm32u_disp; rd = val; }
+@endif
 
+@ifndef GEN_SM80
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
 { build pred_exec; rd = cbuf_src; }
+@endif
 
 # The uniform register pair in the Rb slot, printed unsuffixed.  Same shape
 # as g_ureg64 further down this file; declared here because Sleigh resolves
@@ -1988,15 +2264,21 @@ p3a_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw {
 # spelled `MOV.64`, and clear on all other MOV / UMOV instructions on
 # every architecture.  nvdisasm prints the operands unsuffixed (`R4`, not
 # `R4.64`), which is what rd64 and g_ureg64 render.
+@ifndef GEN_SM80
 :MOV rd, ureg_s2   is pred_exec & op_full=0xC02 & p3a_mov64=0 & rd & ureg_s2
 { build pred_exec; rd = ureg_s2; }
+@endif
 
+@ifndef GEN_SM80
 :"MOV.64" rd64, p3a_ureg64  is pred_exec & op_full=0xC02 & p3a_mov64=1
                              & rd64 & p3a_ureg64
 { build pred_exec; rd64 = p3a_ureg64; }
+@endif
 @else
+@ifndef GEN_SM80
 :MOV rd, ureg_s2   is pred_exec & op_full=0xC02 & rd & ureg_s2
 { build pred_exec; rd = ureg_s2; }
+@endif
 @endif
 
 
@@ -2085,6 +2367,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 # is inert and the pre-Blackwell spelling below is used everywhere, exactly as
 # before.
 # --- no carry-out written ---------------------------------------------------
+@ifndef GEN_SM80
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc & hi_pd & hi_pd2
@@ -2093,7 +2376,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     local t:4 = g_ra + g_iadd_b;
     rd = t + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd & hi_pd2
@@ -2102,12 +2387,14 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
     rd = t + g_rc_x + zext(g_pp2b);
 }
+@endif
 
 # --- Pd0 only ---------------------------------------------------------------
 # Carry-out. IADD3's Pd is what the following IADD3.X consumes to build
 # the high word of every 64-bit add and pointer increment; it was in the
 # display but never assigned, so the carry chain was severed and .X read
 # an undefined predicate.
+@ifndef GEN_SM80
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc & hi_pd2
@@ -2117,7 +2404,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd = (w >> 32) != 0;
     rd = w:4 + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd2
@@ -2127,11 +2416,13 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd = (w >> 32) != 0;
     rd = w:4 + g_rc_x + zext(g_pp2b);
 }
+@endif
 
 # --- Pd1 only ---------------------------------------------------------------
 # Not seen in the corpus, but it is a decodable encoding and nvdisasm
 # prints the surviving predicate in the same slot, so it needs a
 # constructor: without one Sleigh would halt at the first such word.
+@ifndef GEN_SM80
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra & g_iadd_b & g_rc & hi_pd
@@ -2142,7 +2433,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (w >> 32) != 0;
     rd = w:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd
@@ -2153,8 +2446,10 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (w >> 32) != 0;
     rd = w:4;
 }
+@endif
 
 # --- both carry-outs written ------------------------------------------------
+@ifndef GEN_SM80
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra & g_iadd_b & g_rc
@@ -2166,7 +2461,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (u >> 32) != 0;
     rd = u:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
@@ -2178,8 +2475,10 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (u >> 32) != 0;
     rd = u:4;
 }
+@endif
 @else
 # --- no carry-out written ---------------------------------------------------
+@ifndef GEN_SM80
 :IADD3 rd, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc
@@ -2188,7 +2487,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     local t:4 = g_ra + g_iadd_b;
     rd = t + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
@@ -2197,6 +2498,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     local t:4 = g_ra_x + g_iadd_b_x + zext(g_pp);
     rd = t + g_rc_x + zext(g_pp2b);
 }
+@endif
 
 # --- Pd0 only ---------------------------------------------------------------
 # Carry-out. IADD3's Pd is what the following IADD3.X consumes to build
@@ -2213,6 +2515,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     rd = w:4 + g_rc;
 }
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
@@ -2222,11 +2525,13 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd = (w >> 32) != 0;
     rd = w:4 + g_rc_x + zext(g_pp2b);
 }
+@endif
 
 # --- Pd1 only ---------------------------------------------------------------
 # Not seen in the corpus, but it is a decodable encoding and nvdisasm
 # prints the surviving predicate in the same slot, so it needs a
 # constructor: without one Sleigh would halt at the first such word.
+@ifndef GEN_SM80
 :IADD3 rd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra & g_iadd_b & g_rc
@@ -2237,7 +2542,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (w >> 32) != 0;
     rd = w:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IADD3.X" rd, hi_pd2, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
@@ -2248,6 +2555,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd2 = (w >> 32) != 0;
     rd = w:4;
 }
+@endif
 
 # --- both carry-outs written ------------------------------------------------
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
@@ -2334,6 +2642,7 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 # datapath: `nvdisasm --binary SM80` on 90720504ff000000ffe1ff0f00c60f00
 # prints `UIADD3 UR5, -UR4, URZ, URZ` and `--binary SM100` prints
 # `UIADD3 UR5, UPT, UPT, -UR4, URZ, URZ` for the same word.
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd & g_upd2
@@ -2342,7 +2651,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     local t:4 = g_ura + g_uiadd_b;
     ureg_d = t + g_urc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd & g_upd2
@@ -2351,12 +2662,14 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
     ureg_d = t + g_urc_x + zext(g_upp2b);
 }
+@endif
 
 # --- UPd0 only --------------------------------------------------------------
 # Carry-out. UIADD3's UPd is what the following UIADD3.X consumes to build
 # the high word of every 64-bit uniform add; it was in the display but
 # never assigned, so the carry chain was severed and .X read an
 # undefined predicate.
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd2
@@ -2366,7 +2679,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd = (w >> 32) != 0;
     ureg_d = w:4 + g_urc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd2
@@ -2376,8 +2691,10 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd = (w >> 32) != 0;
     ureg_d = w:4 + g_urc_x + zext(g_upp2b);
 }
+@endif
 
 # --- UPd1 only --------------------------------------------------------------
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd
@@ -2388,7 +2705,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (w >> 32) != 0;
     ureg_d = w:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd
@@ -2399,8 +2718,10 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (w >> 32) != 0;
     ureg_d = w:4;
 }
+@endif
 
 # --- both carry-outs written ------------------------------------------------
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc
@@ -2412,7 +2733,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (u >> 32) != 0;
     ureg_d = u:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
@@ -2424,7 +2747,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (u >> 32) != 0;
     ureg_d = u:4;
 }
+@endif
 @else
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc
@@ -2433,7 +2758,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     local t:4 = g_ura + g_uiadd_b;
     ureg_d = t + g_urc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw=7
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
@@ -2442,6 +2769,7 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     local t:4 = g_ura_x + g_uiadd_b_x + zext(g_upp);
     ureg_d = t + g_urc_x + zext(g_upp2b);
 }
+@endif
 
 # --- UPd0 only --------------------------------------------------------------
 # Carry-out. UIADD3's UPd is what the following UIADD3.X consumes to build
@@ -2458,6 +2786,7 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     ureg_d = w:4 + g_urc;
 }
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
@@ -2467,8 +2796,10 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd = (w >> 32) != 0;
     ureg_d = w:4 + g_urc_x + zext(g_upp2b);
 }
+@endif
 
 # --- UPd1 only --------------------------------------------------------------
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc
@@ -2479,7 +2810,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (w >> 32) != 0;
     ureg_d = w:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw=7 & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
@@ -2490,8 +2823,10 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (w >> 32) != 0;
     ureg_d = w:4;
 }
+@endif
 
 # --- both carry-outs written ------------------------------------------------
+@ifndef GEN_SM80
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc
@@ -2503,7 +2838,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (u >> 32) != 0;
     ureg_d = u:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=1 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
@@ -2515,6 +2852,7 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
     g_upd2 = (u >> 32) != 0;
     ureg_d = u:4;
 }
+@endif
 @endif
 
 
@@ -2630,6 +2968,7 @@ g_imad_mod: ".SHL"  is op_full=0x824 & rs1_raw!=0xff & g_hi_rs_raw=0xff
 g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=0x824
                       | op_full=0xA24 | op_full=0xC24 | op_full=0xE24) { }
 
+@ifndef GEN_SM80
 :"IMAD"^g_imad_mod rd, rs1, g_imad_b, g_rc
         is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
          & g_signed=1 & r2i_carry_x=0
@@ -2639,7 +2978,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = sext(rs1) * sext(g_imad_b);
     rd = p:4 + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD"^g_imad_mod^".U32" rd, rs1, g_imad_b, g_rc
         is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
          & g_signed=0 & r2i_carry_x=0
@@ -2649,7 +2990,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = zext(rs1) * zext(g_imad_b);
     rd = p:4 + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD"^g_imad_mod rd, rs1, hi_rs, g_imad_c
         is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
          & g_signed=1 & r2i_carry_x=0
@@ -2659,7 +3002,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = sext(rs1) * sext(hi_rs);
     rd = p:4 + g_imad_c;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD"^g_imad_mod^".U32" rd, rs1, hi_rs, g_imad_c
         is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
          & g_signed=0 & r2i_carry_x=0
@@ -2669,9 +3014,11 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = zext(rs1) * zext(hi_rs);
     rd = p:4 + g_imad_c;
 }
+@endif
 
 # The carry-in forms.  The negated addend prints (and behaves) as a
 # bitwise complement here, not a two's complement -- see g_rc_x.
+@ifndef GEN_SM80
 :"IMAD.X" rd, rs1, g_imad_b, g_rc_x, g_pp
         is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
          & g_signed=1 & r2i_carry_x=1
@@ -2681,7 +3028,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = sext(rs1) * sext(g_imad_b);
     rd = p:4 + g_rc_x + zext(g_pp);
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.U32.X" rd, rs1, g_imad_b, g_rc_x, g_pp
         is pred_exec & (op_full=0x224 | op_full=0x824 | op_full=0xA24 | op_full=0xC24)
          & g_signed=0 & r2i_carry_x=1
@@ -2691,7 +3040,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = zext(rs1) * zext(g_imad_b);
     rd = p:4 + g_rc_x + zext(g_pp);
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.X" rd, rs1, hi_rs, g_imad_c_x, g_pp
         is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
          & g_signed=1 & r2i_carry_x=1
@@ -2701,7 +3052,9 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = sext(rs1) * sext(hi_rs);
     rd = p:4 + g_imad_c_x + zext(g_pp);
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.U32.X" rd, rs1, hi_rs, g_imad_c_x, g_pp
         is pred_exec & (op_full=0x424 | op_full=0x624 | op_full=0xE24)
          & g_signed=0 & r2i_carry_x=1
@@ -2711,12 +3064,14 @@ g_imad_mod:         is (op_full=0x224 | op_full=0x424 | op_full=0x624 | op_full=
     local p:8 = zext(rs1) * zext(hi_rs);
     rd = p:4 + g_imad_c_x + zext(g_pp);
 }
+@endif
 
 
 # IMAD.HI -- Rd = high32(Ra * Rb) + Rc   (0x227 register, 0x827 immediate)
 g_imadhi_b: rs2         is op_full=0x227 & rs2        { export rs2; }
 g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
 
+@ifndef GEN_SM80
 :"IMAD.HI" rd, g_pdout rs1, g_imadhi_b, g_rc
         is g_pdout & pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=1
          & rd & rs1 & g_imadhi_b & g_rc
@@ -2726,7 +3081,9 @@ g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
     local h:4 = p(4);
     rd = h + g_rc;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.HI.U32" rd, g_pdout rs1, g_imadhi_b, g_rc
         is g_pdout & pred_exec & (op_full=0x227 | op_full=0x827) & g_signed=0
          & rd & rs1 & g_imadhi_b & g_rc
@@ -2736,6 +3093,7 @@ g_imadhi_b: imm32_disp  is op_full=0x827 & imm32_disp { export imm32_disp; }
     local h:4 = p(4);
     rd = h + g_rc;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -2764,6 +3122,7 @@ g_wide_b: ureg_s2     is op_full=0xC25 & ureg_s2    { export ureg_s2; }
 g_wide_c: g_cbuf64    is op_full=0x625 & g_cbuf64   { export g_cbuf64; }
 g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
 
+@ifndef GEN_SM80
 :"IMAD.WIDE" rd, g_pdout rs1, g_wide_b, g_rc64
         is g_pdout & pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
          & g_signed=1 & rd & rd_raw & rs1 & g_wide_b & g_rc64
@@ -2774,7 +3133,9 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     local dst:4 = rd_raw * 4;
     *[register]:8 dst = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.WIDE" rd, g_pdout rs1, hi_rs, g_wide_c
         is g_pdout & pred_exec & (op_full=0x625 | op_full=0xE25)
          & g_signed=1 & rd & rd_raw & rs1 & hi_rs & g_wide_c
@@ -2785,7 +3146,9 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     local dst:4 = rd_raw * 4;
     *[register]:8 dst = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.WIDE.U32" rd, g_pdout rs1, g_wide_b, g_rc64
         is g_pdout & pred_exec & (op_full=0x225 | op_full=0x825 | op_full=0xA25 | op_full=0xC25)
          & g_signed=0 & rd & rd_raw & rs1 & g_wide_b & g_rc64
@@ -2796,7 +3159,9 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     local dst:4 = rd_raw * 4;
     *[register]:8 dst = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMAD.WIDE.U32" rd, g_pdout rs1, hi_rs, g_wide_c
         is g_pdout & pred_exec & (op_full=0x625 | op_full=0xE25)
          & g_signed=0 & rd & rd_raw & rs1 & hi_rs & g_wide_c
@@ -2807,6 +3172,7 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
     local dst:4 = rd_raw * 4;
     *[register]:8 dst = r;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # LEA -- load effective address:  Rd = (Ra << shift) + Rb
@@ -2826,6 +3192,7 @@ g_lea_b: imm32u_disp is op_full=0x811 & imm32u_disp { export imm32u_disp; }
 g_lea_b: cbuf_src    is op_full=0xA11 & cbuf_src   { export cbuf_src; }
 g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
 
+@ifndef GEN_SM80
 :"LEA" rd, rs1, g_lea_b, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d
 {
@@ -2833,7 +3200,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b);
     rd = lo:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.X" rd, rs1, g_lea_b, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp
 {
@@ -2841,7 +3210,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local lo:8 = zext(rs1 << g_lea_sh) + zext(g_lea_b) + zext(g_pp);
     rd = lo:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI" rd, rs1, g_lea_b, hi_rs, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d
 {
@@ -2852,7 +3223,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local s:8 = zext(h) + zext(g_lea_b);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.X" rd, rs1, g_lea_b, hi_rs, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d & g_pp
 {
@@ -2863,7 +3236,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.SX32" rd, rs1, g_lea_b, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=0 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d
 {
@@ -2874,7 +3249,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local s:8 = zext(h) + zext(g_lea_b);
     rd = s:4;
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.X.SX32" rd, rs1, g_lea_b, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=1 & g_pd_raw=7 & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp
 {
@@ -2885,6 +3262,7 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local s:8 = zext(h) + zext(g_lea_b) + zext(g_pp);
     rd = s:4;
 }
+@endif
 
 :"LEA" rd, hi_pd, rs1, g_lea_b, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d
@@ -2895,6 +3273,7 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     hi_pd = ((lo >> 32) != 0);
 }
 
+@ifndef GEN_SM80
 :"LEA.X" rd, hi_pd, rs1, g_lea_b, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=0 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp
 {
@@ -2903,7 +3282,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     rd = lo:4;
     hi_pd = ((lo >> 32) != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI" rd, hi_pd, rs1, g_lea_b, hi_rs, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d
 {
@@ -2915,7 +3296,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     rd = s:4;
     hi_pd = ((s >> 32) != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.X" rd, hi_pd, rs1, g_lea_b, hi_rs, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d & g_pp
 {
@@ -2927,7 +3310,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     rd = s:4;
     hi_pd = ((s >> 32) != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.SX32" rd, hi_pd, rs1, g_lea_b, g_sh_d
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d
 {
@@ -2939,7 +3324,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     rd = s:4;
     hi_pd = ((s >> 32) != 0);
 }
+@endif
 
+@ifndef GEN_SM80
 :"LEA.HI.X.SX32" rd, hi_pd, rs1, g_lea_b, g_sh_d, g_pp
         is pred_exec & (op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=1 & g_lea_x=1 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & g_lea_sh & g_sh_d & g_pp
 {
@@ -2951,9 +3338,11 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     rd = s:4;
     hi_pd = ((s >> 32) != 0);
 }
+@endif
 
 
 # ULEA -- uniform LEA (0x291).  Plain and .HI.SX32 samples.
+@ifndef GEN_SM80
 :ULEA ureg_d, ureg_s1, ureg_s2, g_sh_d
         is pred_exec & op_full=0x291 & g_lea_hi=0
          & ureg_d & ureg_s1 & ureg_s2 & g_lea_sh & g_sh_d
@@ -2961,7 +3350,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     ureg_d = (ureg_s1 << g_lea_sh) + ureg_s2;
 }
+@endif
 
+@ifndef GEN_SM80
 :"ULEA.HI.SX32" ureg_d, ureg_s1, ureg_s2, g_sh_d
         is pred_exec & op_full=0x291 & g_lea_hi=1 & g_lea_sx=1
          & ureg_d & ureg_s1 & ureg_s2 & g_lea_sh & g_sh_d
@@ -2972,6 +3363,7 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
     local h:4 = t(4);
     ureg_d = h + ureg_s2;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -2993,6 +3385,7 @@ g_sel_b: rs2          is op_full=0x207 & rs2         { export rs2; }
 g_sel_b: imm32u_disp  is op_full=0x807 & imm32u_disp { export imm32u_disp; }
 g_sel_b: cbuf_src     is op_full=0xA07 & cbuf_src    { export cbuf_src; }
 
+@ifndef GEN_SM80
 :SEL rd, rs1, g_sel_b, g_pp
         is pred_exec & (op_full=0x207 | op_full=0x807 | op_full=0xA07)
          & rd & rs1 & g_sel_b & g_pp
@@ -3004,6 +3397,7 @@ g_sel_b: cbuf_src     is op_full=0xA07 & cbuf_src    { export cbuf_src; }
   <done>
     rd = r;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -3018,6 +3412,7 @@ g_imnmx_b: rs2         is op_full=0x217 & rs2        { export rs2; }
 g_imnmx_b: imm32_disp  is op_full=0x817 & imm32_disp { export imm32_disp; }
 g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 
+@ifndef GEN_SM80
 :"IMNMX" rd, rs1, g_imnmx_b, "PT"
         is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=1
          & g_pacc_raw=7 & g_pacc_neg=0
@@ -3030,7 +3425,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMNMX" rd, rs1, g_imnmx_b, "!PT"
         is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=1
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -3043,7 +3440,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMNMX.U32" rd, rs1, g_imnmx_b, "PT"
         is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=0
          & g_pacc_raw=7 & g_pacc_neg=0
@@ -3056,7 +3455,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :"IMNMX.U32" rd, rs1, g_imnmx_b, "!PT"
         is pred_exec & (op_full=0x217 | op_full=0x817 | op_full=0xC17) & g_signed=0
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -3069,6 +3470,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -3077,6 +3479,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # grammar read `rs1` (byte 3, zero in every sample) so `IABS R8, R4`
 # rendered as `IABS R8, R0` and copied the wrong register.
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM80
 :IABS rd, rs2       is pred_exec & op_full=0x213 & rd & rs2
 {
     build pred_exec;
@@ -3087,7 +3490,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :IABS rd, cbuf_src  is pred_exec & op_full=0xA13 & rd & cbuf_src
 {
     build pred_exec;
@@ -3098,15 +3503,22 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
+@ifndef GEN_SM80
 :BREV rd, rs2       is pred_exec & op_full=0x301 & rd & rs2
 { build pred_exec; rd = BitRev(rs2); }
+@endif
 
+@ifndef GEN_SM80
 :BMSK rd, rs1, rs2  is pred_exec & op_full=0x21B & rd & rs1 & rs2
 { build pred_exec; rd = BitMask(rs1, rs2); }
+@endif
 
+@ifndef GEN_SM80
 :"SGXT.U32" rd, rs1, rs2  is pred_exec & op_full=0x21A & rd & rs1 & rs2
 { build pred_exec; rd = SignExtract(rs1, rs2); }
+@endif
 
 # PRMT -- byte permute.  Rd, Ra, selector, Rc(71:64).  The permutation
 # itself is left opaque; what matters here is that both real sources are
@@ -3123,6 +3535,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # The semantics are the same `Prmt` pcodeop for every mode; the mode selects
 # which bytes it gathers, which this module does not model beyond naming it.
 
+@ifndef GEN_SM80
 :"PRMT" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=0
          & rd & rs1 & imm32_disp & hi_rs
@@ -3131,7 +3544,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.F4E" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=1
          & rd & rs1 & imm32_disp & hi_rs
@@ -3140,7 +3555,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.B4E" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=2
          & rd & rs1 & imm32_disp & hi_rs
@@ -3149,7 +3566,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.RC8" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=3
          & rd & rs1 & imm32_disp & hi_rs
@@ -3158,7 +3577,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.ECL" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=4
          & rd & rs1 & imm32_disp & hi_rs
@@ -3167,7 +3588,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.ECR" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=5
          & rd & rs1 & imm32_disp & hi_rs
@@ -3176,7 +3599,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PRMT.RC16" rd, rs1, imm32_disp, hi_rs
         is pred_exec & op_full=0x816 & p3a_prmt_mode=6
          & rd & rs1 & imm32_disp & hi_rs
@@ -3185,6 +3610,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local sel:4 = imm32_disp;
     rd = Prmt(rs1, sel, hi_rs);
 }
+@endif
 
 # --- P2R names the predicate FILE it reads, and has byte-lane variants ---
 # nvdisasm spells this `P2R Rd, PR, Ra, mask`; the `PR` operand was missing.
@@ -3192,6 +3618,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # `P2R R15, PR, RZ, 0x40`, and nothing in bits [95:60] changes the `PR` --
 # it is a fixed literal at this opcode.  Bits [77:76] are a byte-lane
 # selector: sweeping them gives <none> / .B1 / .B2 / .B3.
+@ifndef GEN_SM80
 :"P2R" rd, "PR", rs1, imm32_disp
         is pred_exec & op_full=0x803 & p3a_p2r_lane=0
          & rd & rs1 & imm32_disp
@@ -3200,7 +3627,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local mask:4 = imm32_disp;
     rd = Pred2Reg(rs1, mask);
 }
+@endif
 
+@ifndef GEN_SM80
 :"P2R.B1" rd, "PR", rs1, imm32_disp
         is pred_exec & op_full=0x803 & p3a_p2r_lane=1
          & rd & rs1 & imm32_disp
@@ -3209,7 +3638,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local mask:4 = imm32_disp;
     rd = Pred2Reg(rs1, mask);
 }
+@endif
 
+@ifndef GEN_SM80
 :"P2R.B2" rd, "PR", rs1, imm32_disp
         is pred_exec & op_full=0x803 & p3a_p2r_lane=2
          & rd & rs1 & imm32_disp
@@ -3218,7 +3649,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local mask:4 = imm32_disp;
     rd = Pred2Reg(rs1, mask);
 }
+@endif
 
+@ifndef GEN_SM80
 :"P2R.B3" rd, "PR", rs1, imm32_disp
         is pred_exec & op_full=0x803 & p3a_p2r_lane=3
          & rd & rs1 & imm32_disp
@@ -3227,17 +3660,23 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local mask:4 = imm32_disp;
     rd = Pred2Reg(rs1, mask);
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
 # Uniform-datapath moves and multiply-adds
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM80
 :UMOV ureg_d, imm32u_disp  is pred_exec & op_full=0x882 & ureg_d & imm32u_disp
 { build pred_exec; local v:4 = imm32u_disp; ureg_d = v; }
+@endif
 
+@ifndef GEN_SM80
 :UMOV ureg_d, ureg_s2      is pred_exec & op_full=0xC82 & ureg_d & ureg_s2
 { build pred_exec; ureg_d = ureg_s2; }
+@endif
 
+@ifndef GEN_SM80
 :UIMAD ureg_d, ureg_s1, ureg_s2, g_ureg_hi
         is pred_exec & op_full=0x2A4 & ureg_d & ureg_s1 & ureg_s2 & g_ureg_hi
 {
@@ -3245,7 +3684,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local p:8 = sext(ureg_s1) * sext(ureg_s2);
     ureg_d = p:4 + g_ureg_hi;
 }
+@endif
 
+@ifndef GEN_SM80
 :"UIMAD.WIDE" ureg_d, ureg_s1, imm32_disp, g_ureg_hi
         is pred_exec & op_full=0x8A5 & ureg_d & ureg_d_raw & ureg_s1
          & imm32_disp & g_ureg_hi & g_ureg_hi_raw
@@ -3256,6 +3697,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local dst:4 = 0x400 + (zext(raw) * 4);
     *[register]:8 dst = p + zext(g_ureg_hi);
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -3273,6 +3715,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # SOURCES are now the real predicate fields -- the pre-rewrite body read
 # the 8-bit register slots rs1/rs2/rs3, i.e. three general registers that
 # have nothing to do with this instruction.
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0x8", "0x0"
         is pred_exec & op_full=0x81C & g_plop_lut5=1 & g_plop_lut2=0
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
@@ -3280,7 +3723,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0x8:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0x8", "0x8"
         is pred_exec & op_full=0x81C & g_plop_lut5=1 & g_plop_lut2=8
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
@@ -3288,7 +3733,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0x8:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0x80", "0x0"
         is pred_exec & op_full=0x81C & g_plop_lut5=16 & g_plop_lut2=0
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
@@ -3296,7 +3743,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0x80:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0x80", "0x8"
         is pred_exec & op_full=0x81C & g_plop_lut5=16 & g_plop_lut2=8
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
@@ -3304,7 +3753,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0x80:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, "0xa8", "0x0"
         is pred_exec & op_full=0x81C & g_plop_lut5=21 & g_plop_lut2=0
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3
@@ -3312,7 +3763,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, 0xa8:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, "0xa8", "0x8"
         is pred_exec & op_full=0x81C & g_plop_lut5=21 & g_plop_lut2=8
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u
@@ -3320,7 +3773,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, 0xa8:1);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3, g_plut_d, "0x0"
         is pred_exec & op_full=0x81C & g_plop_lut5 & g_plop_lut2=0
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3 & g_plut_d
@@ -3331,7 +3786,9 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local lut:1 = g_plop_lut5;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3, lut);
 }
+@endif
 
+@ifndef GEN_SM80
 :"PLOP3.LUT" hi_pd, hi_pd2, g_pacc, g_plop_pp2, g_plop_pp3u, g_plut_d, "0x8"
         is pred_exec & op_full=0x81C & g_plop_lut5 & g_plop_lut2=8
          & hi_pd & hi_pd2 & g_pacc & g_plop_pp2 & g_plop_pp3u & g_plut_d
@@ -3342,6 +3799,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
     local lut:1 = g_plop_lut5;
     hi_pd = Plop3(g_pacc, g_plop_pp2, g_plop_pp3u, lut);
 }
+@endif
 # STG.E (0x986) is decoded in sass_memory.sinc, which is where the memory
 # family belongs. An equivalent set of constructors lived here too; the two
 # differed only in that the memory copy also constrains mem_a64=3, so it won
