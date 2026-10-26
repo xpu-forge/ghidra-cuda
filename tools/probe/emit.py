@@ -80,6 +80,11 @@ class Emitter:
     _reg_field: dict = field(default_factory=dict)
     opkind: dict = field(default_factory=dict)
     sem_override: dict = field(default_factory=dict)
+    skip: set = field(default_factory=set)  # tags left out (pattern clashes)
+    # tag -> extra bit constraints: one more copy of the form, restricted to
+    # the overlap with a form whose pattern SLEIGH cannot order against it
+    extras: dict = field(default_factory=dict)
+    models: dict = field(default_factory=dict)  # tag -> form-level model
     samples: dict = field(default_factory=dict)
     tags: list = field(default_factory=list)
     optabs_of: dict = field(default_factory=dict)
@@ -96,7 +101,14 @@ class Emitter:
 
     def constraint(self, bits: dict[int, int]) -> list[str]:
         out = []
+        runs = []
         for lo, hi in ranges_of(list(bits)):
+            # a token field is at most 64 bits wide: keep constraint fields short
+            while hi - lo >= 32:
+                runs.append((lo, lo + 31))
+                lo += 32
+            runs.append((lo, hi))
+        for lo, hi in runs:
             v = sum(bits[b] << (b - lo) for b in range(lo, hi + 1))
             out.append(f"{self.fld(lo, hi)}={v}")
         return out
@@ -127,6 +139,25 @@ class Emitter:
             return ("LIT:" + t) if t else "LIT:"
         rs = ranges_of(g.bits)
         if g.numeric is not None:
+            r = g.numeric
+            if (
+                r.get("style") == "dec"
+                and not r.get("float")
+                and not r.get("pcrel")
+                and len(rs) == 1
+                and len(g.bits) <= 10
+            ):
+                # SLEIGH prints numbers in hex; a decimal one can only be an
+                # attached name list
+                lo, hi = rs[0]
+                lst = [q(M.fmt_numeric(r, v)) for v in range(1 << len(g.bits))]
+                fname = self.fld(
+                    lo, hi, "n" + hashlib.sha1(repr(lst).encode()).hexdigest()[:6]
+                )
+                if fname not in self._attached:
+                    self._attached[fname] = "names"
+                    self.attach.append(f"attach names [ {fname} ] [ {' '.join(lst)} ];")
+                return self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
             return self.numeric_table(g)
         render = {v: segs[si] for v, segs in g.values.items()}
         if not render:
@@ -170,7 +201,10 @@ class Emitter:
                         self._reg_field[z] = (lo, hi)
                         (self._ureg_tables if rf == "UR" else self._reg_tables).add(z)
                     return t
-            if n <= 10:
+            # an attached name list with holes still matches the hole values
+            # and then fails to resolve, so the word decodes as nothing rather
+            # than falling through to another form: enumerate instead
+            if n <= 10 and len(render) == 1 << n:
                 fname = self.fld(
                     lo,
                     hi,
@@ -392,7 +426,15 @@ class Emitter:
             ):
                 (v,) = g.values
                 eff.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
-        key = " & ".join(sorted(self.constraint(eff)))
+        # the groups' value sets are part of the pattern too: two forms with
+        # the same fixed bits but different accepted values are different
+        key = " & ".join(sorted(self.constraint(eff))) + repr(
+            sorted(
+                (tuple(g.bits), tuple(sorted(g.values)))
+                for g in m.groups
+                if g.numeric is None and not getattr(g, "literal", False) and g.bits
+            )
+        )
         seen = self.__dict__.setdefault("_patterns", {})
         base = a0[0] if a0 else ""
         mods = [
@@ -413,6 +455,8 @@ class Emitter:
             tb, extra = override
             sem = tb.replace("build pred_exec;", "")
             cons = cons + [x for x in extra if x not in cons]
+        if tag in self.skip:
+            return
         line = f"# {tag}: {m.text}\n:{disp} is {' & '.join(cons)} {{ build pred_exec; {sem} }}\n"
         if key in seen:
             idx, odisp, om = seen[key]
@@ -427,6 +471,16 @@ class Emitter:
         seen[key] = (len(self.ctors), disp, m)
         self.ctors.append(line)
         self.tags.append(tag)
+        self.models[tag] = m
+        for k, ex in enumerate(self.extras.get(tag, [])):
+            if f"{tag}!{k}" in self.skip:
+                continue
+            more = self.constraint({b: v for b, v in ex.items() if b not in pins})
+            if more:
+                self.ctors.append(
+                    f"# {tag}!{k}: {m.text}\n:{disp} is {' & '.join(cons + more)}"
+                    f" {{ build pred_exec; {sem} }}\n"
+                )
         self.optabs_of[tag] = optabs
         import random as _r
 
@@ -571,10 +625,73 @@ class Emitter:
                 return False
         return all(Emitter.emittable(c) for c in m.children)
 
-    def model_tree(self, m: M.Model, tag: str) -> None:
+    @staticmethod
+    def effective(m: M.Model) -> dict[int, int]:
+        """Bits every word this form's constructor matches agrees on, as
+        SLEIGH sees them: the fixed bits, plus each bit on which all values of
+        an enumerated group agree (SLEIGH merges a sub-table's constructors,
+        so a bit that takes both values constrains nothing)."""
+        eff = dict(m.fixed)
+        for g in m.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+                continue
+            for k, b in enumerate(g.bits):
+                vals = {(v >> k) & 1 for v in g.values}
+                if len(vals) == 1:
+                    eff[b] = vals.pop()
+        return eff
+
+    @staticmethod
+    def restrict(m: M.Model, parent: dict[int, int]) -> M.Model:
+        """A child form narrowed to its parent's effective pattern.
+
+        SLEIGH prefers a child over its parent only when the child's pattern
+        is a special case of the parent's.  Each bit the parent constrains is
+        therefore constrained in the child too: fixed when the child ignores
+        it, or, inside one of the child's groups, by keeping only the values
+        that agree with the parent.  Words this removes from the child are
+        the parent's other children's (or nobody's)."""
+        m2 = _copy.copy(m)
+        m2.fixed = dict(m.fixed)
+        m2.groups = list(m.groups)
+        for b, v in parent.items():
+            if b in m2.fixed:
+                continue
+            gi = next(
+                (
+                    i
+                    for i, g in enumerate(m2.groups)
+                    if b in g.bits and not getattr(g, "literal", False)
+                ),
+                None,
+            )
+            if gi is None:
+                m2.fixed[b] = v
+                continue
+            g = m2.groups[gi]
+            if g.numeric is not None:
+                continue
+            k = g.bits.index(b)
+            keep = {x: t for x, t in g.values.items() if (x >> k) & 1 == v}
+            if not keep or len(keep) == len(g.values):
+                continue
+            g2 = _copy.copy(g)
+            g2.values = keep
+            g2.rejected = set(g.rejected) | (set(g.values) - set(keep))
+            m2.groups[gi] = g2
+        return m2
+
+    def model_tree(
+        self, m: M.Model, tag: str, parent: dict[int, int] | None = None
+    ) -> None:
+        """Emit a form and its alias children, each child narrowed to its
+        parent's effective pattern so that SLEIGH prefers it."""
+        if parent:
+            m = self.restrict(m, parent)
         self.form(m, tag)
+        eff = self.effective(m)
         for i, c in enumerate(m.children):
-            self.model_tree(c, f"{tag}.{i}")
+            self.model_tree(c, f"{tag}.{i}", eff)
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:

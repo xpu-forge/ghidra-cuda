@@ -13,6 +13,14 @@ PROBE_NVDISASM names the nvdisasm used as the oracle (default: on PATH).
 import os
 from pathlib import Path
 
+
+def wanted(rec: dict) -> bool:
+    """Seed records to probe and score.  Words marked "compute": false
+    (graphics-only instructions) are included unless PROBE_COMPUTE_ONLY is
+    set: nvdisasm decodes them all the same."""
+    return rec.get("compute", True) or not os.environ.get("PROBE_COMPUTE_ONLY")
+
+
 WORK = Path(os.environ.get("PROBE_WORK", Path(__file__).resolve().parent / "work"))
 SEEDS = WORK / "seeds"
 GHIDRA = WORK / "ghidra"

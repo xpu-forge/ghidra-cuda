@@ -121,7 +121,60 @@ def _run(arch, words, base=0):
 
 
 def _decode_batch(arch, words, canonical=True):
-    """Split-on-error: nvdisasm stops at the first word it refuses."""
+    """nvdisasm refuses a whole input when any word is invalid, but names
+    every offending address on stderr: mark those words rejected, put a
+    filler word the architecture accepts in their place (so the others keep
+    their addresses) and run again."""
+    words = list(words)
+    res: list = [None] * len(words)
+    filler = NOP64 if is64(arch) else NOP128
+    run = list(words)
+    for _ in range(8):
+        p, addrs = _run(arch, run)
+        if p.returncode == 0:
+            break
+        bad = set()
+        for m in ERR_RE.finditer(p.stderr):
+            addr = int(m.group(2), 16)
+            if addr in addrs:
+                k = addrs.index(addr)
+            else:
+                k = max(
+                    next((j for j, a in enumerate(addrs) if a > addr), len(addrs)) - 1,
+                    0,
+                )
+            if res[k] is None:
+                res[k] = ("rej", m.group(1))
+            bad.add(k)
+        if not bad:
+            for i in range(len(words)):
+                if res[i] is None:
+                    res[i] = ("rej", p.stderr.strip()[:160])
+            return res
+        for k in bad:
+            run[k] = filler
+    else:
+        return _decode_split(arch, words, canonical)
+    seen = _parse(p.stdout, 0)
+    live = [j for j in range(len(words)) if res[j] is None]
+    need2 = canonical and any(_maybe_pcrel(arch, seen.get(addrs[j], "")) for j in live)
+    seen2 = {}
+    if need2:
+        p2, _ = _run(arch, run, PCREL_BASE)
+        seen2 = _parse(p2.stdout, PCREL_BASE)
+    for j in live:
+        a = addrs[j]
+        t = seen.get(a, "")
+        if t and need2 and a in seen2:
+            t2 = _canonical(t, seen2[a], a)
+            _learn(arch, t, t2 != t)
+            t = t2
+        res[j] = ("ok", t) if t else ("blank", "")
+    return res
+
+
+def _decode_split(arch, words, canonical=True):
+    """Fallback: split the input at the first word nvdisasm refuses."""
     words = list(words)
     res: list = [None] * len(words)
     todo = [(0, len(words))]
@@ -167,8 +220,10 @@ _PC_LOCK = threading.Lock()
 
 
 def _mn(t):
+    """The whole mnemonic, modifiers included: RET.ABS takes an absolute
+    target and RET.REL a PC-relative one, so they are learned apart."""
     t = re.sub(r"^@!?U?P[T0-9]\s+", "", t.strip())
-    return t.split(" ", 1)[0].split(".", 1)[0]
+    return t.split(" ", 1)[0]
 
 
 def _maybe_pcrel(arch, t):

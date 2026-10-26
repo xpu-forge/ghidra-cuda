@@ -114,11 +114,16 @@ def body(
         if "MOV" in mods:
             return f"{names[0]} = {names[1]} * {names[2]} + {names[3]};"
         return f"{names[0]} = {names[1]} * {names[2]} + {names[3]};"
-    if base in ("FADD",) and dest_ok() and len(ops) >= 3:
+
+    def valued(n):
+        """the first n source operands all export a value"""
+        return len(ops) > n and all(k != "other" for k in kinds[1 : n + 1])
+
+    if base in ("FADD",) and dest_ok() and valued(2):
         return f"{names[0]} = {names[1]} f+ {names[2]};"
-    if base in ("FMUL",) and dest_ok() and len(ops) >= 3:
+    if base in ("FMUL",) and dest_ok() and valued(2):
         return f"{names[0]} = {names[1]} f* {names[2]};"
-    if base in ("FFMA",) and dest_ok() and len(ops) >= 4:
+    if base in ("FFMA",) and dest_ok() and valued(3):
         return f"{names[0]} = ({names[1]} f* {names[2]}) f+ {names[3]};"
     # ---- everything else: keep the data flow ------------------------------
     op = pcodeop_name(base)

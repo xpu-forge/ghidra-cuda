@@ -10,7 +10,8 @@ Ghidra copy:
 and writes into <repo>/data/languages:
   sass_gen_sm<arch>.sinc         comments reduced to the rendered seed text
   hand-written files             replaced root constructors removed
-  sass_gen_fields*.sinc          union of all installed archs' fields
+  sass_gen_fields_sm<arch>.sinc  128-bit fields, one file per language
+  sass_gen64_fields.sinc         union of the installed 64-bit archs' fields
 Nothing in the output names the seed classes the words were chosen from.
 """
 
@@ -34,6 +35,31 @@ HW = {
         "sass_volta.sinc",
         "sass_turing.sinc",
         "sass_hopper.sinc",
+        "sass_misc.sinc",
+    ],
+    75: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_turing.sinc",
+        "sass_misc.sinc",
+    ],
+    70: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_misc.sinc",
+    ],
+    72: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
         "sass_misc.sinc",
     ],
     80: [
@@ -62,8 +88,40 @@ def neutral(text: str) -> str:
     out = []
     for ln in text.splitlines():
         m = re.match(r"^# \S+: (.*)$", ln)
-        out.append(f"# {m.group(1)}" if m else ln)
+        out.append((f"# {m.group(1)}" if m else ln).rstrip())
     return HEADER + "\n".join(out) + "\n"
+
+
+PART_BYTES = 450_000  # the repository refuses files over 500 KB
+
+
+def write_split(dst: Path, stem: str, text: str) -> None:
+    """Write <stem>.sinc, as consecutive parts it @includes when the text is
+    larger than PART_BYTES.  Parts break only between statements, never inside
+    a constructor body, and keep their order (SLEIGH has no forward
+    references)."""
+    for old in dst.glob(f"{stem}_part*.sinc"):
+        old.unlink()
+    if len(text.encode()) <= PART_BYTES:
+        (dst / f"{stem}.sinc").write_text(text)
+        return
+    parts, cur, size, depth = [], [], 0, 0
+    for ln in text.splitlines(keepends=True):
+        # a boundary: any line that starts a new statement outside a body
+        if size > PART_BYTES * 0.9 and depth == 0 and ln[:1] not in (" ", "\t", "}"):
+            parts.append("".join(cur))
+            cur, size = [], 0
+        cur.append(ln)
+        size += len(ln.encode())
+        code = re.sub(r'"[^"]*"', "", ln.split("#", 1)[0])
+        depth += code.count("{") - code.count("}")
+    parts.append("".join(cur))
+    names = [f"{stem}_part{i + 1}.sinc" for i in range(len(parts))]
+    for n, t in zip(names, parts):
+        (dst / n).write_text(t)
+    (dst / f"{stem}.sinc").write_text(
+        HEADER + "".join(f'@include "{n}"\n' for n in names)
+    )
 
 
 def dropped_roots(marked: Path) -> list[int]:
@@ -110,14 +168,26 @@ def guard(original: Path, drops: dict[int, list[int]]) -> str:
 
 def main(repo: Path, archs: list[int]) -> None:
     dst = repo / "data" / "languages"
-    fields128, fields64 = set(), set()
+    fields64: set[str] = set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
-        (dst / f"sass_gen_sm{a}.sinc").write_text(
-            neutral((L / f"sass_gen_sm{a}.sinc").read_text())
+        write_split(
+            dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
-        (fields128 if a >= 70 else fields64).update(x for x in f if x.strip())
+        if a >= 70:
+            # one field file per language, included in the token only when
+            # that language is built, so no .sla carries the others' fields
+            fl = sorted(x for x in f if x.strip())
+            (dst / f"sass_gen_fields_sm{a}.sinc").write_text("\n".join(fl) + "\n")
+            _include_in_token(
+                dst / "sass_base.sinc",
+                "define token instr128(128)",
+                f"sass_gen_fields_sm{a}.sinc",
+                guard=f"GEN_SM{a}",
+            )
+        else:
+            fields64.update(x for x in f if x.strip())
         for hw in HW.get(a, []):
             marked = L / f"m{a}_{hw}"
             if marked.exists():
@@ -128,11 +198,6 @@ def main(repo: Path, archs: list[int]) -> None:
         orig = L / hw  # pristine hand-written copy in the private Ghidra tree
         (dst / hw).write_text(guard(orig, drops))
         print(f"{hw}: {len(drops)} root constructors guarded")
-    if fields128:
-        (dst / "sass_gen_fields.sinc").write_text("\n".join(sorted(fields128)) + "\n")
-        _include_in_token(
-            dst / "sass_base.sinc", "define token instr128(128)", "sass_gen_fields.sinc"
-        )
     if fields64:
         (dst / "sass_gen64_fields.sinc").write_text("\n".join(sorted(fields64)) + "\n")
         _include_in_token(
@@ -144,17 +209,21 @@ def main(repo: Path, archs: list[int]) -> None:
         _wire_slaspec(dst / f"sass_sm{a}.slaspec", a)
 
 
-def _include_in_token(path: Path, token_line: str, inc: str) -> None:
+def _include_in_token(
+    path: Path, token_line: str, inc: str, guard: str | None = None
+) -> None:
     s = path.read_text()
     marker = f'@include "{inc}"'
     if marker in s:
         return
+    block = marker + "\n"
+    if guard:
+        block = f"@ifdef {guard}\n{block}@endif\n"
     s = s.replace(
         token_line + "\n",
         token_line
         + "\n    # fields used by the generated constructors (sass_gen_sm*.sinc)\n"
-        + marker
-        + "\n",
+        + block,
         1,
     )
     path.write_text(s)

@@ -23,6 +23,31 @@ For each seed word:
 5. **Verify** each model against random combinations of its fields, plus
    randomised ignored bits, before anything is emitted.
 
+Several refinements keep a model from being thrown off by its seed:
+
+- **Generic seeds.** A seed whose number sits at a special value (0, 1, a
+  power of two) or whose register is `RZ` hides aliases: one bit flip turns
+  `IMAD R8, R96, 0x40, R24` into `IMAD.MOV`, which merges the immediate with
+  the mnemonic. When a model does not verify, it is probed again from the same
+  word with such fields set to values with several bits set and to a real
+  register, and the better model is kept.
+- **Special values.** A number that prints differently at 0, 1, a power of
+  two or all-ones is fitted without those values; each that differs becomes a
+  child form, also in combination with each zero register (`IMAD.SHL` needs
+  the addend to be `RZ`) and next to a real register when the seed's was
+  `RZ`.
+- **Mode bits.** One or two bits that reshape a wide field's text (bit 91
+  adding `+URx` inside an address) are pinned, and each other value is probed
+  as a child form.
+- **Alternate roots.** A class's other seed words that the model declines
+  (a bit refused at the seed but valid with another field value) are probed as
+  further root forms.
+- **Observed words.** Before emission every model is checked against every
+  seed and corpus word it accepts. A word it renders wrongly gets a child form
+  pinned at its special number, or the value causing it is declined; a child
+  form that renders randomly drawn words wrongly is pruned rather than
+  dropping the whole model.
+
 `emit.py` turns verified models into SLEIGH:
 
 - fixed bits become pattern constraints;
@@ -31,6 +56,15 @@ For each seed word:
 - wide groups become computed values;
 - each operand nvdisasm prints is exactly one sub-table, so Ghidra's operand
   list matches nvdisasm's.
+
+A child form is narrowed to its parent's effective pattern (the bits SLEIGH
+sees the parent constrain), so SLEIGH treats it as the special case. SLEIGH
+only accounts for a sub-table by the bits all of its constructors agree on, so
+two kinds of conflict are resolved empirically after compiling: pairs that
+`sleigh -l` reports as indistinguishable, and observed words that a form takes
+although it cannot decode them. In both cases the form that renders the word
+right (checked against nvdisasm) gets a copy restricted to the overlap, which
+SLEIGH then prefers.
 
 Floating-point immediates are displayed as their IEEE bit pattern, because
 SLEIGH cannot print floats. The comparison counts such a word as matching only
@@ -57,10 +91,13 @@ constructors, and the hand-written root constructors that are still needed. A
 hand-written root is dropped only when the generated layer renders at least as
 many of its observed words exactly. The observed words are the seed words plus
 every instruction in `test/cubins`. A second pass also drops hand-written roots
-that intercept words the generated layer renders correctly. `install.py`
+that intercept words the generated layer renders correctly, and a third puts
+back a replaced root when that raises the number of observed words decoded
+exactly. `install.py`
 writes the result into `data/languages/`, wrapping each replaced root in
 `@ifndef GEN_SM<arch>` so the shared `.sinc` files still serve every
-architecture.
+architecture. Generated files larger than the repository's 500 KB file limit
+are written as consecutive parts that `sass_gen_sm<arch>.sinc` includes.
 
 ## Running
 
