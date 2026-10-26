@@ -1,6 +1,6 @@
 """End-to-end grammar self-tests for every supported ISA.
 
-For each SM variant (sm_60 / sm_70 / sm_75 / sm_80 / sm_90 / sm_100) we
+For each SM variant (sm_60 / sm_70 / sm_72 / sm_75 / sm_80 / sm_90 / sm_100) we
 generate a synthetic CUDA cubin containing one canonical instruction per
 constructor in the grammar, then drive Ghidra's `analyzeHeadless` to load
 and disassemble it. The verifier script asserts that every instruction
@@ -36,6 +36,7 @@ SCRIPT_DIR = REPO_ROOT / "tests" / "synth"
 VARIANTS = [
     ("sm_60", "sass_sm60"),
     ("sm_70", "sass_sm70"),
+    ("sm_72", "sass_sm72"),
     ("sm_75", "sass_sm75"),
     ("sm_80", "sass_sm80"),
     ("sm_90", "sass_sm90"),

@@ -39,7 +39,8 @@ From `data/languages/sass.ldefs` — 11 language IDs, 5 distinct `.sla` builds:
 | Family    | Compute caps                  | Grammar build         |
 | --------- | ----------------------------- | --------------------- |
 | Pascal    | sm_60, sm_61, sm_62           | `sass_sm60.sla`       |
-| Volta     | sm_70, sm_72                  | `sass_sm70.sla`       |
+| Volta     | sm_70                         | `sass_sm70.sla`       |
+| Volta     | sm_72                         | `sass_sm72.sla`       |
 | Turing    | sm_75                         | `sass_sm75.sla`       |
 | Ampere    | sm_80, sm_86, sm_89           | `sass_sm80.sla`       |
 | Hopper    | sm_90 (incl. sm_90a)          | `sass_sm90.sla`       |

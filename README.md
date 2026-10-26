@@ -8,7 +8,8 @@ A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU mac
 | Family    | Compute capabilities | Grammar                |
 | --------- | -------------------- | ---------------------- |
 | Pascal    | sm_60, sm_61, sm_62  | `sass_sm60` (64-bit instruction encoding) |
-| Volta     | sm_70, sm_72         | `sass_sm70` (128-bit, Volta-format) |
+| Volta     | sm_70                | `sass_sm70` (128-bit, Volta-format) |
+| Volta     | sm_72                | `sass_sm72` (sm_70 plus the Xavier additions) |
 | Turing    | sm_75                | `sass_sm75` (Volta + IMMA) |
 | Ampere    | sm_80, sm_86, sm_89  | `sass_sm80` (most mature; baseline of the shared Volta+ core) |
 | Hopper    | sm_90, sm_90a        | `sass_sm90` (Ampere + TMA / wgmma / mbarrier) |

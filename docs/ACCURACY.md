@@ -264,7 +264,27 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
+| sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.09 MiB |
+| sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.22 MiB |
+| sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 4.96 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
 encodes exactly the value `nvdisasm` prints.
+
+² The rendered text is identical; Ghidra's operand list has a different
+number of entries from the comma-separated operands `nvdisasm` prints.
+
+The sm_70, sm_72 and sm_75 probe words include the graphics-only instruction
+forms as well as the compute ones. On the same words the hand-written grammar
+alone renders 37.17% (sm_70), 36.36% (sm_72) and 31.08% (sm_75) correctly,
+most of the rest decoding to nothing. The figures above were measured on the
+grammar as installed in `data/languages/`.
+
+sm_72 has its own language, `sass_sm72`, rather than sharing `sass_sm70`.
+`nvdisasm` accepts words for SM72 that it refuses for SM70 (`I2I`, `I2IP`,
+`IMAD.HI`, `IMNMX` and the `IMMA.8816` integer shapes), so a single grammar
+would either reject valid sm_72 instructions or name instructions for sm_70
+words that `nvdisasm` rejects. Of the 8,677 distinct compute-instruction probe words of the two
+architectures, 412 are accepted only for SM72 and none only for SM70; the
+two renderings differ on one more word.
