@@ -47,6 +47,16 @@ def register_language(arch: int) -> str:
 
 
 HW_FILES = {
+    90: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_turing.sinc",
+        "sass_hopper.sinc",
+        "sass_misc.sinc",
+    ],
     60: [
         "sass_pascal_int.sinc",
         "sass_pascal_float.sinc",

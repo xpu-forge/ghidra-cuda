@@ -23,6 +23,20 @@ import model  # noqa: E402
 L = BA.L
 G = BA.G
 HW = {
+    90: (
+        "sass_base.sinc",
+        [
+            "sass_int.sinc",
+            "sass_float.sinc",
+            "sass_memory.sinc",
+            "sass_control.sinc",
+            "sass_volta.sinc",
+            "sass_turing.sinc",
+            "sass_hopper.sinc",
+            "sass_misc.sinc",
+        ],
+        [],
+    ),
     80: (
         "sass_base.sinc",
         [
@@ -45,6 +59,8 @@ HW = {
         [],
     ),
 }
+# preprocessor symbols the arch's own .slaspec defines before its includes
+DEFINES = {90: ["SPLIT_BRANCH_OFFSET"]}
 
 
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
@@ -211,7 +227,8 @@ def main(arch: int):
             L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
         ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
         spec.write_text(
-            "".join(f'@include "{x}"\n' for x in inc)
+            "".join(f'@define {d} "1"\n' for d in DEFINES.get(arch, []))
+            + "".join(f'@include "{x}"\n' for x in inc)
             + f'@include "sass_gen_sm{arch}.sinc"\n'
         )
         import subprocess

@@ -26,6 +26,16 @@ import config  # noqa: E402
 
 L = config.GHIDRA / "Ghidra" / "Extensions" / "ghidra-cuda" / "data" / "languages"
 HW = {
+    90: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_turing.sinc",
+        "sass_hopper.sinc",
+        "sass_misc.sinc",
+    ],
     80: [
         "sass_int.sinc",
         "sass_float.sinc",
