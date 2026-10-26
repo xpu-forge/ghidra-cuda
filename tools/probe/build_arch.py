@@ -47,6 +47,31 @@ def register_language(arch: int) -> str:
 
 
 HW_FILES = {
+    75: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_turing.sinc",
+        "sass_misc.sinc",
+    ],
+    70: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_misc.sinc",
+    ],
+    72: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_misc.sinc",
+    ],
     60: [
         "sass_pascal_int.sinc",
         "sass_pascal_float.sinc",
@@ -73,7 +98,8 @@ def corpus_words(arch: int) -> list[int]:
         80: ["sm80", "sm_86", "sm_89"],
         90: ["sm_90"],
         75: ["sm_75"],
-        70: ["sm_70", "sm_72"],
+        70: ["sm_70"],
+        72: ["sm_72"],
         60: ["sm_60", "sm_61"],
     }.get(arch, [f"sm_{arch}"])
     words = set()
@@ -170,13 +196,31 @@ def choose_semantics(
 _PREPARED: dict = {}
 
 
-def prepare(arch: int, R):
-    """Repair / post-process / verify once; returns the emittable models."""
+def prepare(arch: int, R, src: Path | None = None):
+    """Repair / post-process / verify once; returns the emittable models.
+
+    With `src` (the models pickle R came from) the result is kept next to it
+    and reused while it is newer than both that pickle and model.py."""
     key = (arch, id(R))
     if key in _PREPARED:
         return _PREPARED[key]
+    memo = None
+    if src is not None:
+        memo = src.with_name(src.stem + ".prepared.pkl")
+        newest = max(src.stat().st_mtime, (ROOT / "model.py").stat().st_mtime)
+        if memo.exists() and memo.stat().st_mtime > newest:
+            # written by this function from our own batch.py output
+            keep = pickle.load(open(memo, "rb"))
+            print(f"{len(keep)} of {len(R)} class models kept (memo)")
+            _PREPARED[key] = keep
+            return keep
     keep = []
+    expanded = []
     for cls, m, nbad, _bad, err in R:
+        expanded.append((cls, m, nbad, _bad, err))
+        for i, a in enumerate(getattr(m, "alternates", []) if m else []):
+            expanded.append((f"{cls}#{i + 1}", a, 0, [], None))
+    for cls, m, nbad, _bad, err in expanded:
         if m is None:
             continue
         if nbad != 0:
@@ -186,25 +230,221 @@ def prepare(arch: int, R):
         if nbad != 0:
             model.interact_merge(m)
             nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0 and model.repair(m) != 0:
-            continue
+        if nbad != 0:
+            model.repair(m)
+            if model.wrong_renderings(model.verify(m, 128)) and model.prune_wrong(m):
+                continue
         model.numeric_aliases(m)
         model.post(m)
         if not emit.Emitter.emittable(m):
             continue
-        if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
+        if (
+            nbad != 0
+            and model.wrong_renderings(model.verify(m, 128))
+            and model.prune_wrong(m)
+        ):
             continue
         keep.append((cls, m))
+    keep = observed_feedback(arch, keep)
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
+    if memo is not None:
+        pickle.dump(keep, open(memo, "wb"))
     return keep
+
+
+def observed_words(arch: int) -> list[int]:
+    recs = [json.loads(ln) for ln in open(config.SEEDS / f"sm_{arch}.jsonl")]
+    return sorted(
+        {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
+        | set(corpus_words(arch))
+    )
+
+
+_EFF: dict = {}  # id(model) -> effective pattern, while observed_feedback runs
+
+
+def sleigh_owner(m, w: int):
+    """The form of m's tree that SLEIGH would pick for w: the deepest whose
+    effective pattern matches (children are more specific than parents)."""
+    eff = _EFF.get(id(m))
+    if eff is None:
+        eff = _EFF[id(m)] = emit.Emitter.effective(m)
+    if not matches(eff, w):
+        return None
+    for c in m.children:
+        o = sleigh_owner(c, w)
+        if o is not None:
+            return o
+    return m
+
+
+def observed_feedback(arch: int, keep: list) -> list:
+    """Check every kept model against every observed word (seed and corpus
+    words) whose pattern it matches as SLEIGH sees it.  Random verification
+    starts from the model's seed, so it can miss a word whose other fields
+    put it in a context the seed's neighbourhood never reaches (an offset of
+    0 next to a real register, when the seed's register was RZ).  For each
+    word the matching form renders wrongly or cannot render: probe a child
+    from that word, pinned at its special number or at the enumerated value
+    the form lacks; failing that, decline the value that causes a wrong
+    rendering.  Words still wrong are counted."""
+    import nv
+
+    _EFF.clear()
+    words = observed_words(arch)
+    ref = dict(zip(words, nv.decode(arch, words)))
+    by_op: dict = {}
+    for i, (cls, m) in enumerate(keep):
+        op = tuple(m.fixed.get(b) for b in range(1, 12))
+        by_op.setdefault(op, []).append(i)
+    fixed_n = 0
+    unresolved: set = set()
+
+    def child_from(owner, w, bits) -> bool:
+        pins = dict(getattr(owner, "pinned", {}))
+        pins.update({b: (w >> b) & 1 for b in bits})
+        try:
+            c = model.probe(arch, w, owner.width, owner.guard_bits, pins)
+        except Exception:
+            return False
+        if model.wrong_renderings(model.verify(c, 64)) and model.prune_wrong(c, 64):
+            return False
+        owner.children.insert(0, c)
+        return True
+
+    for w in words:
+        k, t = ref[w]
+        if k != "ok" or "INVALID" in t:
+            continue
+        want = model.canon(model.strip_guard(t))
+        cands = by_op.get(tuple((w >> b) & 1 for b in range(1, 12)), [])
+        claims = []
+        for i in cands + by_op.get((None,) * 11, []):
+            cls, m = keep[i]
+            owner = sleigh_owner(m, w)
+            if owner is None:
+                continue
+            r = own_render(owner, w)
+            claims.append((len(_EFF[id(owner)]), i, owner, r))
+        if not claims or any(
+            r is not None and model.canon(r) == want for _, _, _, r in claims
+        ):
+            # nobody claims it, or some form renders it right (ordering
+            # between forms is settled after compiling)
+            continue
+        # the most specific claimer learns the word
+        _, i, owner, r = max(claims, key=lambda c: c[0])
+        cls, m = keep[i]
+        done = False
+        for g in owner.groups:
+            if getattr(g, "literal", False) or not g.bits:
+                continue
+            v = model.group_value(w, g.bits)
+            if g.numeric is not None:
+                hit = v in model.special_values(len(g.bits))
+            else:
+                hit = v not in g.values
+            if hit and child_from(owner, w, g.bits):
+                done = True
+                break
+        if not done and r is not None:
+            # the enumerated value that, set back to the seed's, makes the
+            # rendering right is the one this form must decline
+            for g in owner.groups:
+                if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                    continue
+                v = model.group_value(w, g.bits)
+                sv = model.group_value(owner.seed, g.bits)
+                if v == sv or v not in g.values:
+                    continue
+                w2 = w
+                for kk, b in enumerate(g.bits):
+                    w2 = (w2 & ~(1 << b)) | (((sv >> kk) & 1) << b)
+                k2, t2 = nv.decode(arch, [w2])[0]
+                p2 = owner.predict(w2)
+                if k2 == "ok" and p2 is not None and model.canon(p2) == model.canon(t2):
+                    g.values.pop(v)
+                    g.rejected.add(v)
+                    done = True
+                    break
+        _EFF.pop(id(owner), None)
+        o2 = sleigh_owner(m, w)
+        r2 = own_render(o2, w) if o2 is not None else None
+        if r2 is not None and model.canon(r2) == want:
+            fixed_n += 1
+        elif r2 is not None:
+            unresolved.add(cls)
+    out = []
+    for cls, m in keep:
+        if model.wrong_renderings(model.verify(m, 96)) and model.prune_wrong(m):
+            continue
+        out.append((cls, m))
+    print(
+        f"observed words: {fixed_n} fixed; still rendered wrongly by "
+        f"{len(unresolved)} models; {len(keep) - len(out)} models dropped after re-verifying"
+    )
+    return out
+
+
+SKIP: set[str] = set()
+
+
+def clashes(errs: str, sinc: Path) -> set[str]:
+    """Tags to leave out so no two generated constructors share a pattern.
+
+    SLEIGH refuses constructors whose expanded patterns coincide.  Both forms
+    verified against nvdisasm, so on the shared words they render alike; of
+    each clashing pair keep the less specialised form (fewer child or
+    expansion steps in its tag), and the earlier one on a tie."""
+    text = sinc.read_text().splitlines()
+
+    def tag_at(ln: int) -> str | None:
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                return mm.group(1)
+        return None
+
+    def text_at(ln: int) -> str:
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# \S+: (.*)$", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                return mm.group(1)
+        return ""
+
+    out = set()
+    name = re.escape(sinc.name)
+    for a, b in re.findall(
+        rf"constructor from {name}:(\d+)\s+table \S+ constructor from {name}:(\d+)",
+        errs,
+    ):
+        ta, tb = tag_at(int(a)), tag_at(int(b))
+        if not ta or not tb or ta == tb:
+            continue
+        # a form printing nvdisasm's ??? placeholder goes first, then an
+        # overlap copy, then the more specialised form
+        da, db = (
+            1000 * ("???" in text_at(int(ln)))
+            + 100 * t.count("!")
+            + t.count(".")
+            + t.count("[")
+            for t, ln in ((ta, a), (tb, b))
+        )
+        out.add(max((da, int(a), ta), (db, int(b), tb))[2])
+    return out
+
+
+SRC: dict[int, Path] = {}  # arch -> models pickle, for prepare's memo
 
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
+    E.skip = SKIP
+    E.extras = EXTRAS
     if overrides:
         E.sem_override = overrides
-    for cls, m in prepare(arch, R):
+    for cls, m in prepare(arch, R, SRC.get(arch)):
         E.model_tree(m, cls)
     return E
 
@@ -223,11 +463,232 @@ def compile_lang(arch: int) -> str:
     return "\n".join(
         ln
         for ln in (p.stdout + p.stderr).splitlines()
-        if re.search(r"^Error|ERROR|onflict", ln)
+        if re.search(r"^Error|ERROR|onflict|constructor from", ln)
     )
 
 
+EXTRAS: dict = {}  # tag -> overlap constraints, kept across re-emissions
+
+
+def resolve_clashes(
+    arch: int, R, ov, compile_fn, spec: str | None = None
+) -> tuple[emit.Emitter, str]:
+    """Re-emit, leaving out one form of each identical-pattern pair, until
+    the language compiles or no clash is left; then, given the slaspec, order
+    the overlaps SLEIGH cannot order by itself."""
+    E = emit_arch(arch, R, ov)
+    errs = compile_fn(E)
+    orders = 0
+    for _ in range(16):
+        c = clashes(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
+        if c:
+            print(f"leaving out {len(c)} forms whose patterns clash with another form")
+            SKIP.update(c)
+        elif errs or spec is None or orders >= 4:
+            break
+        else:
+            orders += 1
+            n = order_overlaps(arch, E, spec)
+            if INTERCEPT_WORDS.get(arch):
+                n += repair_intercepts(arch, E, INTERCEPT_WORDS[arch])
+            if not n:
+                break
+        E = emit_arch(arch, R, ov)
+        errs = compile_fn(E)
+    return E, errs
+
+
+def pattern_bits(pat: str) -> dict[int, int]:
+    """InstructionPattern{...} text (bytes low first, each printed MSB first)
+    -> {bit: value} for its constrained bits."""
+    out = {}
+    for i, byte in enumerate(pat.split()):
+        for j, ch in enumerate(byte):
+            if ch in "01":
+                out[8 * i + 7 - j] = int(ch)
+    return out
+
+
+def unordered_pairs(spec: str, gen: str) -> list[tuple[int, int, dict, dict]]:
+    """Generated constructor pairs whose patterns overlap with neither a
+    special case of the other.  SLEIGH orders such a pair arbitrarily (it
+    reports them only under -l), so either may win the overlap."""
+    p = subprocess.run(
+        [str(G / "support" / "sleigh"), "-l", spec],
+        cwd=L,
+        capture_output=True,
+        text=True,
+    )
+    txt = p.stdout + p.stderr
+    rx = re.compile(
+        r"InstructionPattern\{([01. ]+)\} table \S+ constructor from (\S+):(\d+)"
+    )
+    out, seen = [], set()
+    for blk in txt.split("cannot be distinguished")[1:]:
+        ms = rx.findall(blk)[:2]
+        if len(ms) < 2 or ms[0][1] != gen or ms[1][1] != gen:
+            continue
+        (pa, _, la), (pb, _, lb) = ms
+        key = tuple(sorted((int(la), int(lb))))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((int(la), int(lb), pattern_bits(pa), pattern_bits(pb)))
+    return out
+
+
+def own_render(m, w: int) -> str | None:
+    """A form's own rendering of w (no routing to its children)."""
+    for b, v in m.fixed.items():
+        if ((w >> b) & 1) != v:
+            return None
+    return m.render({gi: model.group_value(w, g.bits) for gi, g in enumerate(m.groups)})
+
+
+def order_overlaps(arch: int, E: emit.Emitter, spec: str) -> int:
+    """For each unordered pair, decode one word of the overlap with nvdisasm
+    and give the form that renders it right a copy restricted to the overlap,
+    which SLEIGH then prefers to both.  Returns the number of copies added."""
+    import nv
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    text = sinc.read_text().splitlines()
+
+    def tag_at(ln):
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                return mm.group(1)
+        return None
+
+    pairs = unordered_pairs(spec, sinc.name)
+    todo = []
+    for la, lb, pa, pb in pairs:
+        ta, tb = tag_at(la), tag_at(lb)
+        if not ta or not tb or "!" in ta or "!" in tb:
+            continue
+        ma, mb = E.models.get(ta), E.models.get(tb)
+        if ma is None or mb is None:
+            continue
+        both = dict(pa)
+        both.update(pb)
+        w = ma.seed
+        for b, v in both.items():
+            w = (w & ~(1 << b)) | (v << b)
+        todo.append((ta, tb, ma, mb, pa, pb, w))
+    res = nv.decode(arch, [t[-1] for t in todo])
+    added = 0
+    for (ta, tb, ma, mb, pa, pb, w), (k, t) in zip(todo, res):
+        if k != "ok" or "INVALID" in t:
+            continue
+        ra, rb = own_render(ma, w), own_render(mb, w)
+        oka = ra is not None and model.canon(ra) == model.canon(model.strip_guard(t))
+        okb = rb is not None and model.canon(rb) == model.canon(model.strip_guard(t))
+        if oka == okb:
+            continue
+        win, other = (ta, pb) if oka else (tb, pa)
+        ex = E.extras.setdefault(win, [])
+        if other not in ex:
+            ex.append(other)
+            added += 1
+    print(f"{len(pairs)} unordered constructor pairs; {added} overlap copies added")
+    return added
+
+
+def matches(eff: dict[int, int], w: int) -> bool:
+    return all(((w >> b) & 1) == v for b, v in eff.items())
+
+
+INTERCEPT_WORDS: dict[int, list[int]] = {}  # arch -> words to check
+
+
+def repair_intercepts(arch: int, E: emit.Emitter, words: list[int]) -> int:
+    """Words a form renders right but that another form takes.
+
+    SLEIGH chooses a constructor by its pattern, in which a sub-table only
+    counts for the bits all its constructors agree on; a form with holes in
+    a sub-table can therefore take a word it cannot decode, and the word
+    decodes as nothing.  For each word decoded wrongly or not at all, find a
+    form whose own rendering is right and give it a copy constrained by the
+    effective patterns of every form that also claims the word, so the copy
+    is the most specific of them.  Returns the number of copies added."""
+    import ctors as CT
+    import nv
+
+    lid = register_language(arch)
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    text = sinc.read_text().splitlines()
+    tag_line = {}
+    for i, ln in enumerate(text, 1):
+        mm = re.match(r"^# (\S+): ", ln)
+        if mm:
+            tag_line[i + 1] = mm.group(1)
+    got = CT.ctors(lid, arch, words)
+    ref = nv.decode(arch, words)
+    forms = [(t, m, emit.Emitter.effective(m)) for t, m in E.models.items()]
+    added = 0
+    for w, (gtxt, locs), (k, t) in zip(words, got, ref):
+        if k != "ok" or "INVALID" in t:
+            continue
+        want = model.canon(model.strip_guard(t))
+        owner = None
+        if locs and locs[0].startswith(sinc.name + ":"):
+            owner = tag_line.get(int(locs[0].split(":")[1]), "")
+            om = E.models.get(owner.split("!")[0])
+            r = own_render(om, w) if om is not None else None
+            if r is not None and model.canon(r) == want:
+                continue
+        elif locs:
+            continue  # a hand-written constructor: build_merged decides those
+        right, claim = None, []
+        for tag, m, eff in forms:
+            if not matches(eff, w):
+                continue
+            r = own_render(m, w)
+            if r is not None and model.canon(r) == want:
+                right = right or tag
+            else:
+                claim.append(eff)
+        if right is None or not claim:
+            continue
+        extra = {}
+        for eff in claim:
+            extra.update(eff)
+        extra = {b: (w >> b) & 1 for b in extra}
+        ex = E.extras.setdefault(right, [])
+        if extra not in ex:
+            ex.append(extra)
+            added += 1
+    print(f"{added} copies added for words another form takes")
+    return added
+
+
+def write_fields(arch: int) -> None:
+    """The field include inside the shared token: the union of every arch's
+    generated fields of that width, so each arch's languages still compile
+    after another arch was built.  A field's name encodes its bits (and its
+    name list), so equal names are equal definitions."""
+    wide = arch >= 70
+    lines = set()
+    for f in L.glob("sass_gen_sm*_fields.sinc"):
+        a = int(re.match(r"sass_gen_sm(\d+)_fields", f.name).group(1))
+        if (a >= 70) == wide:
+            lines.update(x for x in f.read_text().splitlines() if x.strip())
+    inc = "sass_gen_fields.sinc" if wide else "sass_gen64_fields.sinc"
+    (L / inc).write_text("\n".join(sorted(lines)) + "\n")
+
+
+def _write_gen(arch: int, E: emit.Emitter) -> None:
+    E.write(str(L / f"sass_gen_sm{arch}"))
+    write_fields(arch)
+
+
 def main(arch: int):
+    SRC[arch] = config.WORK / (
+        f"models_sm{arch}.pkl"
+        if len(sys.argv) < 3 or sys.argv[2].startswith("--")
+        else sys.argv[2]
+    )
     # models_sm*.pkl are written by batch.py in this directory; never loaded from elsewhere
     R = pickle.load(
         open(
@@ -256,8 +717,7 @@ def main(arch: int):
         )
         E = emit_arch(arch, R, ov)
         E.write(str(L / f"sass_gen_sm{arch}"))
-        fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
-        (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+        write_fields(arch)
         for _ in range(6):
             errs = compile_lang(arch)
             bad_lines = sorted(
@@ -296,11 +756,19 @@ def main(arch: int):
             )
             E = emit_arch(arch, R, ov)
             E.write(str(L / f"sass_gen_sm{arch}"))
-    E.write(str(L / f"sass_gen_sm{arch}"))
+
     # the field include inside instr128 is shared; point it at this arch's fields
-    fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
-    (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-    errs = compile_lang(arch)
+    def build(Em):
+        _write_gen(arch, Em)
+        return compile_lang(arch)
+
+    E, errs = resolve_clashes(
+        arch,
+        R,
+        ov if "--transplant" in sys.argv else None,
+        build,
+        f"sass_gen_sm{arch}.slaspec",
+    )
     print(
         f"emitted {len(E.ctors)} constructors, {len(E.tables)} tables, {len(E.fields)} fields;"
         f" {len(getattr(E, 'dup_conflicts', []))} same-pattern/different-display pairs dropped"
@@ -313,7 +781,7 @@ def main(arch: int):
     words = [
         model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
         for r in recs
-        if r.get("compute", True)
+        if config.wanted(r)
     ]
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)

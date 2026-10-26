@@ -23,6 +23,43 @@ import model  # noqa: E402
 L = BA.L
 G = BA.G
 HW = {
+    75: (
+        "sass_base.sinc",
+        [
+            "sass_int.sinc",
+            "sass_float.sinc",
+            "sass_memory.sinc",
+            "sass_control.sinc",
+            "sass_volta.sinc",
+            "sass_turing.sinc",
+            "sass_misc.sinc",
+        ],
+        ['@define p3m_TURING_SEM "1"'],
+    ),
+    70: (
+        "sass_base.sinc",
+        [
+            "sass_int.sinc",
+            "sass_float.sinc",
+            "sass_memory.sinc",
+            "sass_control.sinc",
+            "sass_volta.sinc",
+            "sass_misc.sinc",
+        ],
+        ['@define p3m_TURING_SEM "1"'],
+    ),
+    72: (
+        "sass_base.sinc",
+        [
+            "sass_int.sinc",
+            "sass_float.sinc",
+            "sass_memory.sinc",
+            "sass_control.sinc",
+            "sass_volta.sinc",
+            "sass_misc.sinc",
+        ],
+        ['@define p3m_TURING_SEM "1"'],
+    ),
     80: (
         "sass_base.sinc",
         [
@@ -56,6 +93,7 @@ def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
 
 
 drop_locs_observed: list = []
+HW_RES: list = []  # (word, hand-written (text, locs), nvdisasm raw) per observed word
 GEN_EXACT: dict = {}
 WORDS: list = []
 
@@ -90,9 +128,7 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
 
     # generated-only language from the same emission
     E.write(str(L / f"sass_gen_sm{arch}"))
-    (
-        L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
-    ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+    BA.write_fields(arch)
     errs = BA.compile_lang(arch)
     if errs:
         raise SystemExit(errs[:2000])
@@ -104,6 +140,7 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     )
     hw = CT.ctors(f"SASS:LE:64:sm_{arch}", arch, words)
     ref = nv.decode_raw(arch, words)
+    HW_RES[:] = list(zip(words, hw, ref))
     gen = [g for g in __import__("ghd").disasm(glid, arch, words)]
     ok_by_loc = collections.defaultdict(
         lambda: [0, 0, 0]
@@ -184,14 +221,28 @@ def main(arch: int):
         (a for a in sys.argv[2:] if not a.startswith("--")), f"models_sm{arch}.pkl"
     )
     R0 = pickle.load(open(BA.config.WORK / pkl, "rb"))  # local file written by batch.py
+    BA.SRC[arch] = BA.config.WORK / pkl
 
     def load():
         return R0
 
-    E = BA.emit_arch(arch, load())
+    def gen_only(Em):
+        BA._write_gen(arch, Em)
+        return BA.compile_lang(arch)
+
+    recs = [json.loads(ln) for ln in open(BA.config.SEEDS / f"sm_{arch}.jsonl")]
+    BA.INTERCEPT_WORDS[arch] = sorted(
+        {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
+        | set(BA.corpus_words(arch))
+    )
+    E, errs = BA.resolve_clashes(
+        arch, load(), None, gen_only, f"sass_gen_sm{arch}.slaspec"
+    )
+    if errs:
+        raise SystemExit(errs[:2000])
     covered = set() if "--keep-all" in sys.argv else form_ops(E, arch)
     drop_locs = droppable_roots(arch, E) if "--by-words" in sys.argv else None
-    base, files, extra = HW[arch]
+    base, files, prelude = HW[arch]
     inc = [base]
     tot = collections.Counter()
     for f in files:
@@ -207,11 +258,10 @@ def main(arch: int):
 
     def write_and_compile(Em):
         Em.write(str(L / f"sass_gen_sm{arch}"))
-        (
-            L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
-        ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+        BA.write_fields(arch)
         spec.write_text(
-            "".join(f'@include "{x}"\n' for x in inc)
+            "".join(f"{x}\n" for x in prelude)
+            + "".join(f'@include "{x}"\n' for x in inc)
             + f'@include "sass_gen_sm{arch}.sinc"\n'
         )
         import subprocess
@@ -225,11 +275,11 @@ def main(arch: int):
         return "\n".join(
             ln
             for ln in (p.stdout + p.stderr).splitlines()
-            if re.search(r"^Error|ERROR|onflict", ln)
+            if re.search(r"^Error|ERROR|onflict|constructor from", ln)
         )
 
     ov = {}
-    errs = write_and_compile(E)
+    E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
     if "--transplant" in sys.argv and not errs:
         BA.HW_FILES[arch] = files
         _register(lid, arch)
@@ -237,8 +287,7 @@ def main(arch: int):
         own = BA.corpus_owners(arch, lid, L / f"sass_gen_sm{arch}.sinc", cw)
         print(f"{len(own)} of {len(cw)} corpus words owned by generated constructors")
         ov = BA.choose_semantics(arch, E, own)
-        E = BA.emit_arch(arch, load(), ov)
-        errs = write_and_compile(E)
+        E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
     for _ in range(8):
         bad = sorted(
             {int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)}
@@ -259,28 +308,80 @@ def main(arch: int):
         print(f"falling back to generic semantics for {len(drop)} constructors")
         for t in drop:
             ov.pop(t)
-        E = BA.emit_arch(arch, load(), ov)
-        errs = write_and_compile(E)
+        E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
     if errs:
         print(errs[:3000])
         return
     _register(lid, arch)
     if drop_locs is not None:
         for it in range(4):
-            extra = intercepts(arch, lid) - drop_locs
-            if not extra:
+            more = intercepts(arch, lid) - drop_locs
+            if not more:
                 break
             print(
-                f"pass {it + 1}: {len(extra)} more hand-written roots intercept words the generated layer gets right"
+                f"pass {it + 1}: {len(more)} more hand-written roots intercept words the generated layer gets right"
             )
-            drop_locs |= extra
+            drop_locs |= more
             for f in files:
                 strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
             errs = write_and_compile(E)
             if errs:
                 print(errs[:2000])
                 return
+        drop_locs = restore_roots(
+            arch, lid, drop_locs, files, covered, E, write_and_compile
+        )
     _score(lid, arch, ov)
+
+
+def exact_count(arch: int, lid: str) -> tuple[int, list]:
+    import ctors as CT
+
+    words = [w for w, _, _ in HW_RES]
+    got = CT.ctors(lid, arch, words)
+    ok = []
+    for (w, _, (k, t)), (txt, _locs) in zip(HW_RES, got):
+        ok.append(
+            k == "ok"
+            and (gcheck.norm(txt) == gcheck.norm(t) or gcheck.float_equiv(t, txt))
+        )
+    return sum(ok), ok
+
+
+def restore_roots(arch, lid, drop_locs, files, covered, E, write_and_compile):
+    """Put back replaced hand-written roots that decoded a word exactly which
+    the merged language now gets wrong, when that does not lower the number
+    of observed words decoded exactly."""
+    base, ok = exact_count(arch, lid)
+    cand = set()
+    for (w, (htxt, locs), (k, t)), good in zip(HW_RES, ok):
+        if good or k != "ok" or not locs or locs[0] not in drop_locs:
+            continue
+        if gcheck.norm(htxt) == gcheck.norm(t) or gcheck.float_equiv(t, htxt):
+            cand.add(locs[0])
+    if not cand:
+        return drop_locs
+
+    def trial(locs):
+        for f in files:
+            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - locs)
+        errs = write_and_compile(E)
+        return -1 if errs else exact_count(arch, lid)[0]
+
+    kept = set()
+    if trial(cand) > base:
+        kept = set(cand)
+    else:
+        for loc in sorted(cand)[:12]:
+            n = trial(kept | {loc})
+            if n > base:
+                kept.add(loc)
+                base = n
+    for f in files:
+        strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - kept)
+    write_and_compile(E)
+    print(f"restored {len(kept)} of {len(cand)} replaced hand-written roots")
+    return drop_locs - kept
 
 
 def _register(lid, arch):
@@ -309,7 +410,7 @@ def _score(lid, arch, ov):
     words = [
         model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
         for r in recs
-        if r.get("compute", True)
+        if BA.config.wanted(r)
     ]
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)
