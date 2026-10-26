@@ -111,6 +111,18 @@ def kinds(t: str) -> tuple:
     return (base_mnem(t), tuple(ks))
 
 
+def any_optional_operand(k0: tuple, k1: tuple) -> bool:
+    """One more (or one fewer) register or immediate operand anywhere."""
+    if k0[0] != k1[0]:
+        return False
+    a, b = k0[1], k1[1]
+    if len(a) == len(b) + 1:
+        a, b = b, a
+    if len(b) != len(a) + 1:
+        return False
+    return any(b[:i] + b[i + 1 :] == a and b[i] in ("imm", "r") for i in range(len(b)))
+
+
 def optional_operand(k0: tuple, k1: tuple) -> bool:
     """Same form except for one trailing immediate nvdisasm prints only when
     it is not its default (LEA's shift when not zero, R2P's mask when not
@@ -307,6 +319,7 @@ def probe(
     flips = [seed ^ (1 << b) for b in bits]
     res = nv.decode(arch, flips)
     fixed, ignored, live = {}, [], {}
+    alt_kinds: dict = {}
     for b, (k, t) in zip(bits, res):
         if k != "ok":
             fixed[b] = (seed >> b) & 1
@@ -317,8 +330,16 @@ def probe(
             continue
         if kinds(t) != k0 and not optional_operand(k0, kinds(t)):
             fixed[b] = (seed >> b) & 1
+            if any_optional_operand(k0, kinds(t)) and kinds(t) not in alt_kinds:
+                # an operand nvdisasm prints only off its default (TEXS's
+                # second coordinate when not RZ): a separate root form
+                alt_kinds[kinds(t)] = seed ^ (1 << b)
             continue
         live[b] = align(a0, atoms(t))
+    # Bits refused alone may be valid together with a neighbour (a CCTLL op
+    # whose odd values are the only ones valid next to the seed's, a TXQ
+    # query field): try pairs, then triples, of nearby bits.
+    partners = joint_live(arch, seed, t0, a0, k0, bits, res, fixed, live)
     # group bits whose changed seed-atom ranges touch
     spans = {b: [(i1, i2) for _, i1, i2, _, _ in ops] for b, ops in live.items()}
     parent = {b: b for b in live}
@@ -342,6 +363,10 @@ def probe(
         for x, y in itertools.combinations(lb, 2):
             if touch(spans[x], spans[y]):
                 parent[find(x)] = find(y)
+        for x, ys in partners.items():  # bits only valid together share a group
+            for y in ys:
+                if x in parent and y in parent and x in lb and y in lb:
+                    parent[find(x)] = find(y)
         gb: dict[int, list[int]] = {}
         for b in lb:
             gb.setdefault(find(b), []).append(b)
@@ -377,6 +402,7 @@ def probe(
     m = Model(arch, seed, t0, a0, fixed, ignored, [])
     m.width, m.guard_bits = width, guard_bits  # type: ignore[attr-defined]
     m.pinned = pinned  # type: ignore[attr-defined]
+    m.alt_seeds = list(alt_kinds.values())  # type: ignore[attr-defined]
     for gb in sorted(groups_bits.values()):
         m.groups.append(Group(bits=sorted(gb)))
     fill_groups(m)
@@ -407,6 +433,52 @@ def probe(
         except ValueError:
             pass
     return m
+
+
+JOINT_REACH = 3  # how far apart bits that are only valid together may be
+
+
+def soft_kinds(k: tuple) -> tuple:
+    """Operand kinds with names and numbers alike: TXQ prints a query's name,
+    or its number when it has none."""
+    return (k[0], tuple("imm" if x == "other" else x for x in k[1]))
+
+
+def joint_live(arch, seed, t0, a0, k0, bits, res, fixed, live) -> dict:
+    """Make live the refused bits that are valid together with nearby bits;
+    returns {bit: partner bits}."""
+    partners: dict = {}
+    refused = [b for b, (k, _t) in zip(bits, res) if k != "ok"]
+    if not refused:
+        return partners
+    near = {
+        b: [c for c in bits if c != b and abs(c - b) <= JOINT_REACH] for b in refused
+    }
+    for size in (2, 3):
+        todo = [b for b in refused if b in fixed]
+        cands = []
+        for b in todo:
+            for combo in itertools.combinations(near[b], size - 1):
+                w = seed ^ (1 << b)
+                for c in combo:
+                    w ^= 1 << c
+                cands.append((b, w))
+        if not cands:
+            return partners
+        out = nv.decode(arch, [w for _b, w in cands])
+        for (b, w), (k, t) in zip(cands, out):
+            if b not in fixed or k != "ok" or "INVALID" in t:
+                continue
+            t = strip_guard(t)
+            if canon(t) == canon(t0):
+                continue
+            kt = kinds(t)
+            if soft_kinds(kt) != soft_kinds(k0) and not optional_operand(k0, kt):
+                continue
+            del fixed[b]
+            live[b] = align(a0, atoms(t))
+            partners[b] = [c for c in near[b] if (w ^ seed) >> c & 1]
+    return partners
 
 
 def ranges_touch(r1, r2) -> bool:
@@ -937,11 +1009,12 @@ def enumerate_group(m: Model, g: Group) -> None:
         for p_ in fp:
             count[p_] = count.get(p_, 0) + 1
     core = {p_ for p_, c in count.items() if c * 4 >= n}
+    exc_texts = {}
     if n >= 8:
         exc = [v for v, fp in foot.items() if not fp <= core]
         if len(exc) * 8 <= n:
             for v in exc:
-                texts.pop(v)
+                exc_texts[v] = texts.pop(v)
                 g.rejected.add(v)
             g.exceptions = exc  # type: ignore[attr-defined]
     own = set()
@@ -971,6 +1044,21 @@ def enumerate_group(m: Model, g: Group) -> None:
     live_gaps = [
         k for k in range(ngap) if len({pv[k] for pv in per_value.values()}) > 1
     ]
+    # A value can look like an alias only because the aligner matched an atom
+    # by chance ('RZ, R16' against the seed's 'R16, R17').  Keep it when its
+    # text splits on the skeleton and changes no gap the others leave alone.
+    common = next(iter(per_value.values()))
+    for v, at in exc_texts.items():
+        gaps = split_on_constants([m.skel[i] for i in consts], at)
+        if (
+            gaps is not None
+            and all(gaps[k] == common[k] for k in range(ngap) if k not in live_gaps)
+            # and it moves no operand boundary
+            and all(gaps[k].count(",") == common[k].count(",") for k in live_gaps)
+        ):
+            per_value[v] = gaps
+            g.rejected.discard(v)
+            g.exceptions.remove(v)  # type: ignore[attr-defined]
 
     # anchor of gap k in seed-atom coordinates: atoms strictly between consts[k-1] and consts[k]
     def anchor(k):

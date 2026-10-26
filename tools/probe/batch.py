@@ -62,7 +62,32 @@ def one(args):
                 queue[:0] = wide_reseeds(m)
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
+    if best is not None and best[1] is not None:
+        add_alternates(arch, best[1])
     return best or (cls, None, -1, [], err)
+
+
+def add_alternates(arch, m, limit=3):
+    """Probe the alternate roots a form points at (the same instruction with
+    an operand nvdisasm omits at its default) and keep those that verify."""
+    m.alts = []
+    for w in getattr(m, "alt_seeds", [])[:limit]:
+        try:
+            a = model.probe(
+                arch,
+                w,
+                128 if arch >= 70 else 64,
+                [12, 13, 14, 15] if arch >= 70 else [16, 17, 18, 19],
+            )
+            bad = model.exactness_failures(model.verify(a, 96))
+            if bad:
+                model.refine(a)
+                model.repair(a)
+                bad = model.exactness_failures(model.verify(a, 96))
+            if not bad:
+                m.alts.append(a)
+        except Exception:  # nosec - a refused alternate seed is just skipped
+            pass
 
 
 def genericness(t):

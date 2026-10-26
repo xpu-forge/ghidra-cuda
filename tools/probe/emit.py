@@ -679,9 +679,12 @@ class Emitter:
             else:
                 lit = "".join(x[1:-1] for x in op)
                 body = f"export {lit};" if lit in self.LIT_REGS else ""
-                t = self.table(
-                    f"oplit{disp}{body}", [f"@T@: {disp} is epsilon {{ {body} }}"]
-                )
+                key = f"oplit{disp}{body}"
+                t = self.table(key, [f"@T@: {disp} is epsilon {{ {body} }}"])
+                if t in out:  # 'RZ, RZ': one sub-table cannot be two operands
+                    t = self.table(
+                        f"{key}#{len(out)}", [f"@T@: {disp} is epsilon {{ {body} }}"]
+                    )
                 self.opkind[t] = "lit" if body else "other"
                 out.append(t)
         return out
@@ -710,6 +713,7 @@ class Emitter:
                 and len(g.bits) > M.ENUM_LIMIT
             ):
                 return False
+        m.alts = [a for a in getattr(m, "alts", []) if Emitter.emittable(a)]
         return all(Emitter.emittable(c) for c in m.children)
 
     def resolve_conflicts(self, report: str, sinc_name: str) -> int:
@@ -829,6 +833,8 @@ class Emitter:
         self.form(m, tag)
         for i, c in enumerate(m.children):
             self.model_tree(c, f"{tag}.{i}")
+        for i, a in enumerate(getattr(m, "alts", [])):
+            self.model_tree(a, f"{tag}~{i}")
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:

@@ -1,6 +1,6 @@
 """Probe again only some classes of an arch and update its models pickle.
 
-python3 reprobe.py 60 [--failing] [--missing] [--keep-better] [CLASS ...]
+python3 reprobe.py 60 [--all] [--failing] [--missing] [--keep-better] [CLASS ...]
 
 --failing re-probes every class whose stored model did not verify (or
 errored); --missing probes the seed classes the pickle has no entry for;
@@ -26,6 +26,8 @@ if __name__ == "__main__":
     if "--failing" in sys.argv:
         want |= {c for c, _m, b, _bad, _e in R if b != 0}
     allseeds = batch.seeds(arch)
+    if "--all" in sys.argv:
+        want |= {s[1] for s in allseeds}
     if "--missing" in sys.argv:
         have = {x[0] for x in R}
         want |= {s[1] for s in allseeds if s[1] not in have}

@@ -190,6 +190,9 @@ def prepare(arch: int, R):
             continue
         model.numeric_aliases(m)
         model.post(m)
+        for a in getattr(m, "alts", []):
+            model.numeric_aliases(a)
+            model.post(a)
         if not emit.Emitter.emittable(m):
             continue
         if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
