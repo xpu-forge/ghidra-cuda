@@ -36,6 +36,23 @@ Floating-point immediates are displayed as their IEEE bit pattern, because
 SLEIGH cannot print floats. The comparison counts such a word as matching only
 when that pattern encodes exactly the value nvdisasm prints.
 
+Two more rules keep the emitted grammar exact:
+
+- **Optional operands.** A trailing immediate that nvdisasm omits at one value
+  (zero, or a default such as R2P's `0xffff`) is a group, not a fixed bit. The
+  emitter makes two forms: one with that value pinned and no operand, and one
+  that always prints it, so Ghidra's operand count matches.
+- **Bridge bits.** A bit that moves two separate places of the text (VADD's
+  `.PO` also drops the immediate's sign) can chain fields into one group too
+  wide to enumerate. Such a bit is pinned, and a child form is probed for its
+  other value.
+- **Pattern conflicts.** SLEIGH folds only single-constructor sub-tables into
+  a root pattern, so an alias child is not always more specific than its
+  parent, and SLEIGH does not backtrack when its silent choice fails.
+  `sleigh -l` names every pair it cannot order; the form that renders the
+  overlapping words right is split into a copy that also carries the other's
+  fixed bits and copies disjoint from it, until no pair is left.
+
 ## Semantics
 
 `transplant.py` finds, for each generated constructor, the hand-written
@@ -71,6 +88,11 @@ python3 batch.py 80                         # probe every seed form -> models_sm
 python3 build_merged.py 80 --by-words --transplant
 python3 install.py ../.. 80
 ```
+
+`reprobe.py <arch> [--failing] [--missing] [CLASS ...]` probes some classes
+again after a change to the probe and updates the pickle. `build_extra.py 61 60`
+emits only the forms whose words the base arch's nvdisasm refuses (IDP on
+sm_61) as an extra layer over the base arch's merged language.
 
 The seed words are an input (`$PROBE_WORK/seeds/sm_<arch>.jsonl`). They decide
 only which parts of the encoding space get probed.

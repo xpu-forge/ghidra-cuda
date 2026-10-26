@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy as _copy
 import hashlib
+import re
 from dataclasses import dataclass, field
 
 import model as M
@@ -58,6 +59,65 @@ def score(m: M.Model, n: int = 64) -> int:
     return ok
 
 
+def predict_self(m: M.Model, w: int) -> str | None:
+    """m's rendering of w as this one form (no routing to child forms)."""
+    for b, v in m.fixed.items():
+        if ((w >> b) & 1) != v:
+            return None
+    return m.render({gi: M.group_value(w, g.bits) for gi, g in enumerate(m.groups)})
+
+
+def form_words(m: M.Model, n: int, rng) -> list[int]:
+    out = []
+    for a in M._assigns(m, n, rng):
+        w = m.word_for(a)
+        for b, v in m.fixed.items():
+            w = (w & ~(1 << b)) | (v << b)
+        out.append(w)
+    return out
+
+
+def cross_scores(ms: list[M.Model], n: int = 32, force: dict | None = None):
+    """How many words drawn from all of `ms` (optionally with `force` bits
+    set) each model renders exactly as one form."""
+    import random
+
+    rng = random.Random(sum(m.seed for m in ms) & 0xFFFFFFFF)
+    words = []
+    for m in ms:
+        words += form_words(m, n, rng)
+    if force:
+        for i, w in enumerate(words):
+            for b, v in force.items():
+                w = (w & ~(1 << b)) | (v << b)
+            words[i] = w
+    res = M.nv.decode(ms[0].arch, words)
+    out = [0] * len(ms)
+    for w, (k, t) in zip(words, res):
+        if k != "ok" or "INVALID" in t:
+            continue
+        for i, m in enumerate(ms):
+            p = predict_self(m, w)
+            if p is not None and M.canon(p) == M.canon(t):
+                out[i] += 1
+    return out
+
+
+PAT_RE = re.compile(
+    r'InstructionPattern\{([01. ]+)\} table "instruction" constructor from (\S+):(\d+)'
+)
+
+
+def parse_pattern(s: str) -> dict[int, int]:
+    """sleigh -l prints bytes in memory order, each byte MSB first."""
+    bits = {}
+    for i, byte in enumerate(s.split()):
+        for j, ch in enumerate(byte):
+            if ch in "01":
+                bits[8 * i + 7 - j] = int(ch)
+    return bits
+
+
 @dataclass
 class Emitter:
     prefix: str
@@ -84,6 +144,7 @@ class Emitter:
     tags: list = field(default_factory=list)
     optabs_of: dict = field(default_factory=dict)
     pcodeops: set = field(default_factory=set)
+    model_of: dict = field(default_factory=dict)
 
     # ---- fields -------------------------------------------------------
     def fld(self, lo: int, hi: int, kind: str = "") -> str:
@@ -233,16 +294,26 @@ class Emitter:
         if zero:
             zc = " & ".join(f"{f}=0" for f in fl)
             lines.append(f"@T@: is {zc} {{ export 0:4; }}")
+        elif r.get("zero_text") is not None:
+            zc = " & ".join(f"{f}=0" for f in fl)
+            zt = q(r["zero_text"]) if r["zero_text"] else ""
+            lines.append(f"@T@: {zt} is {zc} {{ export 0:4; }}")
+        for v, text in sorted(r.get("special", {}).items()):
+            vc = " & ".join(self.value_constraint(g.bits, v))
+            lines.append(f"@T@: {q(text) if text else ''} is {vc} {{ export {v}:4; }}")
+        pre = f'{q(r["prefix"])}^' if r.get("prefix") else ""
         if plus == 2 or (plus == 1 and not r["signed"]):
-            lines.append(f'@T@: "+"^{inner} is {inner} {{ export {inner}; }}')
+            lines.append(f'@T@: {pre}"+"^{inner} is {inner} {{ export {inner}; }}')
         elif plus == 1:
             hi = rs[-1][1]
             sg = f"{self.prefix}f_{hi}_{hi}_sgn"
             self.fields[sg] = f"    {sg} = ({hi},{hi})"
-            lines.append(f'@T@: "+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}')
-            lines.append(f"@T@: {inner} is {inner} & {sg}=1 {{ export {inner}; }}")
+            lines.append(
+                f'@T@: {pre}"+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}'
+            )
+            lines.append(f"@T@: {pre}{inner} is {inner} & {sg}=1 {{ export {inner}; }}")
         else:
-            lines.append(f"@T@: {inner} is {inner} {{ export {inner}; }}")
+            lines.append(f"@T@: {pre}{inner} is {inner} {{ export {inner}; }}")
         t = self.table(f"num{g.bits}{r}", lines)
         if r.get("pcrel"):
             self._target_tables.add(t)
@@ -274,6 +345,54 @@ class Emitter:
                     m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
                     self.form(m2, f"{tag}[{v}]")
                 return
+        # an operand nvdisasm omits for one value (zero, or a default such as
+        # R2P's 0xffff): a form with that value pinned and no operand, and a
+        # form that always prints it, so Ghidra's operand count matches
+        for gi, g in enumerate(m.groups):
+            r = g.numeric
+            if r is None or len(g.segments) != 1 or r.get("float") or r.get("pcrel"):
+                continue
+            empty = [v for v, t in r.get("special", {}).items() if t == ""]
+            if r.get("zero_empty") and 0 not in empty:
+                empty.append(0)
+            if not empty:
+                continue
+            lo, hi = g.segments[0]
+            nmn = self._n_mn(m)
+            whole = (
+                lo == nmn or (lo > 0 and m.skel[lo - 1] == ",") or r.get("prefix")
+            ) and (hi == len(m.skel) or m.skel[hi] == ",")
+            if not whole or lo < nmn:
+                continue
+            for v in empty:
+                m2 = _copy.copy(m)
+                m2.fixed = dict(m.fixed)
+                m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+                gone = M.Group(bits=[])  # prints nothing in place of the seed's text
+                gone.values = {0: [""]}
+                gone.segments = list(g.segments)
+                gone.literal = True  # type: ignore[attr-defined]
+                m2.groups = m.groups[:gi] + [gone] + m.groups[gi + 1 :]
+                self.form(m2, f"{tag}[-{gi}.{v}]")
+            g2 = _copy.copy(g)
+            r2 = dict(r)
+            r2["zero_empty"] = False
+            r2.pop("zero_text", None)
+            r2["special"] = {v: t for v, t in r.get("special", {}).items() if t}
+            pre = r2.pop("prefix", "")
+            g2.numeric = r2
+            m3 = _copy.copy(m)
+            extra = []
+            if pre:
+                comma = M.Group(bits=[])
+                comma.values = {0: [pre]}
+                comma.segments = list(g.segments)
+                comma.literal = True  # type: ignore[attr-defined]
+                comma.slot = getattr(g, "slot", 0) - 1  # type: ignore[attr-defined]
+                extra = [comma]
+            m3.groups = m.groups[:gi] + extra + [g2] + m.groups[gi + 1 :]
+            self.form(m3, f"{tag}[+{gi}]")
+            return
         # optional operands: a group printing ", X" for some values and nothing
         # for others becomes two forms, so the operand is a real operand
         for gi, g in enumerate(m.groups):
@@ -284,6 +403,9 @@ class Emitter:
                 or not g.values
             ):
                 continue
+            lo_ = g.segments[0][0]
+            if m.skel[:lo_].count("{") > m.skel[:lo_].count("}"):
+                continue  # a member of a {...} list, not an optional operand
             texts = {v: t[0] for v, t in g.values.items()}
             lead = all((not t) or t.startswith(",") for t in texts.values())
             trail = all((not t) or t.endswith(",") for t in texts.values())
@@ -329,7 +451,7 @@ class Emitter:
                 if lo < n_mn or (
                     lo == hi == n_mn
                     and all(
-                        (segs[si] if g.numeric is None else ".").startswith(".")
+                        (segs[si] if g.numeric is None else " ").startswith(".")
                         or not segs[si]
                         for segs in (
                             g.values.values() if g.numeric is None else [["."]]
@@ -420,13 +542,16 @@ class Emitter:
                 self.__dict__.setdefault("dup_conflicts", []).append(
                     (tag, m.text, om.text)
                 )
-                if score(m) > score(om):
+                a, b = cross_scores([m, om])
+                if a > b:
                     self.ctors[idx] = line
                     seen[key] = (idx, disp, m)
+                    self.model_of[tag] = m
             return
         seen[key] = (len(self.ctors), disp, m)
         self.ctors.append(line)
         self.tags.append(tag)
+        self.model_of[tag] = m
         self.optabs_of[tag] = optabs
         import random as _r
 
@@ -449,9 +574,13 @@ class Emitter:
         """Group display items into comma-separated operands; each operand
         becomes exactly one sub-table, so Ghidra's operand list matches the
         operands nvdisasm prints."""
-        opers, cur = [], []
+        opers, cur, depth = [], [], 0
         for it in items:
-            if it == q(","):
+            if it in (q("{"), q("["), q("(")):
+                depth += 1
+            elif it in (q("}"), q("]"), q(")")):
+                depth -= 1
+            if it == q(",") and depth <= 0:
                 opers.append(cur)
                 cur = []
             else:
@@ -557,6 +686,18 @@ class Emitter:
                 out.append(t)
         return out
 
+    @staticmethod
+    def _n_mn(m: M.Model) -> int:
+        """Index of the first seed atom after the mnemonic."""
+        first_space = m.text.find(" ")
+        pos = 0
+        for i, at in enumerate(m.skel):
+            k = m.text.find(at, pos)
+            if first_space >= 0 and k > first_space:
+                return i
+            pos = k + len(at)
+        return len(m.skel)
+
     def _is_reg_table(self, name: str) -> bool:
         return name in self._reg_tables or name in self._ureg_tables
 
@@ -570,6 +711,119 @@ class Emitter:
             ):
                 return False
         return all(Emitter.emittable(c) for c in m.children)
+
+    def resolve_conflicts(self, report: str, sinc_name: str) -> int:
+        """Make one constructor of each pair `sleigh -l` cannot order more
+        specific than the other.  SLEIGH folds only single-constructor
+        sub-tables into a root pattern, so an alias child is not always more
+        specific than its parent, and SLEIGH does not backtrack when its
+        silent choice then fails.  The form that renders the overlapping
+        words right (by nvdisasm) wins: it is split into a copy that also
+        carries the loser's fixed bits, and copies that differ from the loser
+        in one of them (disjoint from it).  Returns the number of pairs."""
+        roots = []  # file line of each ctor's ':' line, in order
+        n = 0
+        txt = self._written.splitlines()
+        for i, ln in enumerate(txt, 1):
+            if ln.startswith(":"):
+                roots.append(i)
+        at = {ln: k for k, ln in enumerate(roots)}
+        done: set[int] = set()
+        new_ctors = {k: [c] for k, c in enumerate(self.ctors)}
+        for blk in report.split("cannot be distinguished")[1:]:
+            pats = PAT_RE.findall(blk)[:2]
+            if len(pats) != 2 or all(f != sinc_name for _, f, _ in pats):
+                continue
+            (pa, fa, la), (pb, fb, lb) = pats
+            if (fa == sinc_name) != (fb == sinc_name):
+                # generated vs hand-written: the generated form takes the
+                # overlap when it renders the overlapping words right
+                if fb == sinc_name:
+                    (pa, fa, la), (pb, fb, lb) = (pb, fb, lb), (pa, fa, la)
+                kg = at.get(int(la))
+                if kg is None or kg in done:
+                    continue
+                tg = self.ctors[kg].split(":", 1)[0][2:]
+                mg = self.model_of.get(tg)
+                if mg is None:
+                    continue
+                A, B = parse_pattern(pa), parse_pattern(pb)
+                (sg,) = cross_scores([mg], 24, {**A, **B})
+                D = sorted(b for b in B if b not in A)
+                # many extra bits would split the form into as many copies;
+                # leave such a conflict to SLEIGH's own ordering
+                if sg < 20 or not D or len(D) > 4:
+                    continue
+                done.add(kg)
+                n += 1
+                new_ctors[kg] = self._specialise(kg, D, B)
+                continue
+            ka, kb = at.get(int(la)), at.get(int(lb))
+            if ka is None or kb is None or ka in done or kb in done:
+                continue
+            ta = self.ctors[ka].split(":", 1)[0][2:]
+            tb = self.ctors[kb].split(":", 1)[0][2:]
+            ma, mb = self.model_of.get(ta), self.model_of.get(tb)
+            if ma is None or mb is None:
+                continue
+            A, B = parse_pattern(pa), parse_pattern(pb)
+            force = {b: v for b, v in {**A, **B}.items()}
+            sa, sb = cross_scores([ma, mb], 24, force)
+            if (sa, ta.count("."), -ka) >= (sb, tb.count("."), -kb):
+                kw, W, L = ka, A, B
+            else:
+                kw, W, L = kb, B, A
+            D = sorted(b for b in L if b not in W)
+            if not D:
+                continue
+            done.update((ka, kb))
+            n += 1
+            new_ctors[kw] = self._specialise(kw, D, L)
+        self.ctors = [c for k in sorted(new_ctors) for c in new_ctors[k]]
+        return n
+
+    def _specialise(self, k: int, D: list[int], L: dict[int, int]) -> list[str]:
+        """Constructor k split into a copy with bits D as in pattern L, and
+        copies that differ from L in exactly the first i-th bit of D."""
+        head, body = self.ctors[k].split("\n:", 1)
+        variants = [{b: L[b] for b in D}]
+        for i in range(len(D)):
+            v = {b: L[b] for b in D[:i]}
+            v[D[i]] = 1 - L[D[i]]
+            variants.append(v)
+        out = []
+        for v in variants:
+            extra = " & ".join(self.constraint(v))
+            out.append(f"{head}\n:" + body.replace(" is ", f" is {extra} & ", 1))
+        return out
+
+    def drop_identical(self, report: str, sinc_name: str) -> int:
+        """Of two root constructors with identical patterns keep the one
+        that renders their words right more often."""
+        roots = [
+            i
+            for i, ln in enumerate(self._written.splitlines(), 1)
+            if ln.startswith(":")
+        ]
+        at = {ln: k for k, ln in enumerate(roots)}
+        drop: set[int] = set()
+        for blk in report.split("identical patterns")[1:]:
+            locs = re.findall(r"constructor from (\S+):(\d+)", blk)[:2]
+            if len(locs) != 2 or any(f != sinc_name for f, _ in locs):
+                continue
+            ka, kb = at.get(int(locs[0][1])), at.get(int(locs[1][1]))
+            if ka is None or kb is None or ka == kb or drop & {ka, kb}:
+                continue
+            ta = self.ctors[ka].split(":", 1)[0][2:]
+            tb = self.ctors[kb].split(":", 1)[0][2:]
+            ma, mb = self.model_of.get(ta), self.model_of.get(tb)
+            if ma is None or mb is None:
+                drop.add(kb)
+                continue
+            sa, sb = cross_scores([ma, mb], 24)
+            drop.add(kb if (sa, -ka) >= (sb, -kb) else ka)
+        self.ctors = [c for k, c in enumerate(self.ctors) if k not in drop]
+        return len(drop)
 
     def model_tree(self, m: M.Model, tag: str) -> None:
         self.form(m, tag)
@@ -589,3 +843,4 @@ class Emitter:
                 f.write("\n".join(lines) + "\n")
             f.write("\n")
             f.write("\n".join(self.ctors))
+        self._written = open(path_prefix + ".sinc").read()

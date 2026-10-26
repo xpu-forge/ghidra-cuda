@@ -70,7 +70,11 @@ KIND_RE = [
     ("p", re.compile(r"^!?P(\d|T)")),
     ("sr", re.compile(r"^SR")),
     ("b", re.compile(r"^B\d")),
-    ("imm", re.compile(r"^-?(0x[0-9a-fA-F]+|\d|[+-]?INF|[+-]?QNAN|[+-]?NAN)")),
+    # '\d' must not start a name such as the texture dimension '1D'
+    (
+        "imm",
+        re.compile(r"^-?(0x[0-9a-fA-F]+|\d(?![A-Za-z_])|[+-]?INF|[+-]?QNAN|[+-]?NAN)"),
+    ),
 ]
 
 
@@ -81,9 +85,9 @@ def split_operands(t: str) -> list[str]:
     rest = t.split(" ", 1)[1]
     out, depth, cur = [], 0, ""
     for ch in rest:
-        if ch in "[(":
+        if ch in "[({":
             depth += 1
-        elif ch in "])":
+        elif ch in "])}":
             depth -= 1
         if ch == "," and depth == 0:
             out.append(cur.strip())
@@ -105,6 +109,18 @@ def kinds(t: str) -> tuple:
                 break
         ks.append(k)
     return (base_mnem(t), tuple(ks))
+
+
+def optional_operand(k0: tuple, k1: tuple) -> bool:
+    """Same form except for one trailing immediate nvdisasm prints only when
+    it is not its default (LEA's shift when not zero, R2P's mask when not
+    0xffff)."""
+    if k0[0] != k1[0]:
+        return False
+    a, b = k0[1], k1[1]
+    if len(a) == len(b) + 1:
+        a, b = b, a
+    return len(b) == len(a) + 1 and b[:-1] == a and b[-1] == "imm"
 
 
 @dataclass
@@ -222,6 +238,12 @@ def nvfloat(bits: int, kind: str) -> str:
 
 
 def fmt_numeric(rule: dict, v: int) -> str:
+    if v in rule.get("special", {}):
+        return rule["special"][v]
+    if rule.get("prefix"):
+        return rule["prefix"] + fmt_numeric(
+            {k: x for k, x in rule.items() if k not in ("prefix", "special")}, v
+        )
     if rule.get("float"):
         return nvfloat(v << rule["shift"], rule["float"])
     n = len(rule["bits"]) if "bits" in rule else rule["width"]
@@ -233,6 +255,8 @@ def fmt_numeric(rule: dict, v: int) -> str:
         return "\u00a7" + ("-" if x < 0 else "") + "0x%x" % abs(x)
     if x == 0 and rule.get("zero_empty"):
         return ""
+    if x == 0 and "zero_text" in rule:
+        return rule["zero_text"]
     if rule.get("style") == "dec":
         body = str(abs(x))
     else:
@@ -291,7 +315,7 @@ def probe(
         if canon(t) == canon(t0):
             ignored.append(b)
             continue
-        if kinds(t) != k0:
+        if kinds(t) != k0 and not optional_operand(k0, kinds(t)):
             fixed[b] = (seed >> b) & 1
             continue
         live[b] = align(a0, atoms(t))
@@ -312,13 +336,42 @@ def probe(
                     return True
         return False
 
+    def grouping(lb):
+        for b in lb:
+            parent[b] = b
+        for x, y in itertools.combinations(lb, 2):
+            if touch(spans[x], spans[y]):
+                parent[find(x)] = find(y)
+        gb: dict[int, list[int]] = {}
+        for b in lb:
+            gb.setdefault(find(b), []).append(b)
+        return gb
+
     lb = sorted(live)
-    for x, y in itertools.combinations(lb, 2):
-        if touch(spans[x], spans[y]):
-            parent[find(x)] = find(y)
-    groups_bits: dict[int, list[int]] = {}
-    for b in lb:
-        groups_bits.setdefault(find(b), []).append(b)
+    groups_bits = grouping(lb)
+    # A bit that moves two separate places of the text can chain fields into
+    # one group too wide to enumerate (VADD's .PO also drops the immediate's
+    # sign).  Pin such bridge bits instead: this form keeps the seed's value,
+    # and a child form is probed for each other value.
+    bridges: list[int] = []
+    for gb in groups_bits.values():
+        if len(gb) <= ENUM_LIMIT:
+            continue
+        br = [
+            b
+            for b in gb
+            if len(spans[b]) >= 2
+            and not all(
+                ranges_touch(r1, r2) for r1 in spans[b] for r2 in spans[b] if r1 != r2
+            )
+        ]
+        if 1 <= len(br) <= 2:
+            bridges += br
+    if bridges:
+        for b in bridges:
+            fixed[b] = (seed >> b) & 1
+        lb = [b for b in lb if b not in bridges]
+        groups_bits = grouping(lb)
     fixed.update(pinned)
     ignored = sorted(ignored + sched)
     m = Model(arch, seed, t0, a0, fixed, ignored, [])
@@ -342,6 +395,17 @@ def probe(
                 m.notes.append(f"alias: bits {g.bits} = {v} -> '{m.children[-1].text}'")
             except ValueError:
                 pass
+    for v in range(1, 1 << len(bridges)):
+        seed2, pins = m.seed, dict(pinned)
+        for k, b in enumerate(bridges):
+            bit = ((seed >> b) & 1) ^ ((v >> k) & 1)
+            seed2 = (seed2 & ~(1 << b)) | (bit << b)
+            pins[b] = bit
+        try:
+            m.children.append(probe(arch, seed2, width, guard_bits, pins))
+            m.notes.append(f"bridge: bits {bridges} -> '{m.children[-1].text}'")
+        except ValueError:
+            pass
     return m
 
 
@@ -555,7 +619,7 @@ def numericize(g: Group) -> None:
         return
     n = len(g.bits)
     for signed in (False, True):
-        for scale in (1, 2, 4, 8, 16):
+        for scale in (1, 2, 4, 8, 16, -1):
             for style in ("hex", "dec"):
                 for plus in (0, 1, 2):
                     for zero_empty in (False, True):
@@ -885,6 +949,11 @@ def enumerate_group(m: Model, g: Group) -> None:
         for _, i1, i2, _, _ in align(m.skel, at):
             own.update(range(i1, i2))
     consts = [i for i in range(len(m.skel)) if i not in own]
+    # Gaps are read with a leftmost embedding of the constant atoms, so the
+    # constants' positions in the seed must be the leftmost embedding too:
+    # the aligner may have claimed the first of two equal atoms ('.') as
+    # varying, which would anchor the gap after the atoms it replaces.
+    consts = leftmost_positions(m.skel, [m.skel[i] for i in consts])
     g.const_idx = consts  # type: ignore[attr-defined]
     per_value = {}
     for v, at in texts.items():
@@ -912,6 +981,17 @@ def enumerate_group(m: Model, g: Group) -> None:
     g.segments = [anchor(k) for k in live_gaps]
     for v, pv in per_value.items():
         g.values[v] = [pv[k] for k in live_gaps]
+
+
+def leftmost_positions(seq: list[str], sub: list[str]) -> list[int]:
+    """Indices of the leftmost embedding of `sub` as a subsequence of `seq`."""
+    out, j = [], 0
+    for c in sub:
+        while seq[j] != c:
+            j += 1
+        out.append(j)
+        j += 1
+    return out
 
 
 def split_on_constants(consts: list[str], at: list[str]):
@@ -962,11 +1042,15 @@ def fit_numeric(m: Model, g: Group) -> None:
     """Wide group whose single segment is a number: find sext/scale."""
     n = len(g.bits)
     rng = random.Random(m.seed ^ n)
+    # the seed's own value and all-ones masks are where nvdisasm tends to
+    # print a default differently (R2P's mask 0xffff is omitted)
     samples = (
         [1 << k for k in range(n)]
         + [rng.randrange(1 << n) for _ in range(48)]
-        + [0, (1 << n) - 1]
+        + [0, (1 << n) - 1, group_value(m.seed, g.bits)]
+        + [(1 << k) - 1 for k in (8, 16, 32) if k < n]
     )
+    samples = list(dict.fromkeys(samples))
     words = []
     for v in samples:
         w = m.seed
@@ -1030,7 +1114,7 @@ def fit_numeric(m: Model, g: Group) -> None:
             return -int(t[3:], 16) if t.startswith("-") else int(t, 16)
 
         for signed in (True, False):
-            for scale in (1, 2, 4, 8, 16):
+            for scale in (1, 2, 4, 8, 16, -1):
                 for bias in sorted({pv(vals[0]) if 0 in vals else 16, 16, 8, 0}):
                     rule = {
                         "width": n,
@@ -1042,22 +1126,64 @@ def fit_numeric(m: Model, g: Group) -> None:
                     if all(fmt_numeric(rule, v) == s_ for v, s_ in vals.items()):
                         g.numeric = rule
                         return
-    for signed in (False, True):
-        for scale in (1, 2, 4, 8, 16):
-            for style in ("hex", "dec"):
-                for plus in (0, 1, 2):
-                    for zero_empty in (False, True):
+    # a zero value may print as something else entirely ('[RZ]' for an
+    # absolute address of 0): fit the others and keep zero's text verbatim
+    zero_alts = [None] + ([vals[0]] if vals.get(0) else [])
+    for zero_text in zero_alts:
+        for signed in (False, True):
+            for scale in (1, 2, 4, 8, 16, -1):
+                for style in ("hex", "dec"):
+                    for plus in (0, 1, 2):
+                        for zero_empty in (False, True):
+                            rule = {
+                                "width": n,
+                                "signed": signed,
+                                "scale": scale,
+                                "style": style,
+                                "plus": plus,
+                                "zero_empty": zero_empty,
+                            }
+                            if zero_text is not None:
+                                if zero_empty:
+                                    continue
+                                rule["zero_text"] = zero_text
+                            if all(fmt_numeric(rule, v) == s for v, s in vals.items()):
+                                g.numeric = rule
+                                return
+    # up to two values printed as something else (an omitted default, a
+    # name); the rest may carry a separator nvdisasm drops with the operand
+    best = None
+    for prefix in ("", ","):
+        body = {
+            v: (t[len(prefix) :] if t.startswith(prefix) else None)
+            for v, t in vals.items()
+        }
+        for signed in (False, True):
+            for scale in (1, 2, 4, 8, 16, -1):
+                for style in ("hex", "dec"):
+                    for plus in (0, 1, 2):
                         rule = {
                             "width": n,
                             "signed": signed,
                             "scale": scale,
                             "style": style,
                             "plus": plus,
-                            "zero_empty": zero_empty,
+                            "zero_empty": False,
                         }
-                        if all(fmt_numeric(rule, v) == s for v, s in vals.items()):
-                            g.numeric = rule
-                            return
+                        mism = {
+                            v: vals[v]
+                            for v, b in body.items()
+                            if b is None or fmt_numeric(rule, v) != b
+                        }
+                        if len(mism) <= 2 and len(vals) - len(mism) >= 16:
+                            if best is None or len(mism) < len(best[1]):
+                                best = (dict(rule, prefix=prefix), mism)
+    if best is not None:
+        rule, mism = best
+        rule["special"] = mism
+        g.numeric = rule
+        m.notes.append(f"group {g.bits}: special values {mism}")
+        return
     m.notes.append(
         f"group {g.bits}: no numeric rule fits, e.g. {list(vals.items())[:4]}"
     )

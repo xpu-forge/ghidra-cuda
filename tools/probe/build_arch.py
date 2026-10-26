@@ -77,7 +77,7 @@ def corpus_words(arch: int) -> list[int]:
         60: ["sm_60", "sm_61"],
     }.get(arch, [f"sm_{arch}"])
     words = set()
-    for f in glob.glob(str(config.CORPUS / "*.cubin")):
+    for f in sorted(g for d in config.CORPORA for g in glob.glob(str(d / "*.cubin"))):
         if not any(x in f for x in fam):
             continue
         out = subprocess.run(
@@ -227,6 +227,56 @@ def compile_lang(arch: int) -> str:
     )
 
 
+def conflict_report(spec: str) -> str:
+    """`sleigh -l` output: pairs of constructors whose patterns SLEIGH
+    cannot order.  SLEIGH then picks one silently; the other's words may
+    not decode."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(dir=config.TMP) as d:
+        p = subprocess.run(
+            [str(G / "support" / "sleigh"), "-l", spec, str(Path(d) / "x.sla")],
+            cwd=L,
+            capture_output=True,
+            text=True,
+        )
+    return p.stdout + p.stderr
+
+
+def conflicts(spec: str) -> list[tuple[str, str]]:
+    out = []
+    for blk in conflict_report(spec).split("cannot be distinguished")[1:]:
+        locs = re.findall(r"constructor from (\S+:\d+)", blk)[:2]
+        if len(locs) == 2:
+            out.append(tuple(sorted(locs)))
+    return sorted(set(out))
+
+
+def resolve_conflicts(E: emit.Emitter, arch: int, spec: str, write) -> None:
+    """Specialise generated constructors until SLEIGH can order them all.
+    `write` re-writes the language files."""
+    sinc = f"sass_gen_sm{arch}.sinc"
+    for _ in range(40):
+        rep = conflict_report(spec)
+        if "identical patterns" in rep:
+            n = E.drop_identical(rep, sinc)
+            print(f"dropped {n} constructors with a pattern identical to a better one")
+            write()
+            if n:
+                continue
+        n = E.resolve_conflicts(rep, sinc)
+        if not n:
+            break
+        print(f"specialised {n} constructors to resolve pattern conflicts")
+        write()
+    for _ in range(8):
+        rep = conflict_report(spec)
+        if "identical patterns" not in rep or not E.drop_identical(rep, sinc):
+            break
+        write()
+    print(f"pattern conflicts left: {len(conflicts(spec))}")
+
+
 def main(arch: int):
     # models_sm*.pkl are written by batch.py in this directory; never loaded from elsewhere
     R = pickle.load(
@@ -300,11 +350,18 @@ def main(arch: int):
     # the field include inside instr128 is shared; point it at this arch's fields
     fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
     (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-    errs = compile_lang(arch)
     print(
         f"emitted {len(E.ctors)} constructors, {len(E.tables)} tables, {len(E.fields)} fields;"
         f" {len(getattr(E, 'dup_conflicts', []))} same-pattern/different-display pairs dropped"
     )
+
+    def rewrite():
+        E.write(str(L / f"sass_gen_sm{arch}"))
+        (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+
+    compile_lang(arch)  # writes the .slaspec the conflict report reads
+    resolve_conflicts(E, arch, f"sass_gen_sm{arch}.slaspec", rewrite)
+    errs = compile_lang(arch)
     if errs:
         print(errs[:3000])
         return

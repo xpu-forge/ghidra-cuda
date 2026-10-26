@@ -167,8 +167,10 @@ _PC_LOCK = threading.Lock()
 
 
 def _mn(t):
+    """The whole mnemonic, modifiers included: RET.ABS takes an absolute
+    target and RET.REL a PC-relative one, so they are learned apart."""
     t = re.sub(r"^@!?U?P[T0-9]\s+", "", t.strip())
-    return t.split(" ", 1)[0].split(".", 1)[0]
+    return t.split(" ", 1)[0]
 
 
 def _maybe_pcrel(arch, t):

@@ -107,7 +107,14 @@ def main(repo: Path, archs: list[int]) -> None:
             neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
-        (fields128 if a >= 70 else fields64).update(x for x in f if x.strip())
+        if a >= 70:
+            fields128.update(x for x in f if x.strip())
+        else:
+            # 64-bit languages each include only their own layers' fields
+            (dst / f"sass_gen_sm{a}_fields.sinc").write_text(
+                "\n".join(sorted(x for x in f if x.strip())) + "\n"
+            )
+            fields64.add(a)
         for hw in HW.get(a, []):
             marked = L / f"m{a}_{hw}"
             if marked.exists():
@@ -123,30 +130,29 @@ def main(repo: Path, archs: list[int]) -> None:
         _include_in_token(
             dst / "sass_base.sinc", "define token instr128(128)", "sass_gen_fields.sinc"
         )
-    if fields64:
-        (dst / "sass_gen64_fields.sinc").write_text("\n".join(sorted(fields64)) + "\n")
+    for a in sorted(fields64):
         _include_in_token(
             dst / "sass_pascal_base.sinc",
             "define token instr64(64)",
-            "sass_gen64_fields.sinc",
+            f"sass_gen_sm{a}_fields.sinc",
+            guard=f"GEN_SM{a}",
         )
     for a in archs:
         _wire_slaspec(dst / f"sass_sm{a}.slaspec", a)
 
 
-def _include_in_token(path: Path, token_line: str, inc: str) -> None:
+def _include_in_token(path: Path, token_line: str, inc: str, guard: str = "") -> None:
     s = path.read_text()
     marker = f'@include "{inc}"'
     if marker in s:
         return
-    s = s.replace(
-        token_line + "\n",
-        token_line
-        + "\n    # fields used by the generated constructors (sass_gen_sm*.sinc)\n"
-        + marker
-        + "\n",
-        1,
-    )
+    if guard:  # only the languages that define the guard pay for the fields
+        marker = f"@ifdef {guard}\n{marker}\n@endif"
+    note = "    # fields used by the generated constructors (sass_gen_sm*.sinc)\n"
+    if note in s:
+        s = s.replace(note, note + marker + "\n", 1)
+    else:
+        s = s.replace(token_line + "\n", token_line + "\n" + note + marker + "\n", 1)
     path.write_text(s)
 
 
@@ -155,7 +161,7 @@ def _wire_slaspec(path: Path, arch: int) -> None:
         print(f"{path.name}: missing, not wired")
         return
     s = path.read_text()
-    if f"GEN_SM{arch}" in s:
+    if f"GEN_SM{arch}" in s or f"sass_gen_sm{arch}.sinc" in s:
         return
     lines = s.splitlines()
     first_inc = next(i for i, ln in enumerate(lines) if ln.startswith("@include"))

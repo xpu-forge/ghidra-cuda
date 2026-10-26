@@ -62,7 +62,8 @@ WORDS: list = []
 
 def intercepts(arch: int, lid: str) -> set[str]:
     """Hand-written roots that, in the merged language, take words the
-    generated layer renders exactly, and render more of them wrong than right."""
+    generated layer renders exactly, and are not the only right rendering of
+    any observed word."""
     import ctors as CT
     import nv
 
@@ -75,11 +76,13 @@ def intercepts(arch: int, lid: str) -> set[str]:
             continue
         loc = locs[0][len(f"m{arch}_") :]
         ok = gcheck.norm(txt) == gcheck.norm(t) or gcheck.float_equiv(t, txt)
-        if ok:
-            right[loc] += 1
-        elif GEN_EXACT.get(w):
+        if ok and not GEN_EXACT.get(w):
+            right[loc] += 1  # only this root renders it right
+        elif not ok and GEN_EXACT.get(w):
             stolen[loc] += 1
-    return {loc for loc, n in stolen.items() if n >= right[loc]}
+    # a root that is the only right rendering of some word stays; pattern
+    # conflicts with it are resolved by specialising the generated side
+    return {loc for loc, n in stolen.items() if n and not right[loc]}
 
 
 def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
@@ -93,6 +96,13 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     (
         L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
     ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+    fields_inc = "sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc"
+
+    def rewrite():
+        E.write(str(L / f"sass_gen_sm{arch}"))
+        (L / fields_inc).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+
+    BA.resolve_conflicts(E, arch, f"sass_gen_sm{arch}.slaspec", rewrite)
     errs = BA.compile_lang(arch)
     if errs:
         raise SystemExit(errs[:2000])
@@ -206,22 +216,28 @@ def main(arch: int):
     spec = L / f"sass_merged_sm{arch}.slaspec"
 
     def write_and_compile(Em):
-        Em.write(str(L / f"sass_gen_sm{arch}"))
-        (
-            L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
-        ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
-        spec.write_text(
-            "".join(f'@include "{x}"\n' for x in inc)
-            + f'@include "sass_gen_sm{arch}.sinc"\n'
-        )
         import subprocess
 
-        p = subprocess.run(
-            [str(G / "support" / "sleigh"), spec.name],
-            cwd=L,
-            capture_output=True,
-            text=True,
-        )
+        for _ in range(8):
+            Em.write(str(L / f"sass_gen_sm{arch}"))
+            (
+                L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
+            ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
+            spec.write_text(
+                "".join(f'@include "{x}"\n' for x in inc)
+                + f'@include "sass_gen_sm{arch}.sinc"\n'
+            )
+            p = subprocess.run(
+                [str(G / "support" / "sleigh"), spec.name],
+                cwd=L,
+                capture_output=True,
+                text=True,
+            )
+            out = p.stdout + p.stderr
+            if "identical patterns" not in out or not Em.drop_identical(
+                out, f"sass_gen_sm{arch}.sinc"
+            ):
+                break
         return "\n".join(
             ln
             for ln in (p.stdout + p.stderr).splitlines()
@@ -280,6 +296,11 @@ def main(arch: int):
             if errs:
                 print(errs[:2000])
                 return
+    BA.resolve_conflicts(E, arch, spec.name, lambda: write_and_compile(E))
+    errs = write_and_compile(E)
+    if errs:
+        print(errs[:2000])
+        return
     _score(lid, arch, ov)
 
 

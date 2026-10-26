@@ -19,8 +19,12 @@ GHIDRA = WORK / "ghidra"
 CACHE = WORK / "cache"
 TMP = WORK / "tmp"
 NVDISASM = os.environ.get("PROBE_NVDISASM", "nvdisasm")
-CORPUS = Path(
-    os.environ.get(
-        "PROBE_CORPUS", Path(__file__).resolve().parents[2] / "test" / "cubins"
-    )
-)
+# one or more directories of real cubins (os.pathsep-separated)
+CORPORA = [
+    Path(p)
+    for p in os.environ.get(
+        "PROBE_CORPUS", str(Path(__file__).resolve().parents[2] / "test" / "cubins")
+    ).split(os.pathsep)
+    if p
+]
+CORPUS = CORPORA[0]
