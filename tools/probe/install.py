@@ -56,6 +56,38 @@ def neutral(text: str) -> str:
     return HEADER + "\n".join(out) + "\n"
 
 
+PART_BYTES = 450_000  # the repository refuses files over 500 KB
+
+
+def write_split(dst: Path, stem: str, text: str) -> None:
+    """Write <stem>.sinc, as consecutive parts it @includes when the text is
+    larger than PART_BYTES.  Parts break only between statements, never inside
+    a constructor body, and keep their order (SLEIGH has no forward
+    references)."""
+    for old in dst.glob(f"{stem}_part*.sinc"):
+        old.unlink()
+    if len(text.encode()) <= PART_BYTES:
+        (dst / f"{stem}.sinc").write_text(text)
+        return
+    parts, cur, size, depth = [], [], 0, 0
+    for ln in text.splitlines(keepends=True):
+        # a boundary: any line that starts a new statement outside a body
+        if size > PART_BYTES * 0.9 and depth == 0 and ln[:1] not in (" ", "\t", "}"):
+            parts.append("".join(cur))
+            cur, size = [], 0
+        cur.append(ln)
+        size += len(ln.encode())
+        code = re.sub(r'"[^"]*"', "", ln.split("#", 1)[0])
+        depth += code.count("{") - code.count("}")
+    parts.append("".join(cur))
+    names = [f"{stem}_part{i + 1}.sinc" for i in range(len(parts))]
+    for n, t in zip(names, parts):
+        (dst / n).write_text(t)
+    (dst / f"{stem}.sinc").write_text(
+        HEADER + "".join(f'@include "{n}"\n' for n in names)
+    )
+
+
 def dropped_roots(marked: Path) -> list[int]:
     """1-based line numbers (in the original file) where a replaced root starts."""
     out, prev = [], False
@@ -103,8 +135,8 @@ def main(repo: Path, archs: list[int]) -> None:
     fields128, fields64 = set(), set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
-        (dst / f"sass_gen_sm{a}.sinc").write_text(
-            neutral((L / f"sass_gen_sm{a}.sinc").read_text())
+        write_split(
+            dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
         if a >= 70:
