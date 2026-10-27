@@ -141,6 +141,7 @@ class Emitter:
     _target_tables: set = field(default_factory=set)
     _pred_tables: set = field(default_factory=set)
     _display_only: set = field(default_factory=set)
+    _wide: set = field(default_factory=set)  # tables exporting 8 bytes
     _namelist: dict = field(default_factory=dict)  # group table -> (bits, render)
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
@@ -149,6 +150,8 @@ class Emitter:
     sem_override: dict = field(default_factory=dict)
     skip: set = field(default_factory=set)  # tags left out (pattern clashes)
     generic: set = field(default_factory=set)  # tags kept to generic semantics
+    # tag -> [(hand-written root pattern, its body)] (see form)
+    hwcopies: dict = field(default_factory=dict)
     # tag -> bits of a group to emit one constructor per value of, because
     # the hand-written grammar gives its values different semantics
     split: dict = field(default_factory=dict)
@@ -297,6 +300,24 @@ class Emitter:
                     self._attached[fname] = "names"
                     lst = [q(render[v]) if v in render else "_" for v in range(1 << n)]
                     self.attach.append(f"attach names [ {fname} ] [ {' '.join(lst)} ];")
+                reg = self._reserved_regfile(render, n)
+                if reg is not None:
+                    # register names with nvdisasm's ???n for reserved values:
+                    # the names are shown, the register is the value
+                    rf, vname = reg, self.fld(lo, hi, "r" + reg.lower())
+                    if vname not in self._attached:
+                        self._attached[vname] = rf
+                        self.attach.append(
+                            f"attach variables [ {vname} ] [ {' '.join(REGFILES[rf][0])} ];"
+                        )
+                    t = self.table(
+                        f"wrapv{fname}",
+                        [f"@T@: {fname} is {fname} & {vname} {{ export {vname}; }}"],
+                    )
+                    (self._ureg_tables if rf == "UR" else self._reg_tables).add(t)
+                    if rf in ("P", "UP"):
+                        self._pred_tables.add(t)
+                    return t
                 t = self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
                 self._note_group(t, g.bits, render)
                 return t
@@ -309,6 +330,19 @@ class Emitter:
         t = self.table(f"seg{g.bits}{si}", lines)
         self._note_group(t, g.bits, render)
         return t
+
+    @staticmethod
+    def _reserved_regfile(render: dict[int, str], n: int) -> str | None:
+        """The register file a name list shows, apart from values nvdisasm
+        prints as ???<value>."""
+        for rf, (names, nb) in REGFILES.items():
+            if nb != n:
+                continue
+            if any(s == f"???{v}" for v, s in render.items()) and all(
+                s == names[v] or s == f"???{v}" for v, s in render.items()
+            ):
+                return rf
+        return None
 
     def _note_group(self, t: str, bits: list[int], render: dict[int, str]) -> None:
         self._namelist[t] = (list(bits), dict(render))
@@ -373,10 +407,46 @@ class Emitter:
             self.fields[sg] = f"    {sg} = ({hi},{hi})"
             lines.append(f'@T@: "+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}')
             lines.append(f"@T@: {inner} is {inner} & {sg}=1 {{ export {inner}; }}")
+        elif (
+            len(rs) == 1
+            and rs[0][0] % 4 == 0
+            and not r.get("pcrel")
+            and r["scale"] == 1
+            and (
+                (len(g.bits) == 64 and not r["signed"] and not r.get("float"))
+                or (
+                    r.get("float")
+                    and r["shift"] % 4 == 0
+                    and len(g.bits) % 4 == 0
+                    and r["shift"] + len(g.bits) == 64
+                )
+            )
+        ):
+            # SLEIGH shows a 64-bit constant as a signed number; nvdisasm shows
+            # it unsigned (or, for a double, as its bit pattern here).  With the
+            # top bit set, print it digit by digit.
+            lo, hi = rs[0]
+            sg = f"{self.prefix}f_{hi}_{hi}_sgn"
+            self.fields[sg] = f"    {sg} = ({hi},{hi})"
+            digits = []
+            for k in range(len(g.bits) // 4 - 1, -1, -1):
+                fname = self.fld(lo + 4 * k, lo + 4 * k + 3, "hex")
+                if fname not in self._attached:
+                    self._attached[fname] = "names"
+                    names = " ".join(q(f"{v:x}") for v in range(16))
+                    self.attach.append(f"attach names [ {fname} ] [ {names} ];")
+                digits.append(fname)
+            zeros = "0" * (r.get("shift", 0) // 4) if r.get("float") else ""
+            tail = f'^"{zeros}"' if zeros else ""
+            lines.append(f"@T@: {inner} is {inner} & {sg}=0 {{ export {inner}; }}")
+            lines.append(
+                f'@T@: "0x"^{"^".join(digits)}{tail} is {inner} & {sg}=1 & '
+                f'{" & ".join(digits)} {{ export {inner}; }}'
+            )
         else:
             lines.append(f"@T@: {inner} is {inner} {{ export {inner}; }}")
         t = self.table(f"num{g.bits}{r}", lines)
-        if sz == 8:
+        if not r.get("pcrel") and sz == 8:
             self._wide.add(t)  # a 64-bit value (a double's bit pattern)
         if r.get("pcrel"):
             self._target_tables.add(t)
@@ -611,6 +681,17 @@ class Emitter:
                     f"# {tag}!{k}: {m.text}\n:{disp} is {' & '.join(cons + more)}"
                     f" {{ build pred_exec; {sem} }}\n"
                 )
+        # where a hand-written root decodes some of this form's words with
+        # its own semantics: a copy restricted to that root's pattern, with
+        # the root's body over its own (hidden) operands
+        for k, (hpat, hbody, hbits) in enumerate(self.hwcopies.get(tag, [])):
+            more = self.constraint({b: v for b, v in hbits.items() if b not in pins})
+            head = f":{disp} is {' & '.join(cons + more)} & {hpat}"
+            if head in self.skip or f"{tag}@{k}" in self.skip:
+                continue
+            self.ctors.append(
+                f"# {tag}@{k}: {m.text}\n{head} {{ build pred_exec; {hbody} }}\n"
+            )
         self.optabs_of[tag] = optabs
         import random as _r
 
@@ -653,6 +734,16 @@ class Emitter:
             body, extra = self._operand_value(plain, core, shape, fam)
             return [("", body)], extra
         first = next((i for i, it in enumerate(op) if self._valued_table(it)), None)
+        if first is None:
+            # a literal register (-RZ) is the value
+            first = next(
+                (
+                    i
+                    for i, it in enumerate(op)
+                    if it.startswith('"') and self.is_lit_reg(it[1:-1])
+                ),
+                None,
+            )
         if first is None:
             return [("", "")], []
         pre = [x for x in groups if op.index(x) < first]
@@ -898,6 +989,12 @@ class Emitter:
             else:
                 lit = "".join(x[1:-1] for x in op)
                 body = f"export {lit};" if self.is_lit_reg(lit) else ""
+                hx = re.match(r"^(-?)0x([0-9a-f]+)$", lit)
+                if hx and int(hx.group(2), 16) < 1 << 32:
+                    # a value made literal by a special-value form (IMAD.MOV's
+                    # 0x1): nvdisasm prints integers in hex, floats never
+                    v = int(hx.group(2), 16) * (-1 if hx.group(1) else 1)
+                    body = f"export {v & 0xFFFFFFFF:#x}:4;"
                 if lit[:1] == "!" and self.is_lit_reg(lit[1:]) and "P" in lit:
                     body = f"local nv:1 = !{lit[1:]}; export nv;"
                 t = self.table(

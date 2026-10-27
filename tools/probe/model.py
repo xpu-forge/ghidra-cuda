@@ -112,6 +112,14 @@ def mode_flip(t0: str, t: str) -> bool:
     other than one bit's worth (RET.ABS 0x10 -> RET.REL 0x140): a mode bit
     that reinterprets the number, not part of it.  Kept fixed, so each mode
     is learned as a form of its own."""
+    for x, y in zip(split_operands(t0), split_operands(t)):
+        # a memory operand that switches addressing mode (a descriptor, a
+        # 64-bit base): the fields after it mean something else
+        if x.startswith(("[", "desc[")) and (
+            x.startswith("desc[") != y.startswith("desc[")
+            or (".64" in x) != (".64" in y)
+        ):
+            return True
     if t0.split(" ", 1)[0] == t.split(" ", 1)[0]:
         return False
     for x, y in zip(split_operands(t0), split_operands(t)):

@@ -218,7 +218,7 @@ def choose_semantics(
             continue
         used[t].add(locs[0])
         reached[t].append((w, locs[0]))
-        if gcheck.norm(htxt) == gcheck.norm(nt):
+        if gcheck.same_meaning(nt, htxt):
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
@@ -301,6 +301,9 @@ CHOICE: dict = {}  # tag -> index of the hand-written body to offer next
 MAX_CHOICES = 3  # bodies offered to one form before it keeps generic semantics
 REASON: dict = {}  # tag -> (why it has the semantics it has, detail)
 OFFERED_HW: set = set()  # tags offered a body that reads hand-written sub-tables
+HWCOPY: dict = {}  # tag -> [(root pattern, root body)]: copies on a root's words
+HWCOPY_LOC: dict = {}  # tag -> [root location] parallel to HWCOPY
+HWCOPY_REFUSED: set = set()  # (tag, root location) whose copy did not compile
 
 
 def _candidates(lib, E: emit.Emitter, t: str, roots: list) -> list:
@@ -370,7 +373,7 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         n = gcheck.norm(t)
         if tag is None or not (gcheck.norm(gt) == n or gcheck.float_equiv(t, gt)):
             continue
-        if not (gcheck.norm(ht) == n or gcheck.float_equiv(t, ht)):
+        if not gcheck.same_meaning(t, ht):
             continue
         if PC.is_generic(gops) and not PC.is_generic(hops):
             stats["generic"] += 1
@@ -416,6 +419,9 @@ def _splitting_group(
         if not all(
             x == "" or x.startswith(".") for segs in g.values.values() for x in segs
         ):
+            continue
+        # nor a reuse hint, which changes nothing the instruction does
+        if all(x in ("", ".reuse") for segs in g.values.values() for x in segs):
             continue
         by: dict = {}
         for w, loc in zip(words, locs):
@@ -496,11 +502,25 @@ def prepare(arch: int, R, src: Path | None = None):
     return keep
 
 
+def extra_words(arch: int) -> list[int]:
+    """More observed words, if $PROBE_WORK/seeds/extra_sm<arch>.jsonl exists
+    (words near the seed words that nvdisasm accepts): they shape the forms
+    like the seed words do but are not scored as probe words."""
+    p = config.SEEDS / f"extra_sm{arch}.jsonl"
+    if not p.exists():
+        return []
+    return [
+        model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+        for r in map(json.loads, open(p))
+    ]
+
+
 def observed_words(arch: int) -> list[int]:
     recs = [json.loads(ln) for ln in open(config.SEEDS / f"sm_{arch}.jsonl")]
     return sorted(
         {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
         | set(corpus_words(arch))
+        | set(extra_words(arch))
     )
 
 
@@ -757,6 +777,7 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E.extras = EXTRAS
     E.split = SPLIT
     E.generic = GENERIC
+    E.hwcopies = HWCOPY
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):
