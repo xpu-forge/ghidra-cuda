@@ -287,6 +287,9 @@ CHOICE: dict = {}  # tag -> index of the hand-written body to offer next
 MAX_CHOICES = 3  # bodies offered to one form before it keeps generic semantics
 REASON: dict = {}  # tag -> (why it has the semantics it has, detail)
 OFFERED_HW: set = set()  # tags offered a body that reads hand-written sub-tables
+HWCOPY: dict = {}  # tag -> [(root pattern, root body)]: copies on a root's words
+HWCOPY_LOC: dict = {}  # tag -> [root location] parallel to HWCOPY
+HWCOPY_REFUSED: set = set()  # (tag, root location) whose copy did not compile
 
 
 def _candidates(lib, E: emit.Emitter, t: str, roots: list) -> list:
@@ -402,6 +405,9 @@ def _splitting_group(
         if not all(
             x == "" or x.startswith(".") for segs in g.values.values() for x in segs
         ):
+            continue
+        # nor a reuse hint, which changes nothing the instruction does
+        if all(x in ("", ".reuse") for segs in g.values.values() for x in segs):
             continue
         by: dict = {}
         for w, loc in zip(words, locs):
@@ -743,6 +749,7 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E.extras = EXTRAS
     E.split = SPLIT
     E.generic = GENERIC
+    E.hwcopies = HWCOPY
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):

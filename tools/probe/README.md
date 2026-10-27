@@ -126,6 +126,20 @@ before is withdrawn. The build ends with no observed word whose generated
 p-code differs from the hand-written grammar's; words the hand-written grammar
 does not render exactly have no reference and are not checked.
 
+### Not worse than the hand-written grammar
+
+A form left with generic semantics may still take words a hand-written root
+renders exactly. For each such root the form gets a copy restricted to the
+root's own pattern, with the root's body reading the root's own operand
+sub-tables as hidden operands: the text is the generated form's, the p-code
+the hand-written one, and SLEIGH prefers the copy on the words both match
+because its pattern is narrower. Where the root renders only some of the
+form's words right, the copies are limited to the values of a group of the
+form for which it does. A copy that costs any observed word its exact
+rendering, does not compile, or acts differently in the p-code check is
+removed. Integers a special-value form prints literally (`IMAD.MOV`'s `0x1`)
+are exported as constants.
+
 ## Merging
 
 `build_merged.py` compiles the hand-written sub-tables, the generated
