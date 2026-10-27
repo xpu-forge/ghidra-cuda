@@ -209,39 +209,59 @@ charging it is given alongside.
 
 ## Blackwell: the probe-derived generated layer
 
-sm_100 and sm_120 each carry a generated layer (`sass_sm100_gen.sinc`,
-`sass_sm120_gen.sinc`) derived by black-box probing of `nvdisasm --binary` from
-CUDA 12.9 (see PROVENANCE.md). Hand-written root constructors that the layer
-renders at least as well are compiled out for that architecture with
-`@ifndef GEN_SM<arch>`; Volta through Hopper are unaffected (their rendering
-was checked word for word against the unmodified grammar on 64,476 words).
+sm_100, sm_101, sm_103 and sm_120 each carry a generated layer
+(`sass_gen_sm<arch>.sinc`) derived by black-box probing of `nvdisasm --binary`
+from CUDA 12.9 (see PROVENANCE.md and `tools/probe/README.md`). Hand-written
+root constructors the layer renders at least as well are compiled out for that
+architecture with `@ifndef GEN_SM<arch>`. sm_121 uses the sm_120 grammar:
+`nvdisasm` renders every probed word the same under both (the 19,689 seed
+words of the two architectures it decodes, and 20,000 random words, of which
+523 decode). Volta
+through Hopper and Pascal are unaffected: their rendering is identical to the
+unmodified grammar on 72,629 seed words.
 
-Measured against `nvdisasm` 12.9 on the probe words (up to sixteen per form,
-spanning every form the black-box seeding found) and on the real cubins in
-`test/cubins`. "Exact or equivalent" counts a float immediate shown as its
-IEEE bit pattern (SLEIGH cannot print floating point) and an exact text whose
-Ghidra operand count differs.
+Measured against `nvdisasm` 12.9 on the probe words (up to sixteen per form)
+and on the real cubins in `test/cubins`. "Exact or equivalent" counts a float
+immediate shown as its IEEE bit pattern (SLEIGH cannot print floating point)
+and an exact text whose Ghidra operand count differs.
 
 | language | probe words | hand-written alone | with generated layer | real-cubin words | .sla (inflated) |
 |---|---:|---:|---:|---:|---:|
-| sm_100 | 9,490 | 21.13% | **92.71%** | 288 -> **296 of 296** | 2.68 MiB |
-| sm_120 | 9,404 | 20.64% | **91.31%** | (no sm_120 cubins) | 3.05 MiB |
+| sm_100 | 9,490 | 21.13% | **99.33%** | 288 -> **296 of 296** | 5.91 MiB |
+| sm_101 | 9,089 | 21.31% | **98.98%** | (no cubins) | 4.40 MiB |
+| sm_103 | 9,562 | 20.77% | **99.06%** | (no cubins) | 4.90 MiB |
+| sm_120 | 9,404 | 20.64% | **98.90%** | (no cubins) | 6.42 MiB |
+| sm_121 (sm_120 grammar) | 9,381 | 20.68% | **98.94%** | (no cubins) | (sm_120's) |
 
-sm_120 has its own `.sla` now: `nvdisasm` renders about 15% of sm_100 words
-differently under SM120 (refused, extra operands, different modifiers), so the
-two can no longer share one grammar.
+Semantics are checked by evaluation (`tools/probe/pcode_check.py`): on every
+probe and cubin word the hand-written grammar renders exactly, the installed
+grammar's p-code is run against the hand-written p-code on the same random
+machine states. No word acts differently on any of the five languages, and
+none produces unimplemented p-code. Where the hand-written grammar has a real
+body, the installed one is a generic `sass_<OP>` call on 186 (sm_100), 137
+(sm_101), 186 (sm_103), 146 (sm_120) and 148 (sm_121) of those words, mostly
+`IMAD` (the generic hand-written `IMAD` root alone costs about 14.5 MiB of
+`.sla` and is always compiled out on Blackwell) and forms that also render
+words the hand-written constructor gets wrong.
 
-What remains, by cause:
+What remains of the text, by cause:
 
-* forms whose model does not verify (about 10% of forms): mostly memory,
-  atomic and surface operations whose cache-policy modifiers interact across
-  fields, and value-dependent elisions (`+RZ`, `a[0x0+...]`) not yet split
-  into their own forms;
-* negative absolute branch targets: `nvdisasm` prints them signed, a SLEIGH
-  constant export prints the unsigned 64-bit value. Compiled code never has
-  them;
-* opcode slots `nvdisasm` accepts but prints with no mnemonic (45 on sm_100,
-  38 on sm_120): black-box probing has nothing to name them with.
+* negative absolute branch and call targets (`CALL`, `BRA`, `BSSY`, `RET`,
+  `WARPSYNC`, 28 to 43 words per language): `nvdisasm` prints them signed, a
+  SLEIGH address export prints the unsigned 64-bit value. Compiled code never
+  has them;
+* 64-bit immediates with the top bit set (`MOV.64`, `UMOV.64`, `MOV64IUR`, 18
+  words on sm_120): `nvdisasm` prints them unsigned, SLEIGH prints a 64-bit constant
+  signed;
+* `desc[UR63]` memory operands of `LD`/`ST`/`LDG`/`STG` (10 or 11 words
+  per language): the hand-written constructor prints `URZ`, and the probed form
+  does not verify (the offset field is elided in every seed word);
+* forms whose model does not verify on every field combination (wide
+  `LDG`/`STG` `.256`, `LDGSTS`, `SULD`/`SUST`, `UTCHMMA`, some `HFMA2`
+  and `I2F.F64.S64` forms): their words decode as nothing;
+* opcode slots `nvdisasm` accepts but prints with no mnemonic (44 12-bit
+  opcodes on sm_100, 28 on sm_101, 41 on sm_103, 37 on sm_120): black-box
+  probing has nothing to name them with; they are not among the probe words.
 
 ## Method
 

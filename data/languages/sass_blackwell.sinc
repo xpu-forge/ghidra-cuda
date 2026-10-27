@@ -159,20 +159,12 @@
 
 # F2FP8.E4M3 — float → 8-bit float, E4M3 format
 # Opcode 0x340 — needs verification.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"F2FP.E4M3" rd, rs1                     is pred_exec & op_full=0x340 & rd & rs1
 
 {
     build pred_exec;
     rd = F2Fp8(rs1);
 }
-@endif
-@endif
-@endif
-@endif
 
 # F2FP8.E5M2 — float → 8-bit float, E5M2 format
 # Opcode 0x341 — needs verification.
@@ -314,14 +306,12 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # mov64_mod is pinned so a future third form at either opcode decodes as
 # UNKNOWN rather than silently rendering with the wrong destination file.
 
-@ifndef GEN_SM120
 :"MOV.64" rd64, imm64_disp    is pred_exec & op_full=0x402 & mov64_mod=0x00
                                  & rd64 & imm64_disp
 {
     build pred_exec;
     rd64 = imm64_disp;
 }
-@endif
 
 @ifndef GEN_SM120
 :"UMOV.64" ureg_d64, imm64_disp  is pred_exec & op_full=0x482 & mov64_mod=0x08
@@ -412,18 +402,14 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # the SPLIT_BRANCH_OFFSET guard) because plain BRA / CALL use the identical
 # split field on Hopper and Blackwell — only the [33:32] tag differs.
 
-@ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
-@ifndef GEN_SM120
 :"BRA.U" upred_idx, bra_target        is pred_exec & op_full=0x547 & ubra_tag=1
                                          & upred_neg=0 & upred_idx & bra_target
 {
     build pred_exec;
     if (upred_idx != 0) goto bra_target;
 }
-@endif
-@endif
 @endif
 @endif
 

@@ -18,20 +18,12 @@
 # already builds for S2R (that file is included ahead of this one in every
 # slaspec).  Bit 80 is the width: set = the 64-bit default, printed with no
 # suffix, clear = ".32".  All in the corpus are the 64-bit form.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :CS2R rd64, sr_src         is pred_exec & op_full=0x805 & p3m_cs2r_w=1
                             & rd64 & sr_src
 {
     build pred_exec;
     rd64 = zext(sr_src);
 }
-@endif
-@endif
-@endif
-@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -290,10 +282,6 @@ vote_rd: rd               is rd
 # there are two constructors. rd_raw is pinned in the PARENT pattern of each,
 # never only inside a sub-table -- a sub-table that can fail to resolve stops
 # the decoder dead at that address.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"VOTE.ALL" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
@@ -302,15 +290,7 @@ vote_rd: rd               is rd
     vote_rd = VoteBallot(vote_src);
     hi_pd = VoteAll(vote_src);
 }
-@endif
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"VOTE.ALL" hi_pd, vote_src           is pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw=0xff
                          & hi_pd & vote_src
@@ -318,14 +298,8 @@ vote_rd: rd               is rd
     build pred_exec;
     hi_pd = VoteAll(vote_src);
 }
-@endif
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM100
 @ifndef GEN_SM101
-@ifndef GEN_SM103
 @ifndef GEN_SM120
 :"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw!=0xff
@@ -337,13 +311,7 @@ vote_rd: rd               is rd
 }
 @endif
 @endif
-@endif
-@endif
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw=0xff
                          & hi_pd & vote_src
@@ -351,10 +319,6 @@ vote_rd: rd               is rd
     build pred_exec;
     hi_pd = VoteAny(vote_src);
 }
-@endif
-@endif
-@endif
-@endif
 
 # --- VOTEU (0x886) — uniform destination pair -----------------------------
 # All in the corpus are `VOTEU.ANY URd, UPT, PT`; the .ALL encoding is
@@ -586,7 +550,6 @@ redux_ty:                 is g_signed=0 { }
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
-@ifndef GEN_SM103
 @ifndef GEN_SM120
 :"REDUX.MAX"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=5
@@ -596,7 +559,6 @@ redux_ty:                 is g_signed=0 { }
     local sgn:1 = g_signed;
     ureg_d = ReduxMax(rs1, sgn);
 }
-@endif
 @endif
 @endif
 @endif
@@ -804,14 +766,12 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
-@ifndef GEN_SM120
 :POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
 
 {
     build pred_exec;
     rd = popcount(rs2);
 }
-@endif
 @endif
 @endif
 @endif
@@ -889,20 +849,12 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # ============================================================================
 # ERRBAR — Error Barrier (opcode 0x9AB)
 # ============================================================================
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :ERRBAR                    is pred_exec & op_full=0x9AB
 
 {
     build pred_exec;
     ErrBar();
 }
-@endif
-@endif
-@endif
-@endif
 
 # ============================================================================
 # CCTL — Cache Control (opcode 0x98F)
@@ -991,10 +943,6 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @endif
 
 # 0x389 — register lane + register clamp.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
                         is pred_exec & op_full=0x389 & shfl_mode
                          & hi_pd & rd & rs1 & rs2 & hi_rs
@@ -1004,10 +952,6 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     rd = ShflSync(rs1, rs2, hi_rs);
     hi_pd = ShflPred(rs2);
 }
-@endif
-@endif
-@endif
-@endif
 
 # ============================================================================
 # B2R.RESULT — Barrier to Register (opcode 0x31C)
@@ -1030,10 +974,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # left to UNKNOWN rather than guessed at.
 define pcodeop B2rResult;
 
-@ifndef GEN_SM100
 @ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"B2R.RESULT" rd, hi_pd   is pred_exec & op_full=0x31C & r2x_b2r_mode=1
                            & rd & hi_pd
 
@@ -1042,9 +983,6 @@ define pcodeop B2rResult;
     rd = B2r(0:4);
     hi_pd = B2rResult(0:4);
 }
-@endif
-@endif
-@endif
 @endif
 
 # ============================================================================
@@ -1172,10 +1110,6 @@ sgxt_t:                   is g_signed=1 { }
 sgxt_w:                   is r2x_sgxt_w=0 { }
 sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp
                            is pred_exec & op_full=0x81A
                             & sgxt_w & sgxt_t & rd & rs1 & imm32u_disp
@@ -1184,10 +1118,6 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
     build pred_exec;
     rd = SignExtractBits(rs1, imm32u_disp);
 }
-@endif
-@endif
-@endif
-@endif
 
 # ============================================================================
 # Memory family fillers observed in real Turing cubins
@@ -1220,8 +1150,6 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 # labelled with a modifier set nothing in the corpus supports.
 @ifndef GEN_SM100
 @ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
                                & bmov_bhi=0 & hi_stg_flag_bit84=1
 
@@ -1229,8 +1157,6 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
     build pred_exec;
     rd = Bmov(bmov_bidx);
 }
-@endif
-@endif
 @endif
 @endif
 

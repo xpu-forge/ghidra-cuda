@@ -970,6 +970,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=0 & mem_e=1 & mem_a64=3
@@ -982,10 +983,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=1 & mem_e=1 & mem_a64=3
@@ -998,10 +1001,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=2 & mem_e=1 & mem_a64=3
@@ -1014,10 +1019,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=3 & mem_e=1 & mem_a64=3
@@ -1030,7 +1037,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 @endif
+@endif
 
+@ifndef GEN_SM103
 :"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=4 & mem_e=1 & mem_a64=3
@@ -1040,10 +1049,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = *[global]:4 g_addr;
 }
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=5 & mem_e=1 & mem_a64=3
@@ -1053,6 +1064,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = *[global]:8 g_addr;
 }
+@endif
 @endif
 @endif
 @endif
@@ -1139,7 +1151,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # LD.E -- opcode 0x980 -- generic load; the generic window is modelled as global
 # --------------------------------------------------------------------------
 
+@ifndef GEN_SM100
 @ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LD.E.U8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=0 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
@@ -1148,9 +1163,14 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = zext(*[global]:1 g_addr);
 }
 @endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
+@ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LD.E.S8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=1 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
@@ -1160,9 +1180,13 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 @endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LD.E.U16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=2 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
@@ -1172,8 +1196,13 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 @endif
+@endif
+@endif
 
 @ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LD.E.S16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=3 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
@@ -1181,6 +1210,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = sext(*[global]:2 g_addr);
 }
+@endif
+@endif
+@endif
 @endif
 
 :"LD.E"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=4 & mem_e=1 & mem_a64=3
@@ -1191,7 +1223,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = *[global]:4 g_addr;
 }
 
+@ifndef GEN_SM100
 @ifndef GEN_SM101
+@ifndef GEN_SM103
 @ifndef GEN_SM120
 :"LD.E.64"^r2m_seml rd64, g_addr  is pred_exec & op_full=0x980 & mem_width=5 & mem_e=1 & mem_a64=3
                               & rd64 & g_addr
@@ -1202,8 +1236,13 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LD.E.128"^r2m_seml rd128, g_addr  is pred_exec & op_full=0x980 & mem_width=6 & mem_e=1 & mem_a64=3
                               & rd128 & g_addr
                               & r2m_seml
@@ -1211,6 +1250,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd128 = *[global]:16 g_addr;
 }
+@endif
+@endif
+@endif
 @endif
 
 # --------------------------------------------------------------------------
@@ -1284,79 +1326,159 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = zext(*[shared]:1 sm_addr);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u^".S8" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=1 & mem_e=0 & lds_u
                               & rd & sm_addr
 {
     build pred_exec;
     rd = sext(*[shared]:1 sm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u^".U16" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=2 & mem_e=0 & lds_u
                               & rd & sm_addr
 {
     build pred_exec;
     rd = zext(*[shared]:2 sm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u^".S16" rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=3 & mem_e=0 & lds_u
                               & rd & sm_addr
 {
     build pred_exec;
     rd = sext(*[shared]:2 sm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u rd, sm_addr  is pred_exec & op_full=0x984 & mem_width=4 & mem_e=0 & lds_u
                               & rd & sm_addr
 {
     build pred_exec;
     rd = *[shared]:4 sm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u^".64" rd64, sm_addr  is pred_exec & op_full=0x984 & mem_width=5 & mem_e=0 & lds_u
                               & rd64 & sm_addr
 {
     build pred_exec;
     rd64 = *[shared]:8 sm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"LDS"^lds_u^".128" rd128, sm_addr  is pred_exec & op_full=0x984 & mem_width=6 & mem_e=0 & lds_u
                               & rd128 & sm_addr
 {
     build pred_exec;
     rd128 = *[shared]:16 sm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
 # --------------------------------------------------------------------------
 # STS -- opcode 0x388 -- shared-memory store, register base
 # --------------------------------------------------------------------------
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.U8 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=0 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2
 {
     build pred_exec;
     *[shared]:1 sm_addrs = rs2:1;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.S8 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=1 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2
 {
     build pred_exec;
     *[shared]:1 sm_addrs = rs2:1;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.U16 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=2 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2
 {
     build pred_exec;
     *[shared]:2 sm_addrs = rs2:2;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.S16 sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=3 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2
 {
     build pred_exec;
     *[shared]:2 sm_addrs = rs2:2;
 }
+@endif
+@endif
+@endif
+@endif
 
 :STS sm_addrs, rs2  is pred_exec & op_full=0x388 & mem_width=4 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2
@@ -1365,38 +1487,46 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     *[shared]:4 sm_addrs = rs2;
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.64 sm_addrs, rs2_64  is pred_exec & op_full=0x388 & mem_width=5 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2_64
 {
     build pred_exec;
     *[shared]:8 sm_addrs = rs2_64;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :STS.128 sm_addrs, rs2_128  is pred_exec & op_full=0x388 & mem_width=6 & mem_e=0 & mem_ur=0
                               & sm_addrs & rs2_128
 {
     build pred_exec;
     *[shared]:16 sm_addrs = rs2_128;
 }
+@endif
+@endif
+@endif
+@endif
 
 # --------------------------------------------------------------------------
 # STS -- opcode 0x988 -- shared-memory store, uniform base (UR in the hi_rs slot)
 # --------------------------------------------------------------------------
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :STS.U8 sm_addrs, rs2  is pred_exec & op_full=0x988 & mem_width=0 & mem_e=0 & mem_ur=1
                               & sm_addrs & rs2
 {
     build pred_exec;
     *[shared]:1 sm_addrs = rs2:1;
 }
-@endif
-@endif
-@endif
-@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -1492,54 +1622,110 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # LDL -- opcode 0x983 -- local (per-thread spill) load
 # --------------------------------------------------------------------------
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.U8 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=0 & mem_e=0
                               & rd & lm_addr
 {
     build pred_exec;
     rd = zext(*[local]:1 lm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.S8 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=1 & mem_e=0
                               & rd & lm_addr
 {
     build pred_exec;
     rd = sext(*[local]:1 lm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.U16 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=2 & mem_e=0
                               & rd & lm_addr
 {
     build pred_exec;
     rd = zext(*[local]:2 lm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.S16 rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=3 & mem_e=0
                               & rd & lm_addr
 {
     build pred_exec;
     rd = sext(*[local]:2 lm_addr);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL rd, lm_addr  is pred_exec & op_full=0x983 & mem_width=4 & mem_e=0
                               & rd & lm_addr
 {
     build pred_exec;
     rd = *[local]:4 lm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.64 rd64, lm_addr  is pred_exec & op_full=0x983 & mem_width=5 & mem_e=0
                               & rd64 & lm_addr
 {
     build pred_exec;
     rd64 = *[local]:8 lm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDL.128 rd128, lm_addr  is pred_exec & op_full=0x983 & mem_width=6 & mem_e=0
                               & rd128 & lm_addr
 {
     build pred_exec;
     rd128 = *[local]:16 lm_addr;
 }
+@endif
+@endif
+@endif
+@endif
 
 # --------------------------------------------------------------------------
 # STL -- opcode 0x387 -- local (per-thread spill) store
@@ -1605,20 +1791,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :STL lm_addrs, rs2  is pred_exec & op_full=0x387 & mem_width=4 & mem_e=0 & mem_ur=0
                               & lm_addrs & rs2
 {
     build pred_exec;
     *[local]:4 lm_addrs = rs2;
 }
-@endif
-@endif
-@endif
-@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -1728,18 +1906,12 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :LDC rd, ldc_src  is pred_exec & op_full=0xB82 & mem_width=4 & ldc_mode=0
                               & rd & ldc_src
 {
     build pred_exec;
     rd = *[constmem]:4 ldc_src;
 }
-@endif
-@endif
-@endif
 
 @ifndef GEN_SM101
 @ifndef GEN_SM103
@@ -1822,6 +1994,8 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
 @ifndef GEN_SM120
 :LDCU.S8 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=1
                               & ureg_d_hi2=0 & ureg_d & ldcu_src
@@ -1831,9 +2005,13 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 @endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDCU.U16 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=2
                               & ureg_d_hi2=0 & ureg_d & ldcu_src
 {
@@ -1842,8 +2020,11 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 @endif
+@endif
+@endif
 
 @ifndef GEN_SM100
+@ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
 :LDCU.S16 ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=3
@@ -1855,15 +2036,23 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 @endif
 @endif
+@endif
 
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :LDCU ureg_d, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=4
                               & ureg_d_hi2=0 & ureg_d & ldcu_src
 {
     build pred_exec;
     ureg_d = *[constmem]:4 ldcu_src;
 }
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM101
+@ifndef GEN_SM103
 @ifndef GEN_SM120
 :LDCU.64 ureg_pair, ldcu_src  is pred_exec & op_full=0x7AC & mem_width=5
                               & ureg_d_hi2=0 & ureg_pair & ldcu_src
@@ -1871,6 +2060,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     ureg_pair = *[constmem]:8 ldcu_src;
 }
+@endif
 @endif
 @endif
 
@@ -2819,6 +3009,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicAdd(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.ADD.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=0 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2826,7 +3020,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicAdd(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.ADD.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=0 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2834,6 +3036,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicAdd(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.MIN" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=1 & atoms_type=0 & mem_ur=0
@@ -2843,6 +3049,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicMin(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.MIN.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=1 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2850,7 +3060,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicMin(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.MIN.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=1 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2858,6 +3076,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicMin(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.MAX" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=2 & atoms_type=0 & mem_ur=0
@@ -2867,6 +3089,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicMax(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.MAX.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=2 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2874,7 +3100,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicMax(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.MAX.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=2 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2882,6 +3116,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicMax(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.INC" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=3 & atoms_type=0 & mem_ur=0
@@ -2891,6 +3129,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicInc(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.INC.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=3 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2898,7 +3140,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicInc(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.INC.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=3 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2906,7 +3156,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicInc(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.DEC" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=4 & atoms_type=0 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2914,7 +3172,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicDec(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.DEC.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=4 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2922,7 +3188,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicDec(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.DEC.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=4 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2930,7 +3204,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicDec(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.AND" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=5 & atoms_type=0 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2938,7 +3220,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicAnd(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.AND.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=5 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2946,7 +3236,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicAnd(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.AND.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=5 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2954,6 +3252,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicAnd(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.OR" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=6 & atoms_type=0 & mem_ur=0
@@ -2963,6 +3265,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicOr(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.OR.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=6 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2970,7 +3276,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicOr(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.OR.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=6 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -2978,6 +3292,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicOr(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.XOR" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=7 & atoms_type=0 & mem_ur=0
@@ -2987,6 +3305,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicXor(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.XOR.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=7 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -2994,7 +3316,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicXor(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.XOR.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=7 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -3002,6 +3332,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicXor(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"ATOMS.EXCH" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=8 & atoms_type=0 & mem_ur=0
@@ -3011,6 +3345,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = AtomicExch(sm_addr, rs2);
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.EXCH.S32" rd, sm_addr, rs2  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=8 & atoms_type=1 & mem_ur=0
                               & rd & sm_addr & rs2
@@ -3018,7 +3356,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicExch(sm_addr, rs2);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"ATOMS.EXCH.64" rd64, sm_addr, rs2_64  is pred_exec & op_full=0x38C & mem_e=0
                               & atoms_op=8 & atoms_type=2 & mem_ur=0
                               & rd64 & sm_addr & rs2_64
@@ -3026,6 +3372,10 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd64 = AtomicExch(sm_addr, rs2_64);
 }
+@endif
+@endif
+@endif
+@endif
 
 # ATOMS.POPC.INC.32 (opcode 0xF8C) -- the aggregated-increment form nvcc
 # emits for `atomicAdd(&counter, 1)` under warp aggregation. Only the exact
@@ -3320,19 +3670,11 @@ sr_src: hi_sr_name  is hi_sr_name & hi_sr_idx
     export v;
 }
 
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :S2R rd, sr_src         is pred_exec & op_full=0x919 & rd & sr_src
 {
     build pred_exec;
     rd = sr_src;
 }
-@endif
-@endif
-@endif
-@endif
 
 # S2UR reads the same selector space into a uniform register.
 @ifndef GEN_SM100
@@ -3366,60 +3708,36 @@ shfl_imm_d: shfl_imm is shfl_imm { export *[const]:1 shfl_imm; }
 # 0x389: both lane operands are registers.
 
 # 0x989: lane offset is a 5-bit immediate, clamp is a register.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"SHFL.IDX" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
                               & shfl_mode=0 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
 {
     build pred_exec;
     rd = ShflSync(rs1, shfl_imm_d, hi_rs);
 }
-@endif
-@endif
-@endif
-@endif
 
 # 0xF89: both lane operands are immediates.
 
 # 0x389: both lane operands are registers.
 
 # 0x989: lane offset is a 5-bit immediate, clamp is a register.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"SHFL.UP" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
                               & shfl_mode=1 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
 {
     build pred_exec;
     rd = ShflSync(rs1, shfl_imm_d, hi_rs);
 }
-@endif
-@endif
-@endif
-@endif
 
 # 0xF89: both lane operands are immediates.
 
 # 0x389: both lane operands are registers.
 
 # 0x989: lane offset is a 5-bit immediate, clamp is a register.
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"SHFL.DOWN" hi_pd, rd, rs1, shfl_imm_d, hi_rs  is pred_exec & op_full=0x989
                               & shfl_mode=2 & hi_pd & rd & rs1 & shfl_imm_d & hi_rs
 {
     build pred_exec;
     rd = ShflSync(rs1, shfl_imm_d, hi_rs);
 }
-@endif
-@endif
-@endif
-@endif
 
 # 0xF89: both lane operands are immediates.
 

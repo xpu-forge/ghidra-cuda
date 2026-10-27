@@ -267,11 +267,16 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      *   - sm_75 (Turing):             sass_sm75 grammar (Volta + IMMA)
      *   - sm_80/86/87/89 (Ampere):    sass_sm80 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
-     *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
+     *   - sm_100/101/103/120 (Blackwell): own grammars (tcgen05, UMMA, FP8/6/4);
+     *     sm_121 uses the sm_120 grammar
      *   - sm_50/52/53 (Maxwell) and earlier: not supported.
      */
     static String getSmVariant(int smCode) {
-        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
+        if (smCode >= 0x79) return "sm_121";      // Blackwell (sm_121, GB10)
+        if (smCode >= 0x78) return "sm_120";      // Blackwell (sm_120, consumer)
+        if (smCode >= 0x67) return "sm_103";      // Blackwell Ultra (sm_103)
+        if (smCode >= 0x65) return "sm_101";      // Blackwell (sm_101, Thor)
+        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100)
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
         if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86, sm_87)

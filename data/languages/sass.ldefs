@@ -138,7 +138,7 @@
   </language>
 
   <!-- ===================================================================== -->
-  <!-- Blackwell (sm_100 / sm_120) — own grammar with tcgen05, UMMA, FP8/6/4  -->
+  <!-- Blackwell (sm_100 / 101 / 103 / 120 / 121) — tcgen05, UMMA, FP8/6/4  -->
   <!-- ===================================================================== -->
 
   <language processor="NVIDIA SASS"
@@ -186,6 +186,18 @@
            processorspec="sass.pspec"
            id="SASS:LE:64:sm_103">
     <description>NVIDIA SASS (Blackwell Ultra / sm_103) - B300 / GB300; its own grammar (nvdisasm renders about 1% of sm_100 words differently)</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+
+  <language processor="NVIDIA SASS"
+           endian="little"
+           size="64"
+           variant="sm_121"
+           version="1.0"
+           slafile="sass_sm120.sla"
+           processorspec="sass.pspec"
+           id="SASS:LE:64:sm_121">
+    <description>NVIDIA SASS (Blackwell / sm_121) - GB10; shares the sm_120 grammar (nvdisasm renders every probed word the same under both)</description>
     <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
   </language>
 
