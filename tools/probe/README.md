@@ -67,6 +67,32 @@ that keeps data flow:
 - every other instruction writes its destination with a per-mnemonic user
   operation over its sources.
 
+A body is copied only when every hand-written root a form's sample words reach
+(as the same instruction) has the same body. One generated form often covers
+words several hand-written roots tell apart (`ISETP` and `ISETP.U32`,
+`IADD` and `IADD.X`); such a form is emitted once per value of the group that
+best separates them, and the vote is taken again per copy, over several
+rounds. The vote uses the hand-written grammar alone (`hw_language`), so
+generated layers already installed in the arch's language hide nothing.
+
+Every copied body and every precise template is then checked by running it:
+`ghidra_scripts/PcodeAt.java` dumps the p-code of each observed word under the
+merged and the hand-written language, and `pcodeeval.py` runs both on random
+machine states. A body that writes a different value, stores differently or
+branches differently on a word both languages render exactly is copied again
+reading the hand-written operand sub-tables themselves (they can export a
+modified value, such as `-|R|`, `R.H1` or `!P`); if that also differs, or
+does not compile, the form keeps the generic body. Hand-written fields and
+sub-tables of another token than the generated one are given aliases or
+copies in the generated token. Templates hold only for operands printed
+without modifiers and for every modifier the form's mnemonic can print.
+
+Observed words whose fixed bits no model shares (a seed group whose first
+seed decoded as another instruction) are probed, opcode by opcode, as forms of
+their own. A hand-written root stays while it is the only decoder of an
+observed word. Maxwell languages use Pascal's hand-written grammar the same
+way: a root is kept or replaced by what it renders on Maxwell words.
+
 ## Merging
 
 `build_merged.py` compiles the hand-written sub-tables, the generated

@@ -136,6 +136,14 @@ class Emitter:
     _ureg_tables: set = field(default_factory=set)
     _target_tables: set = field(default_factory=set)
     _pred_tables: set = field(default_factory=set)
+    # register tables whose zero register prints nothing (c[0x0][R8] and
+    # c[0x0][0x10]): display-only in the operand shape, but they carry a value
+    _idx_tables: set = field(default_factory=set)
+    # display-only tables (modifier names, operand prefixes) -> their texts
+    _disp_texts: dict = field(default_factory=dict)
+    # tags whose semantics stay the generic user operation (a precise body
+    # ran differently from the hand-written grammar's)
+    force_generic: set = field(default_factory=set)
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
     opkind: dict = field(default_factory=dict)
@@ -145,6 +153,9 @@ class Emitter:
     optabs_of: dict = field(default_factory=dict)
     pcodeops: set = field(default_factory=set)
     model_of: dict = field(default_factory=dict)
+    # tag -> bits of a group to emit one constructor per value of, because
+    # the hand-written grammar gives its values different semantics
+    split: dict = field(default_factory=dict)
 
     # ---- fields -------------------------------------------------------
     def fld(self, lo: int, hi: int, kind: str = "") -> str:
@@ -244,14 +255,40 @@ class Emitter:
                     self._attached[fname] = "names"
                     lst = [q(render[v]) if v in render else "_" for v in range(1 << n)]
                     self.attach.append(f"attach names [ {fname} ] [ {' '.join(lst)} ];")
-                return self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
+                if (
+                    n == 8
+                    and all(render[v] == f"R{v}" for v in render if v < 255)
+                    and any(render.get(v) == f"R{v}" for v in render)
+                ):
+                    reg = self.fld(lo, hi, "rr")
+                    if reg not in self._attached:
+                        self._attached[reg] = "R"
+                        names_r, _nb = REGFILES["R"]
+                        self.attach.append(
+                            f"attach variables [ {reg} ] [ {' '.join(names_r)} ];"
+                        )
+                    raw = self.fld(lo, hi)
+                    t = self.table(
+                        f"idx{fname}",
+                        [
+                            f"@T@: {fname} is {fname} & {raw}=255 {{ export 0:4; }}",
+                            f"@T@: {fname} is {fname} & {reg} {{ export {reg}; }}",
+                        ],
+                    )
+                    self._idx_tables.add(t)
+                    return t
+                t = self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
+                self._disp_texts[t] = set(render.values())
+                return t
         # general: one constructor per value
         lines = []
         for v, s in sorted(render.items()):
             cons = " & ".join(self.value_constraint(g.bits, v))
             disp = q(s) if s else ""
             lines.append(f"@T@: {disp} is {cons} {{ }}")
-        return self.table(f"seg{g.bits}{si}", lines)
+        t = self.table(f"seg{g.bits}{si}", lines)
+        self._disp_texts[t] = set(render.values())
+        return t
 
     def numeric_table(self, g: M.Group) -> str:
         r = g.numeric
@@ -322,28 +359,36 @@ class Emitter:
         return t
 
     # ---- constructors --------------------------------------------------
+    def _expand(self, m: M.Model, gi: int, tag: str) -> None:
+        """One form per value of group gi, its text made literal."""
+        g = m.groups[gi]
+        for v, segs in sorted(g.values.items()):
+            m2 = _copy.copy(m)
+            m2.fixed = dict(m.fixed)
+            m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+            lit = M.Group(bits=[])
+            lit.values = {0: list(segs)}
+            lit.segments = list(g.segments)
+            lit.literal = True  # type: ignore[attr-defined]
+            lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
+            m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
+            self.form(m2, f"{tag}[{v}]")
+
     def form(self, m: M.Model, tag: str) -> None:
         # a group that drives the base mnemonic (atom 0) cannot be a sub-table:
         # Ghidra needs literal mnemonic text.  Expand it into one form per value.
+        # So is a group whose values the hand-written semantics tell apart.
         for gi, g in enumerate(m.groups):
             if (
                 g.numeric is None
                 and not getattr(g, "literal", False)
                 and g.bits
-                and any(lo == 0 for lo, _ in g.segments)
+                and (
+                    any(lo == 0 for lo, _ in g.segments)
+                    or self.split.get(tag) == tuple(g.bits)
+                )
             ):
-
-                for v, segs in sorted(g.values.items()):
-                    m2 = _copy.copy(m)
-                    m2.fixed = dict(m.fixed)
-                    m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
-                    lit = M.Group(bits=[])
-                    lit.values = {0: list(segs)}
-                    lit.segments = list(g.segments)
-                    lit.literal = True  # type: ignore[attr-defined]
-                    lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
-                    m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
-                    self.form(m2, f"{tag}[{v}]")
+                self._expand(m, gi, tag)
                 return
         # an operand nvdisasm omits for one value (zero, or a default such as
         # R2P's 0xffff): a form with that value pinned and no operand, and a
@@ -524,11 +569,23 @@ class Emitter:
             for t in it[1:-1].split(".")
             if t and t != base
         ]
+        # modifiers a mnemonic sub-table can print (.X, .64, .SAT ...): a
+        # precise template must hold for every one of them
+        vmods = {
+            tok
+            for x in mn
+            if not x.startswith('"')
+            for txt in self._disp_texts.get(x, {""})
+            for tok in txt.split(".")
+            if tok
+        }
         sem = SEM.body(
             base,
             mods,
             [(t, self.opkind.get(t, "other")) for t in optabs],
             self.pcodeops,
+            vmods=vmods,
+            generic=tag in self.force_generic,
         )
         override = self.sem_override.get(tag)
         if override is not None:
@@ -569,6 +626,14 @@ class Emitter:
         )
 
     LIT_REGS = {"RZ", "URZ", "PT", "UPT"}
+    # register names the base grammar defines, so a literal operand naming one
+    # (a group split into one form per value) exports it as a value
+    LIT_REG_RE = re.compile(
+        r"^(R([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-4])|P[0-6])$"
+    )
+
+    def is_lit_reg(self, lit: str) -> bool:
+        return lit in self.LIT_REGS or bool(self.LIT_REG_RE.match(lit))
 
     def operand_tables(self, items: list[str], syms: list[str]) -> list[str]:
         """Group display items into comma-separated operands; each operand
@@ -617,9 +682,11 @@ class Emitter:
                     for it in core
                 )
                 body = ""
+                idx = [x for x in op_syms if x in self._idx_tables]
                 if shape.endswith("c[N][N]") or shape.endswith("c[N][N]|"):
                     b_, o_ = [x for x in core if x in self._num_tables][:2]
-                    body = f"local ca:4 = ({b_} << 16) + {o_}; export *[constmem]:4 ca;"
+                    ix = f" + {idx[0]}" if len(idx) == 1 else ""
+                    body = f"local ca:4 = ({b_} << 16) + {o_}{ix}; export *[constmem]:4 ca;"
                 elif "cx[U][N]" in shape:
                     u_ = next(x for x in core if x in self._ureg_tables)
                     o_ = next(x for x in core if x in self._num_tables)
@@ -644,15 +711,46 @@ class Emitter:
                         body = f"export {r_};"
                 elif len(regs) == 1 and not nums:
                     body = f"export {regs[0]};"
+                elif (
+                    len(nums) == 1
+                    and not regs
+                    and len(idx) == 1
+                    and shape.startswith("[")
+                    and shape.endswith("]")
+                ):
+                    body = f"local ea:4 = {idx[0]} + {nums[0]}; export ea;"
                 elif len(nums) == 1 and not regs:
                     body = f"export {nums[0]};"
                 elif len(op_syms) == 1 and op_syms[0] in self._ureg_tables:
                     body = f"export {op_syms[0]};"
                 tg = [x for x in op_syms if x in self._target_tables]
-                if len(tg) == 1 and len(op_syms) == 1:
+                # a target printed with display-only parts (a trailing mode
+                # name) still exports the target, so calls and branches flow
+                rest = [x for x in op_syms if x not in tg]
+                if len(tg) == 1 and not any(
+                    x in self._reg_tables
+                    or x in self._ureg_tables
+                    or x in self._num_tables
+                    or x in self._target_tables
+                    for x in rest
+                ):
                     body = f"export {tg[0]};"
+                # a source printed with a modifier (-R, |R|, !P, R.H1) is not
+                # the plain value its table exports: precise templates must not
+                # read it as one
+                shown = set().union(
+                    *(self._disp_texts.get(x, set()) for x in op_syms)
+                ) - {"", ".reuse"}
+                modded = bool(
+                    shown
+                    or re.match(r"^[-|!~]", shape)
+                    or shape.endswith("|")
+                    or re.search(r"\.(H[01]|B[0-3]|CC)\b", shape)
+                )
                 if not body:
                     kind = "other"
+                elif modded:
+                    kind = "modsrc"
                 elif "constmem" in body:
                     kind = "cbuf"
                 elif "local ea:8" in body:
@@ -678,7 +776,7 @@ class Emitter:
                 out.append(t)
             else:
                 lit = "".join(x[1:-1] for x in op)
-                body = f"export {lit};" if lit in self.LIT_REGS else ""
+                body = f"export {lit};" if self.is_lit_reg(lit) else ""
                 key = f"oplit{disp}{body}"
                 t = self.table(key, [f"@T@: {disp} is epsilon {{ {body} }}"])
                 if t in out:  # 'RZ, RZ': one sub-table cannot be two operands
@@ -811,9 +909,28 @@ class Emitter:
         ]
         at = {ln: k for k, ln in enumerate(roots)}
         drop: set[int] = set()
-        for blk in report.split("identical patterns")[1:]:
-            locs = re.findall(r"constructor from (\S+):(\d+)", blk)[:2]
-            if len(locs) != 2 or any(f != sinc_name for f, _ in locs):
+        pairs = [
+            re.findall(r"constructor from (\S+):(\d+)", blk)[:2]
+            for blk in report.split("identical patterns")[1:]
+        ]
+        # the compiler's own report: consecutive "file:line: Constructors with
+        # identical patterns" lines name one pair
+        errs = re.findall(
+            r"ERROR (\S+):(\d+): Constructors with identical patterns", report
+        )
+        pairs += [errs[i : i + 2] for i in range(0, len(errs) - 1, 2)]
+        for locs in pairs:
+            if len(locs) != 2:
+                continue
+            gen = [int(ln) for f, ln in locs if f == sinc_name]
+            if len(gen) == 1:
+                # a generated form identical to a hand-written root that was
+                # kept on purpose: the hand-written root keeps the words
+                k = at.get(gen[0])
+                if k is not None:
+                    drop.add(k)
+                continue
+            if len(gen) != 2:
                 continue
             ka, kb = at.get(int(locs[0][1])), at.get(int(locs[1][1]))
             if ka is None or kb is None or ka == kb or drop & {ka, kb}:

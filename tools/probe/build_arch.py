@@ -63,6 +63,47 @@ HW_FILES = {
 }
 
 
+HW_BASE = {60: "sass_pascal_base.sinc", 80: "sass_base.sinc"}
+# Maxwell shares Pascal's hand-written grammar; which of its constructors a
+# Maxwell language keeps is decided word by word like any other arch's
+for _a in (50, 52):
+    HW_FILES[_a] = HW_FILES[60]
+    HW_BASE[_a] = HW_BASE[60]
+
+
+def hw_language(arch: int) -> str:
+    """The hand-written grammar alone, compiled from the files in HW_FILES,
+    so the generated layers already installed in the arch's own language do
+    not hide the hand-written constructors their words would reach."""
+    lid = f"SASS:LE:64:hw_sm{arch}"
+    spec = L / f"sass_hw_sm{arch}.slaspec"
+    spec.write_text(
+        "".join(f'@include "{f}"\n' for f in [HW_BASE[arch]] + HW_FILES[arch])
+    )
+    p = subprocess.run(
+        [str(G / "support" / "sleigh"), spec.name],
+        cwd=L,
+        capture_output=True,
+        text=True,
+    )
+    if p.returncode != 0:
+        raise SystemExit((p.stdout + p.stderr)[-2000:])
+    s = (L / "sass.ldefs").read_text()
+    if lid not in s:
+        pspec = "sass.pspec" if arch >= 70 else "sass_pascal.pspec"
+        s = s.replace(
+            "</language_definitions>",
+            f"""  <language processor="NVIDIA SASS" endian="little" size="64" variant="hw_sm{arch}" version="1.0"
+           slafile="sass_hw_sm{arch}.sla" processorspec="{pspec}" id="{lid}">
+    <description>hand-written sm_{arch}</description>
+    <compiler name="nvcc" spec="sass.cspec" id="nvcc"/>
+  </language>
+</language_definitions>""",
+        )
+        (L / "sass.ldefs").write_text(s)
+    return lid
+
+
 def corpus_words(arch: int) -> list[int]:
     import glob
     import subprocess
@@ -130,81 +171,352 @@ def choose_semantics(
     files = HW_FILES.get(arch)
     if not files:
         return {}
-    lib = TP.Library(L, files)
+    lib = TP.Library(L, files, HW_BASE.get(arch))
+    import random
+
     tags = [t for t in E.tags if E.samples.get(t)]
     words, owner = [], []
     for t in tags:
-        for w in E.samples[t]:
+        m = E.model_of[t]
+        rng = random.Random(sum(map(ord, t)))
+        more = []
+        for a in model._assigns(m, 16, rng):
+            w = m.word_for(a)
+            for b_, v_ in m.fixed.items():
+                w = (w & ~(1 << b_)) | (v_ << b_)
+            more.append(w)
+        for w in E.samples[t] + more:
             words.append(w)
             owner.append(t)
     for w, t in (extra_samples or {}).items():
         words.append(w)
         owner.append(t)
-    hw = CT.ctors(f"SASS:LE:64:sm_{arch}", arch, words)
+    hw = CT.ctors(hw_language(arch), arch, words)
     ref = nv.decode_raw(arch, words)
     votes = collections.defaultdict(collections.Counter)
-    for t, (htxt, locs), (k, nt) in zip(owner, hw, ref):
+    used = collections.defaultdict(set)  # every hand-written root a form's words reach
+    reached = collections.defaultdict(list)  # (word, root) per form
+    for t, w, (htxt, locs), (k, nt) in zip(owner, words, hw, ref):
         if k != "ok" or not locs:
             continue
+        # a word the hand-written grammar decodes as another instruction (its
+        # catch-all UNKNOWN, say) says nothing about this form's semantics
+        if _base(htxt) != _base(nt):
+            continue
+        used[t].add(locs[0])
+        reached[t].append((w, locs[0]))
         if gcheck.norm(htxt) == gcheck.norm(nt):
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
+
+    def note(t, why):
+        stats[why] += 1
+        WHY[t] = why
+
+    real = set((extra_samples or {}).values())
     for t in tags:
         if not votes[t]:
-            stats["no exact hand-written decode"] += 1
+            note(t, "no exact hand-written decode")
             continue
-        ((loc, n),) = votes[t].most_common(1)
-        if len(votes[t]) > 1:
-            stats["several hand-written constructors (majority used)"] += 1
-        r = lib.rebind(loc, E.optabs_of.get(t, []))
+        # one generated form can take words that several hand-written
+        # constructors give different semantics (ISETP and ISETP.U32): a body
+        # is copied only when every hand-written root its words reach agrees
+        if t in FORCE_GENERIC:
+            note(t, "ran differently from the hand-written grammar")
+            continue
+        keep = t in MODE_B
+        rs = [lib.rebind(loc, E.optabs_of.get(t, []), keep) for loc in sorted(used[t])]
+        if len({(x[0], tuple(x[1])) if x else None for x in rs}) > 1:
+            note(t, "hand-written constructors disagree")
+            # not forms with alias children, which would lose to the split
+            # copies; with SPLIT_REAL_ONLY only forms that take compiled
+            # code's words (splitting every form can cost more .sla than
+            # Ghidra loads; build_merged reverts a round that goes over)
+            m = E.model_of.get(t)
+            if (
+                t not in SPLIT
+                and m is not None
+                and (t in real or not SPLIT_REAL_ONLY)
+                and not m.children
+            ):
+                ws_, ls_ = zip(*reached[t])
+                bits = _splitting_group(m, list(ws_), list(ls_))
+                if bits is not None:
+                    SPLIT[t] = bits
+                    note(t, "split by a group for another round")
+            continue
+        r = rs[0]
         if r is None:
-            stats["operand layout differs"] += 1
+            note(t, "operand layout differs")
             continue
-        out[t] = r
-        stats["transplanted"] += 1
+        # a body that reads an operand the generated form only prints (no
+        # export) would fail to produce p-code at decode time
+        if any(
+            E.opkind.get(o) == "other" and re.search(rf"\b{o}\b", r[0])
+            for o in E.optabs_of.get(t, [])
+        ):
+            note(t, "operand without a value")
+            continue
+        # fields of another hand-written token get aliases in the generated one
+        a = lib.alias_foreign(
+            r[0], r[1], "instr128" if arch >= 70 else "instr64", E.prefix
+        )
+        if a is None:
+            note(t, "needs a sub-table of another token")
+            continue
+        ALIASES.update(a[2])
+        CLONES.update(a[3])
+        out[t] = (a[0], a[1])
+        note(
+            t,
+            (
+                "transplanted, reading the hand-written operand tables"
+                if keep
+                else "transplanted"
+            ),
+        )
     print("semantics:", dict(stats))
+    json.dump(WHY, open(config.TMP / f"semantics_sm{arch}.json", "w"), indent=0)
     return out
 
 
 _PREPARED: dict = {}
+FORCE_GENERIC: set = set()  # tags kept to the generic user operation
+WHY: dict = {}  # tag -> why choose_semantics gave it the body it has
+# tags whose copied body reads the hand-written operand sub-tables (their
+# generated operand tables export a plain value where the hand-written ones
+# export -|R|, R.H1 or !P, or the body needs their width)
+MODE_B: set = set()
+CLONES: dict = {}  # copied sub-table -> constructor lines, see transplant
+ALIASES: dict = {}  # alias field -> (definition, attach or None), see transplant
+
+
+def check_semantics(arch: int, lid: str, E: emit.Emitter, sinc: Path) -> set[str]:
+    """Generated forms whose p-code runs differently from the hand-written
+    grammar's on a word both render exactly as nvdisasm does: a precise
+    template that ignores a modifier, or a copied body whose operands the
+    hand-written sub-tables export differently (a half-word select, a
+    negated predicate).  Their sample words and the observed words are run on
+    random states (pcodeeval)."""
+    import ctors as CT
+    import nv
+    import pcodeeval as PE
+
+    text = sinc.read_text().splitlines()
+
+    def tag_of(ln: int) -> str | None:
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1])
+            if mm:
+                return mm.group(1)
+        return None
+
+    words = sorted(
+        {w for t in E.tags for w in E.samples.get(t, [])} | set(observed_words(arch))
+    )
+    ref = nv.decode_raw(arch, words)
+    got = CT.pcode(lid, arch, words)
+    hw = CT.pcode(hw_language(arch), arch, words)
+    bad: dict = {}
+    for (k, t), (gt, gl, fall, gp), (ht, _hl, _f, hp) in zip(ref, got, hw):
+        if k != "ok" or not gl.startswith(sinc.name + ":") or gp == hp:
+            continue
+        ok = [
+            not x.startswith("<none>")
+            and (gcheck.norm(x) == gcheck.norm(t) or gcheck.float_equiv(t, x))
+            for x in (gt, ht)
+        ]
+        if not all(ok) or re.search(r"CALLOTHER sass_\w+", gp):
+            continue
+        why = PE.equivalent(gp, hp, fall)
+        if why is not None:
+            tag = tag_of(int(gl.split(":")[1]))
+            if tag is not None:
+                bad.setdefault(tag, why)
+    print(
+        f"{len(bad)} generated forms run differently from the hand-written grammar:"
+        f" {sorted(bad)[:12]}"
+    )
+    return set(bad)
+
+
+SPLIT: dict = {}  # tag -> group bits to emit per value (see choose_semantics)
+SPLIT_REAL_ONLY = False
+
+
+def _base(t: str) -> str:
+    t = model.strip_guard(t).strip()
+    return t.split(" ", 1)[0].split(".", 1)[0] if t else ""
+
+
+def _splitting_group(m, words: list[int], locs: list[str]) -> tuple | None:
+    """The enumerated group of m whose value best decides which hand-written
+    root decodes a word, when the words reach several: one that decides it
+    alone if there is one (the smallest), else the one that leaves the fewest
+    roots sharing a value, which the next round splits again."""
+    best = None
+    whole = len(set(locs)) - 1
+    for g in m.groups:
+        if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+            continue
+        if not g.values or len(g.values) > 64:
+            continue
+        by: dict = {}
+        for w, loc in zip(words, locs):
+            by.setdefault(model.group_value(w, g.bits), set()).add(loc)
+        left = sum(len(x) - 1 for x in by.values())
+        if len(by) > 1 and left < whole:
+            key = (left, len(g.values))
+            if best is None or key < best[0]:
+                best = (key, tuple(g.bits))
+    return best[1] if best else None
+
+
+def _prepare_one(item):
+    """Repair / post-process / verify one model; None if it is not usable."""
+    cls, m, nbad, _bad, err = item
+    if m is None:
+        return None
+    if nbad != 0:
+        model.refit(m)
+        model.dedupe_tokens(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0:
+        model.interact_merge(m)
+        nbad = len(model.exactness_failures(model.verify(m, 96)))
+    if nbad != 0 and model.repair(m) != 0:
+        return None
+    model.numeric_aliases(m)
+    model.post(m)
+    for a in getattr(m, "alts", []):
+        model.numeric_aliases(a)
+        model.post(a)
+    if not emit.Emitter.emittable(m):
+        return None
+    if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
+        return None
+    return (cls, m)
+
+
+SRC: dict = {}  # arch -> the models pickle prepare()'s input came from
+
+
+def _claims(m, w: int) -> bool:
+    return any(
+        all(((w >> b) & 1) == v for b, v in f.fixed.items())
+        for f in [m] + list(getattr(m, "alts", []))
+    )
+
+
+def _unclaimed_one(item):
+    import batch
+
+    r = batch.one(item)
+    return _prepare_one(r) if r[1] is not None else None
+
+
+def unclaimed_forms(arch: int, keep: list) -> list:
+    """Observed words nvdisasm decodes whose fixed bits no kept model shares
+    (a seed class whose first seed decoded as another instruction, or a
+    variant the seed never reached): probe them, opcode by opcode, as forms
+    of their own, and keep each new form that takes words no earlier one
+    took."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
+    import nv
+
+    words = observed_words(arch)
+    res = nv.decode(arch, words)
+    todo = [
+        w
+        for w, (k, t) in zip(words, res)
+        if k == "ok" and "INVALID" not in t and not any(_claims(m, w) for _, m in keep)
+    ]
+    groups: dict = {}
+    for w in todo:
+        key = (w & 0xFFF, (w >> 91) & 1) if arch >= 70 else ((w >> 48) & 0xFFFF,)
+        groups.setdefault(key, []).append(w)
+    items = [
+        (arch, "obs_" + "_".join(f"{k:x}" for k in key), ws)
+        for key, ws in sorted(groups.items())
+    ]
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
+        got = [r for r in ex.map(_unclaimed_one, items) if r is not None]
+    left, new = set(todo), []
+    for cls, m in sorted(got, key=lambda r: -sum(_claims(r[1], w) for w in todo)):
+        took = {w for w in left if _claims(m, w)}
+        if took:
+            new.append((cls, m))
+            left -= took
+    print(
+        f"{len(todo)} observed words no model takes, in {len(items)} opcodes:"
+        f" {len(new)} new forms, {len(left)} words still untaken"
+    )
+    return new
+
+
+def observed_words(arch: int) -> list[int]:
+    recs = [json.loads(ln) for ln in open(config.SEEDS / f"sm_{arch}.jsonl")]
+    return sorted(
+        {
+            model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+            for r in recs
+            if r.get("compute", True)
+        }
+        | set(corpus_words(arch))
+    )
 
 
 def prepare(arch: int, R):
-    """Repair / post-process / verify once; returns the emittable models."""
+    """Repair / post-process / verify once; returns the emittable models.
+
+    The models are spread over BATCH_PROCS processes (verification is seeded
+    per model, so the result does not depend on the order).  When SRC names
+    the pickle R came from, the result is kept next to it and reused while it
+    is newer than that pickle, model.py and this file."""
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+
     key = (arch, id(R))
     if key in _PREPARED:
         return _PREPARED[key]
-    keep = []
-    for cls, m, nbad, _bad, err in R:
-        if m is None:
-            continue
-        if nbad != 0:
-            model.refit(m)
-            model.dedupe_tokens(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0:
-            model.interact_merge(m)
-            nbad = len(model.exactness_failures(model.verify(m, 96)))
-        if nbad != 0 and model.repair(m) != 0:
-            continue
-        model.numeric_aliases(m)
-        model.post(m)
-        for a in getattr(m, "alts", []):
-            model.numeric_aliases(a)
-            model.post(a)
-        if not emit.Emitter.emittable(m):
-            continue
-        if nbad != 0 and model.exactness_failures(model.verify(m, 128)):
-            continue
-        keep.append((cls, m))
+    memo = None
+    src = SRC.get(arch)
+    if src is not None:
+        memo = src.with_name(src.stem + ".prepared.pkl")
+        newest = max(
+            src.stat().st_mtime,
+            *((ROOT / f).stat().st_mtime for f in ("model.py", "build_arch.py")),
+        )
+        if memo.exists() and memo.stat().st_mtime > newest:
+            # written by this function from our own batch.py output
+            keep = pickle.load(open(memo, "rb"))
+            print(f"{len(keep)} of {len(R)} class models kept (memo)")
+            _PREPARED[key] = keep
+            return keep
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
+        keep = [k for k in ex.map(_prepare_one, R, chunksize=2) if k is not None]
+    keep = keep + unclaimed_forms(arch, keep)
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
+    if memo is not None:
+        pickle.dump(keep, open(memo, "wb"))
     return keep
 
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
+    E.split = SPLIT
+    E.force_generic = FORCE_GENERIC
+    for name, (d, at) in sorted(ALIASES.items()):
+        E.fields[name] = d
+        if at:
+            E.attach.append(at)
+            E._attached[name] = "hw"
+    for name, lines in CLONES.items():
+        E.tables[name] = lines
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R):
@@ -281,6 +593,11 @@ def resolve_conflicts(E: emit.Emitter, arch: int, spec: str, write) -> None:
 
 
 def main(arch: int):
+    SRC[arch] = config.WORK / (
+        f"models_sm{arch}.pkl"
+        if len(sys.argv) < 3 or sys.argv[2].startswith("--")
+        else sys.argv[2]
+    )
     # models_sm*.pkl are written by batch.py in this directory; never loaded from elsewhere
     R = pickle.load(
         open(
@@ -378,7 +695,7 @@ def main(arch: int):
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)
     print(
-        f"sm_{arch} generated-only: {dict(c)}  exact {100*c['exact']/max(1,len(rows)):.2f}%"
+        f"sm_{arch} generated-only: {dict(c)}  exact {100*c['exact']/max(1, len(rows)):.2f}%"
     )
     json.dump(
         [(hex(w), t, g, v) for w, t, g, v in rows],

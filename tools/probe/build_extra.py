@@ -41,6 +41,7 @@ def base_refuses(arch: int, base: int) -> set[str]:
 
 
 def main(arch: int, base: int) -> None:
+    BA.SRC[arch] = BA.config.WORK / f"models_sm{arch}.pkl"
     R = pickle.load(
         open(BA.config.WORK / f"models_sm{arch}.pkl", "rb")
     )  # batch.py output
@@ -112,7 +113,7 @@ def main(arch: int, base: int) -> None:
     ]
     rows = gcheck.check(lid, arch, words)
     c = collections.Counter(r[3] for r in rows)
-    print(f"sm_{arch} merged: {dict(c)}  exact {100*c['exact']/max(1,len(rows)):.2f}%")
+    print(f"sm_{arch} merged: {dict(c)}  exact {100*c['exact']/max(1, len(rows)):.2f}%")
     json.dump(
         [(hex(w), t, g, v) for w, t, g, v in rows],
         open(BA.config.WORK / f"check_merged_sm{arch}.json", "w"),

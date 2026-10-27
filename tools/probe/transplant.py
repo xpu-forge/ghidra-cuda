@@ -84,21 +84,173 @@ def _split_top(s: str) -> list[str]:
     return out
 
 
+FIELD = re.compile(
+    r"^[ \t]*(\w+)[ \t]*=[ \t]*\((\d+),[ \t]*(\d+)\)[ \t]*(signed)?", re.M
+)
+TOKEN = re.compile(r"^define token (\w+)\s*\((\d+)\)(.*?);", re.M | re.S)
+ATTACH = re.compile(
+    r"^attach (variables|names|values)\s*\[([^\]]*)\]\s*\[([^\]]*)\]\s*;", re.M
+)
+
+
 class Library:
-    def __init__(self, langdir: Path, files: list[str]):
+    def __init__(self, langdir: Path, files: list[str], base: str | None = None):
         self.by_loc: dict[str, HwCtor] = {}
         for f in files:
             for ln, c in parse_file(langdir / f).items():
                 self.by_loc[f"{f}:{ln}"] = c
+        # token fields and attaches of the hand-written grammar, so a body
+        # that needs a field of another token than the generated layer's can
+        # be given an alias of that field in the generated token
+        self.fields: dict[str, tuple] = {}  # name -> (token, lo, hi, signed)
+        self.attach: dict[str, tuple] = {}  # name -> (kind, list text)
+        self.tables: dict[str, list[str]] = {}  # sub-table -> its patterns
+        self.table_text: dict[str, list[str]] = {}  # sub-table -> its constructors
+        for f in ([base] if base else []) + files:
+            text = re.sub(
+                r"#.*$", "", (langdir / f).read_text(errors="replace"), flags=re.M
+            )
+            for tok, _bits, body in TOKEN.findall(text):
+                for name, lo, hi, sg in FIELD.findall(body):
+                    self.fields[name] = (tok, int(lo), int(hi), bool(sg))
+            for kind, names, lst in ATTACH.findall(text):
+                for n in names.split():
+                    self.attach[n] = (kind, " ".join(lst.split()))
+            for m in re.finditer(
+                r"^(\w+):(.*?)\bis\b(.*?)\{(.*?)\}", text, re.M | re.S
+            ):
+                self.tables.setdefault(m.group(1), []).append(m.group(3))
+                self.table_text.setdefault(m.group(1), []).append(m.group(0))
+        # a sub-table of another token that is the same table as one of the
+        # main token's (the float file's own copy of the predicate guard)
+        self.same: dict[str, dict[str, str]] = {}
 
-    def rebind(self, loc: str, optabs: list[str]) -> tuple[str, list[str]] | None:
+    def _shape(self, table: str) -> tuple:
+        """A table's constructors with fields replaced by their bits and
+        attaches, so copies over different tokens compare equal."""
+
+        def f(m):
+            x = m.group(0)
+            if x == table:
+                return "@T"
+            if x in self.fields:
+                _t, lo, hi, sg = self.fields[x]
+                return f"@F({lo},{hi},{sg},{self.attach.get(x)})"
+            return x
+
+        return tuple(
+            sorted(
+                re.sub(r"\s+", " ", re.sub(r"[A-Za-z_]\w*", f, c)).strip()
+                for c in self.table_text.get(table, [])
+            )
+        )
+
+    def equivalent_table(self, sym: str, main: str) -> str | None:
+        """A main-token table that is the same table as foreign sym."""
+        if main not in self.same:
+            self.same[main] = {}
+            for t in self.table_text:
+                if not self._foreign(t, main):
+                    self.same[main].setdefault(self._shape(t), t)
+        return self.same[main].get(self._shape(sym))
+
+    def _foreign(self, sym: str, main: str, depth: int = 0) -> bool:
+        """Whether sym (a field or sub-table) needs a token other than main."""
+        if sym in self.fields:
+            return self.fields[sym][0] != main
+        if depth > 4 or sym not in self.tables:
+            return False
+        ids = set(re.findall(r"[A-Za-z_]\w*", " ".join(self.tables[sym])))
+        return any(self._foreign(x, main, depth + 1) for x in ids - {sym})
+
+    def _alias(self, x: str, prefix: str, defs: dict) -> str:
+        """An alias in the main token of foreign field x."""
+        _tok, lo, hi, sg = self.fields[x]
+        a = f"{prefix}hw_{x}"
+        at = self.attach.get(x)
+        defs[a] = (
+            f"    {a} = ({lo},{hi})" + (" signed" if sg else ""),
+            f"attach {at[0]} [ {a} ] [ {at[1]} ];" if at else None,
+        )
+        return a
+
+    def _clone(self, t: str, main: str, prefix: str, defs: dict, clones: dict, depth=0):
+        """A copy of foreign sub-table t over the main token: its foreign
+        fields become aliases and its foreign sub-tables copies of their own
+        (or the main token's identical table).  Copies are added to clones
+        (name -> constructor lines) after the copies they use."""
+        same = self.equivalent_table(t, main)
+        if same is not None:
+            return same
+        name = f"{prefix}hw_{t}"
+        if name in clones or depth > 6:
+            return name if name in clones else None
+        ren = {}
+        ids = set()
+        for c in self.table_text[t]:
+            ids |= set(re.findall(r"[A-Za-z_]\w*", re.sub(r'"[^"]*"', " ", c)))
+        for x in sorted(ids - {t}):
+            if x in self.fields and self.fields[x][0] != main:
+                ren[x] = self._alias(x, prefix, defs)
+            elif x in self.table_text and self._foreign(x, main):
+                y = self._clone(x, main, prefix, defs, clones, depth + 1)
+                if y is None:
+                    return None
+                ren[x] = y
+        ren[t] = name
+        lines = []
+        for c in self.table_text[t]:
+            parts = re.split(r'("[^"]*")', c)
+            for i in range(0, len(parts), 2):
+                parts[i] = re.sub(
+                    r"[A-Za-z_]\w*", lambda m: ren.get(m.group(0), m.group(0)), parts[i]
+                )
+            lines.append("".join(parts))
+        clones[name] = lines
+        return name
+
+    def alias_foreign(self, body: str, extra: list[str], main: str, prefix: str):
+        """Rename extra fields and sub-tables of another token to aliases or
+        copies in token main.  Returns (body, extra, {alias: (definition,
+        attach or None)}, {copy: constructor lines}), or None when a sub-table
+        cannot be copied."""
+        defs: dict = {}
+        clones: dict = {}
+        out = []
+        for x in extra:
+            y = x
+            if x in self.fields and self.fields[x][0] != main:
+                y = self._alias(x, prefix, defs)
+            elif self._foreign(x, main):
+                y = self._clone(x, main, prefix, defs, clones)
+                if y is None:
+                    return None
+            if y != x:
+                body = re.sub(
+                    rf"(?<![A-Za-z0-9_]){re.escape(x)}(?![A-Za-z0-9_])", y, body
+                )
+            if y not in out:
+                out.append(y)
+        return body, out, defs, clones
+
+    def rebind(
+        self, loc: str, optabs: list[str], keep: bool = False
+    ) -> tuple[str, list[str]] | None:
         """Body with displayed operand symbols renamed; plus extra pattern
-        symbols the body needs.  None if operand counts disagree."""
+        symbols the body needs.  None if operand counts disagree.
+
+        With keep the body reads the hand-written operand sub-tables
+        themselves (which may export a modified value: -|R|, R.H1, !P), and
+        they come with the pattern; the generated tables only display."""
         c = self.by_loc.get(loc)
         if c is None:
             return None
         if len(c.operands) != len(optabs):
             return None
+        if keep:
+            used = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", c.body))
+            pat_syms = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", c.pattern))
+            return c.body, sorted((used & pat_syms) - {"pred_exec", "build"})
         ren = {}
         for syms, t in zip(c.operands, optabs):
             if not syms:
