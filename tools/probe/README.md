@@ -68,7 +68,13 @@ Several refinements keep a model from being thrown off by its seed:
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
   form that renders randomly drawn words wrongly is pruned rather than
-  dropping the whole model.
+  dropping the whole model, and so is a child form with a group emit cannot
+  express (it would be emitted as its seed's literal text, matching words it
+  does not constrain). Where one form renders an observed word right and
+  another wrongly, the wrong one gets a child form pinned at the value of the
+  group its rendering depends on (`TXQ`'s `.B`, under which a register field
+  of 255 prints `???255`), so the order SLEIGH gives the two does not
+  matter.
 
 `emit.py` turns verified models into SLEIGH:
 
@@ -154,7 +160,9 @@ sub-tables as hidden operands: the text is the generated form's, the p-code
 the hand-written one, and SLEIGH prefers the copy on the words both match
 because its pattern is narrower. Where the root renders only some of the
 form's words right, the copies are limited to the values of a group of the
-form for which it does. A copy that costs any observed word its exact
+form for which it does; where no one group separates them, one narrow copy
+per combination of enumerated values that compiled code uses and the root
+renders right. A copy that costs any observed word its exact
 rendering, does not compile, or acts differently in the p-code check is
 removed. When all the copies would not fit the `.sla` (on sm_90 they inflate it
 to 23 MiB), those for compiled code's words go first and the copies on the

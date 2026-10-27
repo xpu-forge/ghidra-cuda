@@ -444,6 +444,10 @@ def _prepare_one(item):
             return None
     model.numeric_aliases(m)
     model.post(m)
+    # a child form emit cannot express goes; its words, which the parent
+    # declines, are left to other forms rather than losing the whole model
+    if prune_unemittable(m):
+        nbad = -1  # re-verify below
     if not emit.Emitter.emittable(m):
         return None
     if (
@@ -550,6 +554,18 @@ def unclaimed_forms(arch: int, words: list[int]) -> list:
     return new
 
 
+def prune_unemittable(m) -> int:
+    """Drop child forms with a group emit cannot express (it would be emitted
+    as the seed's literal text with no constraint on its bits); returns how
+    many."""
+    n = len(m.children)
+    m.children = [c for c in m.children if emit.Emitter.emittable(c)]
+    n -= len(m.children)
+    for c in m.children:
+        n += prune_unemittable(c)
+    return n
+
+
 def observed_feedback(arch: int, keep: list) -> list:
     """Check every kept model against every observed word (seed and corpus
     words) whose pattern it matches as SLEIGH sees it.  Random verification
@@ -580,10 +596,33 @@ def observed_feedback(arch: int, keep: list) -> list:
             c = model.probe(arch, w, owner.width, owner.guard_bits, pins)
         except Exception:
             return False
+        model.post(c)
+        if not emit.Emitter.emittable(c):
+            return False
         if model.wrong_renderings(model.verify(c, 64)) and model.prune_wrong(c, 64):
             return False
         owner.children.insert(0, c)
         return True
+
+    def context_group(owner, w):
+        """The enumerated group of owner that, set back to the seed's value,
+        makes owner render w right: the context the rendering depends on."""
+        nv.decode(arch, model.reset_candidates(owner, w))  # one run, then cached
+        for g in owner.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                continue
+            v = model.group_value(w, g.bits)
+            sv = model.group_value(owner.seed, g.bits)
+            if v == sv or v not in g.values:
+                continue
+            w2 = w
+            for kk, b in enumerate(g.bits):
+                w2 = (w2 & ~(1 << b)) | (((sv >> kk) & 1) << b)
+            k2, t2 = nv.decode(arch, [w2])[0]
+            p2 = owner.predict(w2)
+            if k2 == "ok" and p2 is not None and model.canon(p2) == model.canon(t2):
+                return g, v
+        return None
 
     for w in words:
         k, t = ref[w]
@@ -602,9 +641,23 @@ def observed_feedback(arch: int, keep: list) -> list:
         if not claims:
             unclaimed.append(w)
             continue
-        if any(r is not None and model.canon(r) == want for _, _, _, r in claims):
-            # some form renders it right (ordering between forms is
-            # settled after compiling)
+        right = [o for _, _, o, r in claims if r is not None and model.canon(r) == want]
+        if right:
+            # some form renders it right (ordering between forms is settled
+            # after compiling); one that renders it wrongly declines the
+            # value that makes it wrong when the right form takes that value,
+            # so the two need no ordering (TXQ's .B words, whose third operand
+            # prints ???255 where the plain form's prints RZ)
+            # a form that renders it wrongly gets a child form pinned at the
+            # value of the group its rendering depends on (TXQ's .B words,
+            # whose third operand prints ???255 where the plain form's prints
+            # RZ), so the order SLEIGH picks between the forms does not matter
+            for _, _, owner, r in claims:
+                if r is not None and model.canon(r) != want:
+                    gv = context_group(owner, w)
+                    if gv is not None and child_from(owner, w, gv[0].bits):
+                        _EFF.pop(id(owner), None)
+                        fixed_n += 1
             continue
         # the most specific claimer learns the word
         _, i, owner, r = max(claims, key=lambda c: c[0])
@@ -624,24 +677,11 @@ def observed_feedback(arch: int, keep: list) -> list:
         if not done and r is not None:
             # the enumerated value that, set back to the seed's, makes the
             # rendering right is the one this form must decline
-            nv.decode(arch, model.reset_candidates(owner, w))  # one run, then cached
-            for g in owner.groups:
-                if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
-                    continue
-                v = model.group_value(w, g.bits)
-                sv = model.group_value(owner.seed, g.bits)
-                if v == sv or v not in g.values:
-                    continue
-                w2 = w
-                for kk, b in enumerate(g.bits):
-                    w2 = (w2 & ~(1 << b)) | (((sv >> kk) & 1) << b)
-                k2, t2 = nv.decode(arch, [w2])[0]
-                p2 = owner.predict(w2)
-                if k2 == "ok" and p2 is not None and model.canon(p2) == model.canon(t2):
-                    g.values.pop(v)
-                    g.rejected.add(v)
-                    done = True
-                    break
+            gv = context_group(owner, w)
+            if gv is not None:
+                gv[0].values.pop(gv[1])
+                gv[0].rejected.add(gv[1])
+                done = True
         _EFF.pop(id(owner), None)
         o2 = sleigh_owner(m, w)
         r2 = own_render(o2, w) if o2 is not None else None
@@ -652,6 +692,9 @@ def observed_feedback(arch: int, keep: list) -> list:
     keep = keep + unclaimed_forms(arch, unclaimed)
     out = []
     for cls, m in keep:
+        prune_unemittable(m)
+        if not emit.Emitter.emittable(m):
+            continue
         if model.wrong_renderings(model.verify(m, 96)) and model.prune_wrong(m):
             continue
         out.append((cls, m))

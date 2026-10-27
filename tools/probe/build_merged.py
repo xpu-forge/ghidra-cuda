@@ -561,13 +561,19 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 if not all(xs):
                     m = E.models.get(tag)
                     g = _uniform_group(m, rows) if m is not None else None
-                    if g is None:
-                        mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
-                        continue
-                    bits, good = g
-                    variants = [
-                        {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
-                    ]
+                    if g is not None:
+                        bits, good = g
+                        variants = [
+                            {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
+                        ]
+                    else:
+                        # no one group separates them: one narrow copy per
+                        # combination of enumerated values that compiled
+                        # code uses and the root renders right
+                        variants = _word_variants(m, rows, cw) if m is not None else []
+                        if not variants:
+                            mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
+                            continue
                 pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
                 body = c.body.replace("build pred_exec;", "")
                 for vb in variants:
@@ -700,6 +706,9 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             sel = kept_
         E2, errs, _n = apply(sel)
         print(f"  {len(sel)} of {len(adds)} additions build and fit the .sla")
+        left = sorted(set(range(len(adds))) - set(sel))
+        if left:
+            print(f"  left out: {[adds[i][1] for i in left][:12]}")
         E = E2
         if errs:
             print(errs[:2000])
@@ -716,7 +725,9 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                     mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
                     if mm and "@" in mm.group(1):
                         bad.add(mm.group(1))
-            print(f"{len(lost)} words lost: {len(bad)} copies removed")
+            print(
+                f"{len(lost)} words lost: {len(bad)} copies removed: {sorted(bad)[:12]}"
+            )
         _c, differ = BA.verify_semantics(arch, lid, sinc, words)
         bad |= {t for t in differ if "@" in t}
         # forms that took a root's body whole: undone where they lost words
@@ -740,7 +751,11 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             for base, k in new_copies:
                 bad.add(f"{base}@{k}")
         if undo:
-            print(f"{len(undo)} forms gave back a hand-written body")
+            print(
+                f"{len(undo)} forms gave back a hand-written body: {sorted(undo)[:12]}"
+            )
+        if differ:
+            print(f"  acting differently: {sorted(differ)[:12]}")
         if bad or undo:
             for t in bad:
                 if "@" not in t:
@@ -759,6 +774,31 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
     words = list(BA.INTERCEPT_WORDS[arch])
     BA.verify_semantics(arch, lid, sinc, words)  # the observed words, as built
     return E, ov
+
+
+def _word_variants(m, rows, cw, limit: int = 16) -> list:
+    """Bit constraints, one per combination of m's enumerated group values
+    among the compiled-code words of rows [(word, exact)] the root renders
+    exactly, leaving out any combination a word it renders wrongly shares."""
+    groups = [
+        g
+        for g in m.groups
+        if g.numeric is None and not getattr(g, "literal", False) and g.bits
+    ]
+
+    def combo(w):
+        return tuple((b, (w >> b) & 1) for g in groups for b in g.bits)
+
+    bad = {combo(w) for w, hx in rows if not hx}
+    out = []
+    for w, hx in rows:
+        if not hx or w not in cw:
+            continue
+        c = combo(w)
+        if c in bad or dict(c) in out:
+            continue
+        out.append(dict(c))
+    return out[:limit]
 
 
 def _uniform_group(m, rows):
