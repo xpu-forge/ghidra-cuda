@@ -264,9 +264,14 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_80 | 93.47% exact, plus 4.72% float-equivalent¹ (316 of 17,467 not exact: 222 undecoded, 94 with Ghidra's operand split differing, 0 wrong) | not re-measured on the current corpus | 15.01 MiB |
+| sm_80 | 93.42% exact, plus 4.72% float-equivalent¹ (325 of 17,467 not exact: 211 undecoded, 94 with Ghidra's operand split differing, 20 wrong²) | not re-measured on the current corpus | 15.40 MiB |
 
-No instruction of the sm_80 cubins decodes to unimplemented p-code.
+Every word of the sm_80 cubins decodes, and none to unimplemented p-code.
+
+² The hand-written `ATOMG.E.EXCH` root (opcode 0x9A8) is kept because the
+cubins use it and no generated form decodes it; it also takes 20 seed words
+of other `ATOMG` operations with a uniform-register address, which it prints
+as an exchange, as the hand-written grammar alone does.
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
