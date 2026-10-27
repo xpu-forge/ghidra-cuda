@@ -144,6 +144,11 @@ class Emitter:
     # tags whose semantics stay the generic user operation (a precise body
     # ran differently from the hand-written grammar's)
     force_generic: set = field(default_factory=set)
+    # tag -> [(pattern, body)]: copies of the form restricted to a
+    # hand-written root's pattern, with that root's semantics
+    copies: dict = field(default_factory=dict)
+    skip: set = field(default_factory=set)  # tags left out (see build_merged)
+    ctrl_slot: bool = False  # 64-bit words: control words share the opcode space
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
     opkind: dict = field(default_factory=dict)
@@ -313,6 +318,9 @@ class Emitter:
         if r.get("pcrel"):
             val = f"inst_start + {r.get('bias', 0)} + {val}"
         pat = " & ".join(fl)
+        # a float immediate is the top of a 64-bit pattern when it reaches past bit 32
+        sz = 8 if (r.get("float") and r["shift"] + len(g.bits) > 32) else 4
+        fsh = r["shift"] if r.get("float") else 0
         if r.get("pcrel"):
             inner = self.table(
                 f"numv{g.bits}{r}",
@@ -320,7 +328,6 @@ class Emitter:
             )
             self._target_tables.add(inner)
         else:
-            sz = 8 if (r.get("float") and r["shift"] + len(g.bits) > 32) else 4
             inner = self.table(
                 f"numv{g.bits}{r}",
                 [f"@T@: val is {pat} [ val = {val}; ] {{ export *[const]:{sz} val; }}"],
@@ -330,14 +337,16 @@ class Emitter:
         zero = r.get("zero_empty")
         if zero:
             zc = " & ".join(f"{f}=0" for f in fl)
-            lines.append(f"@T@: is {zc} {{ export 0:4; }}")
+            lines.append(f"@T@: is {zc} {{ export 0:{sz}; }}")
         elif r.get("zero_text") is not None:
             zc = " & ".join(f"{f}=0" for f in fl)
             zt = q(r["zero_text"]) if r["zero_text"] else ""
-            lines.append(f"@T@: {zt} is {zc} {{ export 0:4; }}")
+            lines.append(f"@T@: {zt} is {zc} {{ export 0:{sz}; }}")
         for v, text in sorted(r.get("special", {}).items()):
             vc = " & ".join(self.value_constraint(g.bits, v))
-            lines.append(f"@T@: {q(text) if text else ''} is {vc} {{ export {v}:4; }}")
+            lines.append(
+                f"@T@: {q(text) if text else ''} is {vc} {{ export {v << fsh:#x}:{sz}; }}"
+            )
         pre = f'{q(r["prefix"])}^' if r.get("prefix") else ""
         if plus == 2 or (plus == 1 and not r["signed"]):
             lines.append(f'@T@: {pre}"+"^{inner} is {inner} {{ export {inner}; }}')
@@ -373,6 +382,38 @@ class Emitter:
             lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
             m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
             self.form(m2, f"{tag}[{v}]")
+
+    def _comma_parts(self, g: M.Group, si: int, a0, lo: int, hi: int):
+        """(lo, hi, table) per operand when segment si of g spans a
+        top-level comma of the seed text, else None."""
+        if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+            return None
+        cuts, depth = [], 0
+        for k in range(lo, hi):
+            if a0[k] in ("[", "(", "{"):
+                depth += 1
+            elif a0[k] in ("]", ")", "}"):
+                depth -= 1
+            elif a0[k] == "," and depth == 0:
+                cuts.append(k)
+        if not cuts:
+            return None
+        texts = {v: segs[si].split(",") for v, segs in g.values.items()}
+        if any(len(t) != len(cuts) + 1 for t in texts.values()):
+            return None
+        bounds = [lo] + [c + 1 for c in cuts]
+        ends = cuts + [hi]
+        out = []
+        for k, (plo, phi) in enumerate(zip(bounds, ends)):
+            lines = []
+            for v, t in sorted(texts.items()):
+                cons = " & ".join(self.value_constraint(g.bits, v))
+                part = t[k].strip()
+                lines.append(f"@T@: {q(part) if part else ''} is {cons} {{ }}")
+            t_ = self.table(f"cpart{g.bits}{si}{k}", lines)
+            self._disp_texts[t_] = {t[k].strip() for t in texts.values()}
+            out.append((plo, phi, t_))
+        return out
 
     def form(self, m: M.Model, tag: str) -> None:
         # a group that drives the base mnemonic (atom 0) cannot be a sub-table:
@@ -490,6 +531,14 @@ class Emitter:
         syms = []
         for g in m.groups:
             for si, (lo, hi) in enumerate(g.segments):
+                parts = self._comma_parts(g, si, a0, lo, hi)
+                if parts:
+                    # one segment that prints several operands ("RZ, R96"):
+                    # a sub-table per operand, so Ghidra counts them apart
+                    for plo, phi, t in parts:
+                        repl.append((plo, phi, t, False, getattr(g, "slot", 0)))
+                        syms.append(t)
+                    continue
                 sym = self.segment_symbol(g, si)
                 if sym is None:
                     continue
@@ -559,6 +608,10 @@ class Emitter:
             ):
                 (v,) = g.values
                 eff.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+        if self.ctrl_slot and all(eff.get(b_) == 0 for b_ in range(60, 64)):
+            # top four bits zero: a control word unless it sits in an
+            # instruction slot (sass_pascal_base.sinc, pslot)
+            cons.append("pslot=2")
         key = " & ".join(sorted(self.constraint(eff)))
         seen = self.__dict__.setdefault("_patterns", {})
         base = a0[0] if a0 else ""
@@ -592,6 +645,8 @@ class Emitter:
             tb, extra = override
             sem = tb.replace("build pred_exec;", "")
             cons = cons + [x for x in extra if x not in cons]
+        if tag in self.skip:
+            return
         line = f"# {tag}: {m.text}\n:{disp} is {' & '.join(cons)} {{ build pred_exec; {sem} }}\n"
         if key in seen:
             idx, odisp, om = seen[key]
@@ -607,6 +662,15 @@ class Emitter:
             return
         seen[key] = (len(self.ctors), disp, m)
         self.ctors.append(line)
+        for k, cp in enumerate(self.copies.get(tag, [])):
+            if cp is None:  # left out (see build_merged)
+                continue
+            pat, body = cp
+            body = body.replace("build pred_exec;", "")
+            self.ctors.append(
+                f"# {tag}!hw{k}: {m.text}\n:{disp} is {' & '.join(cons)} & ({pat})"
+                f" {{ build pred_exec; {body} }}\n"
+            )
         self.tags.append(tag)
         self.model_of[tag] = m
         self.optabs_of[tag] = optabs
@@ -938,6 +1002,14 @@ class Emitter:
             ta = self.ctors[ka].split(":", 1)[0][2:]
             tb = self.ctors[kb].split(":", 1)[0][2:]
             ma, mb = self.model_of.get(ta), self.model_of.get(tb)
+            if "!hw" in ta or "!hw" in tb:
+                # a root-restricted copy as wide as a form: the copy carries
+                # the hand-written semantics, so the plain form goes
+                if "!hw" in ta and "!hw" in tb:
+                    drop.add(kb)
+                else:
+                    drop.add(kb if "!hw" in ta else ka)
+                continue
             if ma is None or mb is None:
                 drop.add(kb)
                 continue

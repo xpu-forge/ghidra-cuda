@@ -278,3 +278,28 @@ class Library:
         if dropped:
             return None
         return body, extra
+
+    def copy_root(self, loc: str, main: str, prefix: str):
+        """A hand-written root's whole pattern and body, for a copy of a
+        generated form restricted to the words that root decodes (the copy
+        is more specific, so it takes them; its semantics are the root's).
+        Returns (pattern, body, extra, aliases, sub-table copies) or None."""
+        c = self.by_loc.get(loc)
+        if c is None:
+            return None
+        sep = "\u0000"
+        ids = set(re.findall(r"[A-Za-z_]\w*", re.sub(r'"[^"]*"', " ", c.pattern)))
+        syms = sorted(x for x in ids if x in self.fields or x in self.table_text)
+        a = self.alias_foreign(c.body + sep + c.pattern, syms, main, prefix)
+        if a is None:
+            return None
+        body, pat = a[0].split(sep, 1)
+        # the generated form already carries the guard
+        pat = re.sub(
+            r"(?<![A-Za-z0-9_])pred_exec\s*&\s*|\s*&\s*pred_exec(?![A-Za-z0-9_])",
+            "",
+            pat,
+        )
+        if re.search(r"(?<![A-Za-z0-9_])pred_exec(?![A-Za-z0-9_])", pat):
+            return None
+        return " ".join(pat.split()), body, [], a[2], a[3]

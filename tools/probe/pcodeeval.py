@@ -253,7 +253,7 @@ def run(ops, seed, fall, zero=()):
                 r = (x << (8 * size(ins[1]))) | y
             elif mn == "SUBPIECE":
                 r = x >> (8 * y)
-            elif mn.startswith("FLOAT_") or mn in ("INT2FLOAT", "TRUNC"):
+            elif mn.startswith("FLOAT_") or mn in ("INT2FLOAT", "FLOAT2FLOAT", "TRUNC"):
                 r = fop(mn, ins, a, n, size)
             else:
                 raise ValueError(mn)

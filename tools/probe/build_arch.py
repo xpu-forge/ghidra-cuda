@@ -203,9 +203,11 @@ def choose_semantics(
         # catch-all UNKNOWN, say) says nothing about this form's semantics
         if _base(htxt) != _base(nt):
             continue
-        used[t].add(locs[0])
-        reached[t].append((w, locs[0]))
-        if gcheck.norm(htxt) == gcheck.norm(nt):
+        # only words the hand-written grammar renders exactly say what the
+        # semantics are; the execution check runs every copy on them
+        if gcheck.norm(htxt) == gcheck.norm(nt) or gcheck.float_equiv(nt, htxt):
+            used[t].add(locs[0])
+            reached[t].append((w, locs[0]))
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
@@ -227,6 +229,20 @@ def choose_semantics(
             continue
         keep = t in MODE_B
         rs = [lib.rebind(loc, E.optabs_of.get(t, []), keep) for loc in sorted(used[t])]
+        optabs = E.optabs_of.get(t, [])
+
+        def unusable(r):
+            # operand counts differ, or the body reads an operand the
+            # generated form only prints (no export)
+            return r is None or any(
+                E.opkind.get(o) == "other" and re.search(rf"\b{o}\b", r[0])
+                for o in optabs
+            )
+
+        if not keep and all(unusable(x) for x in rs):
+            # read the hand-written operand tables instead
+            keep = True
+            rs = [lib.rebind(loc, optabs, True) for loc in sorted(used[t])]
         if len({(x[0], tuple(x[1])) if x else None for x in rs}) > 1:
             note(t, "hand-written constructors disagree")
             # not forms with alias children, which would lose to the split
@@ -276,6 +292,29 @@ def choose_semantics(
                 else "transplanted"
             ),
         )
+    # a form left generic whose words some hand-written roots render exactly
+    # gets, per such root, a copy restricted to that root's pattern with the
+    # root's semantics (unless the copy failed the execution check before)
+    main = "instr128" if arch >= 70 else "instr64"
+    COPIES.clear()
+    for t in tags:
+        if (
+            t in out
+            or t in SPLIT
+            and WHY.get(t) == "split by a group for another round"
+        ):
+            continue
+        for loc in sorted(used[t]):
+            if (t, loc) in COPY_BAD:
+                continue
+            r = lib.copy_root(loc, main, E.prefix)
+            if r is None:
+                continue
+            ALIASES.update(r[3])
+            CLONES.update(r[4])
+            COPIES.setdefault(t, []).append((r[0], r[1]))
+            COPY_LOC[(t, len(COPIES[t]) - 1)] = loc
+    stats["copies restricted to a hand-written root"] = sum(map(len, COPIES.values()))
     print("semantics:", dict(stats))
     json.dump(WHY, open(config.TMP / f"semantics_sm{arch}.json", "w"), indent=0)
     return out
@@ -289,6 +328,10 @@ WHY: dict = {}  # tag -> why choose_semantics gave it the body it has
 # export -|R|, R.H1 or !P, or the body needs their width)
 MODE_B: set = set()
 CLONES: dict = {}  # copied sub-table -> constructor lines, see transplant
+COPIES: dict = {}  # tag -> [(hand-written pattern, body)], see choose_semantics
+COPY_LOC: dict = {}  # (tag, copy index) -> the hand-written root it copies
+COPY_BAD: set = set()  # (tag, root) copies that ran differently
+SKIP: set = set()  # tags left out so the hand-written root decodes their words
 ALIASES: dict = {}  # alias field -> (definition, attach or None), see transplant
 
 
@@ -351,10 +394,8 @@ def _base(t: str) -> str:
 
 
 def _splitting_group(m, words: list[int], locs: list[str]) -> tuple | None:
-    """The enumerated group of m whose value best decides which hand-written
-    root decodes a word, when the words reach several: one that decides it
-    alone if there is one (the smallest), else the one that leaves the fewest
-    roots sharing a value, which the next round splits again."""
+    """The smallest enumerated group of m whose value alone decides which
+    hand-written root decodes a word, when the words reach several."""
     best = None
     whole = len(set(locs)) - 1
     for g in m.groups:
@@ -366,18 +407,28 @@ def _splitting_group(m, words: list[int], locs: list[str]) -> tuple | None:
         for w, loc in zip(words, locs):
             by.setdefault(model.group_value(w, g.bits), set()).add(loc)
         left = sum(len(x) - 1 for x in by.values())
-        if len(by) > 1 and left < whole:
+        # only a group that decides the root alone: splitting further by
+        # groups that merely narrow it multiplies forms (and pattern
+        # conflicts) without converging; the rest get root-restricted copies
+        if len(by) > 1 and left == 0 and whole > 0:
             key = (left, len(g.values))
             if best is None or key < best[0]:
                 best = (key, tuple(g.bits))
     return best[1] if best else None
 
 
+def _reserved(t: str) -> bool:
+    return "INVALID" in t or "???" in t
+
+
 def _prepare_one(item):
     """Repair / post-process / verify one model; None if it is not usable."""
     cls, m, nbad, _bad, err = item
-    if m is None:
+    if m is None or _reserved(m.text):
+        # probed from a word nvdisasm prints as a reserved encoding: such a
+        # form renders valid words as INVALIDn text
         return None
+    m.children = [c for c in m.children if not _reserved(c.text)]
     if nbad != 0:
         model.refit(m)
         model.dedupe_tokens(m)
@@ -444,10 +495,19 @@ def unclaimed_forms(arch: int, keep: list) -> list:
     ]
     with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
         got = [r for r in ex.map(_unclaimed_one, items) if r is not None]
+    want = {
+        w: model.canon(model.strip_guard(t))
+        for w, (k, t) in zip(words, res)
+        if k == "ok"
+    }
     left, new = set(todo), []
     for cls, m in sorted(got, key=lambda r: -sum(_claims(r[1], w) for w in todo)):
         took = {w for w in left if _claims(m, w)}
-        if took:
+        # a form from a seed that probed into another encoding renders the
+        # words it takes wrong: not kept
+        if took and all(
+            (r := m.predict(w)) is not None and model.canon(r) == want[w] for w in took
+        ):
             new.append((cls, m))
             left -= took
     print(
@@ -455,6 +515,48 @@ def unclaimed_forms(arch: int, keep: list) -> list:
         f" {len(new)} new forms, {len(left)} words still untaken"
     )
     return new
+
+
+def observed_pins(arch: int, keep: list) -> int:
+    """A form probed from one seed can treat a bit as ignored that matters for
+    other values of its groups (a CAS seed ignores the bit that tells ADD
+    from MIN).  Where the observed words a form takes split into ones it
+    renders right and ones it renders wrong on one such bit, pin the bit to
+    the right words' value; the others are left to other forms."""
+    import nv
+
+    words = observed_words(arch)
+    res = nv.decode(arch, words)
+    want = {
+        w: model.canon(model.strip_guard(t))
+        for w, (k, t) in zip(words, res)
+        if k == "ok" and "INVALID" not in t
+    }
+    by: dict = {}
+    for _cls, m in keep:
+        for f in [m] + list(getattr(m, "alts", [])):
+            for w, t in want.items():
+                r = f.predict(w)
+                if r is None:
+                    continue
+                g = f.route(w)
+                by.setdefault(id(g), (g, [], []))[
+                    1 if model.canon(r) == t else 2
+                ].append(w)
+    n = 0
+    for g, right, wrong in by.values():
+        if not wrong or not right:
+            continue
+        for b in sorted(getattr(g, "ignored", [])):
+            vr = {(w >> b) & 1 for w in right}
+            vw = {(w >> b) & 1 for w in wrong}
+            if len(vr) == 1 and vr != vw and len(vw) == 1:
+                g.fixed[b] = vr.pop()
+                g.ignored = [x for x in g.ignored if x != b]
+                n += 1
+                break
+    print(f"{n} forms pinned on a bit their observed words show is not ignored")
+    return n
 
 
 def observed_words(arch: int) -> list[int]:
@@ -499,6 +601,7 @@ def prepare(arch: int, R):
     with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
         keep = [k for k in ex.map(_prepare_one, R, chunksize=2) if k is not None]
     keep = keep + unclaimed_forms(arch, keep)
+    observed_pins(arch, keep)
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
     if memo is not None:
@@ -508,8 +611,11 @@ def prepare(arch: int, R):
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
+    E.ctrl_slot = arch < 70
     E.split = SPLIT
     E.force_generic = FORCE_GENERIC
+    E.copies = COPIES
+    E.skip = SKIP
     for name, (d, at) in sorted(ALIASES.items()):
         E.fields[name] = d
         if at:
@@ -567,11 +673,16 @@ def conflicts(spec: str) -> list[tuple[str, str]]:
     return sorted(set(out))
 
 
-def resolve_conflicts(E: emit.Emitter, arch: int, spec: str, write) -> None:
+def resolve_conflicts(
+    E: emit.Emitter, arch: int, spec: str, write, budget=None
+) -> None:
     """Specialise generated constructors until SLEIGH can order them all.
-    `write` re-writes the language files."""
+    `write` re-writes the language files; `budget()` (when given) says
+    whether the written language is still small enough to load, and a round
+    that breaks it is undone."""
     sinc = f"sass_gen_sm{arch}.sinc"
     for _ in range(40):
+        before = list(E.ctors)
         rep = conflict_report(spec)
         if "identical patterns" in rep:
             n = E.drop_identical(rep, sinc)
@@ -584,6 +695,11 @@ def resolve_conflicts(E: emit.Emitter, arch: int, spec: str, write) -> None:
             break
         print(f"specialised {n} constructors to resolve pattern conflicts")
         write()
+        if budget is not None and not budget():
+            print("that round makes the language too large to load: undone")
+            E.ctors = before
+            write()
+            break
     for _ in range(8):
         rep = conflict_report(spec)
         if "identical patterns" not in rep or not E.drop_identical(rep, sinc):

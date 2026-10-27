@@ -48,6 +48,7 @@ def main(arch: int, base: int) -> None:
     extra = base_refuses(arch, base)
     print(f"sm_{arch}: {len(extra)} classes sm_{base} refuses: {sorted(extra)}")
     E = emit.Emitter(prefix="q")
+    E.ctrl_slot = arch < 70
     for cls, m in BA.prepare(arch, R):
         if cls in extra:
             E.model_tree(m, cls)

@@ -87,6 +87,31 @@ sub-tables of another token than the generated one are given aliases or
 copies in the generated token. Templates hold only for operands printed
 without modifiers and for every modifier the form's mnemonic can print.
 
+A form whose hand-written roots still disagree after splitting, or whose
+copied body failed the check, gets one more constructor per hand-written root
+its words reach: the form's display, restricted to that root's whole pattern,
+with that root's body over the root's own operand sub-tables. It is more
+specific than the form, so it takes exactly the words the root decodes; a copy
+that does not compile or fails the check is withdrawn. Last, a generated form
+none of whose exactly rendered words only it renders exactly, and that still
+gives words the hand-written grammar renders exactly a generic body, is left
+out and the roots of those words kept, in halves, undoing any set that loses
+an exactly rendered observed word.
+
+Forms probed from a word nvdisasm prints as a reserved encoding (`INVALIDn`,
+`???n`) are not used. A form that renders some observed words wrong on a bit
+it took for ignored is pinned on that bit. A kept hand-written root whose
+own canonical word (the one `tests/test_synth_grammars.py` builds) a generated
+form renders exactly as nvdisasm does, and that decodes no observed word, is
+replaced too.
+
+On sm_5x/6x every fourth word is a control word, recognised by its top four
+bits being zero, which instructions such as `FADD32I` and `LOP32I` share. A
+control word marks the three words it schedules as instruction slots (the
+`pslot` context in `sass_pascal_base.sinc`), and generated forms whose top
+four bits are zero match only there; the scoring scripts mark each probed
+word's slot the same way.
+
 Observed words whose fixed bits no model shares (a seed group whose first
 seed decoded as another instruction) are probed, opcode by opcode, as forms of
 their own. A hand-written root stays while it is the only decoder of an

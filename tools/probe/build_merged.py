@@ -319,8 +319,16 @@ def main(arch: int):
                     if mm:
                         drop.add(mm.group(1))
                         break
+            copies = {t for t in drop if "!hw" in t}
+            for t in copies:
+                # a root-restricted copy that does not compile: left out
+                base, k = t.split("!hw", 1)
+                BA.COPY_BAD.add((base, BA.COPY_LOC.get((base, int(k)))))
+                lst = BA.COPIES.get(base, [])
+                if int(k) < len(lst):
+                    lst[int(k)] = None
             drop &= set(ov)
-            if not drop:
+            if not drop and not copies:
                 break
             (BA.config.TMP / f"settle_errs_sm{arch}.txt").open("a").write(
                 errs + "\n----\n"
@@ -348,7 +356,8 @@ def main(arch: int):
         cw = BA.corpus_words(arch)
         sinc = L / f"sass_gen_sm{arch}.sinc"
         for _ in range(8):
-            own = BA.corpus_owners(arch, lid, sinc, cw)
+            # every observed word votes, not only each form's samples
+            own = BA.corpus_owners(arch, lid, sinc, BA.observed_words(arch))
             print(
                 f"{len(own)} of {len(cw)} corpus words owned by generated constructors"
             )
@@ -372,6 +381,10 @@ def main(arch: int):
             # operand tables; failing that it is replaced by the generic one
             bad = BA.check_semantics(arch, lid, E, sinc)
             for t in bad:
+                if "!hw" in t:
+                    base, k = t.split("!hw", 1)
+                    BA.COPY_BAD.add((base, BA.COPY_LOC.get((base, int(k)))))
+                    continue
                 BA.WHY[t] = "ran differently from the hand-written grammar"
                 if t in ov and t not in BA.MODE_B:
                     BA.MODE_B.add(t)
@@ -391,6 +404,13 @@ def main(arch: int):
             if not bad:
                 break
             for t in bad:
+                if "!hw" in t:
+                    base, k = t.split("!hw", 1)
+                    BA.COPY_BAD.add((base, BA.COPY_LOC.get((base, int(k)))))
+                    lst = BA.COPIES.get(base, [])
+                    if int(k) < len(lst):
+                        lst[int(k)] = None
+                    continue
                 BA.WHY[t] = "ran differently from the hand-written grammar"
                 BA.FORCE_GENERIC.add(t)
                 ov.pop(t, None)
@@ -414,13 +434,182 @@ def main(arch: int):
             if errs:
                 print(errs[:2000])
                 return
-    BA.resolve_conflicts(E, arch, spec.name, lambda: write_and_compile(E))
+    BA.resolve_conflicts(
+        E,
+        arch,
+        spec.name,
+        lambda: write_and_compile(E),
+        budget=lambda: sla_mib(arch) <= LIMIT_MIB,
+    )
     errs = write_and_compile(E)
     if errs:
         print(errs[:2000])
         return
+    if "--transplant" in sys.argv and drop_locs is not None:
+        E = prefer_hand_written(
+            arch, lid, E, ov, settle, drop_locs, files, covered, write_and_compile
+        )
+    if drop_locs is not None and drop_shadowed_roots(arch, lid, files):
+        errs = write_and_compile(E)
+        if errs:
+            print(errs[:2000])
+            return
     _score(lid, arch, ov)
     json.dump(BA.WHY, open(BA.config.TMP / f"semantics_sm{arch}.json", "w"), indent=0)
+
+
+def drop_shadowed_roots(arch: int, lid: str, files: list[str]) -> int:
+    """A kept hand-written root whose own canonical word (the one the repo's
+    synthetic-grammar test builds for it) the merged language decodes with a
+    generated form exactly as nvdisasm prints it, and that decodes no
+    observed word itself, is a stale encoding: it is replaced too.
+    Returns how many roots were replaced (the merged language must then be
+    written and compiled again)."""
+    import ctors as CT
+    import nv
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "synth"))
+    import generate_synth_cubin as GS
+
+    marked = {f"m{arch}_{f}" for f in files}
+    spec = L / f"sass_merged_sm{arch}.slaspec"
+    roots = [c for c in GS.parse_slaspec(spec) if c.source.split(":")[0] in marked]
+    synth = GS.synth_pascal if arch < 70 else GS.synth_volta
+    words = [int.from_bytes(synth(c), "little") for c in roots]
+    got = CT.ctors(lid, arch, words)
+    ref = nv.decode_raw(arch, words)
+    owners = {
+        locs[0] for _t, locs in CT.ctors(lid, arch, BA.observed_words(arch)) if locs
+    }
+    n = 0
+    for c, (txt, locs), (k, t) in zip(roots, got, ref):
+        if not locs or locs[0] == c.source or c.source in owners or k != "ok":
+            continue
+        if gcheck.norm(txt) != gcheck.norm(t) and not gcheck.float_equiv(t, txt):
+            continue
+        f, ln = c.source.split(":")
+        lines = (L / f).read_text().splitlines()
+        i = int(ln) - 1
+        while i < len(lines) and not lines[i].startswith(":"):
+            i += 1  # the reported line can sit just above the header
+        depth, seen = 0, False
+        while i < len(lines):
+            code = re.sub(r"#.*$", "", lines[i])
+            depth += code.count("{") - code.count("}")
+            seen = seen or "{" in code
+            lines[i] = "#GEN# " + lines[i]
+            i += 1
+            if seen and depth == 0:
+                break
+        (L / f).write_text("\n".join(lines) + "\n")
+        n += 1
+    print(f"{n} kept hand-written roots shadowed on their own canonical word: replaced")
+    return n
+
+
+def prefer_hand_written(
+    arch, lid, E, ov, settle, drop_locs, files, covered, write_and_compile
+):
+    """Observed words the hand-written grammar renders exactly with a real
+    body but the merged grammar decodes with a generic one go back to the
+    hand-written root: a generated form none of whose exactly rendered words
+    only it renders exactly is left out, and the roots of those words are
+    kept.  Forms are tried in halves; a set that loses an exactly rendered
+    observed word, or breaks the .sla budget, is undone."""
+    import ctors as CT
+    import nv
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    words = BA.observed_words(arch)
+    ref = nv.decode_raw(arch, words)
+
+    def right(txt, t):
+        return not txt.startswith("<none>") and (
+            gcheck.norm(txt) == gcheck.norm(t) or gcheck.float_equiv(t, txt)
+        )
+
+    def exact():
+        return [
+            k == "ok" and right(txt, t)
+            for (k, t), (txt, _l) in zip(ref, CT.ctors(lid, arch, words))
+        ]
+
+    generic = re.compile(r"CALLOTHER sass_\w+")
+    hw = CT.pcode(BA.hw_language(arch), arch, words)
+    tried: set = set()
+    for _ in range(3):
+        ok0 = exact()
+        got = CT.pcode(lid, arch, words)
+        tag_at = {}
+        for i, ln in enumerate(sinc.read_text().splitlines(), 1):
+            mm = re.match(r"^# (\S+): ", ln)
+            if mm:
+                tag_at[i + 1] = mm.group(1).split("!")[0]
+        want = collections.defaultdict(set)  # form -> roots of its words
+        only_gen = collections.Counter()  # form -> words only it renders exactly
+        left = 0
+        for (k, t), ok, (gt, gl, _f, gp), (ht, hl, _g, hp) in zip(ref, ok0, got, hw):
+            if k != "ok" or not gl.startswith(sinc.name + ":"):
+                continue
+            tag = tag_at.get(int(gl.split(":")[1]))
+            if tag is None:
+                continue
+            hexact = right(ht, t)
+            if ok and not hexact:
+                only_gen[tag] += 1
+            if ok and hexact and hl and generic.search(gp) and not generic.search(hp):
+                want[tag].add(hl)
+                left += 1
+        cand = sorted(g for g in want if not only_gen[g] and g not in tried)
+        print(
+            f"hand-written semantics: {left} exactly rendered words have a generic"
+            f" body; {len(cand)} forms to leave out"
+        )
+        if not cand:
+            break
+        tried |= set(cand)
+        base_skip, base_drop = set(BA.SKIP), set(drop_locs)
+
+        def apply(tags):
+            BA.SKIP.clear()
+            BA.SKIP.update(base_skip | tags)
+            drop_locs.clear()
+            drop_locs.update(base_drop - set().union(set(), *(want[g] for g in tags)))
+            for f in files:
+                strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+            E2, errs = settle(ov)
+            if not errs:
+                BA.resolve_conflicts(
+                    E2,
+                    arch,
+                    f"sass_merged_sm{arch}.slaspec",
+                    lambda: write_and_compile(E2),
+                    budget=lambda: sla_mib(arch) <= LIMIT_MIB,
+                )
+                errs = write_and_compile(E2)
+            if not errs and sla_mib(arch) > LIMIT_MIB:
+                errs = f"merged .sla {sla_mib(arch):.2f} MiB"
+            return E2, errs
+
+        accepted: set = set()
+        pending = [cand]
+        while pending:
+            part = set(pending.pop())
+            E2, errs = apply(accepted | part)
+            lost = True
+            if not errs:
+                lost = any(x and not y for x, y in zip(ok0, exact()))
+            if not lost:
+                accepted |= part
+                E = E2
+            elif len(part) > 1:
+                part = sorted(part)
+                pending += [part[: len(part) // 2], part[len(part) // 2 :]]
+        E, errs = apply(accepted)
+        if errs:
+            raise SystemExit(errs[:2000])
+        print(f"  {len(accepted)} of {len(cand)} forms left out without losing a word")
+    return E
 
 
 def _register(lid, arch):
@@ -460,5 +649,18 @@ def _score(lid, arch, ov):
     )
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "--shadowed-only" in sys.argv:
+    # on an existing merged build: replace shadowed roots, recompile, score
+    _a = int(sys.argv[1])
+    _lid = f"SASS:LE:64:merged_sm{_a}"
+    _f = "sass_gen_fields.sinc" if _a >= 70 else "sass_gen64_fields.sinc"
+    (L / _f).write_text((L / f"sass_gen_sm{_a}_fields.sinc").read_text())
+    if drop_shadowed_roots(_a, _lid, HW[_a][1]):
+        import subprocess
+
+        subprocess.run(
+            [str(G / "support" / "sleigh"), f"sass_merged_sm{_a}.slaspec"], cwd=L
+        )
+    _score(_lid, _a, {})
+elif __name__ == "__main__":
     main(int(sys.argv[1]))

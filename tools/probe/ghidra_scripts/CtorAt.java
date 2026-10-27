@@ -17,6 +17,16 @@ public class CtorAt extends GhidraScript {
         String out = getScriptArgs()[1];
         PseudoDisassembler pd = new PseudoDisassembler(currentProgram);
         MemoryBlock b = currentProgram.getMemory().getBlocks()[0];
+        // 64-bit words sit in the instruction slots of their bundle (see
+        // pslot in sass_pascal_base.sinc)
+        ghidra.program.model.lang.Register slot = currentProgram.getLanguage().getRegister("pslot");
+        if (slot != null) {
+            for (String o : offs) {
+                if (o.isEmpty()) continue;
+                Address x = b.getStart().add(Long.parseLong(o.trim()));
+                currentProgram.getProgramContext().setValue(slot, x, x.add(7), java.math.BigInteger.valueOf(2));
+            }
+        }
         try (PrintWriter w = new PrintWriter(out)) {
             for (int i = 0; i < offs.size(); i++) {
                 if (offs.get(i).isEmpty()) continue;
