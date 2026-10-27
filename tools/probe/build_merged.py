@@ -558,6 +558,26 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 # the copies are restricted to the values of a group of the
                 # form for which it does
                 variants = [{}]
+                if all(xs) and len(roots) > 1 and E.models.get(tag) is not None:
+                    # the form's other words reach other roots (BSSY's B11 and
+                    # up, which the hand-written grammar does not decode): a
+                    # copy with the root's pattern alone may be no narrower
+                    # than the form as SLEIGH sees it, so restrict it to the
+                    # values of a group this root's words take
+                    m = E.models[tag]
+                    rows_all = [
+                        (w, hx and lc == loc)
+                        for lc, rs in roots.items()
+                        for w, hx in rs
+                    ]
+                    g = _uniform_group(m, rows_all)
+                    if g is not None:
+                        bits, good = g
+                        variants = [
+                            {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
+                        ]
+                    else:
+                        variants = _word_variants(m, rows_all, cw) or [{}]
                 if not all(xs):
                     m = E.models.get(tag)
                     g = _uniform_group(m, rows) if m is not None else None

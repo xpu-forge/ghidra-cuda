@@ -342,8 +342,12 @@ class Emitter:
 
     def _note_group(self, t: str, bits: list[int], render: dict[int, str]) -> None:
         self._namelist[t] = (list(bits), dict(render))
-        if set(render.values()) <= {"", ".reuse"}:
-            self._display_only.add(t)  # an operand-reuse hint changes no value
+        if set(render.values()) <= {"", ".reuse"} or all(
+            re.fullmatch(r"(\?PM\d)?", s) for s in render.values()
+        ):
+            # an operand-reuse hint, or the ?PM scheduling hint nvdisasm
+            # prints after the last operand, changes no value
+            self._display_only.add(t)
 
     def numeric_table(self, g: M.Group) -> str:
         r = g.numeric
