@@ -264,7 +264,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (none of 22,182 wrong or undecoded) | 96.37% → 100% (827 words) | 9.04 MiB |
+| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (none of 22,182 wrong or undecoded) | 96.37% → 100% (827 words) | 9.06 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -288,6 +288,6 @@ copies restricted to each hand-written root that renders its words exactly,
 carrying that root's own p-code, as far as the `.sla` budget allows.
 `tools/probe/pcode_check.py` runs the installed and the hand-written p-code of
 every corpus word both grammars render exactly on the same random machine
-states: of the 797 such words with real hand-written p-code, 777 act the same
-and none differently; 20 still have a generic user operation (`BSSY` 11, `LDC`
-6, `IMAD.U32` 3).
+states: of the 797 such words with real hand-written p-code, 783 act the same
+and none differently; 14 still have a generic user operation (`BSSY` 11, `LDC`
+3).
