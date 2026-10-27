@@ -2,8 +2,10 @@
 
 For a generated form, sample words are decoded by the hand-written language.
 Where its rendering is exact against nvdisasm, the root constructor Ghidra
-used is the semantic source: its body is copied, with each displayed operand
-symbol rebound to the generated operand sub-table at the same position.
+used is the semantic source: its body is copied unchanged, and the
+hand-written symbols it reads are added to the generated constructor's
+pattern, so the semantics are exactly the hand-written ones while the
+display stays the generated one.
 """
 
 from __future__ import annotations
@@ -92,37 +94,19 @@ class Library:
                 self.by_loc[f"{f}:{ln}"] = c
 
     def rebind(self, loc: str, optabs: list[str]) -> tuple[str, list[str]] | None:
-        """Body with displayed operand symbols renamed; plus extra pattern
-        symbols the body needs.  None if operand counts disagree."""
+        """The hand-written body, unchanged, plus the hand-written symbols it
+        needs, which join the generated constructor's pattern (they are
+        operands there that nothing displays).  The body reads the hand-written
+        operand sub-tables, not the generated ones: those carry semantics the
+        display does not show (a 64-bit register pair behind `R18.64`, the
+        negation in `!P0`), and they decode the same words exactly."""
         c = self.by_loc.get(loc)
         if c is None:
             return None
-        if len(c.operands) != len(optabs):
-            return None
-        ren = {}
-        for syms, t in zip(c.operands, optabs):
-            if not syms:
-                continue
-            # the operand's principal symbol is its last one (prefix tables come first: p3a_cpredc^rs1)
-            ren[syms[-1]] = t
-            for s_ in syms[:-1]:
-                ren.setdefault(s_, None)
         body = c.body
-        for a, b in sorted(ren.items(), key=lambda kv: -len(kv[0])):
-            if b is not None:
-                body = re.sub(
-                    rf"(?<![A-Za-z0-9_]){re.escape(a)}(?![A-Za-z0-9_])", b, body
-                )
-        # symbols still referenced that are not displayed: they must come with the pattern
         used = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", body))
         pat_syms = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", c.pattern))
-        extra = sorted((used & pat_syms) - set(ren) - {"pred_exec", "build"})
-        dropped = [
-            s_
-            for s_, b in ren.items()
-            if b is None
-            and re.search(rf"(?<![A-Za-z0-9_]){re.escape(s_)}(?![A-Za-z0-9_])", body)
-        ]
-        if dropped:
-            return None
+        disp_syms = {s_ for syms in c.operands for s_ in syms}
+        disp_syms |= set(_symbols(c.display))
+        extra = sorted((used & (pat_syms | disp_syms)) - {"pred_exec", "build"})
         return body, extra

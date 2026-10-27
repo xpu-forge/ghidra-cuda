@@ -162,6 +162,19 @@ class Emitter:
                     self._attached[fname] = "names"
                     self.attach.append(f"attach names [ {fname} ] [ {' '.join(lst)} ];")
                 return self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
+            if (
+                r.get("style") == "dec"
+                and not r.get("float")
+                and not r.get("pcrel")
+                and len(g.bits) <= 6
+            ):
+                # split over several bit ranges (UF2FP's ???<n> in bits 75-76
+                # and 84-85): one constructor per value
+                lines = []
+                for v in range(1 << len(g.bits)):
+                    cons = " & ".join(self.value_constraint(g.bits, v))
+                    lines.append(f"@T@: {q(M.fmt_numeric(r, v))} is {cons} {{ }}")
+                return self.table(f"dec{g.bits}{r}", lines)
             return self.numeric_table(g)
         render = {v: segs[si] for v, segs in g.values.items()}
         if not render:
@@ -289,8 +302,9 @@ class Emitter:
         return t
 
     # ---- constructors --------------------------------------------------
-    def _expand(self, m: M.Model, gi: int, tag: str) -> None:
-        """One form per value of group gi, its text made literal."""
+    @staticmethod
+    def _copies(m: M.Model, gi: int):
+        """(value, form) per value of group gi, its text made literal."""
         g = m.groups[gi]
         for v, segs in sorted(g.values.items()):
             m2 = _copy.copy(m)
@@ -302,6 +316,11 @@ class Emitter:
             lit.literal = True  # type: ignore[attr-defined]
             lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
             m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
+            yield v, m2
+
+    def _expand(self, m: M.Model, gi: int, tag: str) -> None:
+        """One form per value of group gi, its text made literal."""
+        for v, m2 in self._copies(m, gi):
             self.form(m2, f"{tag}[{v}]")
 
     def form(self, m: M.Model, tag: str) -> None:
@@ -461,6 +480,8 @@ class Emitter:
             mods,
             [(t, self.opkind.get(t, "other")) for t in optabs],
             self.pcodeops,
+            # a modifier printed by a sub-table could be .64, .X, .WIDE ...
+            open_mods=bool(mn_syms),
         )
         override = self.sem_override.get(tag)
         if override is not None:
@@ -606,8 +627,24 @@ class Emitter:
                     for x in rest
                 ):
                     body = f"export {tg[0]};"
+                # a sign, negation or absolute value the export leaves out
+                # (-R15, !P0, |R10|, ~R3): the operand's value is not what the
+                # instruction uses, so no template may read it as one
+                negated = any(ch in shape for ch in ("-", "!", "|", "~")) or any(
+                    any(
+                        f'"{ch}"' in ln or f'"{ch}"^' in ln
+                        for ln in self.tables.get(x, [])
+                        for ch in ("-", "!", "|", "~")
+                    )
+                    for x in op_syms
+                    if not self._is_reg_table(x)
+                    and x not in self._num_tables
+                    and x not in self._target_tables
+                )
                 if not body:
                     kind = "other"
+                elif negated:
+                    kind = "mod"
                 elif "constmem" in body:
                     kind = "cbuf"
                 elif "local ea:8" in body:
@@ -639,6 +676,14 @@ class Emitter:
                 )
                 self.opkind[t] = "lit" if body else "other"
                 out.append(t)
+        # two operands printing the same field (SUATOM's R96 twice) would be
+        # one symbol named twice, which SLEIGH forbids: wrap the repeats
+        for i, t in enumerate(out):
+            if t in out[:i]:
+                body = f"export {t};" if self.opkind[t] != "other" else ""
+                t2 = self.table(f"oprep{t}{i}", [f"@T@: {t} is {t} {{ {body} }}"])
+                self.opkind[t2] = self.opkind[t]
+                out[i] = t2
         return out
 
     def _is_reg_table(self, name: str) -> bool:
@@ -712,16 +757,72 @@ class Emitter:
         return m2
 
     def model_tree(
-        self, m: M.Model, tag: str, parent: dict[int, int] | None = None
+        self,
+        m: M.Model,
+        tag: str,
+        parent: dict[int, int] | None = None,
+        kids: list | None = None,
+        cut: dict[int, int] | None = None,
+        once: set | None = None,
     ) -> None:
         """Emit a form and its alias children, each child narrowed to its
         parent's effective pattern so that SLEIGH prefers it."""
         if parent:
             m = self.restrict(m, parent)
+        kids = m.children if kids is None else kids
+        split = self.split.get(tag)
+        gi = next(
+            (
+                i
+                for i, g in enumerate(m.groups)
+                if split is not None
+                and tuple(g.bits) == split
+                and g.numeric is None
+                and not getattr(g, "literal", False)
+            ),
+            None,
+        )
+        if gi is not None and kids:
+            # a form split per value of a group keeps its alias children: each
+            # copy gets its own children, narrowed to that value, so SLEIGH
+            # still prefers them over the copy
+            once = set() if once is None else once
+            for v, m2 in self._copies(m, gi):
+                c2 = dict(cut or {})
+                c2.update({b: (v >> k) & 1 for k, b in enumerate(m.groups[gi].bits)})
+                self.model_tree(m2, f"{tag}[{v}]", None, kids, c2, once)
+            return
         self.form(m, tag)
         eff = self.effective(m)
-        for i, c in enumerate(m.children):
-            self.model_tree(c, f"{tag}.{i}", eff)
+        for i, c in enumerate(kids):
+            if cut and not self.agrees(c, cut):
+                continue
+            if cut:
+                # a descendant whose pattern does not pin the split bits (they
+                # sit in one of its numbers) would come out the same under
+                # every copy: emit it once
+                rc = self.restrict(c, eff)
+                if not all(b in self.effective(rc) for b in cut):
+                    if id(c) in once:
+                        continue
+                    once.add(id(c))
+            self.model_tree(c, f"{tag}.{i}", eff, None, cut, once)
+
+    @staticmethod
+    def agrees(c: M.Model, eff: dict[int, int]) -> bool:
+        """Whether child form c can take a word with the split values `eff`:
+        no fixed bit and no group of c excludes them outright."""
+        if any(c.fixed.get(b, v) != v for b, v in eff.items()):
+            return False
+        for g in c.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+                continue
+            pins = [(k, eff[b]) for k, b in enumerate(g.bits) if b in eff]
+            if pins and not any(
+                all((x >> k) & 1 == v for k, v in pins) for x in g.values
+            ):
+                return False
+        return True
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:

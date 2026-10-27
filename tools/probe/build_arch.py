@@ -155,6 +155,16 @@ def corpus_owners(
     return out
 
 
+def same_meaning(htxt: str, nt: str) -> bool:
+    """The hand-written rendering names the same operation and operands as
+    nvdisasm's: exact, or different only in a `.reuse` hint (scheduling, no
+    meaning) or a float immediate shown as its bit pattern."""
+    if gcheck.norm(htxt) == gcheck.norm(nt):
+        return True
+    h, n = htxt.replace(".reuse", ""), nt.replace(".reuse", "")
+    return gcheck.norm(h) == gcheck.norm(n) or gcheck.float_equiv(n, h)
+
+
 def choose_semantics(
     arch: int, E: emit.Emitter, extra_samples: dict | None = None
 ) -> dict:
@@ -175,7 +185,28 @@ def choose_semantics(
     words, owner = [], []
     for t in tags:
         rng = random.Random(sum(map(ord, t)))
-        more = [E.models[t].word_for(a) for a in model._assigns(E.models[t], 16, rng)]
+        m_ = E.models[t]
+
+        def word(a, m_=m_):
+            # the form's own fixed bits: a split copy or a narrowed child
+            # pins bits its seed word does not have
+            w = m_.word_for(a)
+            for b_, v_ in m_.fixed.items():
+                w = (w & ~(1 << b_)) | (v_ << b_)
+            return w
+
+        more = [word(a) for a in model._assigns(m_, 16, rng)]
+        # every value of every enumerated group, too: a form whose .64 value
+        # is one of eight would otherwise often be voted on without it
+        for gi, g in enumerate(m_.groups):
+            if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+                continue
+            if len(g.values) > 64:
+                continue
+            for v in sorted(g.values):
+                a = model._assigns(m_, 1, rng)[0]
+                a[gi] = v
+                more.append(word(a))
         for w in E.samples[t] + more:
             words.append(w)
             owner.append(t)
@@ -192,7 +223,7 @@ def choose_semantics(
             continue
         used[t].add(locs[0])
         reached[t].append((w, locs[0]))
-        if gcheck.norm(htxt) == gcheck.norm(nt):
+        if same_meaning(htxt, nt):
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
@@ -209,17 +240,15 @@ def choose_semantics(
         if len({(x[0], tuple(x[1])) if x else None for x in rs}) > 1:
             stats["hand-written constructors disagree"] += 1
             # only forms that take compiled code's words (splitting every form
-            # costs more .sla than Ghidra can load), and not forms with alias
-            # children, which are narrowed to the unsplit form's pattern and
-            # would lose to the split copies
-            if (
-                t not in SPLIT
-                and t in E.models
-                and t in real
-                and not E.models[t].children
-            ):
+            # costs more .sla than Ghidra can load); a form's alias children
+            # are split with it (Emitter.model_tree)
+            if t not in SPLIT and t in E.models and t in real:
                 ws_, ls_ = zip(*reached[t])
-                bits = _splitting_group(E.models[t], list(ws_), list(ls_))
+                key = {
+                    loc: (x[0], tuple(x[1])) if x else None
+                    for loc, x in zip(sorted(used[t]), rs)
+                }
+                bits = _splitting_group(E.models[t], list(ws_), [key[x] for x in ls_])
                 if bits is not None:
                     SPLIT[t] = bits
                     stats["split by a group for another round"] += 1
@@ -246,22 +275,30 @@ _PREPARED: dict = {}
 SPLIT: dict = {}  # tag -> group bits to emit per value (see choose_semantics)
 
 
-def _splitting_group(m, words: list[int], locs: list[str]) -> tuple | None:
-    """The smallest enumerated group of m whose value decides which
-    hand-written root decodes a word, when the words reach several."""
+def _splitting_group(m, words: list[int], bodies: list) -> tuple | None:
+    """The enumerated group of m whose value best separates the hand-written
+    bodies a form's words reach: one that decides the body outright, the
+    smallest such, or else the one leaving the fewest disagreeing values
+    (ISETP's body depends on both the comparison and .U32; the copies are
+    split again next round)."""
     best = None
     for g in m.groups:
         if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
             continue
-        if not g.values or len(g.values) > 64:
+        if not g.values or len(g.values) > 256:
             continue
         by: dict = {}
-        for w, loc in zip(words, locs):
-            by.setdefault(model.group_value(w, g.bits), set()).add(loc)
-        if len(by) > 1 and all(len(x) == 1 for x in by.values()):
-            if best is None or len(g.values) < len(best[1]):
-                best = (tuple(g.bits), g.values)
-    return best[0] if best else None
+        for w, b in zip(words, bodies):
+            by.setdefault(model.group_value(w, g.bits), set()).add(b)
+        if len(by) < 2:
+            continue
+        left = sum(len(x) - 1 for x in by.values())
+        if left >= len(set(bodies)) - 1:
+            continue  # separates nothing
+        score = (left, len(g.values))
+        if best is None or score < best[0]:
+            best = (score, tuple(g.bits))
+    return best[1] if best else None
 
 
 def _prepare_one(item):
@@ -282,6 +319,10 @@ def _prepare_one(item):
             return None
     model.numeric_aliases(m)
     model.post(m)
+    # a child form emit cannot express goes; its words, which the parent
+    # declines, are left to other forms rather than losing the whole model
+    if prune_unemittable(m):
+        nbad = -1  # re-verify below
     if not emit.Emitter.emittable(m):
         return None
     if (
@@ -388,6 +429,16 @@ def unclaimed_forms(arch: int, words: list[int]) -> list:
     return new
 
 
+def prune_unemittable(m) -> int:
+    """Drop child forms with a group emit cannot express; returns how many."""
+    n = len(m.children)
+    m.children = [c for c in m.children if emit.Emitter.emittable(c)]
+    n -= len(m.children)
+    for c in m.children:
+        n += prune_unemittable(c)
+    return n
+
+
 def observed_feedback(arch: int, keep: list) -> list:
     """Check every kept model against every observed word (seed and corpus
     words) whose pattern it matches as SLEIGH sees it.  Random verification
@@ -417,6 +468,11 @@ def observed_feedback(arch: int, keep: list) -> list:
         try:
             c = model.probe(arch, w, owner.width, owner.guard_bits, pins)
         except Exception:
+            return False
+        model.post(c)
+        # a group it could neither enumerate nor fit would be emitted as the
+        # seed's literal text with no constraint on its bits
+        if not emit.Emitter.emittable(c):
             return False
         if model.wrong_renderings(model.verify(c, 64)) and model.prune_wrong(c, 64):
             return False
@@ -490,6 +546,9 @@ def observed_feedback(arch: int, keep: list) -> list:
     keep = keep + unclaimed_forms(arch, unclaimed)
     out = []
     for cls, m in keep:
+        prune_unemittable(m)
+        if not emit.Emitter.emittable(m):
+            continue
         if model.wrong_renderings(model.verify(m, 96)) and model.prune_wrong(m):
             continue
         out.append((cls, m))
@@ -637,7 +696,7 @@ def resolve_clashes(
     E = emit_arch(arch, R, ov)
     errs = compile_fn(E)
     orders = 0
-    for _ in range(16):
+    for _ in range(48):
         c = clashes(errs, L / f"sass_gen_sm{arch}.sinc", E, arch) - SKIP
         imp = impossible(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
         if imp:

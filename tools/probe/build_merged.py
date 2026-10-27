@@ -371,7 +371,7 @@ def main(arch: int):
         BA.HW_FILES[arch] = files
         _register(lid, arch)
         cw = BA.corpus_words(arch)
-        for _ in range(3):
+        for _ in range(5):
             own = BA.corpus_owners(arch, lid, L / f"sass_gen_sm{arch}.sinc", cw)
             print(
                 f"{len(own)} of {len(cw)} corpus words owned by generated constructors"
@@ -380,14 +380,38 @@ def main(arch: int):
             ov = BA.choose_semantics(arch, E, own)
             E, errs = settle(ov)
             if not errs and sla_mib(arch) > LIMIT_MIB:
+                # give up the splits that cost the most constructors first: the
+                # fewest such that the .sla fits, found by bisection
+                new = [t for t in BA.SPLIT if t not in before]
                 print(
-                    f"splitting {len(BA.SPLIT) - len(before)} forms makes the .sla "
-                    f"{sla_mib(arch):.2f} MiB: not split"
+                    f"splitting {len(new)} forms makes the .sla "
+                    f"{sla_mib(arch):.2f} MiB"
                 )
-                BA.SPLIT.clear()
-                BA.SPLIT.update(before)
-                E, errs = settle(ov)
-                break
+                cost = {t: sum(1 for x in E.tags if x.startswith(t + "[")) for t in new}
+                new.sort(key=lambda t: -cost[t])
+                print("  costliest:", [(t, cost[t]) for t in new[:8]])
+                splits = {t: BA.SPLIT[t] for t in new}
+
+                def keep_from(k):
+                    BA.SPLIT.clear()
+                    BA.SPLIT.update(before)
+                    BA.SPLIT.update({t: splits[t] for t in new[k:]})
+                    return settle(ov)
+
+                lo, hi, best = 1, len(new), None
+                while lo <= hi:
+                    k = (lo + hi) // 2
+                    E, errs = keep_from(k)
+                    if not errs and sla_mib(arch) <= LIMIT_MIB:
+                        best, hi = k, k - 1
+                    else:
+                        lo = k + 1
+                if best is None:
+                    best = len(new)
+                E, errs = keep_from(best)
+                print(
+                    f"kept {len(new) - best} of {len(new)} splits; .sla {sla_mib(arch):.2f} MiB"
+                )
             # forms split per value of a group get their semantics next round
             if errs or BA.SPLIT == before:
                 break

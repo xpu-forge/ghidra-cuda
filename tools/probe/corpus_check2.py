@@ -16,7 +16,7 @@ rows = gcheck.check(lang, arch, words)
 c = collections.Counter(r[3] for r in rows)
 good = sum(v for k, v in c.items() if k.startswith("exact"))
 print(
-    f"{lang}: {len(words)} corpus words: {dict(c)}  text-correct {100*good/max(1,len(rows)):.2f}%"
+    f"{lang}: {len(words)} corpus words: {dict(c)}  text-correct {100*good/max(1, len(rows)):.2f}%"
 )
 bad = collections.Counter(
     model.base_mnem(model.strip_guard(r[1]))

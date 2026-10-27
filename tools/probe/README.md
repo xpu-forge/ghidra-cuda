@@ -39,6 +39,19 @@ Several refinements keep a model from being thrown off by its seed:
 - **Mode bits.** One or two bits that reshape a wide field's text (bit 91
   adding `+URx` inside an address) are pinned, and each other value is probed
   as a child form.
+- **Split numbers.** A number may sit in two bit ranges with a mode bit
+  beside them (`RET`'s target in bits 16-23 and 34-81, bit 85 choosing
+  `.ABS` or `.REL`): the stray bits are pinned and the ranges fitted as one
+  number.
+- **Bridge bits.** A bit that moves two separate places of the text chains
+  unrelated fields into one group too wide to enumerate (`REDG`'s bit 71
+  turns `[Ra.64+URx]` into `desc[URx][Ra.64]`): it is pinned, and each other
+  value is probed as a child form.
+- **Bits that matter only together.** A bit that changes nothing at the seed
+  can matter once bits the seed holds at zero are set (`BAR`'s bit 9 picks an
+  immediate count from bits 42-53).  When verification fails with no group
+  to blame, the ignored bit whose reset renders the most failing words right
+  is pinned at the seed's value.
 - **Alternate roots.** A class's other seed words that the model declines
   (a bit refused at the seed but valid with another field value) are probed as
   further root forms.
@@ -50,7 +63,9 @@ Several refinements keep a model from being thrown off by its seed:
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
   form that renders randomly drawn words wrongly is pruned rather than
-  dropping the whole model.
+  dropping the whole model, and so is one with a group emit cannot express
+  (it would be emitted as its seed's literal text, matching words it does not
+  constrain).
 
 `emit.py` turns verified models into SLEIGH:
 
@@ -79,12 +94,19 @@ when that pattern encodes exactly the value nvdisasm prints.
 `transplant.py` finds, for each generated constructor, the hand-written
 constructor that decodes the same words exactly (Ghidra reports which
 constructor it used: `ghidra_scripts/CtorAt.java`). It copies that
-constructor's p-code, rebinding operands by position. A body is copied only
+constructor's p-code unchanged and adds the hand-written operand sub-tables
+the body reads to the generated constructor's pattern, where they are
+operands nothing displays. The semantics are then exactly the hand-written
+ones, including what the display does not show: the 64-bit register pair
+behind `R18.64`, the negation in `!P0` or `-R15`, the carry of `.X`. The
+words voted on are random samples plus one per value of every enumerated
+group, so a value such as `.64` is never missed. A body is copied only
 when every hand-written root the form's sample words reach has the same body:
 one generated `ISETP` form covers every comparison, which the hand-written
 grammar gives separate constructors. Such a form, when it decodes compiled
-code, is emitted once per value of the group that decides which hand-written
-root applies, and the vote is taken again for each copy. Where no hand-written
+code, is emitted once per value of the group that best separates the
+hand-written bodies (alias children are copied with it, narrowed to each
+value), and the vote is taken again for each copy, which may split again. Where no hand-written
 constructor decodes the form exactly, or its roots disagree, `semantics.py`
 supplies a generic body that keeps data flow:
 
@@ -92,6 +114,17 @@ supplies a generic body that keeps data flow:
 - loads and stores go to the right address space;
 - every other instruction writes its destination with a per-mnemonic user
   operation over its sources.
+
+No template reads an operand under a sign, negation or absolute value that
+its export leaves out (`-R15`, `!P0`, `|R10|`); such an instruction gets the
+user operation.
+
+`semcheck.py` compares the p-code two languages give the corpus words (or
+any word list): for every word the hand-written language renders exactly, the
+generated body must do the same thing (compared as expressions over the
+inputs, temporaries renamed away and constants folded) or be a user
+operation where the hand-written grammar has real p-code. A different body is
+a defect.
 
 ## Merging
 
