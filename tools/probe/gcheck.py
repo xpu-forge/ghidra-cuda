@@ -32,15 +32,25 @@ def float_equiv(nv_text, gh_text):
     for x, y in zip(a, b):
         if norm(x) == norm(y):
             continue
+        # a modifier printed after the immediate (.NEG, .ABS, .H1) on both
+        sx = re.search(r"((?:\.[A-Z][A-Z0-9]*)+)$", x)
+        if sx and y.endswith(sx.group(1)):
+            x, y = x[: -len(sx.group(1))], y[: -len(sx.group(1))]
         m = re.match(r"^(-?\|?-?)?0x([0-9a-f]+)(\|?)$", y)
         if not m:
             return False
         bits = int(m.group(2), 16)
+        pats = [bits]
+        if "-" in (m.group(1) or ""):
+            # a 64-bit pattern with its top bit set prints as a negative
+            # number: the pattern is its two's complement
+            pats.append((1 << 64) - bits)
         cands = []
-        for fmt, nbits in (("<e", 16), ("<f", 32), ("<d", 64)):
-            if bits < (1 << nbits):
-                v = struct.unpack(fmt, bits.to_bytes(nbits // 8, "little"))[0]
-                cands.append(v)
+        for pb in pats:
+            for fmt, nbits in (("<e", 16), ("<f", 32), ("<d", 64)):
+                if 0 <= pb < (1 << nbits):
+                    v = struct.unpack(fmt, pb.to_bytes(nbits // 8, "little"))[0]
+                    cands.append(v)
         xs = x.lstrip("-|").rstrip("|")
         try:
             if "QNAN" in xs or "NAN" in xs:

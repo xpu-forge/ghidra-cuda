@@ -77,9 +77,10 @@ def hw_language(arch: int) -> str:
     not hide the hand-written constructors their words would reach."""
     lid = f"SASS:LE:64:hw_sm{arch}"
     spec = L / f"sass_hw_sm{arch}.slaspec"
-    spec.write_text(
-        "".join(f'@include "{f}"\n' for f in [HW_BASE[arch]] + HW_FILES[arch])
-    )
+    body = "".join(f'@include "{f}"\n' for f in HW_FILES[arch])
+    if arch < 70:  # every constructor but the control word's
+        body = "with : cslot=0 {\n" + body + "}\n"
+    spec.write_text(f'@include "{HW_BASE[arch]}"\n' + body)
     p = subprocess.run(
         [str(G / "support" / "sleigh"), spec.name],
         cwd=L,
@@ -520,9 +521,10 @@ def unclaimed_forms(arch: int, keep: list) -> list:
 def observed_pins(arch: int, keep: list) -> int:
     """A form probed from one seed can treat a bit as ignored that matters for
     other values of its groups (a CAS seed ignores the bit that tells ADD
-    from MIN).  Where the observed words a form takes split into ones it
-    renders right and ones it renders wrong on one such bit, pin the bit to
-    the right words' value; the others are left to other forms."""
+    from MIN), or read a group bit one way that means another for other
+    values.  Where the observed words a form takes split into ones it renders
+    right and ones it renders wrong on one such bit, pin the bit to the right
+    words' value; the others are left to other forms."""
     import nv
 
     words = observed_words(arch)
@@ -547,12 +549,25 @@ def observed_pins(arch: int, keep: list) -> int:
     for g, right, wrong in by.values():
         if not wrong or not right:
             continue
-        for b in sorted(getattr(g, "ignored", [])):
+        # an ignored bit first, else a bit of one of its groups (a form for
+        # "SULD.D.BA" whose BA bit is a format bit when the P/D bit says P)
+        grp = sorted(
+            {b for gr in g.groups for b in gr.bits if b not in g.fixed}
+            - set(getattr(g, "ignored", []))
+        )
+        for b in sorted(getattr(g, "ignored", [])) + grp:
             vr = {(w >> b) & 1 for w in right}
             vw = {(w >> b) & 1 for w in wrong}
             if len(vr) == 1 and vr != vw and len(vw) == 1:
-                g.fixed[b] = vr.pop()
+                v = vr.pop()
+                g.fixed[b] = v
                 g.ignored = [x for x in g.ignored if x != b]
+                for gr in g.groups:  # values the pin rules out
+                    if b in gr.bits and gr.values:
+                        k = gr.bits.index(b)
+                        gr.values = {
+                            x: t for x, t in gr.values.items() if (x >> k) & 1 == v
+                        }
                 n += 1
                 break
     print(f"{n} forms pinned on a bit their observed words show is not ignored")
@@ -632,9 +647,10 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
 
 def compile_lang(arch: int) -> str:
     base = "sass_base.sinc" if arch >= 70 else "sass_pascal_base.sinc"
-    (L / f"sass_gen_sm{arch}.slaspec").write_text(
-        f'@include "{base}"\n@include "sass_gen_sm{arch}.sinc"\n'
-    )
+    body = f'@include "sass_gen_sm{arch}.sinc"\n'
+    if arch < 70:  # every constructor but the control word's (sass_pascal_base.sinc)
+        body = "with : cslot=0 {\n" + body + "}\n"
+    (L / f"sass_gen_sm{arch}.slaspec").write_text(f'@include "{base}"\n' + body)
     p = subprocess.run(
         [str(G / "support" / "sleigh"), f"sass_gen_sm{arch}.slaspec"],
         cwd=L,

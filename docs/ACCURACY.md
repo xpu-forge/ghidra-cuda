@@ -304,14 +304,16 @@ sm_61 40 of 2,037, sm_50 22 of 1,907 and sm_52 17 of 1,808:
 The corpus cubins decode with no unimplemented p-code (391 sm_60 and 514 sm_61
 instructions).
 
-**Control words.** On sm_5x/6x every fourth word is a control word, recognised
-by its top four bits being zero, which `FADD32I` and `LOP32I` share. A control
-word now marks the three words it schedules as instruction slots (the `pslot`
-context in `sass_pascal_base.sinc`), and generated forms whose top four bits
-are zero decode only there. In the two corpus cubins 0 of 98 and 4 of 131
-control-word slots still decode as instructions: three are control words whose
-top bits are not zero, which the hand-written rule does not recognise either,
-and one follows a bundle whose control word was reached mid-bundle.
+**Control words.** On sm_5x/6x every fourth word is a control word. The old
+rule recognised one by its top four bits being zero, which `FADD32I` and
+`LOP32I` share, and missed control words whose top bits are not zero. A control
+word now marks the three words it schedules as instruction slots and the word
+32 bytes on as the next control word (the `islot` and `cslot` context in
+`sass_pascal_base.sinc`). A known control slot decodes as a control word
+whatever its bits, generated forms whose top four bits are zero decode only in
+a known instruction slot, and unmarked words keep the old rule. In the two
+corpus cubins every control-word slot (98 and 131) decodes as a control word
+and no instruction slot does.
 
 Maxwell uses Pascal's hand-written grammar the same way as Pascal: a
 hand-written root is kept or replaced by what it renders on Maxwell words.

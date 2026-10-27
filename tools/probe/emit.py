@@ -610,8 +610,8 @@ class Emitter:
                 eff.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
         if self.ctrl_slot and all(eff.get(b_) == 0 for b_ in range(60, 64)):
             # top four bits zero: a control word unless it sits in an
-            # instruction slot (sass_pascal_base.sinc, pslot)
-            cons.append("pslot=2")
+            # instruction slot (sass_pascal_base.sinc, islot)
+            cons.append("islot=1")
         key = " & ".join(sorted(self.constraint(eff)))
         seen = self.__dict__.setdefault("_patterns", {})
         base = a0[0] if a0 else ""

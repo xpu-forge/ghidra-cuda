@@ -50,6 +50,14 @@ HW = {
 HW[50] = HW[52] = HW[60]  # Maxwell: Pascal's hand-written grammar
 
 
+def wrap(arch: int, body: str, base: str) -> str:
+    """64-bit languages: every constructor but the control word's sits in
+    `with : cslot=0` (see sass_pascal_base.sinc)."""
+    if arch >= 70:
+        return base + body
+    return base + "with : cslot=0 {\n" + body + "}\n"
+
+
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
     ops = set()
     for t, ws in E.samples.items():
@@ -269,8 +277,12 @@ def main(arch: int):
                 L / ("sass_gen_fields.sinc" if arch >= 70 else "sass_gen64_fields.sinc")
             ).write_text((L / f"sass_gen_sm{arch}_fields.sinc").read_text())
             spec.write_text(
-                "".join(f'@include "{x}"\n' for x in inc)
-                + f'@include "sass_gen_sm{arch}.sinc"\n'
+                wrap(
+                    arch,
+                    "".join(f'@include "{x}"\n' for x in inc[1:])
+                    + f'@include "sass_gen_sm{arch}.sinc"\n',
+                    f'@include "{inc[0]}"\n',
+                )
             )
             p = subprocess.run(
                 [str(G / "support" / "sleigh"), spec.name],
