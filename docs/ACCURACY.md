@@ -264,8 +264,8 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.71 MiB |
-| sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.93 MiB |
+| sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.74 MiB |
+| sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.96 MiB |
 | sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 6.19 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
@@ -286,14 +286,17 @@ grammar's (see `tools/probe/README.md`): on every probe or corpus word that
 both languages render exactly, the two are run on the same random machine
 states and must leave the same registers, memory, branches and user
 operations behind. As installed, no such word acts differently: on sm_70
-1,895 words have the same p-code and 1,027 equivalent p-code, on sm_72 1,956
-and 1,039, on sm_75 3,184 and 1,874. Where a generated form would only have
+1,904 words have the same p-code and 1,019 equivalent p-code, on sm_72 1,958
+and 1,041, on sm_75 3,212 and 1,851. Where a generated form would only have
 generic semantics (a `sass_<mnemonic>` user operation over its operands) on
 words a hand-written root renders exactly, it carries the root's own p-code
-on those words; 43, 46 and 59 such words remain generic (`TEX`, `PLOP3`,
-`DSETP` and a few others), where the hand-written root renders other words of
-the same form, differing only in an operand value, wrongly. Decompiling the
-three corpus cubins reaches no unimplemented p-code.
+on those words. 42, 42 and 54 such words remain generic: `TEX`, `PLOP3`,
+`DSETP` and (sm_75) uniform-address `LD`/`ST`, whose hand-written roots render
+other words of the same form wrongly (`RZ` for nvdisasm's `???255`, the wrong
+`PLOP3` lookup tables, a double immediate shown as its raw field), differing
+only in an operand value, so their p-code is not taken for the form. The
+corpus `memcpy` kernels decompile to the same C as with the hand-written
+grammar alone, and no corpus cubin reaches unimplemented p-code.
 
 sm_72 has its own language, `sass_sm72`, rather than sharing `sass_sm70`.
 `nvdisasm` accepts words for SM72 that it refuses for SM70 (`I2I`, `I2IP`,
