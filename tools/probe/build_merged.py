@@ -454,6 +454,36 @@ def main(arch: int):
         if errs:
             print(errs[:2000])
             return
+    if "--transplant" in sys.argv:
+        # the passes after the semantics rounds move words between forms
+        # (conflict ordering, forms left out): check every body once more
+        sinc = L / f"sass_gen_sm{arch}.sinc"
+        for _ in range(3):
+            bad = BA.check_semantics(arch, lid, E, sinc)
+            if not bad:
+                break
+            for t in bad:
+                if "!hw" in t:
+                    base, k = t.split("!hw", 1)
+                    lst = BA.COPIES.get(base, [])
+                    if int(k) < len(lst):
+                        lst[int(k)] = None
+                    continue
+                BA.FORCE_GENERIC.add(t)
+                ov.pop(t, None)
+            E, errs = settle(ov)
+            if not errs:
+                BA.resolve_conflicts(
+                    E,
+                    arch,
+                    spec.name,
+                    lambda: write_and_compile(E),
+                    budget=lambda: sla_mib(arch) <= LIMIT_MIB,
+                )
+                errs = write_and_compile(E)
+            if errs:
+                print(errs[:2000])
+                return
     _score(lid, arch, ov)
     json.dump(BA.WHY, open(BA.config.TMP / f"semantics_sm{arch}.json", "w"), indent=0)
 
