@@ -40,6 +40,8 @@ p_bratgt: tgt     is branch_imm    [ tgt = inst_next + branch_imm; ]
     export *:8 tgt;
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :BRA p_bratgt     is pred_exec & op_full=0xE240 & p_bratgt
 {
@@ -47,16 +49,22 @@ p_bratgt: tgt     is branch_imm    [ tgt = inst_next + branch_imm; ]
     goto p_bratgt;
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # CALL — Call Subroutine (relative)
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :CALL p_bratgt    is pred_exec & op_full=0xE220 & p_bratgt
 {
     build pred_exec;
     call p_bratgt;
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -92,16 +100,22 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     export *:8 tgt;
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :CAL p_calltgt    is op_full=0xE260 & p_calltgt
 {
     call p_calltgt;
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # RET — Return from Subroutine
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :RET              is pred_exec & op_full=0xE320
 {
@@ -109,10 +123,14 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     return [pc];
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # EXIT — Exit Kernel
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :EXIT             is pred_exec & op_full=0xE300
 {
@@ -120,26 +138,36 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     return [pc];
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # NOP
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :NOP              is op_full=0x50B0 & pred_guard_raw=7 & pred_guard_neg=0
 {
     Nop();
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # BAR — CTA Barrier
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :BAR.SYNC ra      is pred_exec & op_full=0xF0A8 & ra
 {
     build pred_exec;
     BarrierSync(ra:4);
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -154,12 +182,16 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # ============================================================================
 # MEMBAR — Memory Barrier
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :MEMBAR           is pred_exec & op_full=0xEF98
 {
     build pred_exec;
     MemBar();
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -168,16 +200,22 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # SSY target — pushes the sync target onto the warp's reconvergence stack.
 # At a divergent branch, threads that don't take the branch wait at the
 # matching SYNC for the others to reach SSY again.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :SSY branch_imm   is op_full=0xE290 & branch_imm
 {
     # No semantic side effect modeled — purely a hint to the divergence model.
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # SYNC — Synchronize at SSY Point
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :SYNC             is pred_exec & op_full=0xF0F8
 {
@@ -185,15 +223,21 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     BarrierSync(0:4);
 }
 @endif
+@endif
+@endif
 
 # ============================================================================
 # BPT — Breakpoint
 # ============================================================================
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :BPT              is op_full=0xE3A0
 {
     Bpt();
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -220,6 +264,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # since one sample and no sample respectively are not enough to derive an
 # operand encoding.
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :PRET p_bratgt    is pred_exec & op_full=0xE270 & p_bratgt
 {
@@ -227,13 +273,19 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     # presets the return address; control continues at the next instruction
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :PBK p_bratgt     is pred_exec & op_full=0xE2A0 & p_bratgt
 {
     build pred_exec;
     # pushes a break target; control continues at the next instruction
 }
+@endif
+@endif
 @endif
 
 # BRK -- pops the break target that the matching PBK pushed and branches to it.
@@ -245,12 +297,16 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # instance. That was wrong: the sample used to check did not include
 # branch_heavy_sm_6x, where the CUDA 11.8 oracle decodes 0xE340 as BRK. Leaving
 # it undecoded pushed 12 instructions in that kernel into UNKNOWN.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :BRK              is pred_exec & op_full=0xE340
 {
     build pred_exec;
     # structured-divergence break; target comes from the divergence stack
 }
+@endif
+@endif
 @endif
 
 # 0xD820 / 0xEB1C / 0xEB3C / 0xEED6 were decoded here as plain 32-bit global
@@ -274,12 +330,16 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # scoreboard dependency barrier. It was modelled as BAR with BarrierSync,
 # which claims a thread-block synchronisation the instruction does not
 # perform -- a false ordering edge for any race analysis.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :DEPBAR           is pred_exec & op_full=0xF0F0
 {
     build pred_exec;
     # scoreboard dependency wait; no thread-block synchronisation
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -289,11 +349,15 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # so address mapping stays aligned with the binary. Mirrors the UNKNOWN
 # constructor in sass_misc.sinc for the 128-bit family.
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :UNKNOWN ifull    is ifull
 {
     Nop();
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -309,6 +373,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 #
 # This used to decode as LDS -- a warp shuffle reported as a shared-memory
 # load -- until that fabricated constructor was withdrawn.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"SHFL."^c_shfl_mode c_shfl_pd, c_rd, c_ra, c_shfl_b, c_shfl_cimm
         is c_op=0xEF17 & c_shfl_mode & c_shfl_flags=3 & c_shfl_pd & c_rd & c_ra
@@ -318,6 +384,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     c_shfl_pd = 1:1;
 }
 @endif
+@endif
+@endif
 
 # Operand-form flags [29:28]: bit 28 = b is immediate, bit 29 = c is immediate.
 # The all-immediate form is above; this is b-immediate with c in a register at
@@ -325,6 +393,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 #   ef177f8050170007 = "SHFL.UP PT, R7, R0, 0x1, RZ"
 #     Rd=R7 [7:0], Ra=R0 [15:8], b=0x1 [27:20], c=R255(RZ) [46:39],
 #     mode=1(UP) [31:30], Pd=PT [50:48]
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"SHFL."^c_shfl_mode c_shfl_pd, c_rd, c_ra, c_shfl_b, c_shfl_creg
         is c_op=0xEF17 & c_shfl_mode & c_shfl_flags=1 & c_shfl_pd & c_rd & c_ra
@@ -333,6 +403,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
     c_rd = ShflSync(c_ra:4, c_shfl_b:4, c_shfl_creg:4);
     c_shfl_pd = 1:1;
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -355,6 +427,8 @@ ps_b: "!"^c_ps_b   is c_ps_b & c_ps_b_neg=1  { local v:1 = !c_ps_b; export v; }
 ps_c: c_ps_c       is c_ps_c & c_ps_c_neg=0  { export c_ps_c; }
 ps_c: "!"^c_ps_c   is c_ps_c & c_ps_c_neg=1  { local v:1 = !c_ps_c; export v; }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :PSETP.AND.AND c_ps_pd, c_ps_pu, ps_a, ps_b, ps_c
         is c_op=0x5090 & c_ps_pd & c_ps_pu & ps_a & ps_b & ps_c
@@ -362,6 +436,8 @@ ps_c: "!"^c_ps_c   is c_ps_c & c_ps_c_neg=1  { local v:1 = !c_ps_c; export v; }
     c_ps_pd = (ps_a && ps_b) && ps_c;
     c_ps_pu = (!(ps_a && ps_b)) && ps_c;
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -381,6 +457,8 @@ ps_c: "!"^c_ps_c   is c_ps_c & c_ps_c_neg=1  { local v:1 = !c_ps_c; export v; }
 # the immediate forms occur in the corpus, but the register forms come from
 # the same probe run and are included on the same evidence.
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :SHF.L c_rd, c_ra, c_shfl_b, c_shfl_creg
         is c_op=0x36F8 & c_rd & c_ra & c_shfl_b & c_shfl_creg
@@ -392,6 +470,8 @@ ps_c: "!"^c_ps_c   is c_ps_c & c_ps_c_neg=1  { local v:1 = !c_ps_c; export v; }
     local sh:8 = cat << amt;
     c_rd = sh(4);
 }
+@endif
+@endif
 @endif
 
 :SHF.L.W c_rd, c_ra, c_shfl_b, c_shfl_creg

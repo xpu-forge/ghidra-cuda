@@ -261,41 +261,64 @@ instruction floor that catches a silent decode halt, and the CI
 root only where it renders at least as many observed words exactly. Figures are
 against CUDA 12.6 `nvdisasm`, one word at a time.
 
-| Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
+| Language | Probe words exact | Distinct corpus words correct (before → after³) | `.sla` |
 |---|---|---|---|
-| sm_60 | 94.0% exact, plus 5.6% float-equivalent¹; 0 of 8,552 wrong, 31 not decoded² | 97.63% → 99.57% (465 words); 98.19% → 99.80% (992 words, second corpus³) | 6.20 MiB |
-| sm_61 / sm_62 (`sass_sm61`) | 94.2% exact, plus 5.5% float-equivalent¹; 0 of 8,503 wrong, 31 not decoded² | sm_61: 97.10% → 99.35% (310 words); sm_62: 98.32% → 100.00% (716 words, second corpus³) | 6.22 MiB |
-| sm_50 (`sass_sm50`, generated only) | 94.2% exact, plus 5.4% float-equivalent¹; 0 of 8,259 wrong, 35 not decoded² | no Maxwell corpus⁴ | 5.67 MiB |
-| sm_52 / sm_53 (`sass_sm52`, generated only) | 94.3% exact, plus 5.3% float-equivalent¹; 0 of 8,392 wrong, 31 not decoded² (identical on sm_53's words) | no Maxwell corpus⁴ | 5.88 MiB |
+| sm_60 | 93.9% exact, plus 6.1% float-equivalent¹: all 8,287 | 97.63% → 100.00% (465 words; one counts its operands differently⁵) | 10.77 MiB |
+| sm_61 / sm_62 (`sass_sm61`) | 94.0% exact, plus 6.0% float-equivalent¹: all 8,316 (the same on sm_62's words) | sm_61: 97.10% → 100.00% (310 words) | 10.79 MiB |
+| sm_50 (`sass_sm50`) | 94.5% exact, plus 5.4% float-equivalent¹; 0 of 8,162 wrong, 5 not decoded² | no Maxwell corpus⁴ | 9.30 MiB |
+| sm_52 / sm_53 (`sass_sm52`) | 94.3% exact, plus 5.7% float-equivalent¹: all 8,713 (the same on sm_53's words) | no Maxwell corpus⁴ | 12.04 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
 encodes exactly the value `nvdisasm` prints.
 
-² 24 of the words not decoded are `TXQ` words whose query prints as a name:
-single flips of two of the query's bits are refused, so they stay fixed at the
-probed word's values and the form covers only the queries that print as
-numbers. The other seven are `CCTLL` with an out-of-range cache-op value and
-`ATOMS.CAS`/`ATOMS.CAST` forms whose second source is `RZ`.
+² Five `SULD.P.3D` words: single flips of the bits that select the query are
+refused by `nvdisasm`, so the probe holds them at the seed's values and no
+form covers these words.
 
-³ "Before" is the hand-written grammar alone. The second corpus is 28
-sm_60/61/62 cubins built from nine small kernels; it is not in the
-repository. The remaining corpus misses are
-two `TEXS` words: the second coordinate register is printed only when it is
-not `RZ`, an operand in the middle of the list that the generated layer does
-not yet model as optional.
+³ "Before" is the hand-written grammar alone. The second corpus used earlier
+(28 sm_60/61/62 cubins outside the repository) was not re-measured.
 
-⁴ No Maxwell cubins are in either corpus, and CUDA 13 can no longer build them,
-so Maxwell is measured on probe words only. sm_50 also has five `SULD.P` words
-not decoded, from the same refused-flip pattern as `TXQ`.
+⁴ No Maxwell cubins are in the corpus, and CUDA 13 can no longer build them,
+so Maxwell is measured on probe words only.
 
-Maxwell has no hand-written grammar: `sass_sm50` and `sass_sm52` are
-`sass_pascal_base.sinc` (registers, tokens and the scheduling control word)
-plus a generated layer, so every instruction's p-code is the generic data-flow
-body (see `tools/probe/README.md`). sm_52 is not sm_50 plus additions: it adds
-FP16 and sparse-load forms, and `nvdisasm` renders some sm_50 words
-differently (a word sm_52 prints as `ATOM.ADD PT, …` is `ATOMS.CAS.SPIN`
-under sm_50), so it has its own language; sm_53 decodes exactly as sm_52.
+⁵ `exact_text_operand_count_differs`: the text is exact and Ghidra splits the
+operands differently.
+
+**Semantics.** Every copied p-code body and every precise template is checked
+by running it against the hand-written grammar's body on random machine states
+(`tools/probe/pcodeeval.py`), over every probe and corpus word both grammars
+render exactly. On those words none of the four languages gives a body that
+behaves differently from the hand-written one. Where the merged language gives
+the generic data-flow body instead, the counts are sm_60 50 of 2,215 words,
+sm_61 40 of 2,037, sm_50 22 of 1,907 and sm_52 17 of 1,808:
+
+* `XMAD` with a half-register or constant-bank source (29): the copied body
+  and its copy over the hand-written operand tables both run differently;
+* `IADD.X` / `IADD … .CC` with a constant-bank source (14 on sm_60): the
+  hand-written roots differ and no single modifier group separates them, and
+  the per-root copies lose to the plain form in SLEIGH's ordering;
+* `LDC` with a register index (14 on Maxwell), `F2I` with a 64-bit source
+  (3), `SHFL` and `LDS.U.32` (2 each): no copied body passed the check.
+
+The corpus cubins decode with no unimplemented p-code (391 sm_60 and 514 sm_61
+instructions).
+
+**Control words.** On sm_5x/6x every fourth word is a control word, recognised
+by its top four bits being zero, which `FADD32I` and `LOP32I` share. A control
+word now marks the three words it schedules as instruction slots (the `pslot`
+context in `sass_pascal_base.sinc`), and generated forms whose top four bits
+are zero decode only there. In the two corpus cubins 0 of 98 and 4 of 131
+control-word slots still decode as instructions: three are control words whose
+top bits are not zero, which the hand-written rule does not recognise either,
+and one follows a bundle whose control word was reached mid-bundle.
+
+Maxwell uses Pascal's hand-written grammar the same way as Pascal: a
+hand-written root is kept or replaced by what it renders on Maxwell words.
+sm_52 is not sm_50 plus additions: it adds FP16 and sparse-load forms, and
+`nvdisasm` renders some sm_50 words differently (a word sm_52 prints as
+`ATOM.ADD PT, …` is `ATOMS.CAS.SPIN` under sm_50), so it has its own language;
+sm_53 decodes exactly as sm_52.
 
 Each 64-bit language includes only its own generated fields
 (`sass_gen_sm<arch>_fields.sinc`, guarded by `GEN_SM<arch>` in the token).

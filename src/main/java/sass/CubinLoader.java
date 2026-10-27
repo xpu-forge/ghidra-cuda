@@ -269,8 +269,8 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      *   - sm_80/86/87/89 (Ampere):    sass_sm80 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
      *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
-     *   - sm_50 (Maxwell):            sass_sm50 grammar (generated layer only)
-     *   - sm_52/53 (Maxwell):         sass_sm52 grammar (generated layer only)
+     *   - sm_50 (Maxwell):            sass_sm50 grammar (Pascal hand-written + generated)
+     *   - sm_52/53 (Maxwell):         sass_sm52 grammar (Pascal hand-written + generated)
      *   - Kepler and earlier:         not supported.
      */
     static String getSmVariant(int smCode) {

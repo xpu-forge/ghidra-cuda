@@ -121,6 +121,16 @@ define register offset=0x0600 size=8 [ pc ];
 define register offset=0x0608 size=8 [ SP ];
 define register offset=0x0610 size=1 [ CC ];
 
+# Which slot of a 32-byte bundle a word sits in: 2 = one of the three
+# instruction slots after a control word (set by SCHED for the words it
+# schedules), 0 = not known.  Words whose top four bits are zero are control
+# words unless they are known to sit in an instruction slot, so instructions
+# with such opcodes (FADD32I, LOP32I) are decoded only there.
+define register offset=0x0700 size=4 [ pctx ];
+define context pctx
+    pslot = (0,1) noflow
+;
+
 # ----------------------------------------------------------------------------
 # Instruction Token (Pascal — 64-bit instructions)
 # ----------------------------------------------------------------------------
@@ -627,13 +637,22 @@ pred_exec: "@!PT"              is pred_guard_raw=7 & pred_guard_neg=1 { goto ins
 #
 # Identified by op_top == 0 (top 4 bits all zero).
 
-:SCHED  is op_top=0 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 {
+# The three words a control word schedules are instruction slots.
+pslot_i1: a is epsilon [ a = inst_start + 8; ] { export *:8 a; }
+pslot_i2: a is epsilon [ a = inst_start + 16; ] { export *:8 a; }
+pslot_i3: a is epsilon [ a = inst_start + 24; ] { export *:8 a; }
+
+:SCHED  is op_top=0 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 & pslot_i1 & pslot_i2 & pslot_i3
+    [ pslot = 2; globalset(pslot_i1, pslot); globalset(pslot_i2, pslot); globalset(pslot_i3, pslot); ]
+{
     Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
 }
 
 # 0x101F control words carry op_top = 1, so the rule above does not reach them.
 # All 51 in the sm_6x corpus are control words (no nvdisasm instruction text)
 # and no real instruction shares the pattern.
-:SCHED  is op_full=0x101F & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 {
+:SCHED  is op_full=0x101F & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 & pslot_i1 & pslot_i2 & pslot_i3
+    [ pslot = 2; globalset(pslot_i1, pslot); globalset(pslot_i2, pslot); globalset(pslot_i3, pslot); ]
+{
     Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
 }
