@@ -249,6 +249,7 @@ def step(st, out, mn, user, space, ins):
         put(8 * s - R[0].bit_length())
     elif mn.startswith("FLOAT_") or mn in (
         "INT2FLOAT",
+        "FLOAT2FLOAT",
         "TRUNC",
         "CEIL",
         "FLOOR",

@@ -134,6 +134,7 @@ class Emitter:
     _target_tables: set = field(default_factory=set)
     _pred_tables: set = field(default_factory=set)
     _display_only: set = field(default_factory=set)
+    _wide: set = field(default_factory=set)  # tables exporting 8 bytes
     _namelist: dict = field(default_factory=dict)  # group table -> (bits, render)
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
@@ -383,6 +384,8 @@ class Emitter:
         else:
             lines.append(f"@T@: {inner} is {inner} {{ export {inner}; }}")
         t = self.table(f"num{g.bits}{r}", lines)
+        if not r.get("pcrel") and sz == 8:
+            self._wide.add(t)  # a 64-bit value (a double's bit pattern)
         if r.get("pcrel"):
             self._target_tables.add(t)
         else:
@@ -713,9 +716,10 @@ class Emitter:
                 e, sz = f"!{val}", 1
             elif not pred and fam == "f" and txt in ("-", "|", "-|"):
                 e = {"-": f"f- {val}", "|": f"abs({val})", "-|": f"f- abs({val})"}[txt]
-                sz = 4
+                sz = 8 if any(x in self._wide for x in plain) else 4
             elif not pred and fam == "i" and txt in ("-", "~"):
-                e, sz = (f"-{val}" if txt == "-" else f"~{val}"), 4
+                e = f"-{val}" if txt == "-" else f"~{val}"
+                sz = 8 if any(x in self._wide for x in plain) else 4
             else:
                 return [("", "")], []
             out.append((cons, f"{stmts}local nv:{sz} = {e}; export nv;"))
@@ -805,10 +809,11 @@ class Emitter:
             return "", []
         if len(nums) == 1 and not regs and shape == "N":
             return f"export {nums[0]};", []
+        nsz = 8 if nums and nums[0] in self._wide else 4
         if fam == "f" and len(nums) == 1 and not regs and shape == "-N":
-            return f"local nv:4 = f- {nums[0]}; export nv;", []
+            return f"local nv:{nsz} = f- {nums[0]}; export nv;", []
         if fam == "i" and len(nums) == 1 and not regs and shape == "-N":
-            return f"local nv:4 = -{nums[0]}; export nv;", []
+            return f"local nv:{nsz} = -{nums[0]}; export nv;", []
         return "", []
 
     def _valued_table(self, t: str) -> bool:

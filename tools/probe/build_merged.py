@@ -482,6 +482,8 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
     base_ok = exact_count(arch, lid)[1]
     lib = TP.Library(L, files)
     refused: set = set()  # (tag, root) pairs that lost words or failed
+    whole: dict = {}  # tag -> root whose body and pattern the form itself took
+    own0 = BA.corpus_owners(arch, lid, sinc, hw_words)
     for it in range(4):
         gen_tags = [t for t in E.tags if t not in ov]
         words = sorted(
@@ -503,12 +505,33 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             n = gcheck.norm(t)
             if not (gcheck.norm(gt) == n or gcheck.float_equiv(t, gt)):
                 continue
-            hx = gcheck.norm(ht) == n or gcheck.float_equiv(t, ht)
+            hx = gcheck.same_meaning(t, ht)
             n_hw += hx
             by[tag][hl[0]].append((w, hx))
         added = 0
         mixed = {}
+        new_whole: set = set()
+        new_copies: list = []
         for tag, roots in by.items():
+            # one root renders every generic word of the form right: the form
+            # itself takes the root's body, its pattern narrowed by the root's
+            # (a copy would have the same pattern when the form's lies within
+            # the root's, which SLEIGH refuses)
+            if (
+                len(roots) == 1
+                and tag not in whole
+                and tag not in ov
+                and (tag, "*") not in refused
+            ):
+                ((loc, rows),) = roots.items()
+                c = lib.by_loc.get(loc)
+                if c is not None and all(hx for _, hx in rows):
+                    pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
+                    ov[tag] = (c.body, [f"({pat})"])
+                    whole[tag] = loc
+                    new_whole.add(tag)
+                    added += 1
+                    continue
             for loc, rows in roots.items():
                 xs = [hx for _, hx in rows]
                 if not any(xs):
@@ -540,6 +563,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
                 body = c.body.replace("build pred_exec;", "")
                 for vb in variants:
+                    new_copies.append((tag, len(BA.HWCOPY.get(tag, []))))
                     BA.HWCOPY.setdefault(tag, []).append((f"({pat})", body, vb))
                     BA.HWCOPY_LOC.setdefault(tag, []).append(loc)
                     added += 1
@@ -572,8 +596,32 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             print(f"{len(lost)} words lost: {len(bad)} copies removed")
         _c, differ = BA.verify_semantics(arch, lid, sinc, words)
         bad |= {t for t in differ if "@" in t}
-        if bad:
+        # forms that took a root's body whole: undone where they lost words
+        # or act differently
+        undo = {
+            t
+            for t in whole
+            if t in differ or any(own0.get(w, "").split("!")[0] == t for w in lost)
+        }
+        for t in undo:
+            ov.pop(t, None)
+            refused.add((t, "*"))
+            del whole[t]
+        if lost and not bad and not undo:
+            # not attributable: give back everything this round added
+            undo = {t for t in whole if t in new_whole}
+            for t in undo:
+                ov.pop(t, None)
+                refused.add((t, "*"))
+                del whole[t]
+            for base, k in new_copies:
+                bad.add(f"{base}@{k}")
+        if undo:
+            print(f"{len(undo)} forms gave back a hand-written body")
+        if bad or undo:
             for t in bad:
+                if "@" not in t:
+                    continue
                 base, k = t.rsplit("@", 1)
                 refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
                 BA.HWCOPY[base][int(k)] = None

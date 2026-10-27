@@ -204,7 +204,7 @@ def choose_semantics(
             continue
         used[t].add(locs[0])
         reached[t].append((w, locs[0]))
-        if gcheck.norm(htxt) == gcheck.norm(nt):
+        if gcheck.same_meaning(nt, htxt):
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
@@ -359,7 +359,7 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         n = gcheck.norm(t)
         if tag is None or not (gcheck.norm(gt) == n or gcheck.float_equiv(t, gt)):
             continue
-        if not (gcheck.norm(ht) == n or gcheck.float_equiv(t, ht)):
+        if not gcheck.same_meaning(t, ht):
             continue
         if PC.is_generic(gops) and not PC.is_generic(hops):
             stats["generic"] += 1
