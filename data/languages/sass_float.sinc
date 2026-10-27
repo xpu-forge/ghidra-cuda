@@ -2095,6 +2095,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FADD"^hfmods hfrd, hfa, hfimm  is pred_exec & op_full=0x421 & hfmods & hfrd & hfa & hfimm
 {
     build pred_exec;
@@ -2102,6 +2106,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hfimm;
     hfrd = hfa f+ hfimm;
 }
+@endif
+@endif
+@endif
+@endif
 
 :"FADD"^hfmods hfrd, hfa, hfcb  is pred_exec & op_full=0x621 & hfmods & hfrd & hfa & hfcb
 {
@@ -2183,6 +2191,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FFMA"^hfmods hfrd, hfa, hfc, hfimm  is pred_exec & op_full=0x423 & hfmods & hfrd & hfa & hfc & hfimm
 {
     build pred_exec;
@@ -2196,7 +2208,15 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     # residual DFMA Rd, Ra, -Rc, 1 into Ra - Rc.
     hfrd = (hfa f* hfc) f+ hfimm;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FFMA"^hfmods hfrd, hfa, hfimm, hfc  is pred_exec & op_full=0x823 & hfmods & hfrd & hfa & hfimm & hfc
 {
     build pred_exec;
@@ -2205,6 +2225,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hfc;
     hfrd = (hfa f* hfimm) f+ hfc;
 }
+@endif
+@endif
+@endif
+@endif
 
 :"FFMA"^hfmods hfrd, hfa, hfcb, hfc  is pred_exec & op_full=0xA23 & hfmods & hfrd & hfa & hfcb & hfc
 {
@@ -2234,6 +2258,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 # ---------------------------------------------------------------------------
 # DADD / DMUL / DFMA  (FP64 -- operands are register PAIRS)
 # ---------------------------------------------------------------------------
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DMUL"^hdmod hdrd, hda, hdb  is pred_exec & op_full=0x228 & hdmod & hdrd & hda & hdb
 {
     build pred_exec;
@@ -2241,6 +2269,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hdb;
     hdrd = hda f* hdb;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2266,6 +2298,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hdrd = hda f* hdcb;
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DADD"^hdmod hdrd, hda, hdc  is pred_exec & op_full=0x229 & hdmod & hdrd & hda & hdc
 {
     build pred_exec;
@@ -2273,6 +2309,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hdc;
     hdrd = hda f+ hdc;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2314,6 +2354,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DFMA"^hdmod hdrd, hda, hdb, hdc  is pred_exec & op_full=0x22B & hdmod & hdrd & hda & hdb & hdc
 {
     build pred_exec;
@@ -2322,6 +2366,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     build hdc;
     hdrd = (hda f* hdb) f+ hdc;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2405,6 +2453,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 # ---------------------------------------------------------------------------
 # FSETP / DSETP
 # ---------------------------------------------------------------------------
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=0
 {
     build pred_exec;
@@ -2420,6 +2472,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc & p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2445,6 +2501,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, hfb, hfpc  is pred_exec & op_full=0x20B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfb & hfpc & hcmp_r & hf_ftz=0
 {
     build pred_exec;
@@ -2460,6 +2520,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc | p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2533,6 +2597,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".AND" hfpd0, hfpd1, hfa, hfimm, hfpc  is pred_exec & op_full=0x80B & hf_bop=0 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfimm & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
@@ -2548,6 +2616,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc & p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2573,6 +2645,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".OR" hfpd0, hfpd1, hfa, hfimm, hfpc  is pred_exec & op_full=0x80B & hf_bop=1 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfimm & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
@@ -2588,6 +2664,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc | p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2613,6 +2693,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, hfimm, hfpc  is pred_exec & op_full=0x80B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & hfimm & hfpc & hcmp_i & hf_ftz=0
 {
     build pred_exec;
@@ -2628,6 +2712,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc ^ p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2841,6 +2929,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSETP."^hf_cmpf^".XOR" hfpd0, hfpd1, hfa, ureg_s2, hfpc  is pred_exec & op_full=0xC0B & hf_bop=2 & hf_cmpf & hfpd0 & hfpd1 & hfa & ureg_s2 & hfpc & hcmp_u & hf_ftz=0
 {
     build pred_exec;
@@ -2855,6 +2947,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc ^ p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -2879,6 +2975,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
@@ -2894,7 +2994,15 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc & p;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
@@ -2910,7 +3018,15 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc | p;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DSETP."^hf_cmpd^".XOR" hfpd0, hfpd1, hda, hdb, hfpc  is pred_exec & op_full=0x22A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R
 {
     build pred_exec;
@@ -2926,6 +3042,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc ^ p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3047,6 +3167,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfpd1 = nc ^ p;
 }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DSETP."^hf_cmpd^".AND" hfpd0, hfpd1, hda, hdur, hfpc  is pred_exec & op_full=0xE2A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U
 {
     build pred_exec;
@@ -3062,7 +3186,15 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc & p;
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"DSETP."^hf_cmpd^".OR" hfpd0, hfpd1, hda, hdur, hfpc  is pred_exec & op_full=0xE2A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U
 {
     build pred_exec;
@@ -3078,6 +3210,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local nc:1 = (c == 0);
     hfpd1 = nc | p;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3106,6 +3242,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 # ---------------------------------------------------------------------------
 # FSEL / FMNMX  (predicate-selected)
 # ---------------------------------------------------------------------------
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSEL" hfrd, hfa, hfb, hfpc  is pred_exec & op_full=0x208 & hfrd & hfa & hfb & hfpc
 {
     build pred_exec;
@@ -3118,7 +3258,15 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa;
     <fsel_done>
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FSEL" hfrd, hfa, hfimm, hfpc  is pred_exec & op_full=0x808 & hfrd & hfa & hfimm & hfpc
 {
     build pred_exec;
@@ -3131,6 +3279,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     hfrd = hfa;
     <fsel_done>
 }
+@endif
+@endif
+@endif
+@endif
 
 :"FSEL" hfrd, hfa, hfcb, hfpc  is pred_exec & op_full=0xA08 & hfrd & hfa & hfcb & hfpc
 {
@@ -3209,19 +3361,35 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=1 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuSin(hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=2 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuEx2(hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3238,6 +3406,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=4 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
@@ -3245,6 +3417,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local one:4 = 0x3f800000;
     hfrd = one f/ hfb;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3278,26 +3454,50 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuRsq64H(hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=8 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = sqrt(hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=9 & hf_mufud & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = MufuTanh(hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3329,12 +3529,20 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=2 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuEx2(hfimm);
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3351,6 +3559,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=4 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
@@ -3358,6 +3570,10 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
     local one:4 = 0x3f800000;
     hfrd = one f/ hfimm;
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3406,19 +3622,35 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=8 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = sqrt(hfimm);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfimm  is hfmuf16 & pred_exec & op_full=0x908 & hf_mufu=9 & hf_mufud & hfrd & hfimm
 {
     build pred_exec;
     build hfimm;
     hfrd = MufuTanh(hfimm);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"MUFU."^hf_mufud^hfmuf16 hfrd, hfcb  is hfmuf16 & pred_exec & op_full=0xB08 & hf_mufu=0 & hf_mufud & hfrd & hfcb
 {
@@ -3646,12 +3878,20 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"I2F.F64"^hi2fw^hdmod hdrd, hi2fsr  is pred_exec & op_full=0x312 & hi2fw & hdmod & hdrd & hi2fsr
 {
     build pred_exec;
     build hi2fsr;
     hdrd = int2float(hi2fsr);
 }
+@endif
+@endif
+@endif
+@endif
 
 :"I2F.F64"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB12 & hf_i2fs=1 & hdmod & hdrd & hfcb
 {
@@ -3728,12 +3968,20 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 @endif
 @endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FRND.F64"^hrnd hdrd, hdb  is pred_exec & op_full=0x313 & hf_round=0 & hrnd & hdrd & hdb
 {
     build pred_exec;
     build hdb;
     hdrd = round(hdb);
 }
+@endif
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
@@ -3802,6 +4050,7 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 @endif
 @endif
 
+@ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
 :"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
@@ -3812,17 +4061,20 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 }
 @endif
 @endif
+@endif
 
 # The two FP16 directions keep the opaque conversion: Sleigh's float2float has
 # no 2-byte float format to convert to or from.
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 :"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = FloatConvert(hdb);
 }
+@endif
 @endif
 @endif
 
@@ -3900,16 +4152,28 @@ hflot:                            is hf_absa=1 { }
 hflosh:                           is hf_flosh=0 { }
 hflosh:  ".SH"                    is hf_flosh=1 { }
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FLO"^hflot^hflosh hfrd, g_pdout hflosrc  is pred_exec & op_full=0x300 & g_pdout & hflot & hflosh & hfrd & hflosrc
 {
     build pred_exec;
     build hflosrc;
     hfrd = FloatFindLeadingOne(hflosrc);
 }
+@endif
+@endif
+@endif
+@endif
 
 # ---------------------------------------------------------------------------
 # FCHK -- writes a PREDICATE (bits[83:81]), not a register.
 # ---------------------------------------------------------------------------
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FCHK" hfpd0, hfa, hfb  is pred_exec & op_full=0x302 & hfpd0 & hfa & hfb
 {
     build pred_exec;
@@ -3918,7 +4182,15 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     build hfpd0;
     hfpd0 = Fchk(hfa, hfb);
 }
+@endif
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"FCHK" hfpd0, hfa, hfimm  is pred_exec & op_full=0x902 & hfpd0 & hfa & hfimm
 {
     build pred_exec;
@@ -3927,10 +4199,18 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     build hfpd0;
     hfpd0 = Fchk(hfa, hfimm);
 }
+@endif
+@endif
+@endif
+@endif
 
 # ---------------------------------------------------------------------------
 # FP16x2 packed ops
 # ---------------------------------------------------------------------------
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :"HADD2"^hh2mod hfrd, hh2a, hh2b  is pred_exec & op_full=0x230 & hh2mod & hfrd & hh2a & hh2b
 {
     build pred_exec;
@@ -3938,6 +4218,10 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     build hh2b;
     hfrd = Hadd2(hh2a, hh2b);
 }
+@endif
+@endif
+@endif
+@endif
 
 # nvcc materialises a packed FP16x2 constant as HFMA2 Rd, -RZ, RZ, h1, h0:
 # (-0)*0 + h is just h.  Every HFMA2 in the corpus has that shape, and it is
@@ -3945,6 +4229,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 # so recognise it and assign the constant directly instead of burying it in
 # the opaque Hfma2 pcodeop.  Both constructors below are strictly more
 # constrained than the general ones that follow them.
+@ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
@@ -3959,6 +4244,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
     hfrd = pk;
 }
+@endif
 @endif
 @endif
 @endif
@@ -4010,6 +4296,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 # arch @define in the slaspecs or an IADD.64 constructor in sass_int.sinc --
 # both outside this file.
 @ifndef GEN_SM100
+@ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
 :"HFMA2" hfrd, hfa, hfh1, hfh0, hhc  is pred_exec & op_full=0x831 & hfrd & hfa & hfh1 & hfh0 & hhc
@@ -4020,6 +4307,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
     hfrd = Hfma2(hfa, pk, hhc);
 }
+@endif
 @endif
 @endif
 @endif
@@ -4084,9 +4372,11 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 }
 @endif
 
+@ifndef GEN_SM100
 :"I2FP.F32.U32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=0 & hfrd & rs2
 {
     build pred_exec;
     local iu:8 = zext(rs2);
     hfrd = int2float(iu);
 }
+@endif

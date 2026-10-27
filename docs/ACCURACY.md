@@ -227,35 +227,43 @@ and an exact text whose Ghidra operand count differs.
 
 | language | probe words | hand-written alone | with generated layer | real-cubin words | .sla (inflated) |
 |---|---:|---:|---:|---:|---:|
-| sm_100 | 9,490 | 21.13% | **99.33%** | 288 -> **296 of 296** | 5.91 MiB |
-| sm_101 | 9,089 | 21.31% | **98.98%** | (no cubins) | 4.40 MiB |
-| sm_103 | 9,562 | 20.77% | **99.06%** | (no cubins) | 4.90 MiB |
-| sm_120 | 9,404 | 20.64% | **98.90%** | (no cubins) | 6.42 MiB |
-| sm_121 (sm_120 grammar) | 9,381 | 20.68% | **98.94%** | (no cubins) | (sm_120's) |
+| sm_100 | 9,490 | 21.13% | **99.53%** (99.82%) | 288 -> **296 of 296** | 6.69 MiB |
+| sm_101 | 9,089 | 21.31% | **99.33%** (99.76%) | (no cubins) | 6.12 MiB |
+| sm_103 | 9,562 | 20.77% | **99.31%** (99.76%) | (no cubins) | 6.20 MiB |
+| sm_120 | 9,404 | 20.64% | **99.17%** (99.54%) | (no cubins) | 7.09 MiB |
+| sm_121 (sm_120 grammar) | 9,381 | 20.68% | **99.20%** (99.62%) | (no cubins) | (sm_120's) |
+
+The figure in brackets also counts the branch and call words whose target is
+negative only because the probe places them at address 0: with `nvdisasm`
+and Ghidra both loading the words at 0x400000000000000, every one of them
+(28, 39, 43, 35 and 39 words) renders the same. A real program cannot branch
+below its own image.
+
+The grammar also generalises beyond the probe words: on words one or two
+operand bits away from them (about 26,000 per language that `nvdisasm`
+accepts, none of them used to build the grammar) it renders 99.25% (sm_100),
+99.12% (sm_101), 99.00% (sm_103), 99.02% (sm_120) and 99.08% (sm_121) the
+same, most of the rest again negative branch targets.
 
 Semantics are checked by evaluation (`tools/probe/pcode_check.py`): on every
 probe and cubin word the hand-written grammar renders exactly, the installed
 grammar's p-code is run against the hand-written p-code on the same random
 machine states. No word acts differently on any of the five languages, and
-none produces unimplemented p-code. Where the hand-written grammar has a real
-body, the installed one is a generic `sass_<OP>` call on 186 (sm_100), 137
-(sm_101), 186 (sm_103), 146 (sm_120) and 148 (sm_121) of those words, mostly
-`IMAD` (the generic hand-written `IMAD` root alone costs about 14.5 MiB of
-`.sla` and is always compiled out on Blackwell) and forms that also render
-words the hand-written constructor gets wrong.
+none produces unimplemented p-code. Where the generated layer would give such
+a word a generic `sass_<OP>` body, the form carries a copy restricted to the
+hand-written root's pattern with the root's own p-code, unless that copy costs
+an exactly rendered word or the `.sla` budget. Generic bodies remain on 174
+(sm_100), 92 (sm_101), 121 (sm_103), 97 (sm_120) and 98 (sm_121) of the words
+the hand-written grammar renders exactly with a real body, mostly memory
+forms (`LDG`, `LDC`, `STS`, `STL`) whose hand-written root also renders some
+of the form's words wrong (a `desc[UR63]` operand printed as `URZ`, for one),
+and `IMAD` forms whose hand-written root alone is about 14.5 MiB of `.sla`.
 
 What remains of the text, by cause:
 
-* negative absolute branch and call targets (`CALL`, `BRA`, `BSSY`, `RET`,
-  `WARPSYNC`, 28 to 43 words per language): `nvdisasm` prints them signed, a
-  SLEIGH address export prints the unsigned 64-bit value. Compiled code never
-  has them;
-* 64-bit immediates with the top bit set (`MOV.64`, `UMOV.64`, `MOV64IUR`, 18
-  words on sm_120): `nvdisasm` prints them unsigned, SLEIGH prints a 64-bit constant
-  signed;
-* `desc[UR63]` memory operands of `LD`/`ST`/`LDG`/`STG` (10 or 11 words
-  per language): the hand-written constructor prints `URZ`, and the probed form
-  does not verify (the offset field is elided in every seed word);
+* `desc[UR63]` memory operands decoded by the hand-written `LD`/`ST` roots,
+  which print `URZ` (the Blackwell uniform register field is 8 bits wide; the
+  hand-written one is 6);
 * forms whose model does not verify on every field combination (wide
   `LDG`/`STG` `.256`, `LDGSTS`, `SULD`/`SUST`, `UTCHMMA`, some `HFMA2`
   and `I2F.F64.S64` forms): their words decode as nothing;
