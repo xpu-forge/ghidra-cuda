@@ -12,79 +12,80 @@ import model  # noqa: E402
 import nv  # noqa: E402
 
 
-def fit(arch, cls, w):
-    """Probe one seed word into a verified (as far as possible) model."""
-    m = model.probe(
-        arch,
-        w,
-        128 if arch >= 70 else 64,
-        [12, 13, 14, 15] if arch >= 70 else [16, 17, 18, 19],
-    )
-    bad = model.exactness_failures(model.verify(m, 96))
-    if bad:
-        model.refine(m)
-        model.repair(m)
-        bad = model.exactness_failures(model.verify(m, 96))
-    if bad:
-        # retry from a generic seed (no special numbers, no RZ)
-        w2 = model.dense_seed(m)
-        if w2 is not None and nv.decode(arch, [w2])[0][0] == "ok":
-            m2 = model.probe(arch, w2, m.width, m.guard_bits)
-            bad2 = model.exactness_failures(model.verify(m2, 96))
-            if bad2:
-                model.refine(m2)
-                model.repair(m2)
-                bad2 = model.exactness_failures(model.verify(m2, 96))
-            if len(bad2) < len(bad):
-                m, bad = m2, bad2
-    # special numeric values that alias (IMAD.SHL, IMAD.MOV ...)
-    if model.numeric_aliases(m):
-        bad = model.exactness_failures(model.verify(m, 96))
-    return (cls, m, len(bad), bad[:2], None)
-
-
 def one(args):
-    """Best model for a class, plus extra forms for the class's seed words
-    that model cannot decode at all (a multi-bit field whose single-bit flips
-    are all refused looks fixed from one seed)."""
     arch, cls, ws = args
     best = None
     err = None
     for w in ws[:3]:
         try:
-            r = fit(arch, cls, w)
-            if best is None or r[2] < best[2]:
-                best = r
-            if not r[2]:
+            m = model.probe(
+                arch,
+                w,
+                128 if arch >= 70 else 64,
+                [12, 13, 14, 15] if arch >= 70 else [16, 17, 18, 19],
+            )
+            bad = model.exactness_failures(model.verify(m, 96))
+            if bad:
+                model.refine(m)
+                model.repair(m)
+                bad = model.exactness_failures(model.verify(m, 96))
+            if bad:
+                # retry from a generic seed (no special numbers, no RZ)
+                w2 = model.dense_seed(m)
+                if w2 is not None and nv.decode(arch, [w2])[0][0] == "ok":
+                    m2 = model.probe(arch, w2, m.width, m.guard_bits)
+                    bad2 = model.exactness_failures(model.verify(m2, 96))
+                    if bad2:
+                        model.refine(m2)
+                        model.repair(m2)
+                        bad2 = model.exactness_failures(model.verify(m2, 96))
+                    if len(bad2) < len(bad):
+                        m, bad = m2, bad2
+            if best is None or len(bad) < best[2]:
+                best = (cls, m, len(bad), bad[:2], None)
+            if not bad:
                 break
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
-    if best is None:
-        return [(cls, None, -1, [], err)]
-    return extend(arch, cls, ws, [best])
+    if best is not None:
+        best[1].alternates = alternates(arch, ws, best[1])
+    return best or (cls, None, -1, [], err)
 
 
-def fixed_mismatch(m, w) -> bool:
-    """w differs from every form of m's tree in a bit the form holds fixed."""
-    o = m.route(w)
-    return any(((w >> b) & 1) != v for b, v in o.fixed.items())
-
-
-def extend(arch, cls, ws, out, limit=4):
-    """Probe extra forms for seed words no model accepts because they differ
-    in bits the models hold fixed (a group refused at the seed is repair's
-    business, not a new form)."""
-    for w in ws:
-        if len(out) > limit:
+def alternates(arch, ws, m, limit=6, others=()):
+    """Further root forms for the class's seed words the model declines
+    (a dimension bit refused at the seed but valid with another value, say).
+    Each is probed from the first uncovered word and kept when it renders no
+    word wrongly.  Words one of `others` (the class's other forms) takes
+    need no new form."""
+    models, out, tried = [m, *others], [], set()
+    res = dict(zip(ws, nv.decode(arch, ws)))
+    for _ in range(limit):
+        unc = [
+            w
+            for w in ws
+            if w not in tried
+            and res[w][0] == "ok"
+            and "INVALID" not in res[w][1]
+            and all(x.predict(w) is None for x in models)
+        ]
+        if not unc:
             break
-        if any(r[1].predict(w) is not None for r in out):
-            continue
-        if not all(fixed_mismatch(r[1], w) for r in out):
-            continue
+        w2 = unc[0]
+        tried.add(w2)
         try:
-            out.append(fit(arch, f"{cls}#{len(out)}", w))
-        except Exception:  # noqa: S112 - a seed that will not probe adds no form
+            m2 = model.probe(arch, w2, m.width, m.guard_bits)
+            bad = model.exactness_failures(model.verify(m2, 96))
+            if bad:
+                model.refine(m2)
+                model.repair(m2)
+                bad = model.exactness_failures(model.verify(m2, 96))
+        except Exception:
             continue
+        if model.wrong_renderings(bad) and model.prune_wrong(m2):
+            continue
+        models.append(m2)
+        out.append(m2)
     return out
 
 
@@ -100,10 +101,11 @@ def seeds(arch):
     recs = [
         json.loads(ln) for ln in open(__import__("config").SEEDS / f"sm_{arch}.jsonl")
     ]
+    import nv
 
     by = collections.defaultdict(list)
     for x in recs:
-        if x.get("compute", True):
+        if __import__("config").wanted(x):
             w = x["lo"] | (x["hi"] << 64)
             w = model.normalise_seed(w, arch)
             by[x["cls"]].append(w)
@@ -118,19 +120,63 @@ def seeds(arch):
     return out
 
 
-if __name__ == "__main__":
-    arch = int(sys.argv[1])
-    lim = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+def alts_job(args):
+    arch, cls, ws, m = args
+    try:
+        return cls, alternates(arch, ws, m)
+    except Exception:
+        return cls, []
+
+
+def main(argv):
+    # batch.py <arch> [limit]       probe every class
+    # batch.py <arch> --redo-bad    re-probe only the classes whose model did
+    #                               not verify, keeping the better model
+    # batch.py <arch> --alts        add alternate root forms to every model
+    arch = int(argv[1])
+    redo = "--redo-bad" in argv
+    alts = "--alts" in argv
+    args = [a for a in argv[2:] if not a.startswith("--")]
+    lim = int(args[0]) if args else 0
+    out = __import__("config").WORK / f"models_sm{arch}.pkl"
     S = seeds(arch)
+    old = {}
+    if redo or alts:
+        # our own batch.py output
+        old = {r[0]: r for r in pickle.load(open(out, "rb"))}
+    if redo:
+        S = [s for s in S if s[1] not in old or old[s[1]][2] != 0]
     if lim:
         S = S[:lim]
     t = time.time()
-    with ProcessPoolExecutor(
-        max_workers=int(__import__("os").environ.get("BATCH_PROCS", "6"))
-    ) as ex:
-        R = [r for rs in ex.map(one, S) for r in rs]
+    procs = int(__import__("os").environ.get("BATCH_PROCS", "6"))
+    if alts:
+        jobs = [(a, c, ws, old[c][1]) for a, c, ws in S if c in old and old[c][1]]
+        with ProcessPoolExecutor(max_workers=procs) as ex:
+            got = dict(ex.map(alts_job, jobs))
+        for c, al in got.items():
+            old[c][1].alternates = al
+        R = list(old.values())
+        n = sum(len(al) for al in got.values())
+        print(
+            f"sm_{arch}: {n} alternate forms for {sum(1 for a in got.values() if a)} classes"
+        )
+        pickle.dump(R, open(out, "wb"))
+        return
+    with ProcessPoolExecutor(max_workers=procs) as ex:
+        R = list(ex.map(one, S))
+    if redo:
+        for r in R:
+            o = old.get(r[0])
+            if o is None or o[2] < 0 or (r[2] >= 0 and r[2] < o[2]):
+                old[r[0]] = r
+        R = list(old.values())
     st = collections.Counter(
         "error" if b < 0 else ("ok" if b == 0 else "bad") for _, _, b, _, _ in R
     )
     print(f"sm_{arch}: {len(R)} classes probed in {time.time()-t:.0f}s: {dict(st)}")
-    pickle.dump(R, open(__import__("config").WORK / f"models_sm{arch}.pkl", "wb"))
+    pickle.dump(R, open(out, "wb"))
+
+
+if __name__ == "__main__":
+    main(sys.argv)

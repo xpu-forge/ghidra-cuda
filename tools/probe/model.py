@@ -283,125 +283,16 @@ def needs_reprobe(m: Model) -> bool:
     bits = [b for b in m.fixed if b not in pinned]
     res = nv.decode(m.arch, [m.seed ^ (1 << b) for b in bits])
     for k, t in res:
-        if k == "ok" and "INVALID" not in t and optional_operand(k0, kinds(strip_guard(t))):
+        if (
+            k == "ok"
+            and "INVALID" not in t
+            and optional_operand(k0, kinds(strip_guard(t)))
+        ):
             return True
     return any(needs_reprobe(c) for c in m.children)
 
 
-def _unfitted(m: Model) -> list[Group]:
-    return [
-        g
-        for g in m.groups
-        if g.numeric is None
-        and not getattr(g, "literal", False)
-        and len(g.bits) > ENUM_LIMIT
-    ]
-
-
 def probe(
-    arch: int,
-    seed: int,
-    width: int,
-    guard_bits: list[int],
-    pinned: dict[int, int] | None = None,
-) -> Model:
-    """Probe one form.  A seed whose number is a special value (0, 1, a power
-    of two) makes flips of that number change the mnemonic too (IMAD.MOV,
-    IMAD.SHL), which welds the number to the mnemonic bits.  When a wide group
-    is left unfitted, the form is probed again with each long run of that
-    group set to a generic value, and the better model is kept."""
-    m = _probe1(arch, seed, width, guard_bits, pinned)
-    for g in _unfitted(m):
-        runs = [
-            (lo, hi)
-            for lo, hi in _runs(g.bits)
-            if hi - lo + 1 >= 8 and not any(lo <= b <= hi for b in (pinned or {}))
-        ]
-        if not runs:
-            continue
-        seed2 = seed
-        for lo, hi in runs:
-            gv = _generic_value(hi - lo + 1)
-            for k in range(hi - lo + 1):
-                seed2 = (seed2 & ~(1 << (lo + k))) | (((gv >> k) & 1) << (lo + k))
-        if seed2 == seed:
-            continue
-        try:
-            m2 = _probe1(arch, seed2, width, guard_bits, pinned)
-        except ValueError:
-            continue
-        if len(_unfitted(m2)) < len(_unfitted(m)):
-            m2.notes.append(
-                f"re-probed from {seed2:#x}: seed number was a special value"
-            )
-            m = m2
-            break
-    return split_wide(m)
-
-
-def split_wide(m: Model) -> Model:
-    """A wide group that fits no numeric rule because a few outlying bits
-    joined it (a flag that also touches the number's text, e.g. bit 91 next
-    to a memory offset): fit the longest run alone, enumerate the rest."""
-    import copy
-
-    for gi, g in enumerate(list(m.groups)):
-        if g not in _unfitted(m):
-            continue
-        runs = _runs(g.bits)
-        lo, hi = max(runs, key=lambda r: r[1] - r[0])
-        main = list(range(lo, hi + 1))
-        rest = [b for b in g.bits if b not in main]
-        if len(main) < 8 or not rest or len(rest) > 6:
-            continue
-        m2 = copy.deepcopy(m)
-        g1 = Group(bits=main)
-        fit_numeric(m2, g1)
-        if g1.numeric is None:
-            continue
-        # the outlying bits select a different layout of the field (bit 91:
-        # a uniform register takes over part of the offset): hold them at the
-        # seed's value and probe every other value as a form of its own
-        m2.groups = m2.groups[:gi] + [g1] + m2.groups[gi + 1 :]
-        for b in rest:
-            m2.fixed[b] = (m.seed >> b) & 1
-        sv = group_value(m.seed, rest)
-        for v in range(1 << len(rest)):
-            if v == sv:
-                continue
-            pins = dict(getattr(m, "pinned", {}))
-            pins.update({b: (v >> k) & 1 for k, b in enumerate(rest)})
-            w = m.seed
-            for b, bv in pins.items():
-                w = (w & ~(1 << b)) | (bv << b)
-            try:
-                m2.children.append(probe(m.arch, w, m.width, m.guard_bits, pins))  # type: ignore[attr-defined]
-            except ValueError:
-                continue
-        try:
-            before = len(exactness_failures(verify(m, 48)))
-            after = len(exactness_failures(verify(m2, 48)))
-        except Exception:  # noqa: S112 - keep the model as probed
-            continue
-        if after < before:
-            m2.notes.append(
-                f"split wide group {g.bits}: run {lo}..{hi} numeric, {rest} as forms"
-            )
-            m = m2
-    return m
-
-
-def _runs(bits: list[int]) -> list[tuple[int, int]]:
-    out: list[tuple[int, int]] = []
-    for b in sorted(bits):
-        if out and b == out[-1][1] + 1:
-            out[-1] = (out[-1][0], b)
-        else:
-            out.append((b, b))
-    return out
-
-
-def _probe1(
     arch: int,
     seed: int,
     width: int,
@@ -471,6 +362,21 @@ def _probe1(
         m.groups.append(Group(bits=sorted(gb)))
     fill_groups(m)
     factor_groups(m)
+    for mb in m.__dict__.get("mode_bits", []):
+        sv = group_value(seed, mb)
+        for v in range(1 << len(mb)):
+            if v == sv:
+                continue
+            seed2 = seed
+            for k, b in enumerate(mb):
+                seed2 = (seed2 & ~(1 << b)) | (((v >> k) & 1) << b)
+            pins = dict(pinned)
+            pins.update({b: (v >> k) & 1 for k, b in enumerate(mb)})
+            try:
+                m.children.append(probe(arch, seed2, width, guard_bits, pins))
+                m.notes.append(f"mode: bits {mb} = {v} -> '{m.children[-1].text}'")
+            except ValueError:
+                pass
     for g in m.groups:
         for v in getattr(g, "exceptions", []):
             seed2 = m.seed
@@ -724,47 +630,91 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
     IMAD.MOV ...): split each such value off as a pinned child."""
     if depth > 2:
         return 0
-    added = reseed_generic(m)
+    added = 0
+
+    def setv(w, bits, v):
+        for k, b in enumerate(bits):
+            w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
+        return w
+
+    # values of enumerated groups that print a zero register (RZ, URZ, PT):
+    # a special number may only alias in combination with one of them
+    # (IMAD.SHL needs the addend to be RZ)
+    zeros = [
+        (zg.bits, v)
+        for zg in m.groups
+        if zg.numeric is None and zg.bits and not getattr(zg, "literal", False)
+        for v, segs in zg.values.items()
+        if any(t in ("RZ", "URZ", "PT") for t in segs)
+    ]
+    # a register field sitting at RZ (or printing nothing) in the seed hides
+    # how a special number prints next to a real register (a[R8] for offset
+    # 0, but a[0x0] with RZ): try the special numbers with a real one too
+    reals = []
+    for zg in m.groups:
+        if zg.numeric is not None or not zg.bits or getattr(zg, "literal", False):
+            continue
+        seg = zg.values.get(group_value(m.seed, zg.bits), [])
+        regs = [
+            v
+            for v, segs in sorted(zg.values.items())
+            if any(re.fullmatch(r"U?R\d+", t) for t in segs)
+        ]
+        if regs and (not any(seg) or any(t in ("RZ", "URZ") for t in seg)):
+            reals.append((zg.bits, regs[len(regs) // 2]))
+    # a zero register that changes the text for every value of a number
+    # (RZ base + offset prints as a bare [offset]) is an alias of the register
+    # alone: split it off before looking at special numbers
     for g in m.groups:
-        if g.numeric is None or not g.bits:
+        if g.numeric is None or len(g.bits) < 8:
             continue
-        if g.numeric.get("pcrel") or g.numeric.get("float"):
-            continue
-        n = len(g.bits)
-        specials = sorted(_specials(n))
-        # the alias may also need a zero register elsewhere (IMAD.SHL: c == RZ)
-        zregs: list[dict[int, int]] = [{}]
-        for h in m.groups:
-            if h is g or h.numeric is not None or getattr(h, "literal", False):
-                continue
-            for hv, segs in h.values.items():
-                if segs and segs[0] in ("RZ", "URZ", "PT", "UPT"):
-                    zregs.append({b: (hv >> k_) & 1 for k_, b in enumerate(h.bits)})
-        words, pinsets = [], []
-        for v in specials:
-            for z in zregs:
-                w = m.seed
-                pv = {b: (v >> k) & 1 for k, b in enumerate(g.bits)}
-                pv.update(z)
-                for b, bv in pv.items():
-                    w = (w & ~(1 << b)) | (bv << b)
-                words.append(w)
-                pinsets.append(pv)
-        res = nv.decode(m.arch, words)
-        for pv, w, (k, t) in zip(pinsets, words, res):
+        r = 0x2A3C5 & ((1 << (len(g.bits) - 1)) - 1)
+        tries = [(zb, zv, setv(setv(m.seed, g.bits, r), zb, zv)) for zb, zv in zeros]
+        res = nv.decode(m.arch, [w for *_, w in tries])
+        for (zb, zv, w), (k, t) in zip(tries, res):
             if k != "ok" or "INVALID" in t:
+                continue
+            if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
                 continue
             p = m.predict(w)
             if p is not None and canon(p) == canon(t):
                 continue
-            # an alias renames the instruction (IMAD.MOV, IMAD.SHL); any other
-            # disagreement is the model's own business (repair, refine)
-            if p is None or _mnem(p) == _mnem(t):
+            pins = dict(m.pinned)  # type: ignore[attr-defined]
+            pins.update({b: (zv >> k_) & 1 for k_, b in enumerate(zb)})
+            try:
+                c = probe(m.arch, w, m.width, m.guard_bits, pins)  # type: ignore[attr-defined]
+            except ValueError:
+                continue
+            numeric_aliases(c, depth + 1)
+            m.children.append(c)
+            m.notes.append(
+                f"register alias: bits {zb[0]}..{zb[-1]} = {zv} -> '{c.text}'"
+            )
+            added += 1
+    for g in m.groups:
+        if g.numeric is None or not g.bits:
+            continue
+        n = len(g.bits)
+        specials = sorted(special_values(n))
+        cands = []  # (pins as {bit: value}, word)
+        for v in specials:
+            base = {b: (v >> k) & 1 for k, b in enumerate(g.bits)}
+            cands.append((base, setv(m.seed, g.bits, v)))
+            for zb, zv in zeros:
+                pz = dict(base)
+                pz.update({b: (zv >> k) & 1 for k, b in enumerate(zb)})
+                cands.append((pz, setv(setv(m.seed, g.bits, v), zb, zv)))
+            for rb, rv in reals:
+                cands.append((dict(base), setv(setv(m.seed, g.bits, v), rb, rv)))
+        res = nv.decode(m.arch, [w for _, w in cands])
+        for (pv, w), (k, t) in zip(cands, res):
+            if k != "ok" or "INVALID" in t:
                 continue
             if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
                 continue
-            if added >= 40:
-                break
+            p = m.predict(w)
+            if p is not None and canon(p) == canon(t):
+                continue
             v = group_value(w, g.bits)
             pins = dict(m.pinned)  # type: ignore[attr-defined]
             pins.update(pv)
@@ -781,56 +731,6 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
     for c in list(m.children):
         added += numeric_aliases(c, depth + 1) if depth + 1 <= 2 else 0
     return added
-
-
-def _mnem(t: str) -> str:
-    return strip_guard(t).split(" ", 1)[0]
-
-
-def _specials(n: int) -> set[int]:
-    return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
-
-
-def _generic_value(n: int) -> int | None:
-    """A value of an n-bit field that is none of 0, 1, a power of two or all-ones."""
-    for v in (0x2B, 0x13, 0x5, 0x3):
-        v &= (1 << n) - 1
-        if v not in _specials(n):
-            return v
-    return None
-
-
-def reseed_generic(m: Model) -> int:
-    """A form probed from a special numeric value (IMAD.SHL is only IMAD.SHL
-    while its multiplier is a power of two) describes that value, not the
-    field.  When a generic value renders differently, re-probe the form from
-    the generic value, so the special values become its alias children."""
-    for g in m.groups:
-        if g.numeric is None or not g.bits or g.numeric.get("pcrel"):
-            continue
-        n = len(g.bits)
-        sv = group_value(m.seed, g.bits)
-        gv = _generic_value(n)
-        if gv is None or sv not in _specials(n):
-            continue
-        w = m.seed
-        for k, b in enumerate(g.bits):
-            w = (w & ~(1 << b)) | (((gv >> k) & 1) << b)
-        k_, t = nv.decode(m.arch, [w])[0]
-        if k_ != "ok" or "INVALID" in t:
-            continue
-        p = m.predict(w)
-        if p is not None and canon(p) == canon(t):
-            continue
-        try:
-            m2 = probe(m.arch, w, m.width, m.guard_bits, dict(m.pinned))  # type: ignore[attr-defined]
-        except ValueError:
-            continue
-        notes = m.notes + [f"re-probed from generic value {gv:#x} of bits {g.bits}"]
-        m.__dict__.update(m2.__dict__)
-        m.notes = notes
-        return 1
-    return 0
 
 
 def refit(m: Model) -> None:
@@ -1029,6 +929,8 @@ def fill_groups(m: Model) -> None:
                 if g.numeric is not None:
                     continue
                 g.values, g.rejected = {}, set()
+                if split_mode_bits(m, g):
+                    continue
             if len(g.bits) <= ENUM_LIMIT:
                 enumerate_group(m, g)
             elif g.numeric is None and not hasattr(g, "unfit"):
@@ -1049,12 +951,60 @@ def fill_groups(m: Model) -> None:
         x, y = clash
         if concat_ok(m, m.groups[x], m.groups[y]):
             continue
+        gx, gy = m.groups[x], m.groups[y]
+        small, wide = (gx, gy) if len(gx.bits) <= len(gy.bits) else (gy, gx)
+        if len(small.bits) <= 2 and len(wide.bits) >= 9:
+            # a mode bit that reshapes a wide field's text (an optional
+            # +URx inside an address): pin it at the seed value and probe each
+            # other value as its own child form, rather than enumerating the
+            # wide field jointly with it
+            for b in small.bits:
+                m.fixed[b] = (m.seed >> b) & 1
+            m.__dict__.setdefault("mode_bits", []).append(list(small.bits))
+            m.groups = [g for g in m.groups if g is not small]
+            wide.values, wide.rejected, wide.numeric = {}, set(), None
+            if hasattr(wide, "unfit"):
+                del wide.unfit
+            m.notes.append(
+                f"mode bits {small.bits} pinned; wide group {wide.bits} refitted"
+            )
+            continue
         merged = Group(bits=sorted(set(m.groups[x].bits) | set(m.groups[y].bits)))
         m.notes.append(
             f"merged interacting groups {m.groups[x].bits} + {m.groups[y].bits}"
         )
         m.groups = [g for i, g in enumerate(m.groups) if i not in clash] + [merged]
     m.notes.append("group merging did not settle")
+
+
+def split_mode_bits(m: Model, g: Group) -> bool:
+    """A wide group made of one long run plus one or two stray bits that
+    reshape its text (bit 91 adding +URx to an address): pin the stray bits
+    as mode bits and refit the run alone.  True when it fits."""
+    bs = sorted(g.bits)
+    runs, cur = [], [bs[0]]
+    for b in bs[1:]:
+        if b == cur[-1] + 1:
+            cur.append(b)
+        else:
+            runs.append(cur)
+            cur = [b]
+    runs.append(cur)
+    main = max(runs, key=len)
+    stray = [b for b in bs if b not in main]
+    if len(main) < 8 or not stray or len(stray) > 2:
+        return False
+    trial = Group(bits=list(main))
+    fit_numeric(m, trial)
+    if trial.numeric is None:
+        return False
+    for b in stray:
+        m.fixed[b] = (m.seed >> b) & 1
+    m.__dict__.setdefault("mode_bits", []).append(stray)
+    g.bits, g.numeric, g.segments = trial.bits, trial.numeric, trial.segments
+    g.values, g.rejected = {}, set()
+    m.notes.append(f"mode bits {stray} pinned; run {main[0]}..{main[-1]} is numeric")
+    return True
 
 
 def enumerate_group(m: Model, g: Group) -> None:
@@ -1100,9 +1050,29 @@ def enumerate_group(m: Model, g: Group) -> None:
             own.update(range(i1, i2))
     consts = [i for i in range(len(m.skel)) if i not in own]
     g.const_idx = consts  # type: ignore[attr-defined]
+
+    def anchor(k):
+        lo = consts[k - 1] + 1 if k > 0 else 0
+        hi = consts[k] if k < len(consts) else len(m.skel)
+        return (lo, hi)
+
+    anchors = [anchor(k) for k in range(len(consts) + 1)]
+    cskel = [m.skel[i] for i in consts]
+    # the leftmost embedding of the constant atoms can pick the wrong one of
+    # two equal atoms ('.' in I2F.F64.U64); when it does not even reproduce
+    # the seed's own gaps, read each gap through the alignment instead
+    leftmost_ok = split_on_constants(cskel, m.skel) == [
+        "".join(m.skel[lo:hi]) for lo, hi in anchors
+    ]
+
+    def gaps_of(at):
+        if leftmost_ok:
+            return split_on_constants(cskel, at)
+        return extract_segments(m.skel, at, anchors)
+
     per_value = {}
     for v, at in texts.items():
-        gaps = split_on_constants([m.skel[i] for i in consts], at)
+        gaps = gaps_of(at)
         if gaps is None:
             g.rejected.add(v)
             m.notes.append(
@@ -1116,12 +1086,6 @@ def enumerate_group(m: Model, g: Group) -> None:
     live_gaps = [
         k for k in range(ngap) if len({pv[k] for pv in per_value.values()}) > 1
     ]
-
-    # anchor of gap k in seed-atom coordinates: atoms strictly between consts[k-1] and consts[k]
-    def anchor(k):
-        lo = consts[k - 1] + 1 if k > 0 else 0
-        hi = consts[k] if k < len(consts) else len(m.skel)
-        return (lo, hi)
 
     g.segments = [anchor(k) for k in live_gaps]
     for v, pv in per_value.items():
@@ -1259,32 +1223,33 @@ def fit_numeric(m: Model, g: Group) -> None:
         m.notes.append(f"group {g.bits}: wide group, nothing accepted")
         g.rejected = set(samples)
         return
-    # special values (0, 1, powers of two) may be aliases that change the text
-    # elsewhere (IMAD.MOV, IMAD.SHL); numeric_aliases splits those off later,
-    # so fit the field on the other values when all of them do not agree
-    generic = {v: at for v, at in obs.items() if v not in _specials(n)}
-    for attempt in (obs, generic):
-        if len(attempt) < 8:
-            continue
-        own = set()
-        for at in attempt.values():
-            for _, i1, i2, _, _ in align(m.skel, at):
-                own.update(range(i1, i2))
-        consts = [i for i in range(len(m.skel)) if i not in own]
-        vals, gapsets = {}, {}
-        for v, at in attempt.items():
-            gaps = split_on_constants([m.skel[i] for i in consts], at)
-            if gaps is not None:
-                gapsets[v] = gaps
-        if not gapsets:
-            continue
-        ngap = len(next(iter(gapsets.values())))
-        live = [k for k in range(ngap) if len({gs[k] for gs in gapsets.values()}) > 1]
-        if len(live) == 1:
-            break
-    else:
-        m.notes.append(f"group {g.bits}: wide group drives several segments")
-        g.unfit = obs  # type: ignore[attr-defined]
+    own = set()
+    for at in obs.values():
+        for _, i1, i2, _, _ in align(m.skel, at):
+            own.update(range(i1, i2))
+    consts = [i for i in range(len(m.skel)) if i not in own]
+    vals, gapsets = {}, {}
+    for v, at in obs.items():
+        gaps = split_on_constants([m.skel[i] for i in consts], at)
+        if gaps is not None:
+            gapsets[v] = gaps
+    if not gapsets:
+        m.notes.append(f"group {g.bits}: wide group keeps no skeleton")
+        return
+    ngap = len(next(iter(gapsets.values())))
+    live = [k for k in range(ngap) if len({gs[k] for gs in gapsets.values()}) > 1]
+    if len(live) != 1:
+        # special values (0, 1, powers of two, all-ones) may change the text
+        # elsewhere (IMAD.MOV / .IADD / .SHL); fit the rule without them and
+        # leave them to numeric_aliases, which splits each off as a child
+        special = special_values(n)
+        rest = {v: gs for v, gs in gapsets.items() if v not in special}
+        live2 = [k for k in range(ngap) if len({gs[k] for gs in rest.values()}) > 1]
+        if len(rest) >= 16 and len(live2) == 1:
+            gapsets, live = rest, live2
+    if len(live) != 1:
+        m.notes.append(f"group {g.bits}: wide group drives {len(live)} segments")
+        g.unfit = gapsets  # type: ignore[attr-defined]
         return
     k = live[0]
     lo = consts[k - 1] + 1 if k > 0 else 0
@@ -1327,22 +1292,31 @@ def fit_numeric(m: Model, g: Group) -> None:
                     if all(fmt_numeric(rule, v) == s_ for v, s_ in vals.items()):
                         g.numeric = rule
                         return
-    for signed in (False, True):
-        for scale in (1, 2, 4, 8, 16):
-            for style in ("hex", "dec"):
-                for plus in (0, 1, 2):
-                    for zero_empty in (False, True):
-                        rule = {
-                            "width": n,
-                            "signed": signed,
-                            "scale": scale,
-                            "style": style,
-                            "plus": plus,
-                            "zero_empty": zero_empty,
-                        }
-                        if all(fmt_numeric(rule, v) == s for v, s in vals.items()):
-                            g.numeric = rule
-                            return
+    special = special_values(n)
+    rest = {v: t for v, t in vals.items() if v not in special}
+    for pool in (vals, rest if len(rest) >= 16 else None):
+        if not pool:
+            continue
+        for signed in (False, True):
+            for scale in (1, 2, 4, 8, 16):
+                for style in ("hex", "dec"):
+                    for plus in (0, 1, 2):
+                        for zero_empty in (False, True):
+                            rule = {
+                                "width": n,
+                                "signed": signed,
+                                "scale": scale,
+                                "style": style,
+                                "plus": plus,
+                                "zero_empty": zero_empty,
+                            }
+                            if all(fmt_numeric(rule, v) == s for v, s in pool.items()):
+                                g.numeric = rule
+                                if pool is rest:
+                                    m.notes.append(
+                                        f"group {g.bits}: numeric except special values"
+                                    )
+                                return
     m.notes.append(
         f"group {g.bits}: no numeric rule fits, e.g. {list(vals.items())[:4]}"
     )
@@ -1373,6 +1347,7 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
         if not bad or depth > 3:
             return m
         votes: dict[tuple[int, int], int] = {}
+        trials = []  # (owner, group index, value, word with that group at seed)
         for w, nvt, _pred in bad:
             owner = m.route(w)
             for gi, g in enumerate(owner.groups):
@@ -1385,13 +1360,13 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
                 w2 = w
                 for k, b in enumerate(g.bits):
                     w2 = (w2 & ~(1 << b)) | (((sv >> k) & 1) << b)
-                k2, t2 = nv.decode(m.arch, [w2])[0]
-                if (
-                    k2 == "ok"
-                    and owner.predict(w2) is not None
-                    and canon(owner.predict(w2)) == canon(t2)
-                ):
-                    votes[(id(owner), gi, v)] = votes.get((id(owner), gi, v), 0) + 1  # type: ignore[index]
+                trials.append((owner, gi, v, w2))
+        # one nvdisasm batch for every trial, not one run per word
+        res = nv.decode(m.arch, [t_[3] for t_ in trials])
+        for (owner, gi, v, w2), (k2, t2) in zip(trials, res):
+            p2 = owner.predict(w2)
+            if k2 == "ok" and p2 is not None and canon(p2) == canon(t2):
+                votes[(id(owner), gi, v)] = votes.get((id(owner), gi, v), 0) + 1  # type: ignore[index]
         if not votes:
             m.notes.append(f"refine: {len(bad)} mismatches with no single-field cause")
             return m
@@ -1415,6 +1390,20 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
     return m
 
 
+def reset_candidates(owner: Model, w: int) -> list[int]:
+    """w with each enumerated group of owner set back to the seed's value."""
+    out = []
+    for g in owner.groups:
+        if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+            continue
+        sv = group_value(owner.seed, g.bits)
+        w2 = w
+        for k, b in enumerate(g.bits):
+            w2 = (w2 & ~(1 << b)) | (((sv >> k) & 1) << b)
+        out.append(w2)
+    return out
+
+
 def _find(m: Model, oid: int) -> Model:
     if id(m) == oid:
         return m
@@ -1429,6 +1418,78 @@ def exactness_failures(bad):
     """Over-acceptance (model decodes a word nvdisasm refuses) is tracked
     separately; it does not make a rendering wrong."""
     return [b for b in bad if b[1] != "<rejected>"]
+
+
+def wrong_renderings(bad):
+    """Failures where the model renders a word differently from nvdisasm.
+    A word the model declines (prediction None) is left to other forms: the
+    emitted constructor does not match it either, so it is not a wrong
+    rendering."""
+    return [b for b in exactness_failures(bad) if b[2] is not None]
+
+
+def _parent_of(m: Model, child: Model) -> Model | None:
+    for c in m.children:
+        if c is child:
+            return m
+        r = _parent_of(c, child)
+        if r is not None:
+            return r
+    return None
+
+
+def prune_wrong(m: Model, n: int = 128, rounds: int = 4) -> int:
+    """Drop the child forms that render words wrongly, keeping the rest of
+    the model; words they took fall back to their parent, which declines
+    them (its pinned values are excluded) or renders them, and are checked
+    again.  The root itself is never dropped.  Returns the wrong renderings
+    left."""
+    bad = wrong_renderings(verify(m, n))
+    for _ in range(rounds):
+        if not bad:
+            return 0
+        owners = {id(m.route(w)): m.route(w) for w, _, _ in bad}
+        cut = 0
+        for o in owners.values():
+            par = _parent_of(m, o)
+            if par is not None:
+                par.children = [c for c in par.children if c is not o]
+                m.notes.append(f"pruned child form '{o.text}' (wrong renderings)")
+                cut += 1
+        # wrong words the root renders itself: decline the value of the one
+        # enumerated group that, set back to the seed's value, makes the
+        # rendering right
+        # one nvdisasm run for every candidate below (they are then cached)
+        nv.decode(
+            m.arch,
+            [x for w, _t, _p in bad if m.route(w) is m for x in reset_candidates(m, w)],
+        )
+        for w, _t, _p in bad:
+            if m.route(w) is not m:
+                continue
+            for g in m.groups:
+                if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                    continue
+                v, sv = group_value(w, g.bits), group_value(m.seed, g.bits)
+                if v == sv or v not in g.values:
+                    continue
+                w2 = w
+                for k, b in enumerate(g.bits):
+                    w2 = (w2 & ~(1 << b)) | (((sv >> k) & 1) << b)
+                k2, t2 = nv.decode(m.arch, [w2])[0]
+                p2 = m.predict(w2)
+                if k2 == "ok" and p2 is not None and canon(p2) == canon(t2):
+                    g.values.pop(v)
+                    g.rejected.add(v)
+                    m.notes.append(
+                        f"declined value {v} of group {g.bits} (wrong rendering)"
+                    )
+                    cut += 1
+                    break
+        if not cut:
+            break
+        bad = wrong_renderings(verify(m, n))
+    return len(bad)
 
 
 def _render_marked(owner: Model, w: int, g: Group):

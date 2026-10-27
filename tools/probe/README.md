@@ -23,6 +23,35 @@ For each seed word:
 5. **Verify** each model against random combinations of its fields, plus
    randomised ignored bits, before anything is emitted.
 
+Several refinements keep a model from being thrown off by its seed:
+
+- **Generic seeds.** A seed whose number sits at a special value (0, 1, a
+  power of two) or whose register is `RZ` hides aliases: one bit flip turns
+  `IMAD R8, R96, 0x40, R24` into `IMAD.MOV`, which merges the immediate with
+  the mnemonic. When a model does not verify, it is probed again from the same
+  word with such fields set to values with several bits set and to a real
+  register, and the better model is kept.
+- **Special values.** A number that prints differently at 0, 1, a power of
+  two or all-ones is fitted without those values; each that differs becomes a
+  child form, also in combination with each zero register (`IMAD.SHL` needs
+  the addend to be `RZ`) and next to a real register when the seed's was
+  `RZ`.
+- **Mode bits.** One or two bits that reshape a wide field's text (bit 91
+  adding `+URx` inside an address) are pinned, and each other value is probed
+  as a child form.
+- **Alternate roots.** A class's other seed words that the model declines
+  (a bit refused at the seed but valid with another field value) are probed as
+  further root forms.
+- **Unclaimed words.** Observed words that nvdisasm decodes but no model's
+  pattern takes (a field the seed's probe held fixed, such as a destination
+  at its zero register, has another value in real code) are probed, opcode
+  by opcode, as forms of their own.
+- **Observed words.** Before emission every model is checked against every
+  seed and corpus word it accepts. A word it renders wrongly gets a child form
+  pinned at its special number, or the value causing it is declined; a child
+  form that renders randomly drawn words wrongly is pruned rather than
+  dropping the whole model.
+
 `emit.py` turns verified models into SLEIGH:
 
 - fixed bits become pattern constraints;
@@ -32,39 +61,84 @@ For each seed word:
 - each operand nvdisasm prints is exactly one sub-table, so Ghidra's operand
   list matches nvdisasm's.
 
+A child form is narrowed to its parent's effective pattern (the bits SLEIGH
+sees the parent constrain), so SLEIGH treats it as the special case. SLEIGH
+only accounts for a sub-table by the bits all of its constructors agree on, so
+two kinds of conflict are resolved empirically after compiling: pairs that
+`sleigh -l` reports as indistinguishable, and observed words that a form takes
+although it cannot decode them. In both cases the form that renders the word
+right (checked against nvdisasm) gets a copy restricted to the overlap, which
+SLEIGH then prefers.
+
 Floating-point immediates are displayed as their IEEE bit pattern, because
 SLEIGH cannot print floats. The comparison counts such a word as matching only
 when that pattern encodes exactly the value nvdisasm prints.
-
-Some forms need more than one seed. A numeric field probed at a special value
-(0, 1 or a power of two) moves the mnemonic as well as the number
-(`IMAD.MOV`, `IMAD.IADD`, `IMAD.SHL`), so such a form is probed again from a
-generic value and the special values, alone and with each source register at
-`RZ`, become alias children. A seed word that differs from every form of its
-class in bits those forms hold fixed is probed as a form of its own.
-
-## Telling forms apart
-
-SLEIGH chooses between two constructors only when one pattern is contained in
-the other. An alias child therefore inherits every bit its parent holds
-constant. Where two generated forms still overlap and SLEIGH cannot order them
-(`sleigh -l`), words in the overlap are decoded by nvdisasm and the form that
-renders them correctly gets an extra copy restricted to the overlap, with its
-alias children, so it is the more specific one there.
 
 ## Semantics
 
 `transplant.py` finds, for each generated constructor, the hand-written
 constructor that decodes the same words exactly (Ghidra reports which
 constructor it used: `ghidra_scripts/CtorAt.java`). It copies that
-constructor's p-code, rebinding operands by position. Where no hand-written
-constructor decodes the form exactly, `semantics.py` supplies a generic body
-that keeps data flow:
+constructor's p-code, rebinding operands by position. A body is copied only
+when every hand-written root the form's sample words reach has the same body:
+one generated `ISETP` form covers every comparison, which the hand-written
+grammar gives separate constructors. Such a form, when it decodes compiled
+code, is emitted once per value of the group that decides which hand-written
+root applies (with room in the `.sla`, any form; a group that only narrows
+the roots is split first and the copies split again), and the vote is taken
+again for each copy. Roots that decode the word as another instruction (the
+catch-all among them) are not counted. Where no hand-written
+constructor decodes the form exactly, or its roots disagree, `semantics.py`
+supplies a generic body that keeps data flow:
 
 - branches, calls and returns are real control flow;
 - loads and stores go to the right address space;
 - every other instruction writes its destination with a per-mnemonic user
   operation over its sources.
+
+Precise templates (`FADD`, `IADD3`, loads and stores, ...) are used only when
+every modifier of the form is literal text; a form whose mnemonic carries a
+group (`LDS.U8` and `LDS.S8` in one form) gets the generic body.
+
+An operand sub-table exports a value only when its printed text says nothing
+the value leaves out. A modifier group in front of the value (`-`, `|..|`,
+`!`, `~`) becomes one constructor per value, each exporting what that word
+means (a negated or absolute float, a negated integer, an inverted
+predicate); the `.reuse` hint is display only. Addresses export the sum of
+their parts, a `.X4`-style scale included; anything else exports nothing, and
+a body reading such an operand is not copied.
+
+### Checking the p-code
+
+`build_merged.py --transplant` then checks the semantics it chose
+(`pcode_check.py`, `ghidra_scripts/PcodeAt.java`). For every observed or
+sampled word that both the merged and the hand-written language render
+exactly like `nvdisasm`, it runs the two languages' p-code on the same random
+machine states and compares what each leaves behind: registers and memory
+written, branches taken, user operations called. A form that acts differently
+on any word is split by the modifier group that separates the failing words
+from the others when there is one; otherwise it is offered the next
+hand-written body (each root's, with operands rebound to the generated
+sub-tables, then each root's reading the operands through its own sub-tables,
+such as a 64-bit register pair), and after that it keeps generic semantics. A
+body whose extra sub-tables make the form stop decoding a word it decoded
+before is withdrawn. The build ends with no observed word whose generated
+p-code differs from the hand-written grammar's; words the hand-written grammar
+does not render exactly have no reference and are not checked.
+
+### Not worse than the hand-written grammar
+
+A form left with generic semantics may still take words a hand-written root
+renders exactly. For each such root the form gets a copy restricted to the
+root's own pattern, with the root's body reading the root's own operand
+sub-tables as hidden operands: the text is the generated form's, the p-code
+the hand-written one, and SLEIGH prefers the copy on the words both match
+because its pattern is narrower. Where the root renders only some of the
+form's words right, the copies are limited to the values of a group of the
+form for which it does. A copy that costs any observed word its exact
+rendering, does not compile, or acts differently in the p-code check is
+removed. Integers a special-value form prints literally (`IMAD.MOV`'s `0x1`)
+are exported as constants.
 
 ## Merging
 
@@ -72,11 +146,31 @@ that keeps data flow:
 constructors, and the hand-written root constructors that are still needed. A
 hand-written root is dropped only when the generated layer renders at least as
 many of its observed words exactly. The observed words are the seed words plus
-every instruction in `test/cubins`. A second pass also drops hand-written roots
-that intercept words the generated layer renders correctly. `install.py`
+every instruction in `test/cubins`. A root is kept, though, while it is the
+only decoder of an observed word that names `nvdisasm`'s mnemonic, so no
+instruction the hand-written grammar decoded is lost. A second pass also drops
+hand-written roots
+that intercept words the generated layer renders correctly, and a third puts
+back a replaced root when that raises the number of observed words decoded
+exactly. Ghidra cannot load a `.sla` that inflates past 16 MiB, so when the
+kept roots make the merged language larger than 15.5 MiB the hand-written
+`IMAD` roots, which cost most of it, are given up before anything decodes
+with it. `install.py`
 writes the result into `data/languages/`, wrapping each replaced root in
 `@ifndef GEN_SM<arch>` so the shared `.sinc` files still serve every
-architecture.
+architecture. Re-installing an architecture first removes the guards its
+earlier install left. Generated files larger than the repository's 500 KB
+file limit are written as consecutive parts that `sass_gen_sm<arch>.sinc`
+includes.
+
+Close relatives share models: `transfer.py 80 86` re-targets every verified
+sm_80 model at sm_86 (its seed must render the same, bits it ignored are
+flipped again, and the whole tree is verified against the destination's
+nvdisasm) and probes afresh only the classes that do not carry over.
+
+A bit whose flip only adds or drops an operand (nvdisasm leaves out a `PT`
+predicate output, for instance) is a field with an optional operand, not
+part of the form's identity.
 
 ## Running
 

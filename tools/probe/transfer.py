@@ -1,13 +1,13 @@
 """Carry verified models from one architecture to a close relative.
 
-  python3 transfer.py <src-arch> <dst-arch>
+  python3 transfer.py <src-arch> <dst-arch> [models.pkl] [limit]
 
 sm_86, sm_87 and sm_89 decode most words exactly as sm_80 does, so probing
 them from scratch repeats work.  Each source model is re-targeted: its seed
 must render the same on the destination, bits it ignored are flipped again
 (newer architectures print some of them, e.g. a trailing `?PMn`), and the
 whole tree is verified against the destination's nvdisasm.  A class whose
-models all pass keeps them (plus extra forms for seed words they cannot
+models all pass keeps them (plus alternate forms for seed words they cannot
 decode); every other class is probed afresh.  The output is
 models_sm<dst>.pkl, as batch.py would write it.
 """
@@ -59,25 +59,37 @@ def retarget(m: model.Model, arch: int) -> bool:
     return all(retarget(c, arch) for c in m.children)
 
 
+def reuse(m: model.Model, arch: int) -> bool:
+    """m (and its alternate forms) retargeted and verified on arch."""
+    try:
+        ok = retarget(m, arch) and not model.needs_reprobe(m)
+        if ok:
+            model.numeric_aliases(m)
+            ok = not model.exactness_failures(model.verify(m, 96))
+    except Exception:  # noqa: S112 - fall back to probing afresh
+        return False
+    return ok
+
+
 def one(args):
     arch, cls, ws, src = args
     out = []
     for c, m in src:
         m = copy.deepcopy(m)
-        try:
-            ok = retarget(m, arch) and not model.needs_reprobe(m)
-            if ok:
-                model.numeric_aliases(m)
-                ok = not model.exactness_failures(model.verify(m, 96))
-        except Exception:  # noqa: S112 - fall back to probing afresh
-            ok = False
-        if not ok:
+        alts = [a for a in getattr(m, "alternates", []) if reuse(a, arch)]
+        if not reuse(m, arch):
             break
+        m.alternates = alts
         out.append((c, m, 0, [], None))
     else:
         if out:
-            return batch.extend(arch, cls, ws, out)
-    return batch.one((arch, cls, ws))
+            # seed words none of the reused forms takes get forms of their own
+            ms = [r[1] for r in out]
+            ms[0].alternates = list(ms[0].alternates) + batch.alternates(
+                arch, ws, ms[0], others=ms[1:] + [a for x in ms for a in x.alternates]
+            )
+            return out
+    return [batch.one((arch, cls, ws))]
 
 
 def main(src: int, dst: int, pkl: str | None = None, only: int = 0) -> None:
@@ -99,7 +111,8 @@ def main(src: int, dst: int, pkl: str | None = None, only: int = 0) -> None:
     )
     print(
         f"sm_{src} -> sm_{dst}: {len(S)} classes ({reused} with a source model) "
-        f"in {time.time()-t:.0f}s: {dict(st)}"
+        f"in {time.time()-t:.0f}s: {dict(st)}",
+        flush=True,
     )
     if not only:
         pickle.dump(out, open(config.WORK / f"models_sm{dst}.pkl", "wb"))

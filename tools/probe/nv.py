@@ -120,8 +120,61 @@ def _run(arch, words, base=0):
     return p, addrs
 
 
-def _decode_batch(arch, words, canonical=True, force_pc=False):
-    """Split-on-error: nvdisasm stops at the first word it refuses."""
+def _decode_batch(arch, words, canonical=True):
+    """nvdisasm refuses a whole input when any word is invalid, but names
+    every offending address on stderr: mark those words rejected, put a
+    filler word the architecture accepts in their place (so the others keep
+    their addresses) and run again."""
+    words = list(words)
+    res: list = [None] * len(words)
+    filler = NOP64 if is64(arch) else NOP128
+    run = list(words)
+    for _ in range(8):
+        p, addrs = _run(arch, run)
+        if p.returncode == 0:
+            break
+        bad = set()
+        for m in ERR_RE.finditer(p.stderr):
+            addr = int(m.group(2), 16)
+            if addr in addrs:
+                k = addrs.index(addr)
+            else:
+                k = max(
+                    next((j for j, a in enumerate(addrs) if a > addr), len(addrs)) - 1,
+                    0,
+                )
+            if res[k] is None:
+                res[k] = ("rej", m.group(1))
+            bad.add(k)
+        if not bad:
+            for i in range(len(words)):
+                if res[i] is None:
+                    res[i] = ("rej", p.stderr.strip()[:160])
+            return res
+        for k in bad:
+            run[k] = filler
+    else:
+        return _decode_split(arch, words, canonical)
+    seen = _parse(p.stdout, 0)
+    live = [j for j in range(len(words)) if res[j] is None]
+    need2 = canonical and any(_maybe_pcrel(arch, seen.get(addrs[j], "")) for j in live)
+    seen2 = {}
+    if need2:
+        p2, _ = _run(arch, run, PCREL_BASE)
+        seen2 = _parse(p2.stdout, PCREL_BASE)
+    for j in live:
+        a = addrs[j]
+        t = seen.get(a, "")
+        if t and need2 and a in seen2:
+            t2 = _canonical(t, seen2[a], a)
+            _learn(arch, t, t2 != t)
+            t = t2
+        res[j] = ("ok", t) if t else ("blank", "")
+    return res
+
+
+def _decode_split(arch, words, canonical=True):
+    """Fallback: split the input at the first word nvdisasm refuses."""
     words = list(words)
     res: list = [None] * len(words)
     todo = [(0, len(words))]
@@ -147,10 +200,7 @@ def _decode_batch(arch, words, canonical=True, force_pc=False):
             todo.append((lo + k + 1, hi))
             continue
         seen = _parse(p.stdout, 0)
-        need2 = canonical and any(
-            (force_pc and "0x" in seen.get(a, "")) or _maybe_pcrel(arch, seen.get(a, ""))
-            for a in addrs
-        )
+        need2 = canonical and any(_maybe_pcrel(arch, seen.get(a, "")) for a in addrs)
         seen2 = {}
         if need2:
             p2, _ = _run(arch, words[lo:hi], PCREL_BASE)
@@ -170,8 +220,8 @@ _PC_LOCK = threading.Lock()
 
 
 def _mn(t):
-    """Mnemonic with its modifiers: RET.ABS never moves with the address and
-    RET.REL always does, so they must not share one verdict."""
+    """The whole mnemonic, modifiers included: RET.ABS takes an absolute
+    target and RET.REL a PC-relative one, so they are learned apart."""
     t = re.sub(r"^@!?U?P[T0-9]\s+", "", t.strip())
     return t.split(" ", 1)[0]
 
@@ -296,28 +346,6 @@ def _decode_at(arch, words, index0):
             t = seen.get(a, "")
             res[lo + j] = ("ok", t) if t else ("blank", "")
     return res
-
-
-def recanonicalise(arch: int, pattern: str = "%") -> int:
-    """Re-decode cached words whose text has a hex number but no PC-relative
-    mark, forcing the second decode: an earlier per-mnemonic verdict may have
-    skipped it.  Returns how many cached texts changed."""
-    cache = _cache(arch)
-    with cache.lock:
-        rows = cache.db.execute(
-            "select w, t from d where k='ok' and t like ? and t like '%0x%'"
-            " and instr(t, ?) = 0",
-            (pattern, PC_MARK),
-        ).fetchall()
-    words = [int(w, 16) for w, _ in rows]
-    old = {int(w, 16): t for w, t in rows}
-    chunks = [words[i : i + 384] for i in range(0, len(words), 384)]
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        outs = list(ex.map(lambda c: _decode_batch(arch, c, force_pc=True), chunks))
-    new = [(w, r) for c, o in zip(chunks, outs) for w, r in zip(c, o)]
-    changed = [(w, r) for w, r in new if r != ("ok", old[w])]
-    cache.put_many(changed)
-    return len(changed)
 
 
 def decode(arch: int, words, batch: int = 384):

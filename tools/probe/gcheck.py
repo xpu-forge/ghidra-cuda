@@ -15,6 +15,14 @@ def norm(t):
     return re.sub(r"\s+", "", t)
 
 
+def same_meaning(nv_text, gh_text):
+    """gh_text says what nv_text says, though it may leave out the operand
+    reuse hints (a scheduling hint with no effect on what the instruction
+    does): the test for trusting the hand-written grammar's semantics."""
+    a, b = nv_text.replace(".reuse", ""), gh_text.replace(".reuse", "")
+    return norm(a) == norm(b) or float_equiv(a, b)
+
+
 FLOAT_TOK = re.compile(r"[+-]?(?:\d+\.\d*(?:e[+-]?\d+)?|\d+e[+-]?\d+|INF|QNAN|NAN)|\d+")
 
 

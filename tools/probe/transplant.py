@@ -84,16 +84,32 @@ def _split_top(s: str) -> list[str]:
     return out
 
 
+SUBTABLE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:", re.M)
+
+
 class Library:
     def __init__(self, langdir: Path, files: list[str]):
         self.by_loc: dict[str, HwCtor] = {}
+        self.subtables: set[str] = set()
         for f in files:
             for ln, c in parse_file(langdir / f).items():
                 self.by_loc[f"{f}:{ln}"] = c
+        for f in list(files) + ["sass_base.sinc", "sass_pascal_base.sinc"]:
+            if (langdir / f).exists():
+                self.subtables |= set(
+                    SUBTABLE.findall((langdir / f).read_text(errors="replace"))
+                )
 
-    def rebind(self, loc: str, optabs: list[str]) -> tuple[str, list[str]] | None:
+    def rebind(
+        self, loc: str, optabs: list[str], keep_hw: bool = False
+    ) -> tuple[str, list[str]] | None:
         """Body with displayed operand symbols renamed; plus extra pattern
-        symbols the body needs.  None if operand counts disagree."""
+        symbols the body needs.  None if operand counts disagree.
+
+        keep_hw: an operand the hand-written constructor reads through a
+        sub-table of its own (a 64-bit register pair, a byte of a register)
+        keeps that sub-table, as a pattern symbol over the same bits, so the
+        body reads the operand the way it was written for."""
         c = self.by_loc.get(loc)
         if c is None:
             return None
@@ -102,6 +118,8 @@ class Library:
         ren = {}
         for syms, t in zip(c.operands, optabs):
             if not syms:
+                continue
+            if keep_hw and all(s_ in self.subtables for s_ in syms):
                 continue
             # the operand's principal symbol is its last one (prefix tables come first: p3a_cpredc^rs1)
             ren[syms[-1]] = t
