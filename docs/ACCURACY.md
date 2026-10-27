@@ -264,7 +264,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (1 of 22,182 wrong, none undecoded) | 96.37% → 100% (827 words) | 12.18 MiB |
+| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (1 of 22,182 wrong, none undecoded) | 96.37% → 100% (827 words) | 8.54 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -283,15 +283,16 @@ as `???255` and the form that takes it prints as `RZ`. The figures above were
 measured on the grammar as installed in `data/languages/`.
 
 A generated constructor takes the p-code of the hand-written constructors only
-when every hand-written root its words reach has the same body, and the body
-keeps reading the hand-written operand sub-tables, so what the display does not
-show (a 64-bit register pair, a negated predicate, a carry) is kept. Where the
-roots differ (one generated `ISETP` form covers every comparison), the form is
-emitted once per value of the group that separates them while that fits the
-`.sla` budget, and otherwise keeps generic semantics. A hand-written root is
-kept wherever it is the only decoder of an observed word with `nvdisasm`'s
-mnemonic. On the 824 corpus words the hand-written grammar renders exactly,
-`tools/probe/semcheck.py` finds the installed p-code doing the same thing for
-711 and no word where it does something different; for 107 (`ISETP`, `LOP3`,
-`SHF`, `HFMA2.MMA`) it is a generic user operation where the hand-written
-grammar has real p-code, and for 6 both grammars use one.
+when every hand-written root its words reach has the same body; where they
+differ (one generated `ISETP` form covers every comparison), the form is split
+by the modifier group that separates them, and a form still left generic gets
+copies restricted to each hand-written root that renders its words exactly,
+carrying that root's own p-code, as far as the `.sla` budget allows.
+`tools/probe/pcode_check.py` runs the installed and the hand-written p-code of
+every corpus word both grammars render exactly on the same random machine
+states: of the 797 such words with real hand-written p-code, 771 act the same
+and none differently; 26 still have a generic user operation (`BSSY` 11, `LDC`
+6, `HFMA2.MMA` 4, `IMAD.U32` 3, `PLOP3` and `DSETP` 1 each): no copy on their
+hand-written root was kept, because it cost another word its exact rendering,
+did not compile, or was left out when the copies were fitted to the `.sla`
+budget (all of them together would take the `.sla` to 23 MiB).

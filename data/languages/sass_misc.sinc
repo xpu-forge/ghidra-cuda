@@ -77,6 +77,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
     export *[const]:4 r2x_depbar_cnt;
 }
 
+@ifndef GEN_SM90
 :"DEPBAR.LE" r2x_depbar_sb, depbar_cnt
                           is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=1 & r2x_depbar_set=0
@@ -85,6 +86,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 {
     DepBarrierLE(r2x_depbar_sbn:1, depbar_cnt);
 }
+@endif
 
 @ifndef GEN_SM90
 :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
@@ -931,6 +933,7 @@ p3m_tex_rb: rs2^","         is rs2 & rs2_raw!=0xff    { }
 p3m_tex_cmo:                is p3m_tex_cm=15          { }
 p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
 
+@ifndef GEN_SM90
 :"TEX"^p3m_tex_sb^p3m_tex_fmt^p3m_tex_lod^p3m_tex_off^p3m_tex_ex
     p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo
                           is pred_exec & op_full=0xB60 & p3m_tex_r91=0
@@ -944,6 +947,7 @@ p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
     hi_rs = TextureFetch(rs1, h);
     rd = TextureFetch(rs1, h);
 }
+@endif
 
 # ============================================================================
 # SGXT — sign/zero extract (opcode 0x81A)
