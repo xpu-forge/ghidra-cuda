@@ -42,16 +42,21 @@ Several refinements keep a model from being thrown off by its seed:
 - **Split numbers.** A number may sit in two bit ranges with a mode bit
   beside them (`RET`'s target in bits 16-23 and 34-81, bit 85 choosing
   `.ABS` or `.REL`): the stray bits are pinned and the ranges fitted as one
-  number.
+  number. With the stray bits pinned, runs that are fields of their own
+  (`LDGSTS`'s uniform register and offset) are fitted or enumerated apart.
 - **Bridge bits.** A bit that moves two separate places of the text chains
   unrelated fields into one group too wide to enumerate (`REDG`'s bit 71
   turns `[Ra.64+URx]` into `desc[URx][Ra.64]`): it is pinned, and each other
   value is probed as a child form.
 - **Bits that matter only together.** A bit that changes nothing at the seed
   can matter once bits the seed holds at zero are set (`BAR`'s bit 9 picks an
-  immediate count from bits 42-53).  When verification fails with no group
+  immediate count from bits 42-53). When verification fails with no group
   to blame, the ignored bit whose reset renders the most failing words right
   is pinned at the seed's value.
+- **Child forms from generic seeds.** A child form that does not verify is
+  probed again from a generic seed, checked at the zero register as well (a
+  child pinned at `RZ` with a zero offset prints `[RZ]`, hiding that a
+  non-zero offset prints alone and unsigned).
 - **Alternate roots.** A class's other seed words that the model declines
   (a bit refused at the seed but valid with another field value) are probed as
   further root forms.
@@ -63,15 +68,14 @@ Several refinements keep a model from being thrown off by its seed:
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
   form that renders randomly drawn words wrongly is pruned rather than
-  dropping the whole model, and so is one with a group emit cannot express
-  (it would be emitted as its seed's literal text, matching words it does not
-  constrain).
+  dropping the whole model.
 
 `emit.py` turns verified models into SLEIGH:
 
 - fixed bits become pattern constraints;
 - register fields become attached register variables;
-- small groups become name lists;
+- small groups become name lists (a decimal number split over several bit
+  ranges, `UF2FP`'s `???0`, one constructor per value);
 - wide groups become computed values;
 - each operand nvdisasm prints is exactly one sub-table, so Ghidra's operand
   list matches nvdisasm's.
@@ -94,19 +98,15 @@ when that pattern encodes exactly the value nvdisasm prints.
 `transplant.py` finds, for each generated constructor, the hand-written
 constructor that decodes the same words exactly (Ghidra reports which
 constructor it used: `ghidra_scripts/CtorAt.java`). It copies that
-constructor's p-code unchanged and adds the hand-written operand sub-tables
-the body reads to the generated constructor's pattern, where they are
-operands nothing displays. The semantics are then exactly the hand-written
-ones, including what the display does not show: the 64-bit register pair
-behind `R18.64`, the negation in `!P0` or `-R15`, the carry of `.X`. The
-words voted on are random samples plus one per value of every enumerated
-group, so a value such as `.64` is never missed. A body is copied only
+constructor's p-code, rebinding operands by position. A body is copied only
 when every hand-written root the form's sample words reach has the same body:
 one generated `ISETP` form covers every comparison, which the hand-written
 grammar gives separate constructors. Such a form, when it decodes compiled
-code, is emitted once per value of the group that best separates the
-hand-written bodies (alias children are copied with it, narrowed to each
-value), and the vote is taken again for each copy, which may split again. Where no hand-written
+code, is emitted once per value of the group that decides which hand-written
+root applies (with room in the `.sla`, any form; a group that only narrows
+the roots is split first and the copies split again), and the vote is taken
+again for each copy. Roots that decode the word as another instruction (the
+catch-all among them) are not counted. Where no hand-written
 constructor decodes the form exactly, or its roots disagree, `semantics.py`
 supplies a generic body that keeps data flow:
 
@@ -115,16 +115,53 @@ supplies a generic body that keeps data flow:
 - every other instruction writes its destination with a per-mnemonic user
   operation over its sources.
 
-No template reads an operand under a sign, negation or absolute value that
-its export leaves out (`-R15`, `!P0`, `|R10|`); such an instruction gets the
-user operation.
+Precise templates (`FADD`, `IADD3`, loads and stores, ...) are used only when
+every modifier of the form is literal text; a form whose mnemonic carries a
+group (`LDS.U8` and `LDS.S8` in one form) gets the generic body.
 
-`semcheck.py` compares the p-code two languages give the corpus words (or
-any word list): for every word the hand-written language renders exactly, the
-generated body must do the same thing (compared as expressions over the
-inputs, temporaries renamed away and constants folded) or be a user
-operation where the hand-written grammar has real p-code. A different body is
-a defect.
+An operand sub-table exports a value only when its printed text says nothing
+the value leaves out. A modifier group in front of the value (`-`, `|..|`,
+`!`, `~`) becomes one constructor per value, each exporting what that word
+means (a negated or absolute float, a negated integer, an inverted
+predicate); the `.reuse` hint is display only. Addresses export the sum of
+their parts, a `.X4`-style scale included; anything else exports nothing, and
+a body reading such an operand is not copied.
+
+### Checking the p-code
+
+`build_merged.py --transplant` then checks the semantics it chose
+(`pcode_check.py`, `ghidra_scripts/PcodeAt.java`). For every observed or
+sampled word that both the merged and the hand-written language render
+exactly like `nvdisasm`, it runs the two languages' p-code on the same random
+machine states and compares what each leaves behind: registers and memory
+written, branches taken, user operations called. A form that acts differently
+on any word is split by the modifier group that separates the failing words
+from the others when there is one; otherwise it is offered the next
+hand-written body (each root's, with operands rebound to the generated
+sub-tables, then each root's reading the operands through its own sub-tables,
+such as a 64-bit register pair), and after that it keeps generic semantics. A
+body whose extra sub-tables make the form stop decoding a word it decoded
+before is withdrawn. The build ends with no observed word whose generated
+p-code differs from the hand-written grammar's; words the hand-written grammar
+does not render exactly have no reference and are not checked.
+
+### Not worse than the hand-written grammar
+
+A form left with generic semantics may still take words a hand-written root
+renders exactly. For each such root the form gets a copy restricted to the
+root's own pattern, with the root's body reading the root's own operand
+sub-tables as hidden operands: the text is the generated form's, the p-code
+the hand-written one, and SLEIGH prefers the copy on the words both match
+because its pattern is narrower. Where the root renders only some of the
+form's words right, the copies are limited to the values of a group of the
+form for which it does. A copy that costs any observed word its exact
+rendering, does not compile, or acts differently in the p-code check is
+removed. When all the copies would not fit the `.sla` (on sm_90 they inflate it
+to 23 MiB), those for compiled code's words go first and the copies on the
+heavy hand-written `IMAD` roots last; the longest run that fits is kept, the
+copy that does not is skipped and the rest tried again, and copies SLEIGH
+refuses (identical patterns) are dropped by name. Integers a special-value form
+prints literally (`IMAD.MOV`'s `0x1`) are exported as constants.
 
 ## Merging
 

@@ -1,20 +1,34 @@
-// For each listed offset: rendering, then the instruction's p-code ops.
+// For each listed offset: rendering, then its p-code (CALLOTHER names resolved).
 // @category SASS
 import ghidra.app.script.GhidraScript;
 import ghidra.app.util.PseudoDisassembler;
 import ghidra.app.util.PseudoInstruction;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.lang.Language;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.pcode.PcodeOp;
+import ghidra.program.model.pcode.Varnode;
 import java.io.PrintWriter;
 import java.nio.file.*;
 import java.util.List;
 
 public class PcodeAt extends GhidraScript {
+    private String vn(Varnode v, Language lang) {
+        if (v == null) return "-";
+        String sp = v.getAddress().getAddressSpace().getName();
+        String s = sp + "[0x" + Long.toHexString(v.getOffset()) + "]:" + v.getSize();
+        if (v.isRegister()) {
+            ghidra.program.model.lang.Register r = lang.getRegister(v.getAddress(), v.getSize());
+            if (r != null) s += "(" + r.getName() + ")";
+        }
+        return s;
+    }
+
     @Override
     public void run() throws Exception {
         List<String> offs = Files.readAllLines(Paths.get(getScriptArgs()[0]));
         String out = getScriptArgs()[1];
+        Language lang = currentProgram.getLanguage();
         PseudoDisassembler pd = new PseudoDisassembler(currentProgram);
         MemoryBlock b = currentProgram.getMemory().getBlocks()[0];
         try (PrintWriter w = new PrintWriter(out)) {
@@ -24,27 +38,30 @@ public class PcodeAt extends GhidraScript {
                 StringBuilder sb = new StringBuilder();
                 try {
                     PseudoInstruction ins = pd.disassemble(a);
-                    if (ins == null) {
-                        sb.append("<none>");
-                    } else {
+                    if (ins == null) { sb.append("<none>"); }
+                    else {
                         sb.append(ins.toString());
                         for (PcodeOp op : ins.getPcode()) {
-                            String t = op.toString();
+                            sb.append("\u0001");
+                            if (op.getOutput() != null) sb.append(vn(op.getOutput(), lang)).append(" = ");
+                            sb.append(op.getMnemonic());
+                            int k0 = 0;
+                            if (op.getOpcode() == PcodeOp.CALLOTHER) {
+                                sb.append(" ").append(lang.getUserDefinedOpName((int) op.getInput(0).getOffset()));
+                                k0 = 1;
+                            }
                             int oc = op.getOpcode();
                             if (oc == PcodeOp.LOAD || oc == PcodeOp.STORE) {
-                                // name the space instead of its numeric id
-                                long id = op.getInput(0).getOffset();
-                                ghidra.program.model.address.AddressSpace sp =
-                                    currentProgram.getAddressFactory().getAddressSpace((int) id);
-                                String n = sp == null ? "?" : sp.getName();
-                                String c = op.getInput(0).toString();
-                                t = t.replace(c, "(space, " + n + ")");
+                                sb.append(" space(").append(currentProgram.getAddressFactory()
+                                    .getAddressSpace((int) op.getInput(0).getOffset()).getName()).append(")");
+                                k0 = 1;
                             }
-                            sb.append("\u0001").append(t);
+                            for (int k = k0; k < op.getNumInputs(); k++) sb.append(" ").append(vn(op.getInput(k), lang));
                         }
                     }
                 } catch (Exception e) {
-                    sb.append("<none> ").append(e.getClass().getSimpleName());
+                    sb.setLength(0);
+                    sb.append("<none> " + e.getClass().getSimpleName());
                 }
                 w.println(i + "\t" + sb);
             }
