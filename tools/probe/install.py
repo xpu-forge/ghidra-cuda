@@ -10,7 +10,8 @@ Ghidra copy:
 and writes into <repo>/data/languages:
   sass_gen_sm<arch>.sinc         comments reduced to the rendered seed text
   hand-written files             replaced root constructors removed
-  sass_gen_fields*.sinc          union of all installed archs' fields
+  sass_gen_fields_sm<arch>.sinc  128-bit fields, one file per language
+  sass_gen64_fields.sinc         union of the installed 64-bit archs' fields
 Nothing in the output names the seed classes the words were chosen from.
 """
 
@@ -26,6 +27,16 @@ import config  # noqa: E402
 
 L = config.GHIDRA / "Ghidra" / "Extensions" / "ghidra-cuda" / "data" / "languages"
 HW = {
+    90: [
+        "sass_int.sinc",
+        "sass_float.sinc",
+        "sass_memory.sinc",
+        "sass_control.sinc",
+        "sass_volta.sinc",
+        "sass_turing.sinc",
+        "sass_hopper.sinc",
+        "sass_misc.sinc",
+    ],
     75: [
         "sass_int.sinc",
         "sass_float.sinc",
@@ -157,14 +168,26 @@ def guard(original: Path, drops: dict[int, list[int]]) -> str:
 
 def main(repo: Path, archs: list[int]) -> None:
     dst = repo / "data" / "languages"
-    fields128, fields64 = set(), set()
+    fields64: set[str] = set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
         write_split(
             dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
-        (fields128 if a >= 70 else fields64).update(x for x in f if x.strip())
+        if a >= 70:
+            # one field file per language, included in the token only when
+            # that language is built, so no .sla carries the others' fields
+            fl = sorted(x for x in f if x.strip())
+            (dst / f"sass_gen_fields_sm{a}.sinc").write_text("\n".join(fl) + "\n")
+            _include_in_token(
+                dst / "sass_base.sinc",
+                "define token instr128(128)",
+                f"sass_gen_fields_sm{a}.sinc",
+                guard=f"GEN_SM{a}",
+            )
+        else:
+            fields64.update(x for x in f if x.strip())
         for hw in HW.get(a, []):
             marked = L / f"m{a}_{hw}"
             if marked.exists():
@@ -175,11 +198,6 @@ def main(repo: Path, archs: list[int]) -> None:
         orig = L / hw  # pristine hand-written copy in the private Ghidra tree
         (dst / hw).write_text(guard(orig, drops))
         print(f"{hw}: {len(drops)} root constructors guarded")
-    if fields128:
-        (dst / "sass_gen_fields.sinc").write_text("\n".join(sorted(fields128)) + "\n")
-        _include_in_token(
-            dst / "sass_base.sinc", "define token instr128(128)", "sass_gen_fields.sinc"
-        )
     if fields64:
         (dst / "sass_gen64_fields.sinc").write_text("\n".join(sorted(fields64)) + "\n")
         _include_in_token(
@@ -191,17 +209,21 @@ def main(repo: Path, archs: list[int]) -> None:
         _wire_slaspec(dst / f"sass_sm{a}.slaspec", a)
 
 
-def _include_in_token(path: Path, token_line: str, inc: str) -> None:
+def _include_in_token(
+    path: Path, token_line: str, inc: str, guard: str | None = None
+) -> None:
     s = path.read_text()
     marker = f'@include "{inc}"'
     if marker in s:
         return
+    block = marker + "\n"
+    if guard:
+        block = f"@ifdef {guard}\n{block}@endif\n"
     s = s.replace(
         token_line + "\n",
         token_line
         + "\n    # fields used by the generated constructors (sass_gen_sm*.sinc)\n"
-        + marker
-        + "\n",
+        + block,
         1,
     )
     path.write_text(s)

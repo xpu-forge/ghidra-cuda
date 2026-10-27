@@ -42,6 +42,10 @@ Several refinements keep a model from being thrown off by its seed:
 - **Alternate roots.** A class's other seed words that the model declines
   (a bit refused at the seed but valid with another field value) are probed as
   further root forms.
+- **Unclaimed words.** Observed words that nvdisasm decodes but no model's
+  pattern takes (a field the seed's probe held fixed, such as a destination
+  at its zero register, has another value in real code) are probed, opcode
+  by opcode, as forms of their own.
 - **Observed words.** Before emission every model is checked against every
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
@@ -75,14 +79,52 @@ when that pattern encodes exactly the value nvdisasm prints.
 `transplant.py` finds, for each generated constructor, the hand-written
 constructor that decodes the same words exactly (Ghidra reports which
 constructor it used: `ghidra_scripts/CtorAt.java`). It copies that
-constructor's p-code, rebinding operands by position. Where no hand-written
-constructor decodes the form exactly, `semantics.py` supplies a generic body
-that keeps data flow:
+constructor's p-code, rebinding operands by position. A body is copied only
+when every hand-written root the form's sample words reach has the same body:
+one generated `ISETP` form covers every comparison, which the hand-written
+grammar gives separate constructors. Such a form, when it decodes compiled
+code, is emitted once per value of the group that decides which hand-written
+root applies (with room in the `.sla`, any form; a group that only narrows
+the roots is split first and the copies split again), and the vote is taken
+again for each copy. Roots that decode the word as another instruction (the
+catch-all among them) are not counted. Where no hand-written
+constructor decodes the form exactly, or its roots disagree, `semantics.py`
+supplies a generic body that keeps data flow:
 
 - branches, calls and returns are real control flow;
 - loads and stores go to the right address space;
 - every other instruction writes its destination with a per-mnemonic user
   operation over its sources.
+
+Precise templates (`FADD`, `IADD3`, loads and stores, ...) are used only when
+every modifier of the form is literal text; a form whose mnemonic carries a
+group (`LDS.U8` and `LDS.S8` in one form) gets the generic body.
+
+An operand sub-table exports a value only when its printed text says nothing
+the value leaves out. A modifier group in front of the value (`-`, `|..|`,
+`!`, `~`) becomes one constructor per value, each exporting what that word
+means (a negated or absolute float, a negated integer, an inverted
+predicate); the `.reuse` hint is display only. Addresses export the sum of
+their parts, a `.X4`-style scale included; anything else exports nothing, and
+a body reading such an operand is not copied.
+
+### Checking the p-code
+
+`build_merged.py --transplant` then checks the semantics it chose
+(`pcode_check.py`, `ghidra_scripts/PcodeAt.java`). For every observed or
+sampled word that both the merged and the hand-written language render
+exactly like `nvdisasm`, it runs the two languages' p-code on the same random
+machine states and compares what each leaves behind: registers and memory
+written, branches taken, user operations called. A form that acts differently
+on any word is split by the modifier group that separates the failing words
+from the others when there is one; otherwise it is offered the next
+hand-written body (each root's, with operands rebound to the generated
+sub-tables, then each root's reading the operands through its own sub-tables,
+such as a 64-bit register pair), and after that it keeps generic semantics. A
+body whose extra sub-tables make the form stop decoding a word it decoded
+before is withdrawn. The build ends with no observed word whose generated
+p-code differs from the hand-written grammar's; words the hand-written grammar
+does not render exactly have no reference and are not checked.
 
 ## Merging
 
@@ -90,7 +132,10 @@ that keeps data flow:
 constructors, and the hand-written root constructors that are still needed. A
 hand-written root is dropped only when the generated layer renders at least as
 many of its observed words exactly. The observed words are the seed words plus
-every instruction in `test/cubins`. A second pass also drops hand-written roots
+every instruction in `test/cubins`. A root is kept, though, while it is the
+only decoder of an observed word that names `nvdisasm`'s mnemonic, so no
+instruction the hand-written grammar decoded is lost. A second pass also drops
+hand-written roots
 that intercept words the generated layer renders correctly, and a third puts
 back a replaced root when that raises the number of observed words decoded
 exactly. `install.py`

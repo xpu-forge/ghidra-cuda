@@ -1313,6 +1313,7 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
         if not bad or depth > 3:
             return m
         votes: dict[tuple[int, int], int] = {}
+        trials = []  # (owner, group index, value, word with that group at seed)
         for w, nvt, _pred in bad:
             owner = m.route(w)
             for gi, g in enumerate(owner.groups):
@@ -1325,13 +1326,13 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
                 w2 = w
                 for k, b in enumerate(g.bits):
                     w2 = (w2 & ~(1 << b)) | (((sv >> k) & 1) << b)
-                k2, t2 = nv.decode(m.arch, [w2])[0]
-                if (
-                    k2 == "ok"
-                    and owner.predict(w2) is not None
-                    and canon(owner.predict(w2)) == canon(t2)
-                ):
-                    votes[(id(owner), gi, v)] = votes.get((id(owner), gi, v), 0) + 1  # type: ignore[index]
+                trials.append((owner, gi, v, w2))
+        # one nvdisasm batch for every trial, not one run per word
+        res = nv.decode(m.arch, [t_[3] for t_ in trials])
+        for (owner, gi, v, w2), (k2, t2) in zip(trials, res):
+            p2 = owner.predict(w2)
+            if k2 == "ok" and p2 is not None and canon(p2) == canon(t2):
+                votes[(id(owner), gi, v)] = votes.get((id(owner), gi, v), 0) + 1  # type: ignore[index]
         if not votes:
             m.notes.append(f"refine: {len(bad)} mismatches with no single-field cause")
             return m
@@ -1353,6 +1354,20 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
         g.rejected.add(v)
         m.notes.append(f"split on bits {g.bits} = {v}: '{child.text}'")
     return m
+
+
+def reset_candidates(owner: Model, w: int) -> list[int]:
+    """w with each enumerated group of owner set back to the seed's value."""
+    out = []
+    for g in owner.groups:
+        if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+            continue
+        sv = group_value(owner.seed, g.bits)
+        w2 = w
+        for k, b in enumerate(g.bits):
+            w2 = (w2 & ~(1 << b)) | (((sv >> k) & 1) << b)
+        out.append(w2)
+    return out
 
 
 def _find(m: Model, oid: int) -> Model:
@@ -1410,6 +1425,11 @@ def prune_wrong(m: Model, n: int = 128, rounds: int = 4) -> int:
         # wrong words the root renders itself: decline the value of the one
         # enumerated group that, set back to the seed's value, makes the
         # rendering right
+        # one nvdisasm run for every candidate below (they are then cached)
+        nv.decode(
+            m.arch,
+            [x for w, _t, _p in bad if m.route(w) is m for x in reset_candidates(m, w)],
+        )
         for w, _t, _p in bad:
             if m.route(w) is not m:
                 continue

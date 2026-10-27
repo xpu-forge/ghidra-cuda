@@ -41,9 +41,17 @@ def ext(mods: list[str]) -> str:
 
 
 def body(
-    base: str, mods: list[str], ops: list[tuple[str, str]], ops_used: set[str]
+    base: str,
+    mods: list[str],
+    ops: list[tuple[str, str]],
+    ops_used: set[str],
+    variable_mods: bool = False,
 ) -> str:
-    """Return the semantic statements (after `build pred_exec;`)."""
+    """Return the semantic statements (after `build pred_exec;`).
+
+    variable_mods: part of the mnemonic is a group (one form prints several
+    modifiers), so mods does not say which one a word has: only control flow
+    gets a precise template then."""
     names = [n for n, _ in ops]
     kinds = [k for _, k in ops]
     srcs = [n for n, k in ops[1:] if k not in ("other",)]
@@ -63,11 +71,18 @@ def body(
         dst = next((n for n, k in ops if k in ("reg", "regsrc")), None)
         if dst:
             return f"goto [{dst}];"
+    if variable_mods:
+        return generic(base, ops, ops_used)
     # ---- memory ---------------------------------------------------------
     m = re.match(r"^(LD|ST)([GSL]?)$", base)
     addr = next((n for n, k in ops if k in ("addr", "addr64")), None)
     addr64 = any(k == "addr64" for _, k in ops)
-    if m and addr:
+    # wider than a register, or a 64-bit (.E) address held in a register
+    # pair, is more than one exported value can say: generic semantics
+    wide_mem = width(mods) > 4 or (
+        m is not None and SPACE[m.group(2)] == "global" and "E" in mods and not addr64
+    )
+    if m and addr and not wide_mem:
         w = width(mods)
         sp = SPACE[m.group(2)]
         pre = ""
@@ -90,7 +105,7 @@ def body(
                 if w < 4:
                     return pre + f"*[{sp}]:{w} {addr} = {val}:{w};"
                 return pre + f"*[{sp}]:4 {addr} = {val};"
-    if base in ("LDC", "ULDC") and dest_ok():
+    if base in ("LDC", "ULDC") and dest_ok() and width(mods) == 4:
         cb = next((n for n, k in ops if k == "cbuf"), None)
         if cb:
             return f"{names[0]} = {cb};"
@@ -100,6 +115,7 @@ def body(
     if (
         base in ("IADD3", "UIADD3")
         and dest_ok()
+        and not mods_has(mods, "X")
         and len(ops) >= 4
         and all(k in ("regsrc", "num", "cbuf", "lit") for k in kinds[1:4])
     ):
@@ -126,11 +142,17 @@ def body(
     if base in ("FFMA",) and dest_ok() and valued(3):
         return f"{names[0]} = ({names[1]} f* {names[2]}) f+ {names[3]};"
     # ---- everything else: keep the data flow ------------------------------
+    return generic(base, ops, ops_used)
+
+
+def generic(base: str, ops: list[tuple[str, str]], ops_used: set[str]) -> str:
+    """The first operand, if writable, is assigned a per-mnemonic user
+    operation over the remaining operands."""
     op = pcodeop_name(base)
     ops_used.add(op)
-    args = ", ".join(srcs)
-    if dest_ok():
-        return f"{names[0]} = {op}({args});"
+    srcs = [n for n, k in ops[1:] if k not in ("other",)]
+    if ops and ops[0][1] in WRITABLE:
+        return f"{ops[0][0]} = {op}({', '.join(srcs)});"
     allargs = ", ".join(n for n, k in ops if k != "other")
     return f"{op}({allargs});"
 
