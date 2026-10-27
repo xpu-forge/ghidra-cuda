@@ -418,6 +418,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # cannot be read off the disassembler.  Rather than guess, bit 85 is pinned
 # to 0 and such a word falls through to UNKNOWN.  No corpus instruction sets
 # it.
+@ifndef GEN_SM90
 :"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
@@ -426,7 +427,9 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     return [pc];
 }
+@endif
 
+@ifndef GEN_SM90
 :"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
@@ -435,6 +438,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     return [pc];
 }
+@endif
 
 # ============================================================================
 # NOP — No Operation

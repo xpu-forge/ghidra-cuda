@@ -264,7 +264,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_90 | 92.04% exact, plus 5.94% float-equivalent¹ and 55 words whose operands Ghidra splits differently² (167 of 22,182 wrong, 227 not decoded) | 96.37% → 99.64% (827 words) | 7.12 MiB |
+| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (1 of 22,182 wrong, none undecoded) | 96.37% → 100% (827 words) | 12.18 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -276,16 +276,22 @@ number of entries from the comma-separated operands `nvdisasm` prints.
 The sm_90 probe words include the graphics-only instruction forms as well as
 the compute ones. On the same words the hand-written grammar alone renders
 24.41% correctly, most of the rest decoding to nothing. The generated layer
-also replaces the hand-written `IMAD` roots, which took the sm_90 `.sla` from
-15.74 MiB to 7.12 MiB. Every corpus word decodes; the three still not
-rendered exactly are `RET.REL.NODEC`, whose target the remaining hand-written
-root prints differently. The figures above were measured on the grammar as
-installed in `data/languages/`.
+also replaces the hand-written `IMAD` roots (the hand-written sm_90 `.sla` is
+15.74 MiB). Every corpus word is rendered correctly. The one probe word still
+wrong is a `TXQ.B` whose third operand field is 255, which `nvdisasm` prints
+as `???255` and the form that takes it prints as `RZ`. The figures above were
+measured on the grammar as installed in `data/languages/`.
 
 A generated constructor takes the p-code of the hand-written constructors only
-when every hand-written root its words reach has the same body; where they
-differ (one generated `ISETP` form covers every comparison), the form is
-emitted once per value of the group that separates them if that fits the
+when every hand-written root its words reach has the same body, and the body
+keeps reading the hand-written operand sub-tables, so what the display does not
+show (a 64-bit register pair, a negated predicate, a carry) is kept. Where the
+roots differ (one generated `ISETP` form covers every comparison), the form is
+emitted once per value of the group that separates them while that fits the
 `.sla` budget, and otherwise keeps generic semantics. A hand-written root is
 kept wherever it is the only decoder of an observed word with `nvdisasm`'s
-mnemonic.
+mnemonic. On the 824 corpus words the hand-written grammar renders exactly,
+`tools/probe/semcheck.py` finds the installed p-code doing the same thing for
+711 and no word where it does something different; for 107 (`ISETP`, `LOP3`,
+`SHF`, `HFMA2.MMA`) it is a generic user operation where the hand-written
+grammar has real p-code, and for 6 both grammars use one.

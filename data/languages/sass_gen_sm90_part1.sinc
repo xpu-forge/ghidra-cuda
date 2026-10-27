@@ -44,11 +44,13 @@ define pcodeop sass_ERRBAR;
 define pcodeop sass_F2FP;
 define pcodeop sass_F2I;
 define pcodeop sass_F2IP;
+define pcodeop sass_FADD;
 define pcodeop sass_FCHK;
 define pcodeop sass_FENCE;
 define pcodeop sass_FFMA;
 define pcodeop sass_FLO;
 define pcodeop sass_FMNMX;
+define pcodeop sass_FMUL;
 define pcodeop sass_FOOTPRINT;
 define pcodeop sass_FRND;
 define pcodeop sass_FSEL;
@@ -87,6 +89,7 @@ define pcodeop sass_LDC;
 define pcodeop sass_LDG;
 define pcodeop sass_LDGDEPBAR;
 define pcodeop sass_LDGMC;
+define pcodeop sass_LDGSTS;
 define pcodeop sass_LDL;
 define pcodeop sass_LDS;
 define pcodeop sass_LDSM;
@@ -217,14 +220,11 @@ attach names [ pf_88_88_nca365c ] [ "" ".SPIN" ];
 attach names [ pf_87_87_n6ae902 ] [ "CAS" "CAST" ];
 attach names [ pf_87_87_n9198e8 ] [ "CAS" "CAST.SPIN" ];
 attach names [ pf_71_71_na17403 ] [ "" "desc" ];
-attach names [ pf_71_71_n5e1097 ] [ "???255.64+" "" ];
-attach names [ pf_71_71_n951e45 ] [ "" "][RZ.64" ];
 attach names [ pf_72_72_n72363b ] [ "" ".E" ];
 attach names [ pf_73_74_n04d9e2 ] [ "" ".S32" ".64" ".S64" ];
 attach names [ pf_78_79_nbc2342 ] [ "" ".X4" ".X8" ".X16" ];
 attach names [ pf_87_87_n09818f ] [ "ARRIVE" "POPC" ];
 attach names [ pf_77_77_n0db21d ] [ "SYNC" "ARV" ];
-attach names [ pf_54_57_n9215f8 ] [ "0x0" "0x1" "0x2" "0x3" "0x4" "0x5" "0x6" "0x7" "0x8" "0x9" "0xa" "0xb" "0xc" "0xd" "0xe" "0xf" ];
 attach names [ pf_80_80_n026472 ] [ "" ".DEFER_BLOCKING" ];
 attach variables [ pf_87_89_rp ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 attach names [ pf_90_90_n59a43c ] [ "" "!" ];
@@ -319,6 +319,7 @@ attach names [ pf_72_72_na71c22 ] [ "" "-" ];
 attach names [ pf_78_78_n999bf1 ] [ "" ".F32" ];
 attach names [ pf_83_84_na83668 ] [ "" "|" "-" "-|" ];
 attach names [ pf_85_85_nf67e66 ] [ "" ".BF16_V2" ];
+attach names [ pf_47_47_na71c22 ] [ "" "-" ];
 attach names [ pf_62_63_n11c04d ] [ "" ".tnspB" ".negB" ".negB.tnspB" ];
 attach names [ pf_75_75_nf83425 ] [ "F16" "F32" ];
 attach names [ pf_72_72_n194479 ] [ "" ".negA" ];
@@ -365,13 +366,26 @@ attach names [ pf_68_69_n22f41c ] [ "" ".LTC64B" ".LTC128B" ".LTC256B" ];
 attach names [ pf_77_80_ne87abd ] [ "" ".CONSTANT.PRIVATE" ".CONSTANT.CTA" ".CONSTANT.CTA.PRIVATE" ".CONSTANT" ".STRONG.SM" ".STRONG.GPU.PRIVATE" ".STRONG.GPU" ".MMIO.GPU" ".CONSTANT.SM" ".STRONG.SYS" ".CONSTANT.SM.PRIVATE" ".MMIO.SYS" ".CONSTANT.VC" ".CONSTANT.VC.PRIVATE" ".CONSTANT.GPU" ];
 attach names [ pf_90_90_n03887a ] [ "U32" "64" ];
 attach names [ pf_90_90_ne15a66 ] [ "RZ.U32" "???255.64" ];
+attach names [ pf_75_75_nd39e10 ] [ ".U8" "" ];
+attach names [ pf_75_75_naf1f29 ] [ "S8" "64" ];
+attach names [ pf_75_75_n654c9f ] [ "U16" "128" ];
 attach names [ pf_78_79_nfffd41 ] [ "" ".IL" ".IS" ".ISL" ];
 attach names [ pf_64_71_n5a35c9 ] [ "R0" "R1" "R2" "R3" "R4" "R5" "R6" "R7" "R8" "R9" "R10" "R11" "R12" "R13" "R14" "R15" "R16" "R17" "R18" "R19" "R20" "R21" "R22" "R23" "R24" "R25" "R26" "R27" "R28" "R29" "R30" "R31" "R32" "R33" "R34" "R35" "R36" "R37" "R38" "R39" "R40" "R41" "R42" "R43" "R44" "R45" "R46" "R47" "R48" "R49" "R50" "R51" "R52" "R53" "R54" "R55" "R56" "R57" "R58" "R59" "R60" "R61" "R62" "R63" "R64" "R65" "R66" "R67" "R68" "R69" "R70" "R71" "R72" "R73" "R74" "R75" "R76" "R77" "R78" "R79" "R80" "R81" "R82" "R83" "R84" "R85" "R86" "R87" "R88" "R89" "R90" "R91" "R92" "R93" "R94" "R95" "R96" "R97" "R98" "R99" "R100" "R101" "R102" "R103" "R104" "R105" "R106" "R107" "R108" "R109" "R110" "R111" "R112" "R113" "R114" "R115" "R116" "R117" "R118" "R119" "R120" "R121" "R122" "R123" "R124" "R125" "R126" "R127" "R128" "R129" "R130" "R131" "R132" "R133" "R134" "R135" "R136" "R137" "R138" "R139" "R140" "R141" "R142" "R143" "R144" "R145" "R146" "R147" "R148" "R149" "R150" "R151" "R152" "R153" "R154" "R155" "R156" "R157" "R158" "R159" "R160" "R161" "R162" "R163" "R164" "R165" "R166" "R167" "R168" "R169" "R170" "R171" "R172" "R173" "R174" "R175" "R176" "R177" "R178" "R179" "R180" "R181" "R182" "R183" "R184" "R185" "R186" "R187" "R188" "R189" "R190" "R191" "R192" "R193" "R194" "R195" "R196" "R197" "R198" "R199" "R200" "R201" "R202" "R203" "R204" "R205" "R206" "R207" "R208" "R209" "R210" "R211" "R212" "R213" "R214" "R215" "R216" "R217" "R218" "R219" "R220" "R221" "R222" "R223" "R224" "R225" "R226" "R227" "R228" "R229" "R230" "R231" "R232" "R233" "R234" "R235" "R236" "R237" "R238" "R239" "R240" "R241" "R242" "R243" "R244" "R245" "R246" "R247" "R248" "R249" "R250" "R251" "R252" "R253" "R254" "0x0" ];
 attach names [ pf_64_71_n392ff4 ] [ "R0+" "R1+" "R2+" "R3+" "R4+" "R5+" "R6+" "R7+" "R8+" "R9+" "R10+" "R11+" "R12+" "R13+" "R14+" "R15+" "R16+" "R17+" "R18+" "R19+" "R20+" "R21+" "R22+" "R23+" "R24+" "R25+" "R26+" "R27+" "R28+" "R29+" "R30+" "R31+" "R32+" "R33+" "R34+" "R35+" "R36+" "R37+" "R38+" "R39+" "R40+" "R41+" "R42+" "R43+" "R44+" "R45+" "R46+" "R47+" "R48+" "R49+" "R50+" "R51+" "R52+" "R53+" "R54+" "R55+" "R56+" "R57+" "R58+" "R59+" "R60+" "R61+" "R62+" "R63+" "R64+" "R65+" "R66+" "R67+" "R68+" "R69+" "R70+" "R71+" "R72+" "R73+" "R74+" "R75+" "R76+" "R77+" "R78+" "R79+" "R80+" "R81+" "R82+" "R83+" "R84+" "R85+" "R86+" "R87+" "R88+" "R89+" "R90+" "R91+" "R92+" "R93+" "R94+" "R95+" "R96+" "R97+" "R98+" "R99+" "R100+" "R101+" "R102+" "R103+" "R104+" "R105+" "R106+" "R107+" "R108+" "R109+" "R110+" "R111+" "R112+" "R113+" "R114+" "R115+" "R116+" "R117+" "R118+" "R119+" "R120+" "R121+" "R122+" "R123+" "R124+" "R125+" "R126+" "R127+" "R128+" "R129+" "R130+" "R131+" "R132+" "R133+" "R134+" "R135+" "R136+" "R137+" "R138+" "R139+" "R140+" "R141+" "R142+" "R143+" "R144+" "R145+" "R146+" "R147+" "R148+" "R149+" "R150+" "R151+" "R152+" "R153+" "R154+" "R155+" "R156+" "R157+" "R158+" "R159+" "R160+" "R161+" "R162+" "R163+" "R164+" "R165+" "R166+" "R167+" "R168+" "R169+" "R170+" "R171+" "R172+" "R173+" "R174+" "R175+" "R176+" "R177+" "R178+" "R179+" "R180+" "R181+" "R182+" "R183+" "R184+" "R185+" "R186+" "R187+" "R188+" "R189+" "R190+" "R191+" "R192+" "R193+" "R194+" "R195+" "R196+" "R197+" "R198+" "R199+" "R200+" "R201+" "R202+" "R203+" "R204+" "R205+" "R206+" "R207+" "R208+" "R209+" "R210+" "R211+" "R212+" "R213+" "R214+" "R215+" "R216+" "R217+" "R218+" "R219+" "R220+" "R221+" "R222+" "R223+" "R224+" "R225+" "R226+" "R227+" "R228+" "R229+" "R230+" "R231+" "R232+" "R233+" "R234+" "R235+" "R236+" "R237+" "R238+" "R239+" "R240+" "R241+" "R242+" "R243+" "R244+" "R245+" "R246+" "R247+" "R248+" "R249+" "R250+" "R251+" "R252+" "R253+" "R254+" "" ];
 attach names [ pf_76_76_na17403 ] [ "" "desc" ];
+attach names [ pf_90_90_nb7c16d ] [ "" ".???0" ];
+attach names [ pf_73_74_neaaa58 ] [ "U8" "S8" "U16" "S16" ];
 attach names [ pf_0_0_n128e48 ] [ "" "RN." ];
-attach names [ pf_73_75_n245654 ] [ ".U8" ".S8" ".U16" ".S16" "" ".64" ".128" ".???7" ];
+attach names [ pf_81_81_nfb9969 ] [ ".BYPASS" "" ];
+attach names [ pf_71_72_n22f41c ] [ "" ".LTC64B" ".LTC128B" ".LTC256B" ];
+attach names [ pf_74_74_n40f34a ] [ "" ".128" ];
+attach names [ pf_73_73_n760187 ] [ "" ".64" ];
+attach names [ pf_82_82_n97410f ] [ "" ".ZFILL" ];
+attach names [ pf_77_80_n71759f ] [ "" ".CONSTANT.PRIVATE" ".CONSTANT.CTA" ".CONSTANT.CTA.PRIVATE" ".CONSTANT" ".MMIO.CTA" ".GPU.PRIVATE" ".MMIO.CTA.PRIVATE" ".MMIO.SM" ".CONSTANT.SM" ".MMIO.VC" ".CONSTANT.SM.PRIVATE" ".MMIO.GPU" ".CONSTANT.VC" ".CONSTANT.VC.PRIVATE" ".CONSTANT.GPU" ];
+attach names [ pf_64_69_nfbbff9 ] [ "UR1" "UR2" "UR3" "UR4" "UR5" "UR6" "UR7" "UR8" "UR9" "UR10" "UR11" "UR12" "UR13" "UR14" "UR15" "UR16" "UR17" "UR18" "UR19" "UR20" "UR21" "UR22" "UR23" "UR24" "UR25" "UR26" "UR27" "UR28" "UR29" "UR30" "UR31" "UR32" "UR33" "UR34" "UR35" "UR36" "UR37" "UR38" "UR39" "UR40" "UR41" "UR42" "UR43" "UR44" "UR45" "UR46" "UR47" "UR48" "UR49" "UR50" "UR51" "UR52" "UR53" "UR54" "UR55" "UR56" "UR57" "UR58" "UR59" "UR60" "UR61" "UR62" "URZ" "URZ" ];
+attach names [ pf_16_23_n392ff4 ] [ "R0+" "R1+" "R2+" "R3+" "R4+" "R5+" "R6+" "R7+" "R8+" "R9+" "R10+" "R11+" "R12+" "R13+" "R14+" "R15+" "R16+" "R17+" "R18+" "R19+" "R20+" "R21+" "R22+" "R23+" "R24+" "R25+" "R26+" "R27+" "R28+" "R29+" "R30+" "R31+" "R32+" "R33+" "R34+" "R35+" "R36+" "R37+" "R38+" "R39+" "R40+" "R41+" "R42+" "R43+" "R44+" "R45+" "R46+" "R47+" "R48+" "R49+" "R50+" "R51+" "R52+" "R53+" "R54+" "R55+" "R56+" "R57+" "R58+" "R59+" "R60+" "R61+" "R62+" "R63+" "R64+" "R65+" "R66+" "R67+" "R68+" "R69+" "R70+" "R71+" "R72+" "R73+" "R74+" "R75+" "R76+" "R77+" "R78+" "R79+" "R80+" "R81+" "R82+" "R83+" "R84+" "R85+" "R86+" "R87+" "R88+" "R89+" "R90+" "R91+" "R92+" "R93+" "R94+" "R95+" "R96+" "R97+" "R98+" "R99+" "R100+" "R101+" "R102+" "R103+" "R104+" "R105+" "R106+" "R107+" "R108+" "R109+" "R110+" "R111+" "R112+" "R113+" "R114+" "R115+" "R116+" "R117+" "R118+" "R119+" "R120+" "R121+" "R122+" "R123+" "R124+" "R125+" "R126+" "R127+" "R128+" "R129+" "R130+" "R131+" "R132+" "R133+" "R134+" "R135+" "R136+" "R137+" "R138+" "R139+" "R140+" "R141+" "R142+" "R143+" "R144+" "R145+" "R146+" "R147+" "R148+" "R149+" "R150+" "R151+" "R152+" "R153+" "R154+" "R155+" "R156+" "R157+" "R158+" "R159+" "R160+" "R161+" "R162+" "R163+" "R164+" "R165+" "R166+" "R167+" "R168+" "R169+" "R170+" "R171+" "R172+" "R173+" "R174+" "R175+" "R176+" "R177+" "R178+" "R179+" "R180+" "R181+" "R182+" "R183+" "R184+" "R185+" "R186+" "R187+" "R188+" "R189+" "R190+" "R191+" "R192+" "R193+" "R194+" "R195+" "R196+" "R197+" "R198+" "R199+" "R200+" "R201+" "R202+" "R203+" "R204+" "R205+" "R206+" "R207+" "R208+" "R209+" "R210+" "R211+" "R212+" "R213+" "R214+" "R215+" "R216+" "R217+" "R218+" "R219+" "R220+" "R221+" "R222+" "R223+" "R224+" "R225+" "R226+" "R227+" "R228+" "R229+" "R230+" "R231+" "R232+" "R233+" "R234+" "R235+" "R236+" "R237+" "R238+" "R239+" "R240+" "R241+" "R242+" "R243+" "R244+" "R245+" "R246+" "R247+" "R248+" "R249+" "R250+" "R251+" "R252+" "R253+" "R254+" "" ];
 attach names [ pf_78_79_n46a42f ] [ "" "RZ.X4+" "RZ.X8+" "RZ.X16+" ];
+attach names [ pf_73_75_n245654 ] [ ".U8" ".S8" ".U16" ".S16" "" ".64" ".128" ".???7" ];
 attach names [ pf_78_79_ne32092 ] [ "M88" "MT88" "M816" "M832" ];
 attach names [ pf_72_72_n456222 ] [ "AB" "C" ];
 attach names [ pf_80_80_nc75f7f ] [ "???0" "HI" ];
@@ -389,13 +403,14 @@ attach variables [ pf_68_70_rup ] [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
 attach names [ pf_76_76_ncb6500 ] [ "E4M3" "E5M2" ];
 attach names [ pf_77_77_ncb6500 ] [ "E4M3" "E5M2" ];
 attach names [ pf_73_74_nada45c ] [ "G" "L" "S" "D" ];
-attach names [ pf_90_90_nb7c16d ] [ "" ".???0" ];
 attach names [ pf_24_31_nfa2c09 ] [ "R0.64" "R1.64" "R2.64" "R3.64" "R4.64" "R5.64" "R6.64" "R7.64" "R8.64" "R9.64" "R10.64" "R11.64" "R12.64" "R13.64" "R14.64" "R15.64" "R16.64" "R17.64" "R18.64" "R19.64" "R20.64" "R21.64" "R22.64" "R23.64" "R24.64" "R25.64" "R26.64" "R27.64" "R28.64" "R29.64" "R30.64" "R31.64" "R32.64" "R33.64" "R34.64" "R35.64" "R36.64" "R37.64" "R38.64" "R39.64" "R40.64" "R41.64" "R42.64" "R43.64" "R44.64" "R45.64" "R46.64" "R47.64" "R48.64" "R49.64" "R50.64" "R51.64" "R52.64" "R53.64" "R54.64" "R55.64" "R56.64" "R57.64" "R58.64" "R59.64" "R60.64" "R61.64" "R62.64" "R63.64" "R64.64" "R65.64" "R66.64" "R67.64" "R68.64" "R69.64" "R70.64" "R71.64" "R72.64" "R73.64" "R74.64" "R75.64" "R76.64" "R77.64" "R78.64" "R79.64" "R80.64" "R81.64" "R82.64" "R83.64" "R84.64" "R85.64" "R86.64" "R87.64" "R88.64" "R89.64" "R90.64" "R91.64" "R92.64" "R93.64" "R94.64" "R95.64" "R96.64" "R97.64" "R98.64" "R99.64" "R100.64" "R101.64" "R102.64" "R103.64" "R104.64" "R105.64" "R106.64" "R107.64" "R108.64" "R109.64" "R110.64" "R111.64" "R112.64" "R113.64" "R114.64" "R115.64" "R116.64" "R117.64" "R118.64" "R119.64" "R120.64" "R121.64" "R122.64" "R123.64" "R124.64" "R125.64" "R126.64" "R127.64" "R128.64" "R129.64" "R130.64" "R131.64" "R132.64" "R133.64" "R134.64" "R135.64" "R136.64" "R137.64" "R138.64" "R139.64" "R140.64" "R141.64" "R142.64" "R143.64" "R144.64" "R145.64" "R146.64" "R147.64" "R148.64" "R149.64" "R150.64" "R151.64" "R152.64" "R153.64" "R154.64" "R155.64" "R156.64" "R157.64" "R158.64" "R159.64" "R160.64" "R161.64" "R162.64" "R163.64" "R164.64" "R165.64" "R166.64" "R167.64" "R168.64" "R169.64" "R170.64" "R171.64" "R172.64" "R173.64" "R174.64" "R175.64" "R176.64" "R177.64" "R178.64" "R179.64" "R180.64" "R181.64" "R182.64" "R183.64" "R184.64" "R185.64" "R186.64" "R187.64" "R188.64" "R189.64" "R190.64" "R191.64" "R192.64" "R193.64" "R194.64" "R195.64" "R196.64" "R197.64" "R198.64" "R199.64" "R200.64" "R201.64" "R202.64" "R203.64" "R204.64" "R205.64" "R206.64" "R207.64" "R208.64" "R209.64" "R210.64" "R211.64" "R212.64" "R213.64" "R214.64" "R215.64" "R216.64" "R217.64" "R218.64" "R219.64" "R220.64" "R221.64" "R222.64" "R223.64" "R224.64" "R225.64" "R226.64" "R227.64" "R228.64" "R229.64" "R230.64" "R231.64" "R232.64" "R233.64" "R234.64" "R235.64" "R236.64" "R237.64" "R238.64" "R239.64" "R240.64" "R241.64" "R242.64" "R243.64" "R244.64" "R245.64" "R246.64" "R247.64" "R248.64" "R249.64" "R250.64" "R251.64" "R252.64" "R253.64" "R254.64" "???255.64" ];
 attach names [ pf_84_84_n850d12 ] [ "" ".OR" ];
 attach names [ pf_87_89_nfe818e ] [ "ADD" "MIN" "MAX" "INC" "DEC" "AND" "OR" "XOR" ];
 attach names [ pf_72_72_n03887a ] [ "U32" "64" ];
 attach names [ pf_77_80_n8960b5 ] [ "" ".???0.PRIVATE" ".???0.???1" ".???0.???1.PRIVATE" ".???2.PRIVATE" ".???2.???1" ".???3.PRIVATE" ".???2.???3" ".???3.???4" ".???0.???2" ".???2.SYS" ".???0.???2.PRIVATE" ".???3.SYS" ".???0.???3" ".???0.???3.PRIVATE" ".???0.???4" ];
 attach names [ pf_72_72_ne15a66 ] [ "RZ.U32" "???255.64" ];
+attach names [ pf_91_91_n760187 ] [ "" ".64" ];
+attach names [ pf_86_86_n300c45 ] [ "" ".NODEC" ];
 attach names [ pf_31_31_n8d3c0b ] [ "LO" "HI" ];
 attach names [ pf_78_79_nc1897d ] [ ".X" ".Y" ".Z" "" ];
 attach names [ pf_73_74_nc55629 ] [ "S64" "U64" "S32" "U32" ];
@@ -403,8 +418,7 @@ attach names [ pf_75_75_nd1c4b1 ] [ "" "W." ];
 attach names [ pf_76_76_nf265f9 ] [ "L" "R" ];
 attach names [ pf_80_80_nf6f4d8 ] [ "" ".HI" ];
 attach names [ pf_58_59_ncdc004 ] [ "IDX" "UP" "DOWN" "BFLY" ];
-attach names [ pf_74_74_n40f34a ] [ "" ".128" ];
-attach names [ pf_73_73_n760187 ] [ "" ".64" ];
+attach names [ pf_76_76_n951e45 ] [ "" "][RZ.64" ];
 attach names [ pf_75_75_n53c428 ] [ "16" "???1" ];
 attach names [ pf_78_78_n6134d6 ] [ "M88" "MT88" ];
 attach names [ pf_72_72_n58f2bb ] [ "" "BA." ];
@@ -466,6 +480,7 @@ attach names [ pf_85_86_n7c5731 ] [ "P0" "P2" "P4" "P6" ];
 attach names [ pf_79_79_n479932 ] [ "ARRIVE" "WAIT" ];
 attach names [ pf_84_86_n4d10a7 ] [ "gsb0" "???1" "???2" "???3" "???4" "???5" "???6" "???7" ];
 attach names [ pf_85_85_n64b395 ] [ "" ".EXCLUSIVE" ];
+attach names [ pf_84_84_na71c22 ] [ "" "-" ];
 
 pt_868b833a41: pf_16_23_rr is pf_16_23_rr { export pf_16_23_rr; }
 pt_e61947d758: pf_16_23_rr is pf_16_23_rr & pf_16_23=255 { export 0:4; }
@@ -615,6 +630,10 @@ pt_8f3ff891ea: pt_7fa477b080^pt_9abd02ec7f is pt_7fa477b080 & pt_9abd02ec7f { ex
 pt_bda966015d: pf_88_88_nca365c is pf_88_88_nca365c { }
 pt_6a870ce4af: val is pf_40_63 [ val = pf_40_63 + 0; ] { export *[const]:4 val; }
 pt_54a983874b: pt_6a870ce4af is pt_6a870ce4af { export pt_6a870ce4af; }
+pt_ac76f5970f:  is pf_73_75=0 { }
+pt_ac76f5970f: ".S32" is pf_73_75=1 { }
+pt_ac76f5970f: ".64" is pf_73_75=2 { }
+pt_ac76f5970f: ".128" is pf_73_75=4 { }
 pt_eb0a1a23cc: "["^pt_54a983874b^"]" is pt_54a983874b { export pt_54a983874b; }
 pt_e5ae2cffb2: "["^"RZ"^"]" is epsilon {  }
 pt_68c6ab0d74:  is pf_88_88=0 { }
@@ -941,15 +960,16 @@ pt_4422fcd56a:  is pf_64_69=62 & pf_71_71=1 { }
 pt_4422fcd56a:  is pf_64_69=63 & pf_71_71=1 { }
 pt_8b80d4de56: "64" is pf_70_70=1 { }
 pt_66638d35df: pt_1626bc34c0^"["^pt_4a511cedc2^pt_e44cdccd26^"."^pt_8b80d4de56^pt_4422fcd56a^pt_d80e97f0c0^"]" is pt_1626bc34c0 & pt_4a511cedc2 & pt_e44cdccd26 & pt_8b80d4de56 & pt_4422fcd56a & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
-pt_d35376ddc4: pf_71_71_n5e1097 is pf_71_71_n5e1097 { }
-pt_271d47d1b5: pf_71_71_n951e45 is pf_71_71_n951e45 { }
-pt_17675a22da: pt_1626bc34c0^"["^pt_d35376ddc4^pt_c6bbe28ed0^pt_271d47d1b5^pt_d80e97f0c0^"]" is pt_1626bc34c0 & pt_d35376ddc4 & pt_c6bbe28ed0 & pt_271d47d1b5 & pt_d80e97f0c0 { local ea:4 = pt_c6bbe28ed0 + pt_d80e97f0c0; export ea; }
 pt_18be4c85b4: "["^"?"^"?"^"?"^"255.64"^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_d80e97f0c0 & pf_64_69 { local rr:1 = pf_64_69; local ro:4 = zext(rr) * 4; local ea:8 = *[register]:8 ro + sext(pt_d80e97f0c0); export ea; }
 pt_36b7f7f12b: pf_72_72_n72363b is pf_72_72_n72363b { }
 pt_e7b64c8415: "["^"RZ"^"."^"U32"^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_d80e97f0c0 { local ea:4 = pt_c6bbe28ed0 + pt_d80e97f0c0; export ea; }
 pt_bf11e139ef: "desc"^"["^pt_c6bbe28ed0^"]"^"["^"RZ"^"."^"64"^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
 pt_8727b10756: "["^pt_e44cdccd26^"."^"U32"^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_c6bbe28ed0 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
 pt_b77085da4a: "["^pt_e44cdccd26^"."^pt_38d6871384^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_38d6871384 & pt_c6bbe28ed0 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
+pt_f03d2068ac: "desc"^"["^pt_c6bbe28ed0^"]"^"["^pt_e44cdccd26^"."^"64"^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_e44cdccd26 & pt_d80e97f0c0 {  }
+pt_a28fcb5592: "["^pt_e44cdccd26^"."^pt_8b80d4de56^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_8b80d4de56 & pt_c6bbe28ed0 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
+pt_224918617c: "???255.64" is pf_70_70=1 { }
+pt_74b8521509: "["^pt_224918617c^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_224918617c & pt_c6bbe28ed0 & pt_d80e97f0c0 { local ea:4 = pt_c6bbe28ed0 + pt_d80e97f0c0; export ea; }
 pt_e64af59ab7: pf_73_74_n04d9e2 is pf_73_74_n04d9e2 { }
 pt_daf01ac3a1: "ADD" is pf_87_90=0 { }
 pt_daf01ac3a1: "MIN" is pf_87_90=1 { }
@@ -970,10 +990,6 @@ pt_3a6a5af439: "OR" is pf_87_90=6 { }
 pt_3a6a5af439: "XOR" is pf_87_90=7 { }
 pt_3a6a5af439: "EXCH" is pf_87_90=8 { }
 pt_3a6a5af439: "SAFEADD" is pf_87_90=9 { }
-pt_ac76f5970f:  is pf_73_75=0 { }
-pt_ac76f5970f: ".S32" is pf_73_75=1 { }
-pt_ac76f5970f: ".64" is pf_73_75=2 { }
-pt_ac76f5970f: ".128" is pf_73_75=4 { }
 pt_082f8c5785: "["^pt_e44cdccd26^"."^"X4"^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
 pt_1886be00fe: "["^pt_e44cdccd26^"."^"X8"^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
 pt_a09f0b4785: "["^pt_e44cdccd26^"."^"X16"^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_d80e97f0c0 { local ea:4 = pt_e44cdccd26 + pt_d80e97f0c0; export ea; }
@@ -2032,9 +2048,6 @@ pt_75f80f3659: pt_5450f78a89 is pt_5450f78a89 { export pt_5450f78a89; }
 pt_e4eeda4725: pf_77_77_n0db21d is pf_77_77_n0db21d { }
 pt_dacae04fdf: pt_7d9f479850 is pt_7d9f479850 { export pt_7d9f479850; }
 pt_f1aab2edec: pt_75f80f3659^pt_9abd02ec7f is pt_75f80f3659 & pt_9abd02ec7f { export pt_75f80f3659; }
-pt_6eb282e8fa: pf_54_57_n9215f8 is pf_54_57_n9215f8 { }
-pt_860f27cae7: pt_6eb282e8fa is pt_6eb282e8fa {  }
-pt_b96b142a5a: "RZ"^pt_9abd02ec7f is pt_9abd02ec7f {  }
 pt_2c4245cf87: pt_d35a3ab735 is pt_d35a3ab735 { export pt_d35a3ab735; }
 pt_b21c70d0c4: pt_d35a3ab735 is pt_d35a3ab735 { }
 pt_3d2d3120ad: pt_b21c70d0c4^pt_9abd02ec7f is pt_b21c70d0c4 & pt_9abd02ec7f {  }
@@ -6574,40 +6587,3 @@ pt_55bc740444: "32.PQUADTHREAD_STATE_ENUM.3" is pf_0_0=0 & pf_24_27=3 & pf_29_29
 pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=3 & pf_29_29=0 & pf_84_84=1 { }
 pt_55bc740444: "32.PQUADTHREAD_STATE_ENUM.4" is pf_0_0=0 & pf_24_27=4 & pf_29_29=0 & pf_84_84=1 { }
 pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=4 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=5 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=6 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADTRAP_RETURN_MASK" is pf_0_0=0 & pf_24_27=7 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=7 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADMEXITED" is pf_0_0=0 & pf_24_27=8 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=8 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADMKILL" is pf_0_0=0 & pf_24_27=9 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=9 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADMACTIVE" is pf_0_0=0 & pf_24_27=10 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=10 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADMATEXIT" is pf_0_0=0 & pf_24_27=11 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=11 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADOPT_STACK" is pf_0_0=0 & pf_24_27=12 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=12 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADAPI_CALL_DEPTH" is pf_0_0=0 & pf_24_27=13 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=13 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADATEXIT_PC.LO" is pf_0_0=0 & pf_24_27=14 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=14 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUADATEXIT_PC.HI" is pf_0_0=0 & pf_24_27=15 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=15 & pf_29_29=0 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???48" is pf_0_0=0 & pf_24_27=0 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=0 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???49" is pf_0_0=0 & pf_24_27=1 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=1 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???50" is pf_0_0=0 & pf_24_27=2 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=2 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???51" is pf_0_0=0 & pf_24_27=3 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=3 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???52" is pf_0_0=0 & pf_24_27=4 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=4 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???53" is pf_0_0=0 & pf_24_27=5 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=5 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???54" is pf_0_0=0 & pf_24_27=6 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=6 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???55" is pf_0_0=0 & pf_24_27=7 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=7 & pf_29_29=1 & pf_84_84=1 { }
-pt_55bc740444: "32.PQUAD???56" is pf_0_0=0 & pf_24_27=8 & pf_29_29=1 & pf_84_84=1 { }
