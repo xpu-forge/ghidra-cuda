@@ -196,11 +196,11 @@ def choose_semantics(
     for t, w, (htxt, locs), (k, nt) in zip(owner, words, hw, ref):
         if k != "ok" or not locs:
             continue
-        # a root that decodes the word as another instruction (the catch-all
-        # among them) says nothing about this one's semantics
-        if model.base_mnem(model.strip_guard(htxt)) != model.base_mnem(
-            model.strip_guard(nt)
-        ):
+        # a root that decodes the word as another instruction (another
+        # modifier set, or the catch-all) says nothing about this one's
+        # semantics
+        ha, na = model.strip_guard(htxt).split(), model.strip_guard(nt).split()
+        if not ha or not na or ha[0] != na[0]:
             continue
         used[t].add(locs[0])
         reached[t].append((w, locs[0]))

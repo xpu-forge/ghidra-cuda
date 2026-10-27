@@ -829,8 +829,11 @@ class Emitter:
                 ):
                     body = f"export {tg[0]};"
                     spec = [("", body)]
+                lit_reg = re.match(r"^export (\w+);$", body)
                 if not body:
                     kind = "other"
+                elif lit_reg and self.is_lit_reg(lit_reg.group(1)):
+                    kind = "lit" if oi else "reg"
                 elif "local nv" in body:
                     kind = "regsrc"
                 elif "constmem" in body:
