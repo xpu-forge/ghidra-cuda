@@ -184,7 +184,17 @@ define register offset=0x0611 size=1 [ B0 B1 B2 B3 B4 B5 ];
 # nvcc's NOP scheduling word `00 c0 0f 00`.
 define token instr128(128)
     # fields used by the generated constructors (sass_gen_sm*.sinc)
-@include "sass_gen_fields.sinc"
+@ifdef GEN_SM75
+@include "sass_gen_fields_sm75.sinc"
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM72
+@include "sass_gen_fields_sm72.sinc"
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM70
+@include "sass_gen_fields_sm70.sinc"
+@endif
     # ---- Lower half (bits 0..63): opcode + operands ----
     op_full     = (0,11)
     op_lo6      = (0,5)

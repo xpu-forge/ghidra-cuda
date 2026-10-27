@@ -264,9 +264,9 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.09 MiB |
-| sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.22 MiB |
-| sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 4.96 MiB |
+| sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.49 MiB |
+| sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.67 MiB |
+| sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 5.63 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -280,6 +280,18 @@ forms as well as the compute ones. On the same words the hand-written grammar
 alone renders 37.17% (sm_70), 36.36% (sm_72) and 31.08% (sm_75) correctly,
 most of the rest decoding to nothing. The figures above were measured on the
 grammar as installed in `data/languages/`.
+
+The generated constructors' p-code is checked against the hand-written
+grammar's (see `tools/probe/README.md`): on every probe or corpus word that
+both languages render exactly, the two are run on the same random machine
+states and must leave the same registers, memory, branches and user
+operations behind. As installed, no such word acts differently: on sm_70
+1,515 words have the same p-code and 699 equivalent p-code, on sm_72 1,547
+and 728, on sm_75 2,363 and 1,350. Where no hand-written body passes that
+check the form keeps generic semantics (a `sass_<mnemonic>` user operation
+over its operands): 751, 766 and 1,404 of those words, chiefly `IMAD`, `SHF`
+and the compare-and-set instructions. Decompiling the three corpus cubins
+reaches no unimplemented p-code.
 
 sm_72 has its own language, `sass_sm72`, rather than sharing `sass_sm70`.
 `nvdisasm` accepts words for SM72 that it refuses for SM70 (`I2I`, `I2IP`,

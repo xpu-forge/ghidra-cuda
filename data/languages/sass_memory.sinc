@@ -3254,6 +3254,9 @@ su_ba: ".BA" is suld_ba=1 { }
 @endif
 @endif
 
+@ifndef GEN_SM70
+@ifndef GEN_SM72
+@ifndef GEN_SM75
 :"SULD.D"^su_ba^su_dim^""^r2m_semt^su_trap rd, "["^rs1^"]", suld_bank_d, suld_imm_d
                               is pred_exec & op_full=0xB99 & mem_width=4
                               & su_ba & su_dim & r2m_semt & su_trap & rd & rs1
@@ -3262,6 +3265,9 @@ su_ba: ".BA" is suld_ba=1 { }
     build pred_exec;
     rd = SurfLoad(rs1, suld_bank_d, suld_imm_d);
 }
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM70
 @ifndef GEN_SM72
@@ -3353,6 +3359,9 @@ su_ba: ".BA" is suld_ba=1 { }
 @endif
 @endif
 
+@ifndef GEN_SM70
+@ifndef GEN_SM72
+@ifndef GEN_SM75
 :"SUST.D"^su_ba^su_dim^""^r2m_semt^su_trap "["^rs1^"]", rs2, suld_bank_d, suld_imm_d
                               is pred_exec & op_full=0xB9D & mem_width=4
                               & su_ba & su_dim & r2m_semt & su_trap & rs1 & rs2
@@ -3361,6 +3370,9 @@ su_ba: ".BA" is suld_ba=1 { }
     build pred_exec;
     SurfStore(rs1, rs2, suld_bank_d, suld_imm_d);
 }
+@endif
+@endif
+@endif
 
 @ifndef GEN_SM70
 @ifndef GEN_SM72

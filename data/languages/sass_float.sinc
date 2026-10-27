@@ -3993,42 +3993,52 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 # F16 <-> F32 is not encodable here.  The four typed constructors below are
 # more specific than the untyped ones that follow, which stay in place so
 # every other bit pattern at these opcodes still decodes.
+@ifndef GEN_SM75
 :"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = float2float(hdb);
 }
+@endif
 
+@ifndef GEN_SM75
 :"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = float2float(hfb);
 }
+@endif
 
 # The two FP16 directions keep the opaque conversion: Sleigh's float2float has
 # no 2-byte float format to convert to or from.
+@ifndef GEN_SM75
 :"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = FloatConvert(hdb);
 }
+@endif
 
+@ifndef GEN_SM75
 :"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = FloatConvert(hfb);
 }
+@endif
 
+@ifndef GEN_SM75
 :"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = FloatConvert(hfb);
 }
+@endif
 
 # Same type pair on the constant-bank form (confirmed the same way, on a
 # word with op_full patched to 0xB10).
