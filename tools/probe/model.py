@@ -1140,6 +1140,49 @@ def special_values(n: int) -> set[int]:
     return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
 
 
+def pin_special_numbers(m: Model, root: Model | None = None) -> int:
+    """A form probed from a seed whose number sits at a special value (0, 1, a
+    power of two) may hold only at that value: IMAD.SHL shows 0x2, and the
+    same word with 0x3 is a plain IMAD.  Each node's numeric groups at a
+    special seed value are tried at generic values; where nvdisasm renders
+    the node's own words differently from its prediction, the node keeps the
+    seed's value as fixed bits.  Returns how many groups were pinned."""
+    root = root or m
+    n_pinned = 0
+    for g in m.groups:
+        if g.numeric is None or len(g.bits) < 4 or getattr(g, "literal", False):
+            continue
+        n = len(g.bits)
+        v0 = group_value(m.seed, g.bits)
+        if v0 not in special_values(n) or all(b in m.fixed for b in g.bits):
+            continue
+        mask = (1 << (n - 1)) - 1
+        vals = [x & mask for x in (0x2A3C5, 0x13, 0x6D)]
+        ws = []
+        for x in vals:
+            if x in special_values(n):
+                continue
+            w = m.seed
+            for k, b in enumerate(g.bits):
+                w = (w & ~(1 << b)) | (((x >> k) & 1) << b)
+            ws.append(w)
+        wrong = False
+        for w, (k, t) in zip(ws, nv.decode(m.arch, ws)):
+            if k != "ok" or "INVALID" in t or root.route(w) is not m:
+                continue
+            p = root.predict(w)
+            if p is None or canon(p) != canon(t):
+                wrong = True
+                break
+        if wrong:
+            m.fixed.update({b: (v0 >> k) & 1 for k, b in enumerate(g.bits)})
+            m.notes.append(f"bits {g.bits[0]}..{g.bits[-1]} hold only at {v0:#x}")
+            n_pinned += 1
+    for c in m.children:
+        n_pinned += pin_special_numbers(c, root)
+    return n_pinned
+
+
 def dense_seed(m: Model) -> int | None:
     """The seed made generic: every run of eight or more bits in a wide
     unfitted group, or in a numeric group sitting at a special value, is set

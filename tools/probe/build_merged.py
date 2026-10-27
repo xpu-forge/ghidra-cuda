@@ -353,9 +353,15 @@ def main(arch: int):
                 break
             text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
             drop = set()
+            skipped = len(BA.SKIP)
             for ln in bad:
                 for k in range(ln - 1, max(ln - 6, 0), -1):
                     mm = re.match(r"^# (\S+): ", text[k - 1])
+                    if mm and "%" in mm.group(1):
+                        # a form's copy of an ancestor's copy: only that
+                        # constructor goes (by its head, as for clashes)
+                        BA.SKIP.add(text[k].split(" { build pred_exec;", 1)[0])
+                        break
                     if mm:
                         drop.add(mm.group(1))
                         break
@@ -370,7 +376,7 @@ def main(arch: int):
                 BA.HWCOPY[base] = [BA.HWCOPY[base][i] for i in keep]
             copies = {x for x in drop if "@" in x}
             drop &= set(ov)
-            if not drop and not copies:
+            if not drop and not copies and len(BA.SKIP) == skipped:
                 break
             print(f"falling back to generic semantics for {len(drop)} constructors")
             for ln in [x for x in errs.splitlines() if "sass_gen_sm" in x][:3]:
@@ -473,7 +479,56 @@ def main(arch: int):
             E, ov = prefer_handwritten(
                 arch, lid, E, ov, settle, drop_locs, files, covered
             )
+    if drop_locs is not None:
+        keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
     _score(lid, arch, ov)
+
+
+def keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile):
+    """Forms left out late (clashes, impossible patterns, copies) can leave an
+    observed word that a replaced hand-written root decoded with no decode
+    at all, which cuts the decompiler's flow there: those roots come back,
+    unless that costs words elsewhere and no compiled code needs them."""
+    import ctors as CT
+
+    real = set(BA.corpus_words(arch))
+    for _ in range(3):
+        words = [w for w, _, _ in HW_RES]
+        back: dict = {}
+        for (w, (htxt, locs), (k, t)), (_txt, ls) in zip(
+            HW_RES, CT.ctors(lid, arch, words)
+        ):
+            if k != "ok" or "INVALID" in t or ls or not locs:
+                continue
+            if locs[0] in drop_locs and same_mnemonic(htxt, t):
+                back[locs[0]] = back.get(locs[0], False) or w in real
+        if not back:
+            break
+        before = exact_count(arch, lid)[0]
+        for f in files:
+            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - set(back))
+        errs = write_and_compile(E)
+        after = exact_count(arch, lid)[0] if not errs else -1
+        if after < before:
+            # only roots compiled code needs are worth words elsewhere
+            back = {loc: r for loc, r in back.items() if r}
+            for f in files:
+                strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - set(back))
+            errs = write_and_compile(E)
+            after = exact_count(arch, lid)[0] if not errs else -1
+        print(
+            f"{len(back)} replaced roots put back: no form decodes some of their "
+            f"words (observed words exact {before} -> {after})"
+        )
+        if errs or not back:
+            break
+        drop_locs -= set(back)
+    for f in files:
+        strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+    errs = write_and_compile(E)
+    if errs:
+        print(errs[:2000])
+    return drop_locs
 
 
 def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
@@ -499,7 +554,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
     refused: set = set()  # (tag, root) pairs that lost words or failed
     whole: dict = {}  # tag -> root whose body and pattern the form itself took
     own0 = BA.corpus_owners(arch, lid, sinc, hw_words)
-    for it in range(4):
+    for it in range(6):
         gen_tags = [t for t in E.tags if t not in ov]
         words = sorted(
             set(BA.INTERCEPT_WORDS[arch])
@@ -513,6 +568,8 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
         n_hw = 0
         for w, (k, t), (gt, gops), (ht, hl) in zip(words, ref, gp, hw):
             tag = own.get(w)
+            if tag is not None and "%" in tag:
+                tag = tag.split("%")[0]  # a form's copy of an ancestor's copy
             if k != "ok" or "INVALID" in t or tag is None or "@" in tag:
                 continue
             if not PC.is_generic(gops) or not hl:
@@ -599,18 +656,44 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
         ok = exact_count(arch, lid)[1]
         lost = [w for w, a, b in zip(hw_words, base_ok, ok) if a and not b]
         bad = set()
+        skipped = 0
+        log = {"lost": [], "differ": []}
         if lost:
             now = CT.ctors(lid, arch, lost)
             text = sinc.read_text().splitlines()
-            for _txt, ls in now:
+            for w, (_txt, ls) in zip(lost, now):
+                who = ls[0] if ls else "<none>"
                 if ls and ls[0].startswith(sinc.name + ":"):
                     ln = int(ls[0].split(":")[1])
                     mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
-                    if mm and "@" in mm.group(1):
+                    if mm:
+                        who = mm.group(1)
+                    if mm and "%" in mm.group(1):
+                        # a form's copy of an ancestor's copy took the word
+                        # from a more specific form: only that constructor
+                        # goes
+                        BA.SKIP.add(text[ln - 1].split(" { build pred_exec;", 1)[0])
+                        skipped += 1
+                    elif mm and "@" in mm.group(1):
                         bad.add(mm.group(1))
+                if not ls:
+                    # nothing decodes the word any more: SLEIGH chose a new
+                    # copy by its bits and then found no match in one of the
+                    # root's sub-tables, and does not go back.  The copies
+                    # added to the form that took the word before are the
+                    # suspects.
+                    prev = (own.get(w) or "").split("%")[0]
+                    for t, k in new_copies:
+                        if prev == t or prev.startswith((t + ".", t + "[")):
+                            bad.add(f"{t}@{k}")
+                log["lost"].append((f"{w:032x}", _txt, who))
             print(f"{len(lost)} words lost: {len(bad)} copies removed")
         _c, differ = BA.verify_semantics(arch, lid, sinc, words)
-        bad |= {t for t in differ if "@" in t}
+        bad |= {t for t in differ if "@" in t and "%" not in t}
+        log["differ"] = sorted(differ)
+        (BA.config.TMP / f"prefer_hw_sm{arch}_{it}_removed.json").write_text(
+            json.dumps(log, indent=1)
+        )
         # forms that took a root's body whole: undone where they lost words
         # or act differently
         undo = {
@@ -622,7 +705,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             ov.pop(t, None)
             refused.add((t, "*"))
             del whole[t]
-        if lost and not bad and not undo:
+        if lost and not bad and not undo and not skipped:
             # not attributable: give back everything this round added
             undo = {t for t in whole if t in new_whole}
             for t in undo:
@@ -633,11 +716,11 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 bad.add(f"{base}@{k}")
         if undo:
             print(f"{len(undo)} forms gave back a hand-written body")
-        if bad or undo:
+        if bad or undo or skipped:
             for t in bad:
                 if "@" not in t:
                     continue
-                base, k = t.rsplit("@", 1)
+                base, k = t.split("%")[-1].rsplit("@", 1)
                 refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
                 BA.HWCOPY[base][int(k)] = None
             for base in list(BA.HWCOPY):
@@ -648,6 +731,38 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             if errs:
                 print(errs[:2000])
                 break
+    # the last removals may themselves cost words (an ancestor's copy takes
+    # them back once a form's own copy is gone): copies that hold a word the
+    # language decoded exactly before any copy was added are given up
+    for _ in range(4):
+        ok = exact_count(arch, lid)[1]
+        lost = [w for w, a, b in zip(hw_words, base_ok, ok) if a and not b]
+        if not lost:
+            break
+        text = sinc.read_text().splitlines()
+        heads, gone = set(), set()
+        for _txt, ls in CT.ctors(lid, arch, lost):
+            if not ls or not ls[0].startswith(sinc.name + ":"):
+                continue
+            ln = int(ls[0].split(":")[1])
+            mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
+            if mm and "@" in mm.group(1):
+                heads.add(text[ln - 1].split(" { build pred_exec;", 1)[0])
+                if "%" not in mm.group(1):
+                    gone.add(mm.group(1))
+        print(
+            f"{len(lost)} words lost after the last round: {len(heads)} copies left out"
+        )
+        if not heads:
+            break
+        BA.SKIP.update(heads)
+        for t in gone:
+            base, k = t.rsplit("@", 1)
+            refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
+        E, errs = settle(ov)
+        if errs:
+            print(errs[:2000])
+            break
     words = list(BA.INTERCEPT_WORDS[arch])
     BA.verify_semantics(arch, lid, sinc, words)  # the observed words, as built
     return E, ov

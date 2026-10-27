@@ -48,7 +48,10 @@ def one(args):
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
     if best is not None:
+        model.pin_special_numbers(best[1])
         best[1].alternates = alternates(arch, ws, best[1])
+        for a in best[1].alternates:
+            model.pin_special_numbers(a)
     return best or (cls, None, -1, [], err)
 
 

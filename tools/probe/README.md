@@ -137,8 +137,18 @@ because its pattern is narrower. Where the root renders only some of the
 form's words right, the copies are limited to the values of a group of the
 form for which it does. A copy that costs any observed word its exact
 rendering, does not compile, or acts differently in the p-code check is
-removed. Integers a special-value form prints literally (`IMAD.MOV`'s `0x1`)
-are exported as constants.
+removed. A copy is more specific than its form but not than the form's
+alias children, so each child carries a copy of it with the child's own body,
+which keeps the child the more specific; a copy that still takes words from
+another form, or whose words then decode as nothing, is left out. Integers a
+special-value form prints literally (`IMAD.MOV`'s `0x1`) are exported as
+constants. An operand the body writes is its register even at `RZ` (a source
+at `RZ` reads as the constant 0).
+
+A form probed from a seed whose number sits at a special value (0, 1, a power
+of two) is tried at generic values of that number; where `nvdisasm` renders
+them differently (`IMAD.SHL` at `0x2`, plain `IMAD` at `0x3`), the form holds
+only at the seed's value.
 
 ## Merging
 
@@ -152,7 +162,9 @@ instruction the hand-written grammar decoded is lost. A second pass also drops
 hand-written roots
 that intercept words the generated layer renders correctly, and a third puts
 back a replaced root when that raises the number of observed words decoded
-exactly. Ghidra cannot load a `.sla` that inflates past 16 MiB, so when the
+exactly. A replaced root comes back at the end when no form decodes one of
+its observed words any more, unless that costs words elsewhere and no word of
+compiled code needs it. Ghidra cannot load a `.sla` that inflates past 16 MiB, so when the
 kept roots make the merged language larger than 15.5 MiB the hand-written
 `IMAD` roots, which cost most of it, are given up before anything decodes
 with it. `install.py`

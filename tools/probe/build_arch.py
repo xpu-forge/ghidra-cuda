@@ -347,7 +347,10 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     for i, ln in enumerate(text, 1):
         mm = re.match(r"^# (\S+): ", ln)
         if mm:
-            tag_at[i + 1] = mm.group(1).split("!")[0]
+            t = mm.group(1)
+            # a copy keeps its own tag, so a copy that acts differently is
+            # the copy's fault, not its form's
+            tag_at[i + 1] = t if "@" in t else t.split("!")[0]
     words = sorted(set(words))
     ref = nv.decode_raw(arch, words)
     own = CT.ctors(lang, arch, words)
@@ -450,6 +453,7 @@ def _prepare_one(item):
         if model.wrong_renderings(model.verify(m, 128)) and model.prune_wrong(m):
             return None
     model.numeric_aliases(m)
+    model.pin_special_numbers(m)
     model.post(m)
     if not emit.Emitter.emittable(m):
         return None
@@ -743,7 +747,13 @@ def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
             for t, ln in ((ta, a), (tb, b))
         )
         ra, rb = _renders(arch, E, ta, tb) if E is not None else (0, 0)
-        out.add(max((-ra, da, int(a), ta), (-rb, db, int(b), tb))[3])
+        # a copy on a hand-written root goes before the form it copies; a
+        # copy is left out by its head (its index may change)
+        _c, _r, _d, ln, t = max(
+            ("@" in ta, -ra, da, int(a), ta),
+            ("@" in tb, -rb, db, int(b), tb),
+        )
+        out.add(text[ln - 1].split(" { build pred_exec;", 1)[0] if "@" in t else t)
     return out
 
 
