@@ -1150,6 +1150,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
 }
 @endif
 
+@ifndef GEN_SM90
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xc0", "!PT"
         is g_lop3p & pred_exec & (op_full=0x212 | op_full=0x812 | op_full=0xA12 | op_full=0xC12) & g_lut=0xc0 & g_pd_raw!=7 & hi_pd
          & g_pacc_raw=7 & g_pacc_neg=1
@@ -1164,6 +1165,7 @@ g_lop3p: ".PAND"           is g_lop3_pand=1 { }
     rd = r;
     hi_pd = (r != 0);
 }
+@endif
 
 @ifndef GEN_SM90
 :"LOP3.LUT"^g_lop3p hi_pd, rd, rs1, g_lop3_b, hi_rs, "0xfc", "!PT"
@@ -2507,6 +2509,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 # the high word of every 64-bit add and pointer increment; it was in the
 # display but never assigned, so the carry chain was severed and .X read
 # an undefined predicate.
+@ifndef GEN_SM90
 :IADD3 rd, hi_pd, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc
@@ -2516,6 +2519,7 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
     hi_pd = (w >> 32) != 0;
     rd = w:4 + g_rc;
 }
+@endif
 
 @ifndef GEN_SM90
 :"IADD3.X" rd, hi_pd, g_ra_x, g_iadd_b_x, g_rc_x, g_pp, g_pp2b

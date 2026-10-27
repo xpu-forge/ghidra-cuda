@@ -3836,11 +3836,13 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 }
 @endif
 
+@ifndef GEN_SM90
 :"I2FP.F32.S32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=1 & hfrd & rs2
 {
     build pred_exec;
     hfrd = int2float(rs2);
 }
+@endif
 
 @ifndef GEN_SM90
 :"I2FP.F32.U32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=0 & hfrd & rs2

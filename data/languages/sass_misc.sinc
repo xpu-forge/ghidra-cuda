@@ -281,6 +281,7 @@ vote_rd: rd               is rd
 }
 @endif
 
+@ifndef GEN_SM90
 :"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
@@ -289,6 +290,7 @@ vote_rd: rd               is rd
     vote_rd = VoteBallot(vote_src);
     hi_pd = VoteAny(vote_src);
 }
+@endif
 
 @ifndef GEN_SM90
 :"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
@@ -929,7 +931,6 @@ p3m_tex_rb: rs2^","         is rs2 & rs2_raw!=0xff    { }
 p3m_tex_cmo:                is p3m_tex_cm=15          { }
 p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
 
-@ifndef GEN_SM90
 :"TEX"^p3m_tex_sb^p3m_tex_fmt^p3m_tex_lod^p3m_tex_off^p3m_tex_ex
     p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo
                           is pred_exec & op_full=0xB60 & p3m_tex_r91=0
@@ -943,7 +944,6 @@ p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
     hi_rs = TextureFetch(rs1, h);
     rd = TextureFetch(rs1, h);
 }
-@endif
 
 # ============================================================================
 # SGXT — sign/zero extract (opcode 0x81A)

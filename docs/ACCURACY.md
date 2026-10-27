@@ -264,7 +264,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_90 | 91.20% exact, plus 5.79% float-equivalent¹ and 55 words whose operands Ghidra splits differently² (145 of 22,182 wrong, 467 not decoded) | 96.37% → 99.40% (827 words) | 6.50 MiB |
+| sm_90 | 92.04% exact, plus 5.94% float-equivalent¹ and 55 words whose operands Ghidra splits differently² (167 of 22,182 wrong, 227 not decoded) | 96.37% → 99.64% (827 words) | 7.12 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -277,6 +277,15 @@ The sm_90 probe words include the graphics-only instruction forms as well as
 the compute ones. On the same words the hand-written grammar alone renders
 24.41% correctly, most of the rest decoding to nothing. The generated layer
 also replaces the hand-written `IMAD` roots, which took the sm_90 `.sla` from
-15.74 MiB to 6.50 MiB. The five corpus words still not decoded are three
-`RET.REL.NODEC`, one `VOTEU.ANY` and one `LEA` with a predicate output. The
-figures above were measured on the grammar as installed in `data/languages/`.
+15.74 MiB to 7.12 MiB. Every corpus word decodes; the three still not
+rendered exactly are `RET.REL.NODEC`, whose target the remaining hand-written
+root prints differently. The figures above were measured on the grammar as
+installed in `data/languages/`.
+
+A generated constructor takes the p-code of the hand-written constructors only
+when every hand-written root its words reach has the same body; where they
+differ (one generated `ISETP` form covers every comparison), the form is
+emitted once per value of the group that separates them if that fits the
+`.sla` budget, and otherwise keeps generic semantics. A hand-written root is
+kept wherever it is the only decoder of an observed word with `nvdisasm`'s
+mnemonic.

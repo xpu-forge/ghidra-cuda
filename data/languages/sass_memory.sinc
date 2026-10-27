@@ -1868,7 +1868,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM90
 :"RED"^red_g^".E.MAX"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=2 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
@@ -1876,7 +1875,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     AtomicMax(r_addr, rs2);
 }
-@endif
 
 :"RED"^red_g^".E.MAX.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=2 & red_type=1 & r_addr & rs2
@@ -1936,7 +1934,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM90
 :"RED"^red_g^".E.INC"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=3 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
@@ -1944,7 +1941,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     AtomicInc(r_addr, rs2);
 }
-@endif
 
 @ifndef GEN_SM90
 :"RED"^red_g^".E.INC.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
@@ -2074,7 +2070,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM90
 :"RED"^red_g^".E.AND"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=5 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
@@ -2082,7 +2077,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     AtomicAnd(r_addr, rs2);
 }
-@endif
 
 @ifndef GEN_SM90
 :"RED"^red_g^".E.AND.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
@@ -2144,7 +2138,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM90
 :"RED"^red_g^".E.OR"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=6 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
@@ -2152,7 +2145,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     AtomicOr(r_addr, rs2);
 }
-@endif
 
 @ifndef GEN_SM90
 :"RED"^red_g^".E.OR.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
@@ -2214,7 +2206,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM90
 :"RED"^red_g^".E.XOR"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
                               & red_op=7 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
@@ -2222,7 +2213,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     AtomicXor(r_addr, rs2);
 }
-@endif
 
 @ifndef GEN_SM90
 :"RED"^red_g^".E.XOR.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
