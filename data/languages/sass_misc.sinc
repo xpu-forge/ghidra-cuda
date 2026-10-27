@@ -77,6 +77,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
     export *[const]:4 r2x_depbar_cnt;
 }
 
+@ifndef GEN_SM80
 :"DEPBAR.LE" r2x_depbar_sb, depbar_cnt
                           is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=1 & r2x_depbar_set=0
@@ -85,6 +86,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 {
     DepBarrierLE(r2x_depbar_sbn:1, depbar_cnt);
 }
+@endif
 
 @ifndef GEN_SM80
 :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
@@ -281,6 +283,7 @@ vote_rd: rd               is rd
 }
 @endif
 
+@ifndef GEN_SM80
 :"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
@@ -289,6 +292,7 @@ vote_rd: rd               is rd
     vote_rd = VoteBallot(vote_src);
     hi_pd = VoteAny(vote_src);
 }
+@endif
 
 @ifndef GEN_SM80
 :"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806

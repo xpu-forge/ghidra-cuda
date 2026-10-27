@@ -264,7 +264,9 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | Language | Probe words exact | Distinct corpus words correct (before → after) | `.sla` |
 |---|---|---|---|
 | sm_60 | 91.5% exact, plus 2.6% float-equivalent¹ (16 of 4,338 wrong) | 97.63% → 99.57% (465 words) | 1.08 MiB |
-| sm_80 | 90.5% exact, plus 4.6% float-equivalent¹ (826 of 16,915 not exact: 703 undecoded, 107 with Ghidra's operand split differing, 16 wrong) | not re-measured on the current corpus | 5.17 MiB |
+| sm_80 | 93.47% exact, plus 4.72% float-equivalent¹ (316 of 17,467 not exact: 222 undecoded, 94 with Ghidra's operand split differing, 0 wrong) | not re-measured on the current corpus | 15.01 MiB |
+
+No instruction of the sm_80 cubins decodes to unimplemented p-code.
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
