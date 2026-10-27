@@ -42,6 +42,10 @@ Several refinements keep a model from being thrown off by its seed:
 - **Alternate roots.** A class's other seed words that the model declines
   (a bit refused at the seed but valid with another field value) are probed as
   further root forms.
+- **Unclaimed words.** Observed words that nvdisasm decodes but no model's
+  pattern takes (a field the seed's probe held fixed, such as a destination
+  at its zero register, has another value in real code) are probed, opcode
+  by opcode, as forms of their own.
 - **Observed words.** Before emission every model is checked against every
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
@@ -75,9 +79,14 @@ when that pattern encodes exactly the value nvdisasm prints.
 `transplant.py` finds, for each generated constructor, the hand-written
 constructor that decodes the same words exactly (Ghidra reports which
 constructor it used: `ghidra_scripts/CtorAt.java`). It copies that
-constructor's p-code, rebinding operands by position. Where no hand-written
-constructor decodes the form exactly, `semantics.py` supplies a generic body
-that keeps data flow:
+constructor's p-code, rebinding operands by position. A body is copied only
+when every hand-written root the form's sample words reach has the same body:
+one generated `ISETP` form covers every comparison, which the hand-written
+grammar gives separate constructors. Such a form, when it decodes compiled
+code, is emitted once per value of the group that decides which hand-written
+root applies, and the vote is taken again for each copy. Where no hand-written
+constructor decodes the form exactly, or its roots disagree, `semantics.py`
+supplies a generic body that keeps data flow:
 
 - branches, calls and returns are real control flow;
 - loads and stores go to the right address space;
@@ -90,7 +99,10 @@ that keeps data flow:
 constructors, and the hand-written root constructors that are still needed. A
 hand-written root is dropped only when the generated layer renders at least as
 many of its observed words exactly. The observed words are the seed words plus
-every instruction in `test/cubins`. A second pass also drops hand-written roots
+every instruction in `test/cubins`. A root is kept, though, while it is the
+only decoder of an observed word that names `nvdisasm`'s mnemonic, so no
+instruction the hand-written grammar decoded is lost. A second pass also drops
+hand-written roots
 that intercept words the generated layer renders correctly, and a third puts
 back a replaced root when that raises the number of observed words decoded
 exactly. `install.py`

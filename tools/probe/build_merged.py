@@ -110,6 +110,7 @@ LIMIT_MIB = 15.5  # Ghidra cannot load a .sla that inflates past 16 MiB
 drop_locs_observed: list = []
 HW_RES: list = []  # (word, hand-written (text, locs), nvdisasm raw) per observed word
 GEN_EXACT: dict = {}
+GEN_NONE: dict = {}  # observed word -> the generated layer alone decodes it to nothing
 WORDS: list = []
 
 
@@ -131,6 +132,15 @@ def heavy_roots(files: list[str]) -> set[str]:
     return out
 
 
+def same_mnemonic(txt: str, ref: str) -> bool:
+    """A decode that names the instruction nvdisasm names, modifiers
+    included (operands may differ): worth keeping over no decode at all."""
+    if not txt or txt.startswith("<none>"):
+        return False
+    a, b = (model.strip_guard(x).split() for x in (txt, ref))
+    return bool(a and b) and a[0] == b[0]
+
+
 def intercepts(arch: int, lid: str) -> set[str]:
     """Hand-written roots that, in the merged language, take words the
     generated layer renders exactly, and render more of them wrong than right."""
@@ -141,6 +151,7 @@ def intercepts(arch: int, lid: str) -> set[str]:
     got = CT.ctors(lid, arch, words)
     ref = nv.decode_raw(arch, words)
     stolen, right = collections.Counter(), collections.Counter()
+    rescued = collections.Counter()
     for w, (txt, locs), (k, t) in zip(words, got, ref):
         if not locs or k != "ok" or not locs[0].startswith(f"m{arch}_"):
             continue
@@ -150,7 +161,14 @@ def intercepts(arch: int, lid: str) -> set[str]:
             right[loc] += 1
         elif GEN_EXACT.get(w):
             stolen[loc] += 1
-    return {loc for loc, n in stolen.items() if n >= right[loc]}
+        if GEN_NONE.get(w) and same_mnemonic(txt, t):
+            rescued[loc] += 1
+    # a root that is the only decoder of some words counts them in its favour
+    return {
+        loc
+        for loc, n in stolen.items()
+        if (n > right[loc] + rescued[loc] if rescued[loc] else n >= right[loc])
+    }
 
 
 def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
@@ -176,8 +194,8 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     HW_RES[:] = list(zip(words, hw, ref))
     gen = [g for g in __import__("ghd").disasm(glid, arch, words)]
     ok_by_loc = collections.defaultdict(
-        lambda: [0, 0, 0]
-    )  # words, generated exact, hand-written exact
+        lambda: [0, 0, 0, 0]
+    )  # words, generated exact, hand-written exact, decoded only by hand-written
     for (htxt, locs), (k, t), g in zip(hw, ref, gen):
         if not locs or k != "ok":
             continue
@@ -189,10 +207,19 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
         ok_by_loc[locs[0]][0] += 1
         ok_by_loc[locs[0]][1] += gexact
         ok_by_loc[locs[0]][2] += hexact
-    drop = {loc for loc, (n, ge, he) in ok_by_loc.items() if n and ge >= he}
+        ok_by_loc[locs[0]][3] += g.startswith("<none>") and same_mnemonic(htxt, t)
+    # replace a root only where the generated layer renders at least as many of
+    # its words exactly and leaves none of them undecoded
+    drop = {
+        loc
+        for loc, (n, ge, he, lost) in ok_by_loc.items()
+        if n and ge >= he and not lost
+    }
     GEN_EXACT.clear()
+    GEN_NONE.clear()
     for w, (k, t), g in zip(words, ref, gen):
         g = g.split("\u0001")[0]
+        GEN_NONE[w] = k == "ok" and g.startswith("<none>")
         GEN_EXACT[w] = (
             k == "ok"
             and not g.startswith("<none>")
@@ -311,37 +338,59 @@ def main(arch: int):
             if re.search(r"^Error|ERROR|onflict|constructor from", ln)
         )
 
+    def settle(ov):
+        """Emit and compile; bodies that do not compile fall back to the
+        generic semantics."""
+        E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
+        for _ in range(8):
+            bad = sorted(
+                {int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)}
+            )
+            if not bad:
+                break
+            text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
+            drop = set()
+            for ln in bad:
+                for k in range(ln - 1, max(ln - 6, 0), -1):
+                    mm = re.match(r"^# (\S+): ", text[k - 1])
+                    if mm:
+                        drop.add(mm.group(1))
+                        break
+            drop &= set(ov)
+            if not drop:
+                break
+            print(f"falling back to generic semantics for {len(drop)} constructors")
+            for t in drop:
+                ov.pop(t)
+            E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
+        return E, errs
+
     ov = {}
-    E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
+    E, errs = settle(ov)
     if "--transplant" in sys.argv and not errs:
         BA.HW_FILES[arch] = files
         _register(lid, arch)
         cw = BA.corpus_words(arch)
-        own = BA.corpus_owners(arch, lid, L / f"sass_gen_sm{arch}.sinc", cw)
-        print(f"{len(own)} of {len(cw)} corpus words owned by generated constructors")
-        ov = BA.choose_semantics(arch, E, own)
-        E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
-    for _ in range(8):
-        bad = sorted(
-            {int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)}
-        )
-        if not bad:
-            break
-        text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
-        drop = set()
-        for ln in bad:
-            for k in range(ln - 1, max(ln - 6, 0), -1):
-                mm = re.match(r"^# (\S+): ", text[k - 1])
-                if mm:
-                    drop.add(mm.group(1))
-                    break
-        drop &= set(ov)
-        if not drop:
-            break
-        print(f"falling back to generic semantics for {len(drop)} constructors")
-        for t in drop:
-            ov.pop(t)
-        E, errs = BA.resolve_clashes(arch, load(), ov, write_and_compile)
+        for _ in range(3):
+            own = BA.corpus_owners(arch, lid, L / f"sass_gen_sm{arch}.sinc", cw)
+            print(
+                f"{len(own)} of {len(cw)} corpus words owned by generated constructors"
+            )
+            before = dict(BA.SPLIT)
+            ov = BA.choose_semantics(arch, E, own)
+            E, errs = settle(ov)
+            if not errs and sla_mib(arch) > LIMIT_MIB:
+                print(
+                    f"splitting {len(BA.SPLIT) - len(before)} forms makes the .sla "
+                    f"{sla_mib(arch):.2f} MiB: not split"
+                )
+                BA.SPLIT.clear()
+                BA.SPLIT.update(before)
+                E, errs = settle(ov)
+                break
+            # forms split per value of a group get their semantics next round
+            if errs or BA.SPLIT == before:
+                break
     if errs:
         print(errs[:3000])
         return
@@ -418,7 +467,9 @@ def restore_roots(arch, lid, drop_locs, files, covered, E, write_and_compile):
         for f in files:
             strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - locs)
         errs = write_and_compile(E)
-        return -1 if errs else exact_count(arch, lid)[0]
+        if errs or sla_mib(arch) > LIMIT_MIB:
+            return -1
+        return exact_count(arch, lid)[0]
 
     kept = set()
     if trial(cand) > base:

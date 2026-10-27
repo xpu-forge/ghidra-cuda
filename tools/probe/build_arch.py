@@ -169,10 +169,14 @@ def choose_semantics(
     if not files:
         return {}
     lib = TP.Library(L, files)
+    import random
+
     tags = [t for t in E.tags if E.samples.get(t)]
     words, owner = [], []
     for t in tags:
-        for w in E.samples[t]:
+        rng = random.Random(sum(map(ord, t)))
+        more = [E.models[t].word_for(a) for a in model._assigns(E.models[t], 16, rng)]
+        for w in E.samples[t] + more:
             words.append(w)
             owner.append(t)
     for w, t in (extra_samples or {}).items():
@@ -181,23 +185,56 @@ def choose_semantics(
     hw = CT.ctors(f"SASS:LE:64:sm_{arch}", arch, words)
     ref = nv.decode_raw(arch, words)
     votes = collections.defaultdict(collections.Counter)
-    for t, (htxt, locs), (k, nt) in zip(owner, hw, ref):
+    used = collections.defaultdict(set)  # every hand-written root a form's words reach
+    reached = collections.defaultdict(list)  # (word, root) per form
+    for t, w, (htxt, locs), (k, nt) in zip(owner, words, hw, ref):
         if k != "ok" or not locs:
             continue
+        used[t].add(locs[0])
+        reached[t].append((w, locs[0]))
         if gcheck.norm(htxt) == gcheck.norm(nt):
             votes[t][locs[0]] += 1
     out = {}
     stats = collections.Counter()
+    real = set((extra_samples or {}).values())
     for t in tags:
         if not votes[t]:
             stats["no exact hand-written decode"] += 1
             continue
-        ((loc, n),) = votes[t].most_common(1)
-        if len(votes[t]) > 1:
-            stats["several hand-written constructors (majority used)"] += 1
-        r = lib.rebind(loc, E.optabs_of.get(t, []))
+        # one generated form can take words that several hand-written
+        # constructors give different semantics (ISETP.GT and ISETP.NE): a
+        # body is copied only when every hand-written root its words reach
+        # agrees on it
+        rs = [lib.rebind(loc, E.optabs_of.get(t, [])) for loc in sorted(used[t])]
+        if len({(x[0], tuple(x[1])) if x else None for x in rs}) > 1:
+            stats["hand-written constructors disagree"] += 1
+            # only forms that take compiled code's words (splitting every form
+            # costs more .sla than Ghidra can load), and not forms with alias
+            # children, which are narrowed to the unsplit form's pattern and
+            # would lose to the split copies
+            if (
+                t not in SPLIT
+                and t in E.models
+                and t in real
+                and not E.models[t].children
+            ):
+                ws_, ls_ = zip(*reached[t])
+                bits = _splitting_group(E.models[t], list(ws_), list(ls_))
+                if bits is not None:
+                    SPLIT[t] = bits
+                    stats["split by a group for another round"] += 1
+            continue
+        r = rs[0]
         if r is None:
             stats["operand layout differs"] += 1
+            continue
+        # a body that reads an operand the generated form only prints (no
+        # export) would fail to produce p-code at decode time
+        if any(
+            E.opkind.get(o) == "other" and re.search(rf"\b{o}\b", r[0])
+            for o in E.optabs_of.get(t, [])
+        ):
+            stats["operand without a value"] += 1
             continue
         out[t] = r
         stats["transplanted"] += 1
@@ -206,6 +243,25 @@ def choose_semantics(
 
 
 _PREPARED: dict = {}
+SPLIT: dict = {}  # tag -> group bits to emit per value (see choose_semantics)
+
+
+def _splitting_group(m, words: list[int], locs: list[str]) -> tuple | None:
+    """The smallest enumerated group of m whose value decides which
+    hand-written root decodes a word, when the words reach several."""
+    best = None
+    for g in m.groups:
+        if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+            continue
+        if not g.values or len(g.values) > 64:
+            continue
+        by: dict = {}
+        for w, loc in zip(words, locs):
+            by.setdefault(model.group_value(w, g.bits), set()).add(loc)
+        if len(by) > 1 and all(len(x) == 1 for x in by.values()):
+            if best is None or len(g.values) < len(best[1]):
+                best = (tuple(g.bits), g.values)
+    return best[0] if best else None
 
 
 def _prepare_one(item):
@@ -296,6 +352,42 @@ def sleigh_owner(m, w: int):
     return m
 
 
+def _unclaimed_one(item):
+    import batch
+
+    arch, cls, ws = item
+    c, m, nbad, bad, err = batch.one((arch, cls, ws))
+    out = []
+    for i, f in enumerate([m] + list(getattr(m, "alternates", []) if m else [])):
+        r = _prepare_one(
+            (f"{cls}#{i}" if i else cls, f, nbad if i == 0 else 0, [], err)
+        )
+        if r is not None:
+            out.append(r)
+    return out
+
+
+def unclaimed_forms(arch: int, words: list[int]) -> list:
+    """Observed words nvdisasm decodes that no model's pattern takes (a field
+    the seed's probe held fixed, such as a destination at its zero register,
+    takes another value in real code): probe each opcode's words as forms of
+    their own."""
+    groups: dict = {}
+    for w in words:
+        key = (w & 0xFFF, (w >> 91) & 1) if arch >= 70 else ((w >> 48) & 0xFFFF,)
+        groups.setdefault(key, []).append(w)
+    items = [
+        (arch, "obs_" + "_".join(f"{k:x}" for k in key), ws)
+        for key, ws in sorted(groups.items())
+    ]
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
+        new = [r for rs in ex.map(_unclaimed_one, items) for r in rs]
+    print(
+        f"{len(words)} unclaimed observed words in {len(items)} opcodes: {len(new)} forms"
+    )
+    return new
+
+
 def observed_feedback(arch: int, keep: list) -> list:
     """Check every kept model against every observed word (seed and corpus
     words) whose pattern it matches as SLEIGH sees it.  Random verification
@@ -317,6 +409,7 @@ def observed_feedback(arch: int, keep: list) -> list:
         by_op.setdefault(op, []).append(i)
     fixed_n = 0
     unresolved: set = set()
+    unclaimed: list = []
 
     def child_from(owner, w, bits) -> bool:
         pins = dict(getattr(owner, "pinned", {}))
@@ -344,11 +437,12 @@ def observed_feedback(arch: int, keep: list) -> list:
                 continue
             r = own_render(owner, w)
             claims.append((len(_EFF[id(owner)]), i, owner, r))
-        if not claims or any(
-            r is not None and model.canon(r) == want for _, _, _, r in claims
-        ):
-            # nobody claims it, or some form renders it right (ordering
-            # between forms is settled after compiling)
+        if not claims:
+            unclaimed.append(w)
+            continue
+        if any(r is not None and model.canon(r) == want for _, _, _, r in claims):
+            # some form renders it right (ordering between forms is
+            # settled after compiling)
             continue
         # the most specific claimer learns the word
         _, i, owner, r = max(claims, key=lambda c: c[0])
@@ -393,6 +487,7 @@ def observed_feedback(arch: int, keep: list) -> list:
             fixed_n += 1
         elif r2 is not None:
             unresolved.add(cls)
+    keep = keep + unclaimed_forms(arch, unclaimed)
     out = []
     for cls, m in keep:
         if model.wrong_renderings(model.verify(m, 96)) and model.prune_wrong(m):
@@ -408,13 +503,42 @@ def observed_feedback(arch: int, keep: list) -> list:
 SKIP: set[str] = set()
 
 
-def clashes(errs: str, sinc: Path) -> set[str]:
+def _renders(arch: int, E, ta: str, tb: str) -> tuple[int, int]:
+    """How many words drawn from either form each of two forms renders as
+    nvdisasm does.  Two verified forms can share a pattern while one of them
+    lacks values of a group (a seed that never reached them), so the other
+    renders more of the shared words."""
+    import random
+
+    import nv
+
+    ma, mb = (E.models.get(t.split("!", 1)[0]) for t in (ta, tb))
+    if ma is None or mb is None:
+        return 0, 0
+    ws = []
+    for t, m in ((ta, ma), (tb, mb)):
+        rng = random.Random(sum(map(ord, t)))
+        ws += [m.word_for(a) for a in model._assigns(m, 24, rng)]
+    ref = nv.decode(arch, ws)
+    out = []
+    for m in (ma, mb):
+        n = 0
+        for w, (k, t) in zip(ws, ref):
+            if k != "ok":
+                continue
+            r = m.predict(w)
+            n += r is not None and model.canon(r) == model.canon(model.strip_guard(t))
+        out.append(n)
+    return out[0], out[1]
+
+
+def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
     """Tags to leave out so no two generated constructors share a pattern.
 
-    SLEIGH refuses constructors whose expanded patterns coincide.  Both forms
-    verified against nvdisasm, so on the shared words they render alike; of
-    each clashing pair keep the less specialised form (fewer child or
-    expansion steps in its tag), and the earlier one on a tie."""
+    SLEIGH refuses constructors whose expanded patterns coincide.  Of each
+    clashing pair keep the form that renders more of both forms' words as
+    nvdisasm does (given the emitter); on a tie keep the less specialised
+    form (fewer child or expansion steps in its tag), and the earlier one."""
     text = sinc.read_text().splitlines()
 
     def tag_at(ln: int) -> str | None:
@@ -449,7 +573,8 @@ def clashes(errs: str, sinc: Path) -> set[str]:
             + t.count("[")
             for t, ln in ((ta, a), (tb, b))
         )
-        out.add(max((da, int(a), ta), (db, int(b), tb))[2])
+        ra, rb = _renders(arch, E, ta, tb) if E is not None else (0, 0)
+        out.add(max((-ra, da, int(a), ta), (-rb, db, int(b), tb))[3])
     return out
 
 
@@ -460,6 +585,7 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
     E.skip = SKIP
     E.extras = EXTRAS
+    E.split = SPLIT
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):
@@ -512,7 +638,7 @@ def resolve_clashes(
     errs = compile_fn(E)
     orders = 0
     for _ in range(16):
-        c = clashes(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
+        c = clashes(errs, L / f"sass_gen_sm{arch}.sinc", E, arch) - SKIP
         imp = impossible(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
         if imp:
             print(f"leaving out {len(imp)} constructors whose patterns cannot match")

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy as _copy
 import hashlib
+import re
 from dataclasses import dataclass, field
 
 import model as M
@@ -81,6 +82,9 @@ class Emitter:
     opkind: dict = field(default_factory=dict)
     sem_override: dict = field(default_factory=dict)
     skip: set = field(default_factory=set)  # tags left out (pattern clashes)
+    # tag -> bits of a group to emit one constructor per value of, because
+    # the hand-written grammar gives its values different semantics
+    split: dict = field(default_factory=dict)
     # tag -> extra bit constraints: one more copy of the form, restricted to
     # the overlap with a form whose pattern SLEIGH cannot order against it
     extras: dict = field(default_factory=dict)
@@ -285,28 +289,36 @@ class Emitter:
         return t
 
     # ---- constructors --------------------------------------------------
+    def _expand(self, m: M.Model, gi: int, tag: str) -> None:
+        """One form per value of group gi, its text made literal."""
+        g = m.groups[gi]
+        for v, segs in sorted(g.values.items()):
+            m2 = _copy.copy(m)
+            m2.fixed = dict(m.fixed)
+            m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+            lit = M.Group(bits=[])
+            lit.values = {0: list(segs)}
+            lit.segments = list(g.segments)
+            lit.literal = True  # type: ignore[attr-defined]
+            lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
+            m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
+            self.form(m2, f"{tag}[{v}]")
+
     def form(self, m: M.Model, tag: str) -> None:
         # a group that drives the base mnemonic (atom 0) cannot be a sub-table:
         # Ghidra needs literal mnemonic text.  Expand it into one form per value.
+        # So is a group whose values the hand-written semantics tell apart.
         for gi, g in enumerate(m.groups):
             if (
                 g.numeric is None
                 and not getattr(g, "literal", False)
                 and g.bits
-                and any(lo == 0 for lo, _ in g.segments)
+                and (
+                    any(lo == 0 for lo, _ in g.segments)
+                    or self.split.get(tag) == tuple(g.bits)
+                )
             ):
-
-                for v, segs in sorted(g.values.items()):
-                    m2 = _copy.copy(m)
-                    m2.fixed = dict(m.fixed)
-                    m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
-                    lit = M.Group(bits=[])
-                    lit.values = {0: list(segs)}
-                    lit.segments = list(g.segments)
-                    lit.literal = True  # type: ignore[attr-defined]
-                    lit.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
-                    m2.groups = m.groups[:gi] + [lit] + m.groups[gi + 1 :]
-                    self.form(m2, f"{tag}[{v}]")
+                self._expand(m, gi, tag)
                 return
         # optional operands: a group printing ", X" for some values and nothing
         # for others becomes two forms, so the operand is a real operand
@@ -498,6 +510,15 @@ class Emitter:
         )
 
     LIT_REGS = {"RZ", "URZ", "PT", "UPT"}
+    # register names the base grammar defines, so a literal operand naming one
+    # (a group split into one form per value) exports it as a value
+    LIT_REG_RE = re.compile(
+        r"^(R([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-4])"
+        r"|UR([0-9]|[1-5][0-9]|6[0-2])|U?P[0-6]|B[0-7])$"
+    )
+
+    def is_lit_reg(self, lit: str) -> bool:
+        return lit in self.LIT_REGS or bool(self.LIT_REG_RE.match(lit))
 
     def operand_tables(self, items: list[str], syms: list[str]) -> list[str]:
         """Group display items into comma-separated operands; each operand
@@ -574,7 +595,16 @@ class Emitter:
                 elif len(op_syms) == 1 and op_syms[0] in self._ureg_tables:
                     body = f"export {op_syms[0]};"
                 tg = [x for x in op_syms if x in self._target_tables]
-                if len(tg) == 1 and len(op_syms) == 1:
+                # a target printed with display-only parts (a trailing mode
+                # name) still exports the target, so calls and branches flow
+                rest = [x for x in op_syms if x not in tg]
+                if len(tg) == 1 and not any(
+                    x in self._reg_tables
+                    or x in self._ureg_tables
+                    or x in self._num_tables
+                    or x in self._target_tables
+                    for x in rest
+                ):
                     body = f"export {tg[0]};"
                 if not body:
                     kind = "other"
@@ -603,7 +633,7 @@ class Emitter:
                 out.append(t)
             else:
                 lit = "".join(x[1:-1] for x in op)
-                body = f"export {lit};" if lit in self.LIT_REGS else ""
+                body = f"export {lit};" if self.is_lit_reg(lit) else ""
                 t = self.table(
                     f"oplit{disp}{body}", [f"@T@: {disp} is epsilon {{ {body} }}"]
                 )
