@@ -208,6 +208,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
@@ -215,6 +216,7 @@
     local a:4 = pb_ra + pb_moff24;
     pb_rd_p = *[shared]:8 a;
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -228,6 +230,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
@@ -235,6 +238,7 @@
     local a:4 = pb_ra + pb_moff24;
     pb_rd_q = *[shared]:16 a;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # STS - shared memory store
@@ -279,6 +283,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
@@ -286,6 +291,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:8 a = pb_rd_p;
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -299,6 +305,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
@@ -306,6 +313,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:16 a = pb_rd_q;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # LDL - local memory load
@@ -607,6 +615,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF48 & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -615,6 +624,7 @@
     local v:1 = *[shared]:1 a;
     pb_rd = zext(v);
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -629,6 +639,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF49 & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -637,6 +648,7 @@
     local v:1 = *[shared]:1 a;
     pb_rd = sext(v);
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -651,6 +663,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4A & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -659,6 +672,7 @@
     local v:2 = *[shared]:2 a;
     pb_rd = zext(v);
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -673,6 +687,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"LDS"^".U.S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4B & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -681,6 +696,7 @@
     local v:2 = *[shared]:2 a;
     pb_rd = sext(v);
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -694,6 +710,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -701,6 +718,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:1 a = pb_rd:1;
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -714,6 +732,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -721,6 +740,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:1 a = pb_rd:1;
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -734,6 +754,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -741,6 +762,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:2 a = pb_rd:2;
 }
+@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
@@ -754,6 +776,7 @@
 @endif
 @endif
 
+@ifndef GEN_SM60
 :"STS"^".S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
@@ -761,6 +784,7 @@
     local a:4 = pb_ra + pb_moff24;
     *[shared]:2 a = pb_rd:2;
 }
+@endif
 
 :"LDL"^".U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEF40 & pb_u_bit=0 & pb_moff24=0
                               & pb_rd & pb_ra

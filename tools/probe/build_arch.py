@@ -6,6 +6,7 @@ python3 build_arch.py 80      (needs models_sm80.pkl from batch.py)
 from __future__ import annotations
 
 import collections
+import itertools
 import json
 import pickle
 import re
@@ -78,8 +79,6 @@ def hw_language(arch: int) -> str:
     lid = f"SASS:LE:64:hw_sm{arch}"
     spec = L / f"sass_hw_sm{arch}.slaspec"
     body = "".join(f'@include "{f}"\n' for f in HW_FILES[arch])
-    if arch < 70:  # every constructor but the control word's
-        body = "with : cslot=0 {\n" + body + "}\n"
     spec.write_text(f'@include "{HW_BASE[arch]}"\n' + body)
     p = subprocess.run(
         [str(G / "support" / "sleigh"), spec.name],
@@ -521,10 +520,9 @@ def unclaimed_forms(arch: int, keep: list) -> list:
 def observed_pins(arch: int, keep: list) -> int:
     """A form probed from one seed can treat a bit as ignored that matters for
     other values of its groups (a CAS seed ignores the bit that tells ADD
-    from MIN), or read a group bit one way that means another for other
-    values.  Where the observed words a form takes split into ones it renders
-    right and ones it renders wrong on one such bit, pin the bit to the right
-    words' value; the others are left to other forms."""
+    from MIN).  Where the observed words a form takes split into ones it
+    renders right and ones it renders wrong on one such bit, pin the bit to
+    the right words' value; the others are left to other forms."""
     import nv
 
     words = observed_words(arch)
@@ -549,28 +547,98 @@ def observed_pins(arch: int, keep: list) -> int:
     for g, right, wrong in by.values():
         if not wrong or not right:
             continue
-        # an ignored bit first, else a bit of one of its groups (a form for
-        # "SULD.D.BA" whose BA bit is a format bit when the P/D bit says P)
-        grp = sorted(
-            {b for gr in g.groups for b in gr.bits if b not in g.fixed}
-            - set(getattr(g, "ignored", []))
-        )
-        for b in sorted(getattr(g, "ignored", [])) + grp:
+        for b in sorted(getattr(g, "ignored", [])):
             vr = {(w >> b) & 1 for w in right}
             vw = {(w >> b) & 1 for w in wrong}
             if len(vr) == 1 and vr != vw and len(vw) == 1:
-                v = vr.pop()
-                g.fixed[b] = v
+                g.fixed[b] = vr.pop()
                 g.ignored = [x for x in g.ignored if x != b]
-                for gr in g.groups:  # values the pin rules out
-                    if b in gr.bits and gr.values:
-                        k = gr.bits.index(b)
-                        gr.values = {
-                            x: t for x, t in gr.values.items() if (x >> k) & 1 == v
-                        }
                 n += 1
                 break
     print(f"{n} forms pinned on a bit their observed words show is not ignored")
+    return n
+
+
+def _walk(m):
+    yield m
+    for c in m.children:
+        yield from _walk(c)
+    for a in getattr(m, "alts", []):
+        yield from _walk(a)
+
+
+def observed_rescues(arch: int, keep: list) -> int:  # noqa: C901
+    """An observed word the most specific form whose fixed bits it matches
+    renders wrong (or SLEIGH, choosing that form, decodes to nothing), while
+    another form renders it right: that form gets a copy restricted to the
+    first form's fixed bits, plus a bit that tells the words apart from the
+    ones the first form renders right, so the copy is the more specific."""
+    import nv
+
+    words = observed_words(arch)
+    res = nv.decode(arch, words)
+    want = {
+        w: model.canon(model.strip_guard(t))
+        for w, (k, t) in zip(words, res)
+        if k == "ok" and "INVALID" not in t
+    }
+    forms = [f for _c, m in keep for f in _walk(m)]
+    mv = {
+        id(f): (
+            sum(1 << b for b in f.fixed),
+            sum(v << b for b, v in f.fixed.items()),
+        )
+        for f in forms
+    }
+
+    def claims(f, w):
+        mask, val = mv[id(f)]
+        return (w & mask) == val
+
+    def right(f, w):
+        r = f.predict(w)
+        return r is not None and model.canon(r) == want[w]
+
+    pairs: dict = {}
+    for w in want:
+        cl = [f for f in forms if claims(f, w)]
+        if not cl:
+            continue
+        steal = max(cl, key=lambda f: len(f.fixed))
+        if right(steal, w):
+            continue
+        good = [f for f in cl if f is not steal and right(f, w)]
+        if good:
+            r = max(good, key=lambda f: len(f.fixed))
+            pairs.setdefault((id(steal), id(r)), (steal, r, []))[2].append(w)
+    n = 0
+    for steal, r, wrong in pairs.values():
+        ok = [w for w in want if claims(steal, w) and right(steal, w)]
+        base = {**steal.fixed, **r.fixed}
+        # the fewest further bits (up to three) on which every wrong word
+        # agrees and no word the first form renders right does
+        free = [
+            b
+            for b in range(128 if arch >= 70 else 64)
+            if b not in base and len({(w >> b) & 1 for w in wrong}) == 1
+        ]
+        found = None
+        for size in (0, 1, 2, 3):
+            for combo in itertools.combinations(free, size):
+                vals = {b: (wrong[0] >> b) & 1 for b in combo}
+                if not any(
+                    all(((w >> b) & 1) == v for b, v in vals.items()) for w in ok
+                ):
+                    found = vals
+                    break
+            if found is not None:
+                break
+        if found is None:
+            continue
+        bits = {**base, **found}
+        r.__dict__.setdefault("rescue_bits", []).append(bits)
+        n += 1
+    print(f"{n} copies for observed words a more specific form takes and renders wrong")
     return n
 
 
@@ -617,6 +685,7 @@ def prepare(arch: int, R):
         keep = [k for k in ex.map(_prepare_one, R, chunksize=2) if k is not None]
     keep = keep + unclaimed_forms(arch, keep)
     observed_pins(arch, keep)
+    observed_rescues(arch, keep)
     print(f"{len(keep)} of {len(R)} class models kept")
     _PREPARED[key] = keep
     if memo is not None:
@@ -648,8 +717,6 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
 def compile_lang(arch: int) -> str:
     base = "sass_base.sinc" if arch >= 70 else "sass_pascal_base.sinc"
     body = f'@include "sass_gen_sm{arch}.sinc"\n'
-    if arch < 70:  # every constructor but the control word's (sass_pascal_base.sinc)
-        body = "with : cslot=0 {\n" + body + "}\n"
     (L / f"sass_gen_sm{arch}.slaspec").write_text(f'@include "{base}"\n' + body)
     p = subprocess.run(
         [str(G / "support" / "sleigh"), f"sass_gen_sm{arch}.slaspec"],

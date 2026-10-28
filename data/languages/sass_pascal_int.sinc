@@ -839,6 +839,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # count still reading zero. It also left these patterns undecidable against
 # :SCHED and LEA.HI.X, which "sleigh -l" reports as an error and plain sleigh
 # accepts silently, picking a winner at random.
+@ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=1 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -851,6 +852,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c & pv;
     p_pu = (c ^ 1) & pv;
 }
+@endif
 
 @ifndef GEN_SM60
 :"ISETP."^p_cmp_disp^".OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
@@ -880,6 +882,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pu = (c ^ 1) ^ pv;
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 :"ISETP."^p_cmp_disp^".U32.AND" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -892,7 +896,11 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c & pv;
     p_pu = (c ^ 1) & pv;
 }
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 :"ISETP."^p_cmp_disp^".U32.OR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -905,7 +913,11 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c | pv;
     p_pu = (c ^ 1) | pv;
 }
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 :"ISETP."^p_cmp_disp^".U32.XOR" p_pd, p_pu, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=6 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_pd & p_pu & p_ra & cmp_srcb & p_psrc
@@ -918,6 +930,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_pd = c ^ pv;
     p_pu = (c ^ 1) ^ pv;
 }
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # ISET — Integer Set (predicate result written to a GPR)
@@ -966,6 +980,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     p_rdcc = -z;
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.AND" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=0 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -978,7 +995,12 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.OR" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=1 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -991,7 +1013,11 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
+@endif
 
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"ISET."^p_cmp_disp^".U32.XOR" p_rdcc, p_ra, cmp_srcb, p_psrc
         is pred_exec & p_op5255=5 & p_sgn=0 & p_bool=2 & (p_op5663=0x5B | p_op5663=0x4B | p_op5763=0x1B)
          & p_cmp & p_cmp_disp & p_rdcc & p_ra & cmp_srcb & p_psrc
@@ -1004,6 +1030,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
     local z:4 = zext(r);
     p_rdcc = -z;
 }
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # IMNMX — Integer Min/Max
@@ -1881,7 +1909,7 @@ q_i2i_src: e_cvt_src  is e_cvt_sw=3 & e_cvt_src  { export e_cvt_src; }
     p_rd = sext(n);
 }
 
-@ifndef GEN_SM50
+@ifndef GEN_SM52
 :"I2I."^e_cvt_dsg^e_cvt_iwd^"."^e_cvt_ssg^e_cvt_iws p_rd, q_i2i_src
         is $(I2I_HEAD) & e_cvt_dw=0 & e_cvt_dsgn=0
          & e_cvt_dsg & e_cvt_iwd & e_cvt_ssg & e_cvt_iws & p_rd & q_i2i_src

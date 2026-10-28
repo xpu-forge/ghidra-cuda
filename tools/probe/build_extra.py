@@ -76,12 +76,7 @@ def main(arch: int, base: int) -> None:
         (L / fields).write_text(
             base_fields + (L / f"sass_gen_sm{arch}_fields.sinc").read_text()
         )
-        inc = f'@include "sass_gen_sm{arch}.sinc"\n'
-        if base_spec.rstrip().endswith("}"):  # inside the base's `with` block
-            k = base_spec.rstrip().rfind("}")
-            spec.write_text(base_spec[:k] + inc + "}\n")
-        else:
-            spec.write_text(base_spec + inc)
+        spec.write_text(base_spec + f'@include "sass_gen_sm{arch}.sinc"\n')
         p = subprocess.run(
             [str(BA.G / "support" / "sleigh"), spec.name],
             cwd=L,

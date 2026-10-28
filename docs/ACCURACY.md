@@ -263,18 +263,14 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 
 | Language | Probe words exact | Distinct corpus words correct (before → after³) | `.sla` |
 |---|---|---|---|
-| sm_60 | 93.9% exact, plus 6.1% float-equivalent¹: all 8,287 | 97.63% → 100.00% (465 words; one counts its operands differently⁵) | 10.77 MiB |
-| sm_61 / sm_62 (`sass_sm61`) | 94.0% exact, plus 6.0% float-equivalent¹: all 8,316 (the same on sm_62's words) | sm_61: 97.10% → 100.00% (310 words) | 10.79 MiB |
-| sm_50 (`sass_sm50`) | 94.5% exact, plus 5.4% float-equivalent¹; 0 of 8,162 wrong, 5 not decoded² | no Maxwell corpus⁴ | 9.30 MiB |
-| sm_52 / sm_53 (`sass_sm52`) | 94.3% exact, plus 5.7% float-equivalent¹: all 8,713 (the same on sm_53's words) | no Maxwell corpus⁴ | 12.04 MiB |
+| sm_60 | 93.9% exact, plus 6.1% float-equivalent¹: all 8,287 | 97.63% → 100.00% (465 words; one counts its operands differently⁵) | 12.89 MiB |
+| sm_61 / sm_62 (`sass_sm61`) | 94.0% exact, plus 6.0% float-equivalent¹: all 8,316 (the same on sm_62's words) | sm_61: 97.10% → 100.00% (310 words) | 12.91 MiB |
+| sm_50 (`sass_sm50`) | 94.6% exact, plus 5.4% float-equivalent¹: all 8,162 | no Maxwell corpus⁴ | 9.72 MiB |
+| sm_52 / sm_53 (`sass_sm52`) | 94.3% exact, plus 5.7% float-equivalent¹: all 8,713 (the same on sm_53's words) | no Maxwell corpus⁴ | 10.02 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
 encodes exactly the value `nvdisasm` prints.
-
-² Five `SULD.P.3D` words: single flips of the bits that select the query are
-refused by `nvdisasm`, so the probe holds them at the seed's values and no
-form covers these words.
 
 ³ "Before" is the hand-written grammar alone. The second corpus used earlier
 (28 sm_60/61/62 cubins outside the repository) was not re-measured.
@@ -290,16 +286,14 @@ by running it against the hand-written grammar's body on random machine states
 (`tools/probe/pcodeeval.py`), over every probe and corpus word both grammars
 render exactly. On those words none of the four languages gives a body that
 behaves differently from the hand-written one. Where the merged language gives
-the generic data-flow body instead, the counts are sm_60 50 of 2,215 words,
-sm_61 40 of 2,037, sm_50 22 of 1,907 and sm_52 17 of 1,808:
+the generic data-flow body instead, the counts are sm_60 19 of 2,215 words,
+sm_61 19 of 2,037, sm_50 6 of 1,862 and sm_52 11 of 1,808: `ISETP.*.U32` with
+a constant-bank source (8), `STS [RZ]` (8), `F2I` with a 64-bit source (3) and
+`ISET` (3 on sm_50).
 
-* `XMAD` with a half-register or constant-bank source (29): the copied body
-  and its copy over the hand-written operand tables both run differently;
-* `IADD.X` / `IADD … .CC` with a constant-bank source (14 on sm_60): the
-  hand-written roots differ and no single modifier group separates them, and
-  the per-root copies lose to the plain form in SLEIGH's ordering;
-* `LDC` with a register index (14 on Maxwell), `F2I` with a 64-bit source
-  (3), `SHFL` and `LDS.U.32` (2 each): no copied body passed the check.
+Hand-written roots that a generated copy shadows on every word they match are
+compiled out for that language (`$PROBE_WORK/guard_sm<arch>.txt`, read by
+`install.py`).
 
 The corpus cubins decode with no unimplemented p-code (391 sm_60 and 514 sm_61
 instructions).

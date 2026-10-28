@@ -131,6 +131,27 @@ def guard(original: Path, drops: dict[int, list[int]]) -> str:
     return "\n".join(out) + "\n"
 
 
+def extra_guards(arch: int) -> list[tuple[str, int]]:
+    """Roots listed in $PROBE_WORK/guard_sm<arch>.txt (`file<TAB>head prefix`),
+    for hand-written roots a generated copy shadows on every word they match."""
+    p = config.WORK / f"guard_sm{arch}.txt"
+    if not p.exists():
+        return []
+    out = []
+    for row in p.read_text().splitlines():
+        if not row.strip() or row.startswith("#"):
+            continue
+        hw, head = row.split("\t", 1)
+        lines = (L / hw).read_text().splitlines()
+        hits = [i + 1 for i, ln in enumerate(lines) if ln.startswith(head)]
+        if len(hits) != 1:
+            raise SystemExit(
+                f"guard_sm{arch}.txt: {head!r} matches {len(hits)} lines in {hw}"
+            )
+        out.append((hw, hits[0]))
+    return out
+
+
 def main(repo: Path, archs: list[int]) -> None:
     dst = repo / "data" / "languages"
     fields128, fields64 = set(), set()
@@ -153,6 +174,10 @@ def main(repo: Path, archs: list[int]) -> None:
             if marked.exists():
                 for ln in dropped_roots(marked):
                     per_file.setdefault(hw, {}).setdefault(ln, []).append(a)
+        for hw, ln in extra_guards(a):
+            got = per_file.setdefault(hw, {}).setdefault(ln, [])
+            if a not in got:
+                got.append(a)
         print(f"sm_{a}: generated layer installed")
     for hw, drops in per_file.items():
         orig = L / hw  # pristine hand-written copy in the private Ghidra tree

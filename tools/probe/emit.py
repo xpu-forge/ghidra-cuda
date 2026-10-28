@@ -103,8 +103,11 @@ def cross_scores(ms: list[M.Model], n: int = 32, force: dict | None = None):
     return out
 
 
+# a constructor with a context constraint (cslot, islot) prints as a
+# DisjointPattern{context : instruction}; only the instruction bits matter here
 PAT_RE = re.compile(
-    r'InstructionPattern\{([01. ]+)\} table "instruction" constructor from (\S+):(\d+)'
+    r"(?:InstructionPattern\{|DisjointPattern\{[01. ]+ : )([01. ]+)\}"
+    r' table "instruction" constructor from (\S+):(\d+)'
 )
 
 
@@ -662,6 +665,19 @@ class Emitter:
             return
         seen[key] = (len(self.ctors), disp, m)
         self.ctors.append(line)
+        for k, bits in enumerate(getattr(m, "rescue_bits", [])):
+            # a copy restricted to the bits of a form that would take these
+            # words and render them wrong (build_arch.observed_rescues)
+            if any(pins.get(b_, v_) != v_ for b_, v_ in bits.items()):
+                continue
+            more = self.constraint(
+                {b_: v_ for b_, v_ in bits.items() if b_ not in pins}
+            )
+            if more:
+                self.ctors.append(
+                    f"# {tag}!rs{k}: {m.text}\n:{disp} is {' & '.join(cons + more)}"
+                    f" {{ build pred_exec; {sem} }}\n"
+                )
         for k, cp in enumerate(self.copies.get(tag, [])):
             if cp is None:  # left out (see build_merged)
                 continue

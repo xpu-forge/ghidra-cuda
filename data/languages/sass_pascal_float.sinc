@@ -459,6 +459,8 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # Observed instances: 5B70 5B71 5B72 5B74 5B79 5371 4B70 3670.
 # The remaining combinations below are the same two negate bits [49:48] and
 # the same rounding field [51:50] applied to the same four forms.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B70
                               & pb_rd & pb_ra & pb_rb & pb_rc
@@ -469,6 +471,8 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
 @endif
 
 @ifndef GEN_SM50

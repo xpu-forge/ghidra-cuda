@@ -51,11 +51,12 @@ HW[50] = HW[52] = HW[60]  # Maxwell: Pascal's hand-written grammar
 
 
 def wrap(arch: int, body: str, base: str) -> str:
-    """64-bit languages: every constructor but the control word's sits in
-    `with : cslot=0` (see sass_pascal_base.sinc)."""
-    if arch >= 70:
-        return base + body
-    return base + "with : cslot=0 {\n" + body + "}\n"
+    """The language files put every 64-bit constructor but the control
+    word's in `with : cslot=0` (see sass_pascal_base.sinc).  The build's own
+    languages leave it out: cslot is 0 for every word they score, and a
+    context constraint changes how `sleigh -l` prints the patterns whose
+    conflicts the build resolves."""
+    return base + body
 
 
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
@@ -577,6 +578,10 @@ def prefer_hand_written(
         ]
 
     generic = re.compile(r"CALLOTHER sass_\w+")
+    import transplant as TP
+
+    lib = TP.Library(L, files, BA.HW_BASE.get(arch))
+    main = "instr128" if arch >= 70 else "instr64"
     hw = CT.pcode(BA.hw_language(arch), arch, words)
     tried: set = set()
     for _ in range(3):
@@ -602,14 +607,6 @@ def prefer_hand_written(
             if ok and hexact and hl and generic.search(gp) and not generic.search(hp):
                 want[tag].add(hl)
                 left += 1
-        cand = sorted(g for g in want if not only_gen[g] and g not in tried)
-        print(
-            f"hand-written semantics: {left} exactly rendered words have a generic"
-            f" body; {len(cand)} forms to leave out"
-        )
-        if not cand:
-            break
-        tried |= set(cand)
         base_skip, base_drop = set(BA.SKIP), set(drop_locs)
 
         def apply(tags):
@@ -633,6 +630,44 @@ def prefer_hand_written(
                 errs = f"merged .sla {sla_mib(arch):.2f} MiB"
             return E2, errs
 
+        # first: a copy of the form restricted to each such root, for the
+        # forms that own these words now (ownership moved since the rounds)
+        added, new = 0, []
+        for tag, roots in want.items():
+            have = {
+                BA.COPY_LOC.get((tag, k)) for k in range(len(BA.COPIES.get(tag, [])))
+            }
+            for loc in sorted(roots - have):
+                if (tag, loc) in BA.COPY_BAD:
+                    continue
+                r = lib.copy_root(loc, main, "p")
+                if r is None:
+                    continue
+                BA.ALIASES.update(r[3])
+                BA.CLONES.update(r[4])
+                BA.COPIES.setdefault(tag, []).append((r[0], r[1]))
+                BA.COPY_LOC[(tag, len(BA.COPIES[tag]) - 1)] = loc
+                new.append((tag, len(BA.COPIES[tag]) - 1))
+                added += 1
+        if added:
+            E2, errs = apply(set())
+            if not errs and not any(x and not y for x, y in zip(ok0, exact())):
+                E = E2
+                print(
+                    f"  {added} root-restricted copies for the forms that own them now"
+                )
+                continue
+            for tag, k in new:  # undo
+                BA.COPIES[tag][k] = None
+                BA.COPY_BAD.add((tag, BA.COPY_LOC[(tag, k)]))
+        cand = sorted(g for g in want if not only_gen[g] and g not in tried)
+        print(
+            f"hand-written semantics: {left} exactly rendered words have a generic"
+            f" body; {len(cand)} forms to leave out"
+        )
+        if not cand:
+            break
+        tried |= set(cand)
         accepted: set = set()
         pending = [cand]
         while pending:
