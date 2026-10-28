@@ -43,6 +43,12 @@ def retarget(m: model.Model, arch: int) -> bool:
     for b, (k, t) in zip(free, res):
         if k != "ok":
             return False
+        if "?PM" in t and "?PM" not in m.text:
+            # hint bits 102-103 (a trailing ?PMn on sm_86 and later):
+            # compilers never set them, so they are held at the seed's 0
+            m.fixed[b] = (m.seed >> b) & 1
+            m.ignored = [x for x in m.ignored if x != b]
+            continue
         if model.canon(t) != model.canon(m.text):
             live.append(b)
     if live:

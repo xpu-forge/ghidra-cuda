@@ -115,6 +115,31 @@ def family(base: str) -> str:
     return ""
 
 
+def _cubes(vals: set, n: int) -> list[dict[int, int]]:
+    """Cover a set of n-bit values exactly with sub-cubes, each given as
+    {bit position: value} for the positions it holds constant."""
+
+    def rec(vs: set, free: list[int], fixed: dict) -> list[dict]:
+        if not vs:
+            return []
+        fixed = dict(fixed)
+        for k in list(free):
+            bs = {(v >> k) & 1 for v in vs}
+            if len(bs) == 1:
+                fixed[k] = bs.pop()
+                free = [x for x in free if x != k]
+        if len(vs) == 1 << len(free):
+            return [fixed]
+        k = free[-1]
+        out = []
+        for bv in (0, 1):
+            sub = {v for v in vs if (v >> k) & 1 == bv}
+            out += rec(sub, free[:-1], {**fixed, k: bv})
+        return out
+
+    return rec(set(vals), list(range(n)), {})
+
+
 @dataclass
 class Emitter:
     prefix: str
@@ -441,10 +466,12 @@ class Emitter:
             if not withc or len(withc) == len(texts) or not (lead or trail):
                 continue
             empty = [v for v, t in texts.items() if t == ""]
-            for v in empty:
+            # one form per sub-cube of the values that print nothing, not per
+            # value: a wide group would otherwise give thousands of forms
+            for cube in _cubes(set(empty), len(g.bits)):
                 m2 = _copy.copy(m)
                 m2.fixed = dict(m.fixed)
-                m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+                m2.fixed.update({g.bits[k]: v for k, v in cube.items()})
                 m2.groups = m.groups[:gi] + m.groups[gi + 1 :]
                 self.form(m2, f"{tag}[-{gi}]")
             m3 = _copy.copy(m)
@@ -686,6 +713,30 @@ class Emitter:
                     continue
                 self.ctors.append(
                     f"# {tag}%{a}@{k}: {m.text}\n{head} {{ build pred_exec; {sem} }}\n"
+                )
+        # likewise an ancestor's overlap copy (<ancestor>!<k>), made to win an
+        # overlap with some other form, would take this form's words (the
+        # IMAD.MOV and IMAD.SHL aliases of IMAD): the same restriction on this
+        # form keeps it the more specific
+        eff = None
+        for a in anc:
+            for k, ex in enumerate(self.extras.get(a, [])):
+                if f"{a}!{k}" in self.skip or f"{tag}%{a}!{k}" in self.skip:
+                    continue
+                if eff is None:
+                    eff = Emitter.effective(m)
+                if any(eff.get(b, v) != v for b, v in ex.items()):
+                    continue  # the copy cannot take this form's words
+                more = self.constraint(
+                    {b: v for b, v in ex.items() if b not in pins and b not in eff}
+                )
+                if not more:
+                    continue
+                head = f":{disp} is {' & '.join(cons + more)}"
+                if head in self.skip:
+                    continue
+                self.ctors.append(
+                    f"# {tag}%{a}!{k}: {m.text}\n{head} {{ build pred_exec; {sem} }}\n"
                 )
         self.optabs_of[tag] = optabs
         import random as _r

@@ -481,7 +481,40 @@ def main(arch: int):
             )
     if drop_locs is not None:
         keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
+    if "--transplant" in sys.argv:
+        E, ov = last_differences(arch, lid, ov, settle)
     _score(lid, arch, ov)
+
+
+def last_differences(arch, lid, ov, settle):
+    """Forms still acting differently from the hand-written grammar after the
+    last rounds (a later pass can hand a form words of another root): their
+    copies are left out and the forms keep generic semantics."""
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    E = None
+    for _ in range(3):
+        words = list(BA.INTERCEPT_WORDS[arch])
+        _c, differ = BA.verify_semantics(arch, lid, sinc, words)
+        if not differ:
+            break
+        print(f"{len(differ)} forms still act differently: generic semantics")
+        for t in differ:
+            if "@" in t:
+                base, k = t.split("%")[-1].rsplit("@", 1)
+                if base in BA.HWCOPY and int(k) < len(BA.HWCOPY[base]):
+                    BA.HWCOPY[base][int(k)] = None
+                continue
+            BA.GENERIC.add(t)
+            ov.pop(t, None)
+        for base in list(BA.HWCOPY):
+            keep = [i for i, c in enumerate(BA.HWCOPY[base]) if c is not None]
+            BA.HWCOPY_LOC[base] = [BA.HWCOPY_LOC[base][i] for i in keep]
+            BA.HWCOPY[base] = [BA.HWCOPY[base][i] for i in keep]
+        E, errs = settle(ov)
+        if errs:
+            print(errs[:2000])
+            break
+    return E, ov
 
 
 def keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile):

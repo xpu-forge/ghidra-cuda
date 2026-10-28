@@ -49,9 +49,11 @@ def one(args):
             err = f"{type(e).__name__}: {e}"
     if best is not None:
         model.pin_special_numbers(best[1])
+        model.add_hidden_reuse(best[1])
         best[1].alternates = alternates(arch, ws, best[1])
         for a in best[1].alternates:
             model.pin_special_numbers(a)
+            model.add_hidden_reuse(a)
     return best or (cls, None, -1, [], err)
 
 
