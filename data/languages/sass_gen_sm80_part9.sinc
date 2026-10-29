@@ -395,7 +395,7 @@
  }
 
 # LEA.HI.X R10, P0, R8, R6, RZ, 0x6, !PT
-:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_840e781b64,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=529 & pf_74_74=1 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_840e781b64 & pt_8ce38f40d2 & pt_b04d7d25fb & pt_f0e817d22b { build pred_exec; pt_5be6811683 = sass_LEA(pt_b04d7d25fb, pt_43d14c46a7, pt_840e781b64, pt_8ce38f40d2, pt_68adbfee82); }
+:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_840e781b64,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=529 & pf_74_74=1 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_840e781b64 & pt_8ce38f40d2 & pt_b04d7d25fb & pt_f0e817d22b & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_43d14c46a7)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_840e781b64) + zext(lo) + zext(pt_68adbfee82); pt_5be6811683 = ls:4; local cy:1 = (ls >> 32) != 0; pt_b04d7d25fb = cy; }
 
 # LEA.X R10, P0, R8, R6, 0x6, !PT
 :"LEA"^"."^"X" pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_840e781b64,pt_a5483a58cd,pt_68adbfee82 is pred_exec & pf_0_11=529 & pf_73_74=2 & pf_80_80=0 & pf_91_91=0 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_840e781b64 & pt_a5483a58cd & pt_b04d7d25fb & g_lea_sh { build pred_exec;
@@ -406,7 +406,7 @@
  }
 
 # LEA.HI R10, P0, R8, R6, RZ, 0x6
-:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_92d939f9f4,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=529 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_92d939f9f4 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a { build pred_exec; pt_5be6811683 = sass_LEA(pt_b04d7d25fb, pt_f5fc3a058a, pt_92d939f9f4, pt_8ce38f40d2); }
+:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_92d939f9f4,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=529 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_92d939f9f4 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_f5fc3a058a)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_92d939f9f4) + zext(lo); pt_5be6811683 = ls:4; local cy:1 = (ls >> 32) != 0; pt_b04d7d25fb = cy; }
 
 # LEA.HI R10, P0, R8, R6, RZ, 0x6
 :"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_92d939f9f4,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=529 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_92d939f9f4 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a & pf_72_72=0 & ((op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d) { build pred_exec;
@@ -2430,7 +2430,7 @@
  }
 
 # LEA.HI.X R6, R8, c[0x0][0x170], RZ, 0x1, !PT
-:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_43d14c46a7,pt_c8cedf3e3f,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=2577 & pf_74_74=1 & pf_80_83=15 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_8ce38f40d2 & pt_c8cedf3e3f & pt_f0e817d22b { build pred_exec; pt_5be6811683 = sass_LEA(pt_43d14c46a7, pt_c8cedf3e3f, pt_8ce38f40d2, pt_68adbfee82); }
+:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_43d14c46a7,pt_c8cedf3e3f,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=2577 & pf_74_74=1 & pf_80_83=15 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_8ce38f40d2 & pt_c8cedf3e3f & pt_f0e817d22b & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_43d14c46a7)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_c8cedf3e3f) + zext(lo) + zext(pt_68adbfee82); pt_5be6811683 = ls:4; }
 
 # LEA.X R6, P0, R8, c[0x0][0x170], 0x1, !PT
 :"LEA"^"."^"X" pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_c8cedf3e3f,pt_a5483a58cd,pt_68adbfee82 is pred_exec & pf_0_11=2577 & pf_73_74=2 & pf_80_80=0 & pf_91_91=0 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_a5483a58cd & pt_b04d7d25fb & pt_c8cedf3e3f & g_lea_sh { build pred_exec;
@@ -2441,10 +2441,10 @@
  }
 
 # LEA.HI.X R6, P0, R8, c[0x0][0x170], RZ, 0x1, !PT
-:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_c8cedf3e3f,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=2577 & pf_74_74=1 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_8ce38f40d2 & pt_b04d7d25fb & pt_c8cedf3e3f & pt_f0e817d22b { build pred_exec; pt_5be6811683 = sass_LEA(pt_b04d7d25fb, pt_43d14c46a7, pt_c8cedf3e3f, pt_8ce38f40d2, pt_68adbfee82); }
+:"LEA"^"."^"HI"^"."^"X"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_43d14c46a7,pt_c8cedf3e3f,pt_35ec95cbf9,pt_8ce38f40d2,pt_68adbfee82 is pred_exec & pf_0_11=2577 & pf_74_74=1 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_43d14c46a7 & pt_5be6811683 & pt_68adbfee82 & pt_8ce38f40d2 & pt_b04d7d25fb & pt_c8cedf3e3f & pt_f0e817d22b & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_43d14c46a7)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_c8cedf3e3f) + zext(lo) + zext(pt_68adbfee82); pt_5be6811683 = ls:4; local cy:1 = (ls >> 32) != 0; pt_b04d7d25fb = cy; }
 
 # LEA.HI R6, P0, R8, c[0x0][0x170], RZ, 0x1
-:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_ac751f8092,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=2577 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_ac751f8092 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a { build pred_exec; pt_5be6811683 = sass_LEA(pt_b04d7d25fb, pt_f5fc3a058a, pt_ac751f8092, pt_8ce38f40d2); }
+:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_ac751f8092,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=2577 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_ac751f8092 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_f5fc3a058a)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_ac751f8092) + zext(lo); pt_5be6811683 = ls:4; local cy:1 = (ls >> 32) != 0; pt_b04d7d25fb = cy; }
 
 # LEA.HI R6, P0, R8, c[0x0][0x170], RZ, 0x1
 :"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_ac751f8092,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=2577 & pf_74_74=0 & pf_80_80=1 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_ac751f8092 & pt_b04d7d25fb & pt_f0e817d22b & pt_f5fc3a058a & pf_72_72=0 & ((op_full=0x211 | op_full=0x811 | op_full=0xA11 | op_full=0xC11) & g_lea_hi=1 & g_lea_sx=0 & g_lea_x=0 & g_pd_raw!=7 & hi_pd & rd & rs1 & g_lea_b & hi_rs & g_lea_sh & g_sh_d) { build pred_exec;
@@ -2458,7 +2458,7 @@
  }
 
 # LEA.HI R6, R8, c[0x0][0x170], RZ, 0x1
-:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_f5fc3a058a,pt_ac751f8092,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=2577 & pf_74_74=0 & pf_80_83=15 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_ac751f8092 & pt_f0e817d22b & pt_f5fc3a058a { build pred_exec; pt_5be6811683 = sass_LEA(pt_f5fc3a058a, pt_ac751f8092, pt_8ce38f40d2); }
+:"LEA"^"."^"HI"^pt_f0e817d22b pt_5be6811683,pt_f5fc3a058a,pt_ac751f8092,pt_35ec95cbf9,pt_8ce38f40d2 is pred_exec & pf_0_11=2577 & pf_74_74=0 & pf_80_83=15 & pf_91_91=0 & pt_35ec95cbf9 & pt_5be6811683 & pt_8ce38f40d2 & pt_ac751f8092 & pt_f0e817d22b & pt_f5fc3a058a & pf_64_71 { build pred_exec; local ro:4 = zext(pf_64_71:1) * 4; local rc:4 = *[register]:4 ro; local rz:1 = pf_64_71:1 != 255:1; rc = rc * zext(rz); local lh:8 = ((zext(rc) << 32) | zext(pt_f5fc3a058a)) << pt_8ce38f40d2; local lo:4 = lh(4); local ls:8 = zext(pt_ac751f8092) + zext(lo); pt_5be6811683 = ls:4; }
 
 # IMAD.WIDE.U32 R6, R9, c[0x0][0x168], R2
 :"IMAD.WIDE.U32"^pt_128f1a7b86 pt_5be6811683,pt_22b7783364,pt_01676da1c8,pt_a3e361c7dc is pred_exec & pf_0_11=2597 & pf_73_73=0 & pf_81_83=7 & pf_91_91=0 & pt_01676da1c8 & pt_128f1a7b86 & pt_22b7783364 & pt_5be6811683 & pt_a3e361c7dc & g_rc64 & g_wide_b & rd_raw { build pred_exec;
