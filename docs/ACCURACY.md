@@ -295,6 +295,17 @@ Hand-written roots that a generated copy shadows on every word they match are
 compiled out for that language (`$PROBE_WORK/guard_sm<arch>.txt`, read by
 `install.py`).
 
+**Random encodings.** On about 14,000 random encodings per language (every
+instruction class, operands and modifiers drawn at random, kept when `nvdisasm`
+accepts them) the languages render 93.0% (sm_60), 93.2% (sm_61), 94.6% (sm_50)
+and 93.2% (sm_52) of the words as `nvdisasm` does. The rest are mostly forms
+the probe seeds never reached (texture instructions, condition-code operands on
+branches, `LEA` with an immediate). `sass_gen_sm<arch>_x.sinc` adds
+constructors for instruction forms the generated layer does not render; each
+was checked word by word against `nvdisasm`, and they carry data-flow p-code
+only. `install.py` keeps that layer and its fields when it reinstalls the
+generated one.
+
 The corpus cubins decode with no unimplemented p-code (391 sm_60 and 514 sm_61
 instructions).
 

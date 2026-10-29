@@ -60,6 +60,9 @@ def neutral(text: str) -> str:
 PART_BYTES = 450_000  # the repository refuses files over 500 KB
 
 
+XBEGIN, XEND = "    # -- extra fields begin", "    # -- extra fields end"
+
+
 def write_split(dst: Path, stem: str, text: str) -> None:
     """Write <stem>.sinc, as consecutive parts it @includes when the text is
     larger than PART_BYTES.  Parts break only between statements, never inside
@@ -157,16 +160,27 @@ def main(repo: Path, archs: list[int]) -> None:
     fields128, fields64 = set(), set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
+        # a checked extra layer (sass_gen_sm<a>_x.sinc) and its fields survive
+        # a reinstall of the generated layer
+        xs = dst / f"sass_gen_sm{a}_x.sinc"
+        old_fields = dst / f"sass_gen_sm{a}_fields.sinc"
+        xblock = ""
+        if xs.exists() and old_fields.exists():
+            m = re.search(XBEGIN + r".*?" + XEND + r"\n", old_fields.read_text(), re.S)
+            xblock = m.group(0) if m else ""
         write_split(
             dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
+        if xs.exists():
+            g = dst / f"sass_gen_sm{a}.sinc"
+            g.write_text(g.read_text().rstrip("\n") + f'\n@include "{xs.name}"\n')
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
         if a >= 70:
             fields128.update(x for x in f if x.strip())
         else:
             # 64-bit languages each include only their own layers' fields
             (dst / f"sass_gen_sm{a}_fields.sinc").write_text(
-                "\n".join(sorted(x for x in f if x.strip())) + "\n"
+                "\n".join(sorted(x for x in f if x.strip())) + "\n" + xblock
             )
             fields64.add(a)
         for hw in HW.get(a, []):
