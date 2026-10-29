@@ -368,7 +368,7 @@ def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
                 env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
             )
             if not out.exists():
-                raise RuntimeError(r.stdout[-3000:])
+                raise RuntimeError((r.stdout + r.stderr)[-6000:])
             for ln in out.read_text().splitlines():
                 parts = ln.split("\t", 1)[1].split("\u0001")
                 res.append((parts[0], parts[1:]))

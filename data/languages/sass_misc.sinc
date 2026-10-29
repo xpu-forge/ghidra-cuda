@@ -22,6 +22,7 @@
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :CS2R rd64, sr_src         is pred_exec & op_full=0x805 & p3m_cs2r_w=1
                             & rd64 & sr_src
 {
@@ -32,10 +33,12 @@
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"CS2R.32" rd, sr_src      is pred_exec & op_full=0x805 & p3m_cs2r_w=0
                             & rd & sr_src
@@ -43,6 +46,7 @@
     build pred_exec;
     rd = sr_src;
 }
+@endif
 @endif
 @endif
 @endif
@@ -93,6 +97,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"DEPBAR.LE" r2x_depbar_sb, depbar_cnt
                           is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=1 & r2x_depbar_set=0
@@ -105,10 +110,12 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=0
@@ -116,6 +123,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 {
     DepBarrier();
 }
+@endif
 @endif
 @endif
 @endif
@@ -152,12 +160,14 @@ p3m_wpred: "!"^g_pacc^","   is g_pacc & g_pacc_neg=1                   { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :WARPSYNC p3m_wpred^imm32u_disp  is pred_exec & op_full=0x948 & p3m_wpred
                                   & imm32u & imm32u_disp
 {
     build pred_exec;
     WarpSync(imm32u_disp);
 }
+@endif
 @endif
 @endif
 @endif
@@ -232,6 +242,7 @@ shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm
                         is pred_exec & op_full=0xF89 & shfl_mode
                          & hi_pd & rd & rs1 & shfl_b_imm & shfl_c_imm
@@ -241,6 +252,7 @@ shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
     rd = ShflSync(rs1, shfl_b_imm, shfl_c_imm);
     hi_pd = ShflPred(shfl_b_imm);
 }
+@endif
 @endif
 @endif
 @endif
@@ -302,6 +314,7 @@ vote_rd: rd               is rd
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"VOTE.ALL" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
@@ -314,10 +327,12 @@ vote_rd: rd               is rd
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"VOTE.ALL" hi_pd, vote_src           is pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw=0xff
@@ -330,10 +345,12 @@ vote_rd: rd               is rd
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw!=0xff
@@ -347,10 +364,12 @@ vote_rd: rd               is rd
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw=0xff
@@ -359,6 +378,7 @@ vote_rd: rd               is rd
     build pred_exec;
     hi_pd = VoteAny(vote_src);
 }
+@endif
 @endif
 @endif
 @endif
@@ -372,6 +392,7 @@ vote_rd: rd               is rd
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"VOTEU.ANY" ureg_d, hi_upd, vote_src  is pred_exec & op_full=0x886
                          & hi_vote_mode=1 & ureg_d & hi_upd & vote_src
 {
@@ -379,6 +400,7 @@ vote_rd: rd               is rd
     ureg_d = VoteBallot(vote_src);
     hi_upd = VoteAny(vote_src);
 }
+@endif
 @endif
 @endif
 @endif
@@ -435,6 +457,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src
                              is pred_exec & op_full=0x2BD & g_pd_raw=7
                               & uflo_t & uflo_sh & ureg_d & uflo_src
@@ -448,10 +471,12 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"FLO"^uflo_t^uflo_sh rd, uflo_src
                              is pred_exec & op_full=0xD00 & g_pd_raw=7
@@ -462,6 +487,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
     build uflo_src;
     rd = FindLeadingOne(uflo_src);
 }
+@endif
 @endif
 @endif
 @endif
@@ -515,6 +541,7 @@ redux_ty:                 is g_signed=0 { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"REDUX"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=0
                            & g_signed & redux_ty & ureg_d & rs1
@@ -526,10 +553,12 @@ redux_ty:                 is g_signed=0 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"REDUX.OR"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=1
@@ -542,10 +571,12 @@ redux_ty:                 is g_signed=0 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"REDUX.XOR"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=2
@@ -558,10 +589,12 @@ redux_ty:                 is g_signed=0 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"REDUX.SUM"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=3
@@ -574,10 +607,12 @@ redux_ty:                 is g_signed=0 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"REDUX.MIN"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=4
@@ -591,10 +626,12 @@ redux_ty:                 is g_signed=0 { }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"REDUX.MAX"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=5
@@ -604,6 +641,7 @@ redux_ty:                 is g_signed=0 { }
     local sgn:1 = g_signed;
     ureg_d = ReduxMax(rs1, sgn);
 }
+@endif
 @endif
 @endif
 @endif
@@ -685,6 +723,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"ATOMG.E.CAS"^r2m_sems hi_pd, rd, p3m_taddr, rs2, hi_rs
                           is pred_exec & op_full=0x3A9 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
@@ -697,12 +736,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @endif
 @endif
 @endif
+@endif
 
 # Volta/Turing spelling of the exchange. nvcc emits 0x3A8 on sm_70/72/75,
 # where sm_80+ uses 0x9A8 below.
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_taddr, rs2
                           is pred_exec & op_full=0x3A8 & mem_e=1
@@ -712,6 +753,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_taddr, rs2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -734,6 +776,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=1 & hi_pd2=1
@@ -746,10 +789,12 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @endif
 @endif
 @endif
+@endif
 @else
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
@@ -759,6 +804,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_aaddr, rs2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -813,12 +859,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
 
 {
     build pred_exec;
     rd = popcount(rs2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -859,6 +907,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"SHF.L.U64.HI" rd, rs1, hi_rs, imm32u_disp
                            is pred_exec & op_full=0x419
                             & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -875,6 +924,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @endif
 @endif
 @endif
+@endif
 
 # ============================================================================
 # MEMBAR — Memory Barrier (opcode 0x992)
@@ -883,12 +933,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :MEMBAR                    is pred_exec & op_full=0x992
 
 {
     build pred_exec;
     MemBar();
 }
+@endif
 @endif
 @endif
 @endif
@@ -901,12 +953,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :ERRBAR                    is pred_exec & op_full=0x9AB
 
 {
     build pred_exec;
     ErrBar();
 }
+@endif
 @endif
 @endif
 @endif
@@ -919,12 +973,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :CCTL                      is pred_exec & op_full=0x98F
 
 {
     build pred_exec;
     CacheCtl();
 }
+@endif
 @endif
 @endif
 @endif
@@ -959,12 +1015,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :POPC rd, ureg_s2         is pred_exec & op_full=0xD09 & rd & ureg_s2
 
 {
     build pred_exec;
     rd = popcount(ureg_s2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -984,6 +1042,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm
                         is pred_exec & op_full=0x589 & shfl_mode
                          & hi_pd & rd & rs1 & rs2 & shfl_c_imm
@@ -997,11 +1056,13 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 @endif
 @endif
 @endif
+@endif
 
 # 0x389 — register lane + register clamp.
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
                         is pred_exec & op_full=0x389 & shfl_mode
@@ -1012,6 +1073,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     rd = ShflSync(rs1, rs2, hi_rs);
     hi_pd = ShflPred(rs2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -1042,6 +1104,7 @@ define pcodeop B2rResult;
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"B2R.RESULT" rd, hi_pd   is pred_exec & op_full=0x31C & r2x_b2r_mode=1
                            & rd & hi_pd
 
@@ -1054,6 +1117,7 @@ define pcodeop B2rResult;
 @endif
 @endif
 @endif
+@endif
 
 # ============================================================================
 # WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
@@ -1062,12 +1126,14 @@ define pcodeop B2rResult;
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :WARPSYNC p3m_wpred^rs2   is pred_exec & op_full=0x348 & p3m_wpred & rs2
 
 {
     build pred_exec;
     WarpSync(rs2:4);
 }
+@endif
 @endif
 @endif
 @endif
@@ -1184,6 +1250,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp
                            is pred_exec & op_full=0x81A
                             & sgxt_w & sgxt_t & rd & rs1 & imm32u_disp
@@ -1192,6 +1259,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
     build pred_exec;
     rd = SignExtractBits(rs1, imm32u_disp);
 }
+@endif
 @endif
 @endif
 @endif
@@ -1230,6 +1298,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
                                & bmov_bhi=0 & hi_stg_flag_bit84=1
 
@@ -1237,6 +1306,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
     build pred_exec;
     rd = Bmov(bmov_bidx);
 }
+@endif
 @endif
 @endif
 @endif
@@ -1266,10 +1336,12 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :UNKNOWN                  is lo64 & hi_bits
 {
     # no semantics — opcode wasn't recognized; decompiler may elide
 }
+@endif
 @endif
 @endif
 @endif

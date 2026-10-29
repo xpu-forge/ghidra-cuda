@@ -44,9 +44,17 @@ def ranges_of(bits: list[int]) -> list[tuple[int, int]]:
     return out
 
 
+PCREL: dict[str, int] = {}  # quoted atom -> its PC-relative value at address 0
+
+
 def q(s: str) -> str:
+    pc = "\u00a7" in s
     s = s.replace("\u00a7", "")
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    out = '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    hx = re.match(r"^(-?)0x([0-9a-fA-F]+)$", s)
+    if pc and hx:
+        PCREL[out] = int(hx.group(2), 16) * (-1 if hx.group(1) else 1)
+    return out
 
 
 def score(m: M.Model, n: int = 64) -> int:
@@ -609,6 +617,20 @@ class Emitter:
         mn_syms = [x for x in mn if not x.startswith('"')]
         syms = mn_syms + optabs
         pins = dict(m.fixed)
+        # a group that prints nothing still accepts only its values (a
+        # reserved value left out of it must not match): pin each bit all its
+        # values agree on, since no sub-table carries the constraint
+        for g in m.groups:
+            if (
+                g.numeric is None
+                and g.values
+                and not g.segments
+                and not getattr(g, "literal", False)
+            ):
+                for k, b in enumerate(g.bits):
+                    vals = {(v >> k) & 1 for v in g.values}
+                    if len(vals) == 1 and b not in pins:
+                        pins[b] = vals.pop()
         cons = ["pred_exec"] + self.constraint(pins) + sorted(set(syms))
         eff = dict(pins)
         for g in m.groups:
@@ -985,6 +1007,17 @@ class Emitter:
                     ],
                 )
                 self.opkind[t] = kind
+                out.append(t)
+            elif len(op) == 1 and op[0] in PCREL:
+                # a PC-relative number fixed by the form: the text nvdisasm
+                # printed is the target at address 0, so compute it here
+                v = PCREL[op[0]]
+                e = f"inst_start + {v:#x}" if v >= 0 else f"inst_start - {-v:#x}"
+                t = self.table(
+                    f"oppc{v}",
+                    [f"@T@: val is epsilon [ val = {e}; ] {{ export *:8 val; }}"],
+                )
+                self.opkind[t] = "target"
                 out.append(t)
             else:
                 lit = "".join(x[1:-1] for x in op)

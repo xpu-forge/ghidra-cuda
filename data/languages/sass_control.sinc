@@ -126,6 +126,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
                                  & p3a_cpredc & bra_target
 
@@ -133,6 +134,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
     build pred_exec;
     goto bra_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -211,6 +213,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
                                  & p3a_cpredc & bra_target
 
@@ -218,6 +221,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     goto bra_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -233,6 +237,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BRA.DIV p3a_cpredc^bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
                                   & p3a_cpredc & bra_umask & bra_target
 
@@ -245,10 +250,12 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :BRA.CONV p3a_cpredc^bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
                                   & p3a_cpredc & bra_umask & bra_target
@@ -258,6 +265,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     local take:1 = BranchDivergent(bra_umask);
     if (take != 0) goto bra_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -274,12 +282,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :EXIT p3a_cpred  is pred_exec & op_full=0x94D & p3a_cpred
 
 {
     build pred_exec;
     return [pc];
 }
+@endif
 @endif
 @endif
 @endif
@@ -309,6 +319,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
 
 {
@@ -316,6 +327,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     local target:8 = zext(imm32_disp);
     call [target];
 }
+@endif
 @endif
 @endif
 @endif
@@ -333,12 +345,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
     call bra_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -396,6 +410,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
          & p3a_cpredc & rs1 & p3a_ret_target
@@ -408,10 +423,12 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
@@ -421,6 +438,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     call p3a_ret_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -438,12 +456,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
     call bra_target;
 }
+@endif
 @endif
 @endif
 @endif
@@ -484,6 +504,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
@@ -496,10 +517,12 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
@@ -509,6 +532,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     build pred_exec;
     return [pc];
 }
+@endif
 @endif
 @endif
 @endif
@@ -531,12 +555,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
                 & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
     # no semantics — this is a scheduling no-op
 }
+@endif
 @endif
 @endif
 @endif
@@ -559,10 +585,12 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
 {
     # no semantics — this is a scheduling no-op
 }
+@endif
 @endif
 @endif
 @endif
@@ -627,6 +655,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"BAR.SYNC" p3a_baridx
         is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=0
          & p3a_bar_cntr=0 & p3a_baridx
@@ -639,10 +668,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.SYNC.DEFER_BLOCKING" p3a_baridx
         is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=1
@@ -656,10 +687,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.SYNCALL"
         is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=0
@@ -671,10 +704,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.SYNCALL.DEFER_BLOCKING"
         is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=1
@@ -686,10 +721,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.POPC" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
@@ -703,10 +740,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.POPC.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
@@ -720,10 +759,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.AND" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
@@ -737,10 +778,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.AND.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
@@ -754,10 +797,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.OR" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
@@ -771,10 +816,12 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BAR.RED.OR.DEFER_BLOCKING" p3a_baridx, g_pp
         is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
@@ -784,6 +831,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
     local b:4 = p3a_baridx;
     BarrierSync(b);
 }
+@endif
 @endif
 @endif
 @endif
@@ -824,6 +872,7 @@ bssy_target: reloc   is imm32
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
 
@@ -835,10 +884,12 @@ bssy_target: reloc   is imm32
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target   is pred_exec & op_full=0x945
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
@@ -847,6 +898,7 @@ bssy_target: reloc   is imm32
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
 @endif
 @endif
 @endif
@@ -864,6 +916,7 @@ bssy_target: reloc   is imm32
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BSYNC p3a_cpredc^bar_bidx     is pred_exec & op_full=0x941
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0
 
@@ -875,10 +928,12 @@ bssy_target: reloc   is imm32
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :BSYNC.RECONVERGENT p3a_cpredc^bar_bidx   is pred_exec & op_full=0x941
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0
@@ -891,6 +946,7 @@ bssy_target: reloc   is imm32
 @endif
 @endif
 @endif
+@endif
 
 # ============================================================================
 # YIELD — Yield Execution
@@ -899,12 +955,14 @@ bssy_target: reloc   is imm32
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :YIELD p3a_cpred is pred_exec & op_full=0x946 & p3a_cpred
 
 {
     build pred_exec;
     Yield();
 }
+@endif
 @endif
 @endif
 @endif
@@ -926,11 +984,13 @@ bssy_target: reloc   is imm32
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :BREAK p3a_cpredc^bar_bidx     is pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
 
 {
     build pred_exec;
 }
+@endif
 @endif
 @endif
 @endif

@@ -611,7 +611,7 @@ def numericize(g: Group) -> None:
         return
     n = len(g.bits)
     for signed in (False, True):
-        for scale in (1, 2, 4, 8, 16):
+        for scale in (1, 2, 4, 8, 16, 32, 64, 128):
             for style in ("hex", "dec"):
                 for plus in (0, 1, 2):
                     for zero_empty in (False, True):
@@ -1223,12 +1223,14 @@ def special_values(n: int) -> set[int]:
     return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
 
 
-def dense_seed(m: Model) -> int | None:
+def dense_seed(m: Model, top: bool = False) -> int | None:
     """The seed made generic: every run of eight or more bits in a wide
     unfitted group, or in a numeric group sitting at a special value, is set
     to a value with several bits set, so no single flip reaches a special
     value (0, 1, a power of two) whose alias would merge the run with the
     mnemonic; and a register field at RZ/URZ is moved to a real register.
+    With top, a wide number also gets its top bit set (a negative value
+    shows whether the number is printed signed for every other field value).
     None when nothing changes."""
     w, hit = m.seed, False
     zero_regs = ("RZ", "URZ")
@@ -1260,7 +1262,7 @@ def dense_seed(m: Model) -> int | None:
                     hit = True
             continue
         if g.numeric is not None and (
-            len(g.bits) < 8 or sv not in special_values(len(g.bits))
+            len(g.bits) < 8 or (sv not in special_values(len(g.bits)) and not top)
         ):
             continue
         bs = sorted(g.bits)
@@ -1276,6 +1278,8 @@ def dense_seed(m: Model) -> int | None:
             if len(r) < 8:
                 continue
             v = 0x2A3C5 & ((1 << (len(r) - 1)) - 1)
+            if top and r is runs[-1]:
+                v |= 1 << (len(r) - 1)
             for k, b in enumerate(r):
                 w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
             hit = True
@@ -1351,8 +1355,16 @@ def fit_numeric(m: Model, g: Group) -> None:
                     "signed": False,
                     "scale": 1,
                 }
-                if all(
-                    fmt_numeric(rule, v).strip() == s_.strip() for v, s_ in vals.items()
+                # zero, infinities and NaNs print with the sign another field
+                # shows (-0.0, -INF): the bit pattern decides the kind, not them
+                plain = {
+                    v: s_
+                    for v, s_ in vals.items()
+                    if s_.strip().lstrip("+-") not in ("INF", "QNAN", "NAN", "0.0", "0")
+                }
+                if len(plain) >= 16 and all(
+                    fmt_numeric(rule, v).strip() == s_.strip()
+                    for v, s_ in plain.items()
                 ):
                     g.numeric = rule
                     return
@@ -1363,7 +1375,7 @@ def fit_numeric(m: Model, g: Group) -> None:
             return -int(t[3:], 16) if t.startswith("-") else int(t, 16)
 
         for signed in (True, False):
-            for scale in (1, 2, 4, 8, 16):
+            for scale in (1, 2, 4, 8, 16, 32, 64, 128):
                 for bias in sorted({pv(vals[0]) if 0 in vals else 16, 16, 8, 0}):
                     rule = {
                         "width": n,
@@ -1381,7 +1393,7 @@ def fit_numeric(m: Model, g: Group) -> None:
         if not pool:
             continue
         for signed in (False, True):
-            for scale in (1, 2, 4, 8, 16):
+            for scale in (1, 2, 4, 8, 16, 32, 64, 128):
                 for style in ("hex", "dec"):
                     for plus in (0, 1, 2):
                         for zero_empty in (False, True):

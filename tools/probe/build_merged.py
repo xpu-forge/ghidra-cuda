@@ -8,6 +8,7 @@ hand-written semantics transplanted where available).
 from __future__ import annotations
 
 import collections
+import copy
 import json
 import pickle
 import re
@@ -732,10 +733,15 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
                 if mm and ("@" in mm.group(1) or mm.group(1).split("!")[0] in whole):
                     culprits.add(mm.group(1).split("!")[0])
+        trial = None
         if not culprits:
-            # not attributable to one copy: give back every copy and whole body
+            # not attributable to one copy: give back every copy and whole
+            # body, but only keep that if it brings the words back
             culprits = {f"{b}@{k}" for b, v in BA.HWCOPY.items() for k in range(len(v))}
             culprits |= set(whole)
+            trial = copy.deepcopy(
+                (BA.HWCOPY, BA.HWCOPY_LOC, BA.HWCOPY_REFUSED, ov, whole)
+            )
         print(f"{len(lost)} words lost: {len(culprits)} copies withdrawn")
         for t in culprits:
             if "@" in t:
@@ -754,6 +760,19 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
         E, errs = settle(ov)
         if errs:
             raise SystemExit(errs[:2000])
+        if trial is not None:
+            ok2 = exact_count(arch, lid)[1]
+            back = [w for w, a, b in zip(hw_words, base_ok, ok2) if a and not b]
+            if len(back) >= len(lost):
+                # the copies were not the cause: keep them, accept the loss
+                BA.HWCOPY, BA.HWCOPY_LOC, BA.HWCOPY_REFUSED, ov, whole = trial
+                E, errs = settle(ov)
+                if errs:
+                    raise SystemExit(errs[:2000])
+                print(
+                    f"withdrawing every copy did not bring the {len(lost)} words back: copies kept"
+                )
+                break
     words = list(BA.INTERCEPT_WORDS[arch])
     BA.verify_semantics(arch, lid, sinc, words)  # the observed words, as built
     return E, ov

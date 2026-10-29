@@ -80,12 +80,14 @@
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"TCGEN05.ST" "[" rs1 "]", rs2          is pred_exec & op_full=0xD24 & rs1 & rs2
 
 {
     build pred_exec;
     Tcgen05St(rs1, rs2);
 }
+@endif
 @endif
 @endif
 @endif
@@ -190,12 +192,14 @@
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"F2FP.E3M2" rd, rs1                     is pred_exec & op_full=0x343 & rd & rs1
 
 {
     build pred_exec;
     rd = F2Fp6(rs1);
 }
+@endif
 @endif
 @endif
 @endif
@@ -307,6 +311,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # UNKNOWN rather than silently rendering with the wrong destination file.
 
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"MOV.64" rd64, imm64_disp    is pred_exec & op_full=0x402 & mov64_mod=0x00
                                  & rd64 & imm64_disp
 {
@@ -314,7 +319,9 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     rd64 = imm64_disp;
 }
 @endif
+@endif
 
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"UMOV.64" ureg_d64, imm64_disp  is pred_exec & op_full=0x482 & mov64_mod=0x08
                                     & ureg_d64 & imm64_disp
@@ -322,6 +329,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     build pred_exec;
     ureg_d64 = imm64_disp;
 }
+@endif
 @endif
 
 # ============================================================================
@@ -348,6 +356,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 # then 0x835 stays as-is rather than colliding.
 
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"IADD.64" rd64, rs1_64, rs2_64      is pred_exec & op_full=0x235
                                         & rd64 & rs1_64 & rs2_64
 {
@@ -355,7 +364,9 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     rd64 = rs1_64 + rs2_64;
 }
 @endif
+@endif
 
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"IADD.64" rd64, rs1_64, ureg_s2_64  is pred_exec & op_full=0xC35
                                         & rd64 & rs1_64 & ureg_s2_64
@@ -363,6 +374,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     build pred_exec;
     rd64 = rs1_64 + ureg_s2_64;
 }
+@endif
 @endif
 
 # ============================================================================
@@ -408,6 +420,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 @ifndef GEN_SM101
 @ifndef GEN_SM103
 @ifndef GEN_SM120
+@ifndef GEN_SM120
 :"BRA.U" upred_idx, bra_target        is pred_exec & op_full=0x547 & ubra_tag=1
                                          & upred_neg=0 & upred_idx & bra_target
 {
@@ -418,10 +431,12 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
 @endif
 @endif
 @endif
+@endif
 
 @ifndef GEN_SM100
 @ifndef GEN_SM101
 @ifndef GEN_SM103
+@ifndef GEN_SM120
 @ifndef GEN_SM120
 :"BRA.U" "!"^upred_idx, bra_target    is pred_exec & op_full=0x547 & ubra_tag=1
                                          & upred_neg=1 & upred_idx & bra_target
@@ -429,6 +444,7 @@ ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
     build pred_exec;
     if (upred_idx == 0) goto bra_target;
 }
+@endif
 @endif
 @endif
 @endif
