@@ -314,6 +314,25 @@ class Emitter:
                     if rf in ("P", "UP"):
                         self._pred_tables.add(t)
                     return t
+                if n == 4 and all(s == f"B{v}" for v, s in render.items()):
+                    # convergence barriers: B0..B7 are the language's barrier
+                    # registers, B8..B15 have none and are their number
+                    raw, top = self.fld(lo, hi), self.fld(hi, hi)
+                    bv = self.fld(lo, lo + 2, "rb")
+                    if bv not in self._attached:
+                        self._attached[bv] = "B"
+                        bregs = " ".join(f"B{i}" for i in range(8))
+                        self.attach.append(f"attach variables [ {bv} ] [ {bregs} ];")
+                    t = self.table(
+                        f"wrapb{fname}",
+                        [
+                            f"@T@: {fname} is {fname} & {top}=0 & {bv} {{ export {bv}; }}",
+                            f"@T@: {fname} is {fname} & {top}=1 & {raw} "
+                            f"{{ export *[const]:1 {raw}; }}",
+                        ],
+                    )
+                    self._num_tables.add(t)
+                    return t
                 t = self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
                 self._note_group(t, g.bits, render)
                 return t

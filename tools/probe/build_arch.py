@@ -844,7 +844,7 @@ def resolve_clashes(
     E = emit_arch(arch, R, ov)
     errs = compile_fn(E)
     orders = 0
-    for _ in range(16):
+    for _ in range(40):
         c = clashes(errs, L / f"sass_gen_sm{arch}.sinc", E, arch) - SKIP
         imp = impossible(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
         if imp:

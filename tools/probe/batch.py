@@ -52,11 +52,13 @@ def one(args):
     return best or (cls, None, -1, [], err)
 
 
-def alternates(arch, ws, m, limit=6):
+def alternates(arch, ws, m, limit=None):
     """Further root forms for the class's seed words the model declines
     (a dimension bit refused at the seed but valid with another value, say).
     Each is probed from the first uncovered word and kept when it renders no
     word wrongly."""
+    if limit is None:
+        limit = int(__import__("os").environ.get("PROBE_ALT_LIMIT", "6"))
     models, out, tried = [m], [], set()
     res = dict(zip(ws, nv.decode(arch, ws)))
     for _ in range(limit):

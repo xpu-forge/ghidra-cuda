@@ -171,6 +171,9 @@ def intercepts(arch: int, lid: str) -> set[str]:
     }
 
 
+DRAWN: set = set()  # words drawn at random, not seen in compiled code
+
+
 def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     """Hand-written root constructors (file:line) every one of whose observed
     words the generated layer renders exactly."""
@@ -189,6 +192,15 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
         {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
         | set(BA.corpus_words(arch))
     )
+    # words drawn at random to widen the checks (variant -1) were never seen
+    # in compiled code: a root is not kept for them alone
+    drawn = {
+        model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+        for r in recs
+        if r.get("variant") == -1
+    } - set(BA.corpus_words(arch))
+    DRAWN.clear()
+    DRAWN.update(drawn)
     hw = CT.ctors(f"SASS:LE:64:sm_{arch}", arch, words)
     ref = nv.decode_raw(arch, words)
     HW_RES[:] = list(zip(words, hw, ref))
@@ -196,9 +208,9 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     ok_by_loc = collections.defaultdict(
         lambda: [0, 0, 0, 0]
     )  # words, generated exact, hand-written exact, decoded only by hand-written
-    for (htxt, locs), (k, t), g in zip(hw, ref, gen):
+    for w, (htxt, locs), (k, t), g in zip(words, hw, ref, gen):
         # reserved encodings nvdisasm prints as INVALIDn are not scored
-        if not locs or k != "ok" or "INVALID" in t:
+        if not locs or k != "ok" or "INVALID" in t or w in drawn:
             continue
         g = g.split("\u0001")[0]
         gexact = not g.startswith("<none>") and (
@@ -966,8 +978,10 @@ def exact_count(arch: int, lid: str) -> tuple[int, list]:
     got = CT.ctors(lid, arch, words)
     ok = []
     for (w, _, (k, t)), (txt, _locs) in zip(HW_RES, got):
+        # a drawn word never makes a change cost or earn anything
         ok.append(
-            k == "ok"
+            w in DRAWN
+            or k == "ok"
             and "INVALID" not in t
             and (gcheck.norm(txt) == gcheck.norm(t) or gcheck.float_equiv(t, txt))
         )
@@ -982,6 +996,8 @@ def restore_roots(arch, lid, drop_locs, files, covered, E, write_and_compile):
     cand = set()
     for (w, (htxt, locs), (k, t)), good in zip(HW_RES, ok):
         if good or k != "ok" or "INVALID" in t or not locs or locs[0] not in drop_locs:
+            continue
+        if w in DRAWN:
             continue
         if gcheck.norm(htxt) == gcheck.norm(t) or gcheck.float_equiv(t, htxt):
             cand.add(locs[0])

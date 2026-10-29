@@ -122,6 +122,19 @@ bra_target: reloc  is ubra_lo & ubra_hi
     export *:8 reloc;
 }
 
+# With the condition predicate at PT nvdisasm prints the target as the only
+# operand, so that case is its own constructor: an empty p3a_cpredc would
+# still count as an operand.
+@ifndef GEN_SM90
+:BRA bra_target                  is pred_exec & op_full=0x947 & ubra_tag=0
+                                 & g_pacc_raw=7 & g_pacc_neg=0 & bra_target
+{
+    build pred_exec;
+    goto bra_target;
+}
+@endif
+
+@ifndef GEN_SM90
 :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
                                  & p3a_cpredc & bra_target
 
@@ -129,6 +142,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
     build pred_exec;
     goto bra_target;
 }
+@endif
 
 @else
 
@@ -673,6 +687,17 @@ bssy_target: reloc   is imm32
 {
     export *:8 reloc;
 }
+
+# With the condition predicate at PT only the barrier and the target are
+# operands (an empty p3a_cpredc would still count as one).
+@ifndef GEN_SM90
+:BSSY bar_bidx, bssy_target     is pred_exec & op_full=0x945
+                        & hi_reconv=0 & g_pacc_raw=7 & g_pacc_neg=0 & bar_bidx & bar_bhi=0 & bssy_target
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
 
 @ifndef GEN_SM90
 :BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
