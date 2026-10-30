@@ -1019,4 +1019,11 @@ def _score(lid, arch, ov):
 
 
 if __name__ == "__main__":
+    import os
+
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # set and dict-of-set iteration over strings follows the per-process
+        # hash salt; fix it so two builds from the same inputs agree
+        os.environ["PYTHONHASHSEED"] = "0"
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     main(int(sys.argv[1]))

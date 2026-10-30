@@ -9,9 +9,11 @@ import collections
 import json
 import os
 import pickle
+import random
 import re
 import subprocess
 import sys
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -959,18 +961,34 @@ def order_overlaps(arch: int, E: emit.Emitter, spec: str) -> int:
             continue
         both = dict(pa)
         both.update(pb)
-        w = ma.seed
-        for b, v in both.items():
-            w = (w & ~(1 << b)) | (v << b)
-        todo.append((ta, tb, ma, mb, pa, pb, w))
-    res = nv.decode(arch, [t[-1] for t in todo])
+        # several words of the overlap, not one: a copy covers the whole
+        # overlap, so its form must render every one of them right (a base
+        # register at RZ prints [RZ] at offset 0 but an address otherwise)
+        rng = random.Random(zlib.crc32((ta + "|" + tb).encode()))
+        seeds = [ma.seed, mb.seed]
+        seeds += [x.word_for(a) for x in (ma, mb) for a in model._assigns(x, 4, rng)]
+        ws = []
+        for w in seeds:
+            for b, v in both.items():
+                w = (w & ~(1 << b)) | (v << b)
+            if w not in ws:
+                ws.append(w)
+        todo.append((ta, tb, ma, mb, pa, pb, ws))
+    allw = sorted({w for t in todo for w in t[-1]})
+    ref = dict(zip(allw, nv.decode(arch, allw)))
     added = 0
-    for (ta, tb, ma, mb, pa, pb, w), (k, t) in zip(todo, res):
-        if k != "ok" or model.reserved(t):
+    for ta, tb, ma, mb, pa, pb, ws in todo:
+        good = [w for w in ws if ref[w][0] == "ok" and not model.reserved(ref[w][1])]
+        if not good:
             continue
-        ra, rb = own_render(ma, w), own_render(mb, w)
-        oka = ra is not None and model.canon(ra) == model.canon(model.strip_guard(t))
-        okb = rb is not None and model.canon(rb) == model.canon(model.strip_guard(t))
+
+        def right(m, w):
+            r = own_render(m, w)
+            want = model.canon(model.strip_guard(ref[w][1]))
+            return r is not None and model.canon(r) == want
+
+        oka = all(right(ma, w) for w in good)
+        okb = all(right(mb, w) for w in good)
         if oka == okb:
             continue
         win, other = (ta, pb) if oka else (tb, pa)

@@ -5992,9 +5992,9 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [R16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=2 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd64 = AtomicAdd(sm_addr, rs2_64);
+    rd = AtomicMax(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16], R24
@@ -6004,19 +6004,19 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [R16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=3 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd64 = AtomicInc(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [R16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=4 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicDec(sm_addr, rs2_64);
+    rd = AtomicAnd(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16], R24
 :"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+
+    rd = AtomicOr(sm_addr, rs2);
+ }
+
+# ATOMS.ADD R8, [R16], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
     rd = AtomicOr(sm_addr, rs2);
  }
@@ -6034,24 +6034,42 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [R16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=8 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=8 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd64 = AtomicExch(sm_addr, rs2_64);
+    rd = AtomicExch(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16.X4], R24
 :"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_6d4ee4680a, pt_f4e050b64e); }
 
 # ATOMS.ADD R8, [R16.X4], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=3 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=1 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd = AtomicInc(sm_addr, rs2);
+    rd = AtomicMin(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16.X4], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=4 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd64 = AtomicXor(sm_addr, rs2_64);
+    rd = AtomicDec(sm_addr, rs2);
+ }
+
+# ATOMS.ADD R8, [R16.X4], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+
+    rd = AtomicAnd(sm_addr, rs2);
+ }
+
+# ATOMS.ADD R8, [R16.X4], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+
+    rd64 = AtomicAnd(sm_addr, rs2_64);
+ }
+
+# ATOMS.ADD R8, [R16.X4], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+
+    rd = AtomicXor(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [RZ], R24
@@ -6070,27 +6088,21 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [R16.X8], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=1 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
-
-    rd = AtomicMin(sm_addr, rs2);
- }
-
-# ATOMS.ADD R8, [R16.X8], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=1 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicMin(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [R16.X8], R24
 :"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=3 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
     rd = AtomicInc(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16.X8], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=3 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
 
-    rd64 = AtomicAnd(sm_addr, rs2_64);
+    rd64 = AtomicInc(sm_addr, rs2_64);
+ }
+
+# ATOMS.ADD R8, [R16.X8], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_6b0310e839,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=2 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6b0310e839 & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+
+    rd64 = AtomicOr(sm_addr, rs2_64);
  }
 
 # ATOMS.ADD R8, [RZ], R24
@@ -6103,21 +6115,39 @@ pt_780a9410ee: "UR217" is epsilon {  }
 :"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_a5ea11cdcd, pt_f4e050b64e); }
 
 # ATOMS.ADD R8, [R16.X16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd64 = AtomicAnd(sm_addr, rs2_64);
+    rd = AtomicAdd(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16.X16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=4 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd = AtomicXor(sm_addr, rs2);
+    rd = AtomicDec(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [R16.X16], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd = AtomicXor(sm_addr, rs2);
+    rd = AtomicOr(sm_addr, rs2);
+ }
+
+# ATOMS.ADD R8, [R16.X16], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+
+    rd64 = AtomicOr(sm_addr, rs2_64);
+ }
+
+# ATOMS.ADD R8, [R16.X16], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+
+    rd64 = AtomicXor(sm_addr, rs2_64);
+ }
+
+# ATOMS.ADD R8, [R16.X16], R24
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_a5ea11cdcd,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_78_79=3 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_a5ea11cdcd & pt_ac76f5970f & pt_daf01ac3a1 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=8 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+
+    rd = AtomicExch(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [RZ], R24
@@ -6130,13 +6160,13 @@ pt_780a9410ee: "UR217" is epsilon {  }
 :"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_eb0a1a23cc,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_eb0a1a23cc & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_eb0a1a23cc, pt_f4e050b64e); }
 
 # ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_eb0a1a23cc,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_eb0a1a23cc & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_eb0a1a23cc,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_eb0a1a23cc & pt_f4e050b64e & pf_73_75=0 & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
     rd = AtomicAdd(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_eb0a1a23cc,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_eb0a1a23cc & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^pt_ac76f5970f pt_5be6811683,pt_eb0a1a23cc,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_ac76f5970f & pt_daf01ac3a1 & pt_eb0a1a23cc & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
     rd = AtomicOr(sm_addr, rs2);
  }
@@ -6181,9 +6211,9 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1 pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=0 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1 pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=0 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=0 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd = AtomicAnd(sm_addr, rs2);
+    rd = AtomicOr(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [RZ], R24
@@ -6194,6 +6224,12 @@ pt_780a9410ee: "UR217" is epsilon {  }
 
 # ATOMS.ADD R8, [RZ], R24
 :"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_f4e050b64e); }
+
+# ATOMS.ADD R8, [RZ], R24
+:"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+
+    rd = AtomicAdd(sm_addr, rs2);
+ }
 
 # ATOMS.ADD R8, [RZ], R24
 :"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=2 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
@@ -6214,19 +6250,19 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
+:"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
 
-    rd = AtomicXor(sm_addr, rs2);
- }
-
-# ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".S32" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=1 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=8 & atoms_type=1 & mem_ur=0 & rd & sm_addr & rs2) { build pred_exec;
-
-    rd = AtomicExch(sm_addr, rs2);
+    rd = AtomicAnd(sm_addr, rs2);
  }
 
 # ATOMS.ADD R8, [RZ], R24
 :"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_f4e050b64e); }
+
+# ATOMS.ADD R8, [RZ], R24
+:"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=0 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
+
+    rd64 = AtomicAdd(sm_addr, rs2_64);
+ }
 
 # ATOMS.ADD R8, [RZ], R24
 :"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=3 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
@@ -6241,30 +6277,6 @@ pt_780a9410ee: "UR217" is epsilon {  }
  }
 
 # ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=5 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicAnd(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=6 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicOr(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=7 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicXor(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [RZ], R24
-:"ATOMS"^"."^pt_daf01ac3a1^".64" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=2 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & (op_full=0x38C & mem_e=0 & atoms_op=8 & atoms_type=2 & mem_ur=0 & rd64 & sm_addr & rs2_64) { build pred_exec;
-
-    rd64 = AtomicExch(sm_addr, rs2_64);
- }
-
-# ATOMS.ADD R8, [RZ], R24
 :"ATOMS"^"."^pt_daf01ac3a1^".128" pt_5be6811683,pt_e5ae2cffb2,pt_f4e050b64e is pred_exec & pf_0_11=908 & pf_24_31=255 & pf_40_63=0 & pf_73_75=4 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_daf01ac3a1 & pt_e5ae2cffb2 & pt_f4e050b64e & sm_addr { build pred_exec;
 
     pt_5be6811683 = AtomicExch(sm_addr, pt_f4e050b64e);
@@ -6275,8 +6287,3 @@ pt_780a9410ee: "UR217" is epsilon {  }
 
 # ATOMS.CAS R8, [R8], R8, R96
 :"ATOMS"^"."^pt_d75ef62e69^pt_ac76f5970f pt_5be6811683,pt_27189b8af0,pt_f4e050b64e,pt_712f642e26 is pred_exec & pf_0_11=909 & pf_78_79=0 & pf_91_91=0 & pf_102_103=0 & pt_27189b8af0 & pt_5be6811683 & pt_712f642e26 & pt_ac76f5970f & pt_d75ef62e69 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_27189b8af0, pt_f4e050b64e, pt_712f642e26); }
-
-# ATOMS.CAS R8, [R8.X4], R8, R96
-:"ATOMS"^"."^pt_d75ef62e69^pt_ac76f5970f pt_5be6811683,pt_6d4ee4680a,pt_f4e050b64e,pt_712f642e26 is pred_exec & pf_0_11=909 & pf_78_79=1 & pf_91_91=0 & pf_102_103=0 & pt_5be6811683 & pt_6d4ee4680a & pt_712f642e26 & pt_ac76f5970f & pt_d75ef62e69 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_ATOMS(pt_6d4ee4680a, pt_f4e050b64e, pt_712f642e26); }
-
-# ATOMS.CAS R8, [RZ], R8, R96
