@@ -286,10 +286,24 @@ by running it against the hand-written grammar's body on random machine states
 (`tools/probe/pcodeeval.py`), over every probe and corpus word both grammars
 render exactly. On those words none of the four languages gives a body that
 behaves differently from the hand-written one. Where the merged language gives
-the generic data-flow body instead, the counts are sm_60 19 of 2,215 words,
-sm_61 19 of 2,037, sm_50 6 of 1,862 and sm_52 11 of 1,808: `ISETP.*.U32` with
-a constant-bank source (8), `STS [RZ]` (8), `F2I` with a 64-bit source (3) and
-`ISET` (3 on sm_50).
+the generic data-flow body instead, the counts are sm_60 and sm_61 29, sm_50
+19 and sm_52 27: `DFMA` (16, whose copied body acts differently on random words
+of its forms), `STS [RZ]` (8), `F2I` with a 64-bit source (3) and `ISETP` (2).
+
+The last semantic pass also runs random words of every probed form
+(`$PROBE_WORK/seeds/semwords_sm<arch>.jsonl`, never scored; about 8,600 per
+language, of which the hand-written grammar renders about 290 exactly enough
+to compare). A form whose body is right for some values of a modifier group is
+split by that group once; whatever still acts differently gets the generic body,
+and a build that keeps such a body is refused. On those words no language has
+a body that acts differently (the build before this check had 10, 10, 8 and 23:
+`I2F`, `FSETP`, `ISET`, `DFMA` and others). Builds are reproducible: sample
+words are seeded from a checksum of the form's tag and the build scripts run
+with a fixed string hash; two sm_50 builds are identical byte for byte.
+
+The hand-written `ISETP.*.U32` roots and the `I2I` roots now decode only words
+without `.X`, a byte select or `.CC`, which they ignored; those words go to
+the generated forms.
 
 Hand-written roots that a generated copy shadows on every word they match are
 compiled out for that language (`$PROBE_WORK/guard_sm<arch>.txt`, read by
@@ -297,7 +311,7 @@ compiled out for that language (`$PROBE_WORK/guard_sm<arch>.txt`, read by
 
 **Random encodings.** On about 14,000 random encodings per language (every
 instruction class, operands and modifiers drawn at random, kept when `nvdisasm`
-accepts them) the languages render 93.0% (sm_60), 93.2% (sm_61), 94.6% (sm_50)
+accepts them) the languages render 93.7% (sm_60), 93.8% (sm_61), 95.0% (sm_50)
 and 93.2% (sm_52) of the words as `nvdisasm` does. The rest are mostly forms
 the probe seeds never reached (texture instructions, condition-code operands on
 branches, `LEA` with an immediate). `sass_gen_sm<arch>_x.sinc` adds

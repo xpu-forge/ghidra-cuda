@@ -13,6 +13,7 @@ from __future__ import annotations
 import copy as _copy
 import hashlib
 import re
+import zlib
 from dataclasses import dataclass, field
 
 import model as M
@@ -692,7 +693,9 @@ class Emitter:
         self.optabs_of[tag] = optabs
         import random as _r
 
-        rng = _r.Random(hash(tag) & 0xFFFF)
+        # str hash() is salted per process: seed from a stable checksum so
+        # every build draws the same sample words for a form
+        rng = _r.Random(zlib.crc32(tag.encode()) & 0xFFFF)
         ws = []
         for a in M._assigns(m, 6, rng):
             w = m.word_for(a)

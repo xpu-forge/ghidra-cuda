@@ -122,4 +122,11 @@ def main(arch: int, base: int) -> None:
 
 
 if __name__ == "__main__":
+    import os
+
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # fixed string hashing, so two builds from the same inputs agree
+        os.environ["PYTHONHASHSEED"] = "0"
+        os.environ.setdefault("PYTHONUNBUFFERED", "1")  # the logs stay live
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     main(int(sys.argv[1]), int(sys.argv[2]))

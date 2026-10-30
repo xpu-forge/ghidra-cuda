@@ -135,8 +135,10 @@ def guard(original: Path, drops: dict[int, list[int]]) -> str:
 
 
 def extra_guards(arch: int) -> list[tuple[str, int]]:
-    """Roots listed in $PROBE_WORK/guard_sm<arch>.txt (`file<TAB>head prefix`),
-    for hand-written roots a generated copy shadows on every word they match."""
+    """Roots listed in $PROBE_WORK/guard_sm<arch>.txt (`file<TAB>head prefix`,
+    and `<TAB>n` for the n-th of several roots with that head), for
+    hand-written roots a generated copy shadows on every word they match or
+    that render random words of their encoding wrong."""
     p = config.WORK / f"guard_sm{arch}.txt"
     if not p.exists():
         return []
@@ -144,9 +146,11 @@ def extra_guards(arch: int) -> list[tuple[str, int]]:
     for row in p.read_text().splitlines():
         if not row.strip() or row.startswith("#"):
             continue
-        hw, head = row.split("\t", 1)
+        hw, head, *nth = row.split("\t")
         lines = (L / hw).read_text().splitlines()
         hits = [i + 1 for i, ln in enumerate(lines) if ln.startswith(head)]
+        if nth and 0 < int(nth[0]) <= len(hits):
+            hits = [hits[int(nth[0]) - 1]]
         if len(hits) != 1:
             raise SystemExit(
                 f"guard_sm{arch}.txt: {head!r} matches {len(hits)} lines in {hw}"

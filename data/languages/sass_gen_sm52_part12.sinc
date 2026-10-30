@@ -1,60 +1,13 @@
-
-# LDS R8, [0xe28e21]
-:"LDS"^pt_94d628673c pt_77091e3c20,pt_7c65537718 is pf_50_50=1 & pf_49_49=1 & pf_44_44=1 & pf_48_48=1 & pred_exec & pf_8_15=255 & pf_51_63=7657 & pt_77091e3c20 & pt_7c65537718 & pt_94d628673c { build pred_exec; pt_77091e3c20 = sass_LDS(pt_7c65537718); }
-
-# LDS R8, [0xe28e21]
-:"LDS"^pt_94d628673c pt_77091e3c20,pt_7c65537718 is pf_49_50=2 & pf_44_44=1 & pf_48_48=1 & pred_exec & pf_8_15=255 & pf_51_63=7657 & pt_77091e3c20 & pt_7c65537718 & pt_94d628673c { build pred_exec; pt_77091e3c20 = sass_LDS(pt_7c65537718); }
-
-# LDS R8, [0xe28e21]
-:"LDS"^pt_94d628673c pt_77091e3c20,pt_7c65537718 is pf_50_50=0 & pf_44_44=1 & pf_48_49=2 & pred_exec & pf_8_15=255 & pf_51_63=7657 & pt_77091e3c20 & pt_7c65537718 & pt_94d628673c { build pred_exec; pt_77091e3c20 = sass_LDS(pt_7c65537718); }
-
-# LDS R8, [0xe28e21]
-:"LDS"^pt_94d628673c pt_77091e3c20,pt_7c65537718 is pf_50_50=1 & pf_44_44=1 & pf_48_49=2 & pred_exec & pf_8_15=255 & pf_51_63=7657 & pt_77091e3c20 & pt_7c65537718 & pt_94d628673c { build pred_exec; pt_77091e3c20 = sass_LDS(pt_7c65537718); }
-
-# LDS R8, [0xe28e21]
-:"LDS"^pt_94d628673c pt_77091e3c20,pt_7c65537718 is pf_44_44=1 & pf_48_50=4 & pred_exec & pf_8_15=255 & pf_51_63=7657 & pt_77091e3c20 & pt_7c65537718 & pt_94d628673c { build pred_exec; pt_77091e3c20 = sass_LDS(pt_7c65537718); }
-
-# LEA R8, R16, R24
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_ff5dfc1aa9 is pred_exec & pf_39_43=0 & pf_48_63=23511 & pt_0d35957a90 & pt_5866126aa0 & pt_88b7ed400b & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_LEA(pt_0d35957a90, pt_ff5dfc1aa9); }
-
-# LEA R8, R16, R24
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_ff5dfc1aa9,pt_5314c8a923 is pred_exec & pf_48_63=23511 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & pt_ff5dfc1aa9 & e_rcnum & p_ra & p_rdcc & rb { build pred_exec; 
-    
-    p_rdcc = rb + (p_ra << e_rcnum);
- }
-
-# LEA.HI R8, R16, R24, R0
-:"LEA"^"."^"HI"^pt_08781a41df pt_5866126aa0,pt_677aa15a53,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_28_32=0 & pf_48_63=23519 & pt_08781a41df & pt_5866126aa0 & pt_677aa15a53 & pt_bc53c4a6cb & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_LEA(pt_677aa15a53, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
-
-# LEA.HI R8, R16, R24, R0
-:"LEA"^"."^"HI"^pt_08781a41df pt_5866126aa0,pt_677aa15a53,pt_ff5dfc1aa9,pt_bc53c4a6cb,pt_b5695cd057 is pred_exec & pf_48_63=23519 & pt_08781a41df & pt_5866126aa0 & pt_677aa15a53 & pt_b5695cd057 & pt_bc53c4a6cb & pt_ff5dfc1aa9 & e_lea_shr & e_rc & p_ra & p_rd & rb { build pred_exec; 
-    
-    pas_e_leahi(p_rd, p_ra, rb, e_rc, e_lea_shr);
- }
-
-# LEA R24, R8, 0x10
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_42f6781ffa is pred_exec & pf_39_43=0 & pf_48_55=215 & pf_57_63=27 & pt_0d35957a90 & pt_42f6781ffa & pt_5866126aa0 & pt_88b7ed400b { build pred_exec; pt_5866126aa0 = sass_LEA(pt_0d35957a90, pt_42f6781ffa); }
-
-# LEA R24, R8, 0x10
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_42f6781ffa,pt_5314c8a923 is pred_exec & pf_48_55=215 & pf_57_63=27 & pt_0d35957a90 & pt_42f6781ffa & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & e_rcnum & p_imm & p_ra & p_rdcc { build pred_exec; 
-    
-    p_rdcc = p_imm + (p_ra << e_rcnum);
- }
-
-# LEA R8, R16, c[0x0][0x0]
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_6940f638aa is pred_exec & pf_39_43=0 & pf_48_63=19415 & pt_0d35957a90 & pt_5866126aa0 & pt_6940f638aa & pt_88b7ed400b { build pred_exec; pt_5866126aa0 = sass_LEA(pt_0d35957a90, pt_6940f638aa); }
-
-# LEA R8, R16, c[0x0][0x0]
 :"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_6940f638aa,pt_5314c8a923 is pred_exec & pf_48_63=19415 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_6940f638aa & pt_88b7ed400b & e_rcnum & p_cbuf & p_ra & p_rdcc { build pred_exec; 
     
     p_rdcc = p_cbuf + (p_ra << e_rcnum);
  }
 
 # ATOM.AND R8, [R8], R48
-:"ATOM"^"."^pt_77378c4bb6^pt_dab0b53954^pt_46d932fb2c pt_77091e3c20,pt_a21181e79c,pt_ff5dfc1aa9 is pred_exec & pf_56_63=237 & pt_46d932fb2c & pt_77091e3c20 & pt_77378c4bb6 & pt_a21181e79c & pt_dab0b53954 & pt_ff5dfc1aa9 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_a21181e79c, pt_ff5dfc1aa9); }
+:"ATOM"^"."^pt_77378c4bb6^pt_dab0b53954^pt_5d7a6b1d19 pt_77091e3c20,pt_a21181e79c,pt_ff5dfc1aa9 is pred_exec & pf_56_63=237 & pt_5d7a6b1d19 & pt_77091e3c20 & pt_77378c4bb6 & pt_a21181e79c & pt_dab0b53954 & pt_ff5dfc1aa9 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_a21181e79c, pt_ff5dfc1aa9); }
 
 # ATOM.ADD R8, [0x5cce2], R16
-:"ATOM"^"."^pt_77378c4bb6^pt_dab0b53954^pt_46d932fb2c pt_77091e3c20,pt_831e5a6b58,pt_ff5dfc1aa9 is pred_exec & pf_8_15=255 & pf_56_63=237 & pt_46d932fb2c & pt_77091e3c20 & pt_77378c4bb6 & pt_831e5a6b58 & pt_dab0b53954 & pt_ff5dfc1aa9 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_831e5a6b58, pt_ff5dfc1aa9); }
+:"ATOM"^"."^pt_77378c4bb6^pt_dab0b53954^pt_5d7a6b1d19 pt_77091e3c20,pt_831e5a6b58,pt_ff5dfc1aa9 is pred_exec & pf_8_15=255 & pf_56_63=237 & pt_5d7a6b1d19 & pt_77091e3c20 & pt_77378c4bb6 & pt_831e5a6b58 & pt_dab0b53954 & pt_ff5dfc1aa9 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_831e5a6b58, pt_ff5dfc1aa9); }
 
 # ATOM.CAS R8, [R16], R0, R1
 :"ATOM"^"."^pt_77378c4bb6^"CAS"^pt_daf700bfe0 pt_77091e3c20,pt_a21181e79c,pt_b23cd5023d,pt_472479a64e is pred_exec & pf_52_63=3823 & pt_472479a64e & pt_77091e3c20 & pt_77378c4bb6 & pt_a21181e79c & pt_b23cd5023d & pt_daf700bfe0 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_a21181e79c); }
@@ -87,7 +40,7 @@
 :"ATOM"^"."^pt_77378c4bb6^"CAS"^"."^"64" pt_77091e3c20,pt_831e5a6b58,pt_7dac6eec35,pt_59dc8f9cf5 is pred_exec & pf_8_15=255 & pf_49_49=1 & pf_52_63=3823 & pt_59dc8f9cf5 & pt_77091e3c20 & pt_77378c4bb6 & pt_7dac6eec35 & pt_831e5a6b58 { build pred_exec; pt_77091e3c20 = sass_ATOM(pt_831e5a6b58); }
 
 # ATOM.ADD PT, R8, [R16], R24
-:"ATOM"^"."^pt_77378c4bb6^pt_5e67e3755b^pt_46d932fb2c pt_534970ab64,pt_33c497e0dd,pt_492ec96cde,pt_ff5dfc1aa9 is pred_exec & pf_52_63=3814 & pt_33c497e0dd & pt_46d932fb2c & pt_492ec96cde & pt_534970ab64 & pt_5e67e3755b & pt_77378c4bb6 & pt_ff5dfc1aa9 { build pred_exec; sass_ATOM(pt_33c497e0dd, pt_492ec96cde, pt_ff5dfc1aa9); }
+:"ATOM"^"."^pt_77378c4bb6^pt_5e67e3755b^pt_5d7a6b1d19 pt_534970ab64,pt_33c497e0dd,pt_492ec96cde,pt_ff5dfc1aa9 is pred_exec & pf_52_63=3814 & pt_33c497e0dd & pt_492ec96cde & pt_534970ab64 & pt_5d7a6b1d19 & pt_5e67e3755b & pt_77378c4bb6 & pt_ff5dfc1aa9 { build pred_exec; sass_ATOM(pt_33c497e0dd, pt_492ec96cde, pt_ff5dfc1aa9); }
 
 # ATOM.CAS PT, R8, [R16], R24, R25
 :"ATOM"^"."^pt_77378c4bb6^"CAS"^pt_daf700bfe0 pt_534970ab64,pt_33c497e0dd,pt_492ec96cde,pt_b23cd5023d,pt_472479a64e is pred_exec & pf_52_63=3815 & pt_33c497e0dd & pt_472479a64e & pt_492ec96cde & pt_534970ab64 & pt_77378c4bb6 & pt_b23cd5023d & pt_daf700bfe0 { build pred_exec; sass_ATOM(pt_33c497e0dd, pt_492ec96cde); }
@@ -1281,10 +1234,10 @@
 :"RAM" is pred_exec & pf_52_63=3640 { build pred_exec; sass_RAM(); }
 
 # BPT.CAL
-:"BPT"^"."^pt_77f4f0fbcc is pred_exec & pf_20_39=0 & pf_52_63=3642 & pt_77f4f0fbcc { build pred_exec; sass_BPT(); }
+:"BPT"^"."^pt_3a4975e2c1 is pred_exec & pf_20_39=0 & pf_52_63=3642 & pt_3a4975e2c1 { build pred_exec; sass_BPT(); }
 
 # BPT.CAL
-:"BPT"^"."^pt_77f4f0fbcc pt_3efafd7280 is pred_exec & pf_52_63=3642 & pt_3efafd7280 & pt_77f4f0fbcc { build pred_exec; sass_BPT(pt_3efafd7280); }
+:"BPT"^"."^pt_3a4975e2c1 pt_3efafd7280 is pred_exec & pf_52_63=3642 & pt_3a4975e2c1 & pt_3efafd7280 { build pred_exec; sass_BPT(pt_3efafd7280); }
 
 # B2R R8, 0x10
 :"B2R" pt_77091e3c20,pt_d7b51e4366 is pred_exec & pf_32_33=0 & pf_51_63=7703 & pt_77091e3c20 & pt_d7b51e4366 { build pred_exec; pt_77091e3c20 = sass_B2R(pt_d7b51e4366); }
@@ -1304,165 +1257,6 @@
 # HFMA2_32I R0, R16, 0, 0, R0
 :"HFMA2_32I"^pt_e01d9e6c9b pt_77091e3c20,pt_8bfaa059ca,pt_53c730d964,pt_6951cc0892,pt_5243a3c8fc is pred_exec & pf_57_63=20 & pt_5243a3c8fc & pt_53c730d964 & pt_6951cc0892 & pt_77091e3c20 & pt_8bfaa059ca & pt_e01d9e6c9b { build pred_exec; pt_77091e3c20 = sass_HFMA2_32I(pt_8bfaa059ca, pt_53c730d964, pt_6951cc0892); }
 
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F16"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_10_11=1 & pf_51_63=2966 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U16"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=9 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U32"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=10 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd & phw_pd_cvs32 { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs32);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=0 & pred_exec & pf_8_12=11 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_13=1 & pred_exec & pf_8_12=11 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_14=2 & pred_exec & pf_8_12=11 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=4 & pred_exec & pf_8_12=11 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=1 & pred_exec & pf_8_12=11 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S16"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=25 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S32"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=26 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd & phw_pd_cvs32 { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs32);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=0 & pred_exec & pf_8_12=27 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_13=1 & pred_exec & pf_8_12=27 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_14=2 & pred_exec & pf_8_12=27 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=4 & pred_exec & pf_8_12=27 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=1 & pred_exec & pf_8_12=27 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U16"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=13 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U32"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=14 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd & phw_pd_cvs64 { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs64);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=0 & pred_exec & pf_8_12=15 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_b8fde34dc9);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_13=1 & pred_exec & pf_8_12=15 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_b8fde34dc9);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_14=2 & pred_exec & pf_8_12=15 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_b8fde34dc9);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=4 & pred_exec & pf_8_12=15 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_b8fde34dc9);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"U64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=1 & pred_exec & pf_8_12=15 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_b8fde34dc9);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S16"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=29 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S32"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_12=30 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & phw_pb_rd & phw_pd_cvs64 { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs64);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=0 & pred_exec & pf_8_12=31 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_13=1 & pred_exec & pf_8_12=31 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_14=2 & pred_exec & pf_8_12=31 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=4 & pred_exec & pf_8_12=31 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^"S64"^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pf_13_15=0 & pf_50_50=1 & pred_exec & pf_8_12=31 & pf_51_63=2966 & pt_5866126aa0 & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^pt_6f4e1ebbba^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_51_63=2966 & pt_511bfe5ad6 & pt_5866126aa0 & pt_6f4e1ebbba & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^pt_6f4e1ebbba^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_51_63=2966 & pt_511bfe5ad6 & pt_5866126aa0 & pt_6f4e1ebbba & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & (phw_pd_cv_op=0x172C & phw_pd_cv_dw=2 & phw_pd_cv_sw=2 & phw_pd_cv_rsvd=0 & phw_pd_cvftz & e_cvt_dsg & phw_pd_cvdw & phw_pd_cvsw & phw_pd_cvrd & phw_pb_rd & phw_pd_cvs32) { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs32);
- }
-
-# F2I.U16.F16 R8, R16
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^pt_6f4e1ebbba^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_51_63=2966 & pt_511bfe5ad6 & pt_5866126aa0 & pt_6f4e1ebbba & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba & (phw_pd_cv_op=0x172C & phw_pd_cv_dw=2 & phw_pd_cv_sw=3 & phw_pd_cv_rsvd=0 & phw_pd_cvftz & e_cvt_dsg & phw_pd_cvdw & phw_pd_cvsw & phw_pd_cvrd & phw_pb_rd & phw_pd_cvs64) { build pred_exec; 
-    
-    phw_pb_rd = trunc(phw_pd_cvs64);
- }
-
-# F2I.U16.F16 R8, 0
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^pt_214871c186^pt_87877115a5 pt_5866126aa0,pt_089a10a11f is pred_exec & pf_51_55=22 & pf_57_63=28 & pt_089a10a11f & pt_214871c186 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_089a10a11f); }
-
-# F2I.U16.F64 R8, 0
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_d7e06a507d is pred_exec & pf_10_11=3 & pf_51_55=22 & pf_57_63=28 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_d7e06a507d & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_d7e06a507d); }
-
-# F2I.U16.F32 R8, 0
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_9954f12ff9 is pred_exec & pf_10_11=2 & pf_51_55=22 & pf_57_63=28 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_9954f12ff9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_9954f12ff9); }
-
-# F2I.U16.F16 R8, c[0x0] [0x0]
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F16"^pt_87877115a5 pt_5866126aa0,pt_2b8d4463a1 is pred_exec & pf_10_11=1 & pf_51_63=2454 & pt_2b8d4463a1 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_2b8d4463a1); }
-
-# F2I.U16.F16 R8, c[0x0] [0x0]
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F32"^pt_87877115a5 pt_5866126aa0,pt_2b8d4463a1 is pred_exec & pf_10_11=2 & pf_51_63=2454 & pt_2b8d4463a1 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_2b8d4463a1); }
-
-# F2I.U16.F16 R8, c[0x0] [0x0]
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^"F64"^pt_87877115a5 pt_5866126aa0,pt_2b8d4463a1 is pred_exec & pf_10_11=3 & pf_51_63=2454 & pt_2b8d4463a1 & pt_511bfe5ad6 & pt_5866126aa0 & pt_87877115a5 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_2b8d4463a1); }
-
-# F2I.U16.F16 R8, c[0x0] [0x0]
-:"F2I"^"."^pt_d9505274ba^pt_511bfe5ad6^"."^pt_6f4e1ebbba^pt_87877115a5 pt_5866126aa0,pt_2b8d4463a1 is pred_exec & pf_51_63=2454 & pt_2b8d4463a1 & pt_511bfe5ad6 & pt_5866126aa0 & pt_6f4e1ebbba & pt_87877115a5 & pt_d9505274ba & phw_pb_rd_p { build pred_exec; 
-    
-    phw_pb_rd_p = trunc(pt_2b8d4463a1);
- }
-
-# TXQ R8, R16, 4, 0x0, 0x0
-:"TXQ"^pt_d360a4c8b6 pt_77091e3c20,pt_c3d06a687e,pt_1b5571d1a2,pt_a0f422a9a3,pt_a9e492f0a5 is pred_exec & pf_51_63=7145 & pt_1b5571d1a2 & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_c3d06a687e & pt_d360a4c8b6 { build pred_exec; pt_77091e3c20 = sass_TXQ(pt_c3d06a687e, pt_a0f422a9a3, pt_a9e492f0a5); }
-
-# TXQ.B R8, R16, 4, 0x0, 0x0
-:"TXQ"^"."^"B"^pt_d360a4c8b6 pt_77091e3c20,pt_c3d06a687e,pt_1b5571d1a2,pt_aae881b27b,pt_a9e492f0a5 is pred_exec & pf_51_63=7146 & pt_1b5571d1a2 & pt_77091e3c20 & pt_a9e492f0a5 & pt_aae881b27b & pt_c3d06a687e & pt_d360a4c8b6 { build pred_exec; pt_77091e3c20 = sass_TXQ(pt_c3d06a687e, pt_a9e492f0a5); }
-
 # PRMT R24, R8, 0x10, R8
 :"PRMT"^pt_457e5ed49a pt_77091e3c20,pt_c3d06a687e,pt_42f6781ffa,pt_bc53c4a6cb is pred_exec & pf_52_55=12 & pf_57_63=27 & pt_42f6781ffa & pt_457e5ed49a & pt_77091e3c20 & pt_bc53c4a6cb & pt_c3d06a687e { build pred_exec; pt_77091e3c20 = sass_PRMT(pt_c3d06a687e, pt_42f6781ffa, pt_bc53c4a6cb); }
 
@@ -1476,7 +1270,7 @@
 :"SHF"^"."^"R"^pt_1b8920ab0c^pt_a877163170^pt_56bfcca6ac pt_5866126aa0,pt_c3d06a687e,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_51_55=31 & pf_58_63=23 & pt_1b8920ab0c & pt_56bfcca6ac & pt_5866126aa0 & pt_a877163170 & pt_bc53c4a6cb & pt_c3d06a687e & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_SHF(pt_c3d06a687e, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
 
 # CS2R R8, SR_LANEID
-:"CS2R" pt_77091e3c20,pt_64ceb9f22d is pred_exec & pf_51_63=2585 & pt_64ceb9f22d & pt_77091e3c20 { build pred_exec; pt_77091e3c20 = sass_CS2R(); }
+:"CS2R" pt_77091e3c20,pt_d5e57af591 is pred_exec & pf_51_63=2585 & pt_77091e3c20 & pt_d5e57af591 { build pred_exec; pt_77091e3c20 = sass_CS2R(); }
 
 # VOTE.ALL P0, P0
 :"VOTE"^"."^pt_cbf0c1cdc6 pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_7=255 & pf_51_63=2587 & pt_7a71b195b3 & pt_cbf0c1cdc6 & pt_f3d39c6529 { build pred_exec; pt_f3d39c6529 = sass_VOTE(pt_7a71b195b3); }
@@ -1513,26 +1307,14 @@
     p_vote_pd = red != 0;
  }
 
+# SUATOM.D.1D.ADD PT, R96, [R16], R48, R8
+:"SUATOM"^"."^"D"^"."^pt_0fc7638711^pt_93774f3661^"."^pt_8cd5e118b1^pt_a1fc2736dc^pt_fd47d31105 pt_e7bf0f70c6,pt_33c497e0dd,pt_492ec96cde,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_54_63=942 & pt_0fc7638711 & pt_33c497e0dd & pt_492ec96cde & pt_8cd5e118b1 & pt_93774f3661 & pt_a1fc2736dc & pt_bc53c4a6cb & pt_e7bf0f70c6 & pt_fd47d31105 & pt_ff5dfc1aa9 { build pred_exec; sass_SUATOM(pt_33c497e0dd, pt_492ec96cde, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
+
 # JMX R8
 :"JMX"^pt_135c22aa9d pt_2a0145dfac is pred_exec & pf_0_5=15 & pf_52_63=3616 & pt_135c22aa9d & pt_2a0145dfac { build pred_exec; sass_JMX(); }
 
 # PEXIT §0x8
 :"PEXIT" pt_1400f9191d is pred_exec & pf_52_63=3619 & pt_1400f9191d { build pred_exec; sass_PEXIT(pt_1400f9191d); }
-
-# LOP.AND.NZ P0, RZ, R2, 0x2
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_da8e03af67,pt_2281b7e767,pt_77299315d4,pt_29fbece740 is pred_exec & pf_51_55=8 & pf_57_63=28 & pt_2281b7e767 & pt_29fbece740 & pt_35707ffbba & pt_77299315d4 & pt_be28e741ed & pt_da8e03af67 { build pred_exec; pt_da8e03af67 = sass_LOP(pt_2281b7e767, pt_77299315d4, pt_29fbece740); }
-
-# LOP.AND.NZ P0, RZ, R2, 0x2
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_da8e03af67,pt_2281b7e767,pt_77299315d4,pt_29fbece740 is pred_exec & pf_51_55=8 & pf_57_63=28 & pt_2281b7e767 & pt_29fbece740 & pt_35707ffbba & pt_77299315d4 & pt_be28e741ed & pt_da8e03af67 & ((p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C) & p_op5255=4 & e_op51=0 & e_lop_op=0 & e_lop_mode=3 & e_lop_pd & p_rd & e_lop_a & e_lop_b) { build pred_exec;   local t:4 = e_lop_a & e_lop_b; p_rd = t; e_lop_pd = t != 0;  }
-
-# LOP.AND.NZ RZ, R2, 0x2
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_5866126aa0,pt_77299315d4,pt_29fbece740 is pred_exec & pf_48_55=71 & pf_57_63=28 & pt_29fbece740 & pt_35707ffbba & pt_5866126aa0 & pt_77299315d4 & pt_be28e741ed { build pred_exec; pt_5866126aa0 = sass_LOP(pt_77299315d4, pt_29fbece740); }
-
-# LOP.XOR.NZ P0, RZ, R0, c[0x2][0x50]
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_da8e03af67,pt_2281b7e767,pt_77299315d4,pt_618c00315d is pred_exec & pf_51_63=2440 & pt_2281b7e767 & pt_35707ffbba & pt_618c00315d & pt_77299315d4 & pt_be28e741ed & pt_da8e03af67 { build pred_exec;   local t:4 = pt_77299315d4 ^ pt_618c00315d; pt_2281b7e767 = t; pt_da8e03af67 = t != 0;  }
-
-# LOP.XOR.NZ RZ, R0, c[0x2][0x50]
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_5866126aa0,pt_77299315d4,pt_618c00315d is pred_exec & pf_48_63=19527 & pt_35707ffbba & pt_5866126aa0 & pt_618c00315d & pt_77299315d4 & pt_be28e741ed { build pred_exec; pt_5866126aa0 = sass_LOP(pt_77299315d4, pt_618c00315d); }
 
 # FCHK.DIVIDE P1, R8, c[0x0][0x0]
 :"FCHK"^"."^"DIVIDE" pt_1beb90945e,pt_d5dae89191,pt_e9bde47280 is pred_exec & pf_51_63=2449 & pt_1beb90945e & pt_d5dae89191 & pt_e9bde47280 { build pred_exec; pt_1beb90945e = sass_FCHK(pt_d5dae89191, pt_e9bde47280); }

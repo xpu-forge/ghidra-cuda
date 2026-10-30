@@ -356,14 +356,17 @@ def check_semantics(arch: int, lid: str, E: emit.Emitter, sinc: Path) -> set[str
         return None
 
     words = sorted(
-        {w for t in E.tags for w in E.samples.get(t, [])} | set(observed_words(arch))
+        {w for t in E.tags for w in E.samples.get(t, [])}
+        | set(observed_words(arch))
+        | set(sem_words(arch))
     )
     ref = nv.decode_raw(arch, words)
     got = CT.pcode(lid, arch, words)
     hw = CT.pcode(hw_language(arch), arch, words)
     bad: dict = {}
-    for (k, t), (gt, gl, fall, gp), (ht, _hl, _f, hp) in zip(ref, got, hw):
-        if k != "ok" or not gl.startswith(sinc.name + ":") or gp == hp:
+    CHECKED.clear()
+    for w, (k, t), (gt, gl, fall, gp), (ht, _hl, _f, hp) in zip(words, ref, got, hw):
+        if k != "ok" or not gl.startswith(sinc.name + ":"):
             continue
         ok = [
             not x.startswith("<none>")
@@ -372,16 +375,54 @@ def check_semantics(arch: int, lid: str, E: emit.Emitter, sinc: Path) -> set[str
         ]
         if not all(ok) or re.search(r"CALLOTHER sass_\w+", gp):
             continue
-        why = PE.equivalent(gp, hp, fall)
-        if why is not None:
-            tag = tag_of(int(gl.split(":")[1]))
-            if tag is not None:
-                bad.setdefault(tag, why)
+        tag = tag_of(int(gl.split(":")[1]))
+        why = None if gp == hp else PE.equivalent(gp, hp, fall)
+        if tag is not None:
+            CHECKED.setdefault(tag, []).append((w, why is None))
+        if why is not None and tag is not None:
+            bad.setdefault(tag, why)
     print(
         f"{len(bad)} generated forms run differently from the hand-written grammar:"
         f" {sorted(bad)[:12]}"
     )
     return set(bad)
+
+
+CHECKED: dict = {}  # tag -> [(word, p-code right)] from the last check_semantics
+
+
+def sem_words(arch: int) -> list[int]:
+    """Random words of the probed forms ($PROBE_WORK/seeds/semwords_sm<arch>
+    .jsonl): checked for p-code like observed words, never scored."""
+    sw = config.SEEDS / f"semwords_sm{arch}.jsonl"
+    if not sw.exists():
+        return []
+    return [
+        model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+        for r in map(json.loads, open(sw))
+    ]
+
+
+def outcome_group(m, checked: list) -> tuple | None:
+    """The smallest enumerated group of m whose value alone decides whether
+    the form's body is right on a word, when it is right on some and wrong
+    on others: split by it, the values it is wrong for go generic."""
+    oks = {ok for _w, ok in checked}
+    if oks != {True, False}:
+        return None
+    best = None
+    for g in m.groups:
+        if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+            continue
+        if not g.values or len(g.values) > 64:
+            continue
+        by: dict = {}
+        for w, ok in checked:
+            by.setdefault(model.group_value(w, g.bits), set()).add(ok)
+        if len(by) > 1 and all(len(x) == 1 for x in by.values()):
+            if best is None or len(g.values) < best[0]:
+                best = (len(g.values), tuple(g.bits))
+    return best[1] if best else None
 
 
 SPLIT: dict = {}  # tag -> group bits to emit per value (see choose_semantics)

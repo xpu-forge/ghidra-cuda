@@ -470,12 +470,32 @@ def main(arch: int):
     if "--transplant" in sys.argv:
         # the passes after the semantics rounds move words between forms
         # (conflict ordering, forms left out): check every body once more
+        # random words of the probed forms are checked too: a form whose body
+        # is right for some values of a modifier group is split by it once,
+        # whatever still differs keeps generic semantics, and a build that
+        # still has a body acting differently is refused
         sinc = L / f"sass_gen_sm{arch}.sinc"
-        for _ in range(3):
+        split_done: set = set()
+        for it in range(6):
             bad = BA.check_semantics(arch, lid, E, sinc)
             if not bad:
                 break
+            nsplit = 0
+            for t in sorted(bad) if it < 3 else ():
+                m = E.model_of.get(t)
+                if m is None or t in BA.SPLIT or t in split_done or "!hw" in t:
+                    continue
+                bits = BA.outcome_group(m, BA.CHECKED.get(t, []))
+                if bits is not None:
+                    BA.SPLIT[t] = bits
+                    split_done.add(t)
+                    nsplit += 1
+            print(
+                f"{len(bad)} forms act differently: {nsplit} split by a group, the rest generic"
+            )
             for t in bad:
+                if t in split_done and nsplit:
+                    continue
                 if "!hw" in t:
                     base, k = t.split("!hw", 1)
                     lst = BA.COPIES.get(base, [])
@@ -497,6 +517,8 @@ def main(arch: int):
             if errs:
                 print(errs[:2000])
                 return
+        else:
+            raise SystemExit("forms still act differently after the last round")
     _score(lid, arch, ov)
     json.dump(BA.WHY, open(BA.config.TMP / f"semantics_sm{arch}.json", "w"), indent=0)
 
@@ -740,4 +762,12 @@ if __name__ == "__main__" and "--shadowed-only" in sys.argv:
         )
     _score(_lid, _a, {})
 elif __name__ == "__main__":
+    import os
+
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # set iteration over strings follows the per-process hash salt; fix it
+        # so two builds from the same inputs agree
+        os.environ["PYTHONHASHSEED"] = "0"
+        os.environ.setdefault("PYTHONUNBUFFERED", "1")  # the logs stay live
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     main(int(sys.argv[1]))
