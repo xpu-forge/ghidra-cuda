@@ -458,6 +458,7 @@ def main(arch: int):
             E, ov = prefer_handwritten(
                 arch, lid, E, ov, settle, drop_locs, files, covered
             )
+        E, ov = last_differences(arch, lid, ov, settle)
     _score(lid, arch, ov)
 
 
@@ -675,6 +676,66 @@ def semantics_round(arch: int, lid: str, E):
     return BA.choose_semantics(arch, E, own, real)
 
 
+def last_differences(arch, lid, ov, settle):
+    """A wrong body never ships.  Forms still acting differently from the
+    hand-written grammar after the last rounds, on the observed words, the
+    forms' sample words or random words of the probed forms
+    ($PROBE_WORK/seeds/semwords_sm<arch>.jsonl): a form whose body is right
+    for some values of a modifier group and wrong for others is split by
+    that group once; whatever still differs keeps generic semantics, and
+    copies of hand-written roots that differ are withdrawn."""
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    E = None
+    sem = BA.sem_words(arch)
+    split_done: set = set()
+    for it in range(6):
+        words = list(BA.INTERCEPT_WORDS[arch]) + sem
+        if E is not None:
+            words += [w for t in E.tags for w in E.samples.get(t, [])]
+        checked, differ = BA.verify_semantics(arch, lid, sinc, words)
+        if not differ:
+            break
+        nsplit = 0
+        if it < 3 and E is not None:
+            for t in differ:
+                m = E.models.get(t)
+                if m is None or t in BA.SPLIT or t in split_done or m.children:
+                    continue
+                if t not in checked:
+                    continue
+                ws_, oks = zip(*checked[t])
+                bits = BA._splitting_group(m, list(ws_), list(oks))
+                if bits is not None:
+                    BA.SPLIT[t] = bits
+                    split_done.add(t)
+                    nsplit += 1
+        print(
+            f"{len(differ)} forms still act differently: "
+            f"{nsplit} split by a group, the rest generic"
+        )
+        for t in differ:
+            if t in split_done and t in BA.SPLIT and nsplit:
+                continue
+            if "@" in t:
+                base, k = t.rsplit("@", 1)
+                if base in BA.HWCOPY and int(k) < len(BA.HWCOPY[base]):
+                    BA.HWCOPY_REFUSED.add((base, BA.HWCOPY_LOC[base][int(k)]))
+                    BA.HWCOPY[base][int(k)] = None
+                continue
+            BA.GENERIC.add(t)
+            ov.pop(t, None)
+        for base in list(BA.HWCOPY):
+            keep = [i for i, c in enumerate(BA.HWCOPY[base]) if c is not None]
+            BA.HWCOPY_LOC[base] = [BA.HWCOPY_LOC[base][i] for i in keep]
+            BA.HWCOPY[base] = [BA.HWCOPY[base][i] for i in keep]
+        E, errs = settle(ov)
+        if errs:
+            raise SystemExit(errs[:2000])
+    else:
+        raise SystemExit("forms still act differently after the last round")
+    return E, ov
+
+
 def check_semantics(arch: int, lid: str, E, ov: dict, settle):
     """Compare each generated form's p-code with the hand-written grammar's
     on every observed word both render exactly; a form that acts
@@ -867,4 +928,11 @@ def _score(lid, arch, ov):
 
 
 if __name__ == "__main__":
+    import os
+
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        # set and dict-of-set iteration over strings follows the per-process
+        # hash salt; fix it so two builds from the same inputs agree
+        os.environ["PYTHONHASHSEED"] = "0"
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     main(int(sys.argv[1]))
