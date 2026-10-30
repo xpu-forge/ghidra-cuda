@@ -485,6 +485,11 @@ def prepare(arch: int, R, src: Path | None = None):
             # written by this function from our own batch.py output
             keep = pickle.load(open(memo, "rb"))
             print(f"{len(keep)} of {len(R)} class models kept (memo)")
+            chk = config.SEEDS / f"checked_sm{arch}.jsonl"
+            if chk.exists() and chk.stat().st_mtime > memo.stat().st_mtime:
+                # words checked after the memo was made: learn them now
+                keep = observed_feedback(arch, keep, checked_words(arch))
+                pickle.dump(keep, open(memo, "wb"))
             _PREPARED[key] = keep
             return keep
     expanded = []
@@ -515,12 +520,26 @@ def extra_words(arch: int) -> list[int]:
     ]
 
 
+def checked_words(arch: int) -> list[int]:
+    """Words from the random-word check that the installed grammar rendered
+    wrongly, if $PROBE_WORK/seeds/checked_sm<arch>.jsonl exists; like the
+    extra words they shape forms and are not scored as probe words."""
+    p = config.SEEDS / f"checked_sm{arch}.jsonl"
+    if not p.exists():
+        return []
+    return [
+        model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+        for r in map(json.loads, open(p))
+    ]
+
+
 def observed_words(arch: int) -> list[int]:
     recs = [json.loads(ln) for ln in open(config.SEEDS / f"sm_{arch}.jsonl")]
     return sorted(
         {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
         | set(corpus_words(arch))
         | set(extra_words(arch))
+        | set(checked_words(arch))
     )
 
 
@@ -557,7 +576,7 @@ def _unclaimed_one(item):
     return out
 
 
-def unclaimed_forms(arch: int, words: list[int]) -> list:
+def unclaimed_forms(arch: int, words: list[int], prefix: str = "obs_") -> list:
     """Observed words nvdisasm decodes that no model's pattern takes (a field
     the seed's probe held fixed, such as a destination at its zero register,
     takes another value in real code): probe each opcode's words as forms of
@@ -567,7 +586,7 @@ def unclaimed_forms(arch: int, words: list[int]) -> list:
         key = (w & 0xFFF, (w >> 91) & 1) if arch >= 70 else ((w >> 48) & 0xFFFF,)
         groups.setdefault(key, []).append(w)
     items = [
-        (arch, "obs_" + "_".join(f"{k:x}" for k in key), ws)
+        (arch, prefix + "_".join(f"{k:x}" for k in key), ws)
         for key, ws in sorted(groups.items())
     ]
     with ProcessPoolExecutor(max_workers=int(os.environ.get("BATCH_PROCS", "6"))) as ex:
@@ -578,7 +597,7 @@ def unclaimed_forms(arch: int, words: list[int]) -> list:
     return new
 
 
-def observed_feedback(arch: int, keep: list) -> list:
+def observed_feedback(arch: int, keep: list, words: list | None = None) -> list:
     """Check every kept model against every observed word (seed and corpus
     words) whose pattern it matches as SLEIGH sees it.  Random verification
     starts from the model's seed, so it can miss a word whose other fields
@@ -591,7 +610,8 @@ def observed_feedback(arch: int, keep: list) -> list:
     import nv
 
     _EFF.clear()
-    words = observed_words(arch)
+    if words is None:
+        words = observed_words(arch)
     ref = dict(zip(words, nv.decode(arch, words)))
     by_op: dict = {}
     for i, (cls, m) in enumerate(keep):
@@ -666,6 +686,12 @@ def observed_feedback(arch: int, keep: list) -> list:
                 k2, t2 = nv.decode(arch, [w2])[0]
                 p2 = owner.predict(w2)
                 if k2 == "ok" and p2 is not None and model.canon(p2) == model.canon(t2):
+                    # the value may only change how another field prints
+                    # (a number signed in one mode): a child pinned at it
+                    # keeps the value instead of losing it
+                    if child_from(owner, w, g.bits):
+                        done = True
+                        break
                     g.values.pop(v)
                     g.rejected.add(v)
                     done = True
@@ -677,7 +703,13 @@ def observed_feedback(arch: int, keep: list) -> list:
             fixed_n += 1
         elif r2 is not None:
             unresolved.add(cls)
-    keep = keep + unclaimed_forms(arch, unclaimed)
+    # forms from a later pass (checked words) need tags of their own: two
+    # forms with one tag cannot be told apart when their patterns clash
+    tags = {c for c, _ in keep}
+    prefix = "obs_"
+    while any(t.startswith(prefix) for t in tags):
+        prefix = "chk" + prefix
+    keep = keep + unclaimed_forms(arch, unclaimed, prefix)
     out = []
     for cls, m in keep:
         if model.wrong_renderings(model.verify(m, 96)) and model.prune_wrong(m):
