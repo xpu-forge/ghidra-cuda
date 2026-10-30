@@ -482,11 +482,51 @@ def main(arch: int):
     if drop_locs is not None:
         keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
     if "--transplant" in sys.argv:
-        E, ov = last_differences(arch, lid, ov, settle)
+        E, ov = last_differences(arch, lid, ov, settle, E)
     _score(lid, arch, ov)
 
 
-def last_differences(arch, lid, ov, settle):
+SPLIT_BY_MODE = {"MUFU", "VOTE", "VOTEU"}
+MODE_SPLITS: set = set()  # forms split by split_by_mode
+
+
+def split_by_mode(E, t, checked, bare_only=False) -> bool:
+    """Split form t by the mode group whose value decides whether its body is
+    right, and with it every descendant form that has the same group (each
+    piece of t fixes the group, and a child must stay a special case of the
+    piece it falls in).  True when split."""
+    m = E.models.get(t) if E is not None else None
+    if m is None or t in BA.SPLIT or t not in checked:
+        return False
+    ws_, oks = zip(*checked[t])
+    bits = BA._splitting_group(m, list(ws_), list(oks))
+    if bits is None:
+        return False
+    if bare_only:
+        # only the function of MUFU and the mode of VOTE, whose hand-written
+        # bodies are one user operation per value (MufuCos, VoteAll):
+        # splitting every form out of bodies costs too much .sla and moves
+        # words between overlapping forms
+        if model.base_mnem(m.text).split(".")[0] not in SPLIT_BY_MODE:
+            return False
+        g = next(g for g in m.groups if tuple(g.bits) == tuple(bits))
+        vals = [x for segs in g.values.values() for x in segs]
+        if not vals or any(x == "" or x.startswith(".") for x in vals):
+            return False
+    BA.SPLIT[t] = bits
+    MODE_SPLITS.add(t)
+    for t2, m2 in E.models.items():
+        if (
+            t2.startswith(t + ".")
+            and t2 not in BA.SPLIT
+            and any(tuple(g.bits) == tuple(bits) for g in m2.groups)
+        ):
+            BA.SPLIT[t2] = bits
+            MODE_SPLITS.add(t2)
+    return True
+
+
+def last_differences(arch, lid, ov, settle, E=None):
     """A wrong body never ships.  Forms still acting differently from the
     hand-written grammar after the last rounds, on the observed words, the
     forms' sample words or random words of the probed forms
@@ -495,7 +535,6 @@ def last_differences(arch, lid, ov, settle):
     that group once; whatever still differs keeps generic semantics, and
     copies of hand-written roots that differ are withdrawn."""
     sinc = L / f"sass_gen_sm{arch}.sinc"
-    E = None
     sem = BA.sem_words(arch)
     split_done: set = set()
     for it in range(6):
@@ -508,16 +547,11 @@ def last_differences(arch, lid, ov, settle):
         nsplit = 0
         if it < 3 and E is not None:
             for t in differ:
-                m = E.models.get(t)
-                if m is None or t in BA.SPLIT or t in split_done or m.children:
+                if t in split_done:
                     continue
-                if t not in checked:
-                    continue
-                ws_, oks = zip(*checked[t])
-                bits = BA._splitting_group(m, list(ws_), list(oks))
-                if bits is not None:
-                    BA.SPLIT[t] = bits
-                    split_done.add(t)
+                before = set(BA.SPLIT)
+                if split_by_mode(E, t, checked):
+                    split_done |= set(BA.SPLIT) - before
                     nsplit += 1
         print(
             f"{len(differ)} forms still act differently: "
@@ -543,6 +577,27 @@ def last_differences(arch, lid, ov, settle):
             raise SystemExit(errs[:2000])
     else:
         raise SystemExit("forms still act differently after the last round")
+    # a split none of whose pieces kept a body only costs .sla: undo it
+    if E is not None:
+        undo = []
+        for t in sorted(MODE_SPLITS & set(BA.SPLIT)):
+            pieces = [x for x in E.tags if x.startswith(t + "[")]
+            if pieces and not any(x in ov for x in pieces):
+                undo.append(t)
+        if undo:
+            for t in undo:
+                del BA.SPLIT[t]
+                BA.GENERIC.add(t)
+                ov.pop(t, None)
+            print(f"{len(undo)} splits undone: no piece kept a body")
+            E, errs = settle(ov)
+            if errs:
+                raise SystemExit(errs[:2000])
+            _c, differ = BA.verify_semantics(
+                arch, lid, sinc, list(BA.INTERCEPT_WORDS[arch]) + sem
+            )
+            if differ:
+                raise SystemExit(f"{len(differ)} forms differ after undoing splits")
     return E, ov
 
 
@@ -927,6 +982,10 @@ def check_semantics(arch: int, lid: str, E, ov: dict, settle):
                     continue
             if t in ov and BA.CHOICE.get(t, 0) + 1 < BA.MAX_CHOICES:
                 BA.CHOICE[t] = BA.CHOICE.get(t, 0) + 1
+            elif it < rounds - 2 and split_by_mode(E, t, checked, bare_only=True):
+                # out of bodies: a mode group (MUFU's function, VOTE's mode)
+                # may decide which hand-written body is right
+                nsplit += 1
             else:
                 BA.GENERIC.add(t)
         if nsplit:

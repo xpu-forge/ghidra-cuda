@@ -396,6 +396,17 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     return checked, bad
 
 
+_REG_RE = re.compile(r"^[-!|~]*(U?R\d+|RZ|URZ|U?P\d|PT|UPT|SR_\w+|B\d+)\b")
+
+
+def _modifier_text(x: str) -> bool:
+    """A group value that names a mode, not an operand: '', '.MOD', or a bare
+    mode word right after the mnemonic's dot (MUFU.COS, VOTE.ALL)."""
+    if x == "" or x.startswith("."):
+        return True
+    return bool(re.match(r"^[A-Z][A-Z0-9_]*$", x)) and not _REG_RE.match(x)
+
+
 def _splitting_group(
     m, words: list[int], locs: list, partial: bool = False
 ) -> tuple | None:
@@ -414,9 +425,7 @@ def _splitting_group(
             continue
         # only modifier groups: a register or other operand value never
         # decides which instruction a word is
-        if not all(
-            x == "" or x.startswith(".") for segs in g.values.values() for x in segs
-        ):
+        if not all(_modifier_text(x) for segs in g.values.values() for x in segs):
             continue
         # nor a reuse hint, which changes nothing the instruction does
         if all(x in ("", ".reuse") for segs in g.values.values() for x in segs):
