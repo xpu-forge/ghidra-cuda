@@ -121,6 +121,20 @@ define register offset=0x0600 size=8 [ pc ];
 define register offset=0x0608 size=8 [ SP ];
 define register offset=0x0610 size=1 [ CC ];
 
+# Where a word sits in its 32-byte bundle (word 0 is the control word that
+# schedules words 1-3): a control word marks its three instruction slots
+# (islot) and the next bundle's control word (cslot).  Words nobody has marked
+# fall back to the old rule: top four bits zero means a control word.  So
+# instructions whose top four bits are zero (FADD32I, LOP32I) decode only in a
+# known instruction slot, and a known control slot decodes as a control word
+# whatever its bits.  The language files wrap every other constructor in
+# `with : cslot=0`.
+define register offset=0x0700 size=4 [ pctx ];
+define context pctx
+    islot = (0,0) noflow
+    cslot = (1,1) noflow
+;
+
 # ----------------------------------------------------------------------------
 # Instruction Token (Pascal — 64-bit instructions)
 # ----------------------------------------------------------------------------
@@ -144,7 +158,18 @@ define register offset=0x0610 size=1 [ CC ];
 
 define token instr64(64)
     # fields used by the generated constructors (sass_gen_sm*.sinc)
-@include "sass_gen64_fields.sinc"
+@ifdef GEN_SM61
+@include "sass_gen_sm61_fields.sinc"
+@endif
+@ifdef GEN_SM60
+@include "sass_gen_sm60_fields.sinc"
+@endif
+@ifdef GEN_SM52
+@include "sass_gen_sm52_fields.sinc"
+@endif
+@ifdef GEN_SM50
+@include "sass_gen_sm50_fields.sinc"
+@endif
     op_top      = (60,63)        # Top 4 bits — zero for control words
     op_full     = (48,63)        # 16-bit opcode (top of instruction word)
 
@@ -287,6 +312,9 @@ define token instr64(64)
     e_cvt_rnd   = (39,40)        # 0=RN 1=.RM 2=.RP 3=.RZ
     e_cvt_neg   = (45,45)        # negate the source
     e_cvt_abs   = (49,49)        # |source|
+    e_cvt_bsel  = (41,42)        # I2I source byte select (.B1 .B2 .B3)
+    p_isetp_x   = (43,43)        # ISETP/ISET .X (extended compare)
+    e_cvt_cc    = (47,47)        # I2I writes the condition code (Rd.CC)
 
     e_sr        = (20,27)        # S2R special-register index
     # --- end Pascal conversion and special-register fields ---
@@ -616,13 +644,34 @@ pred_exec: "@!PT"              is pred_guard_raw=7 & pred_guard_neg=1 { goto ins
 #
 # Identified by op_top == 0 (top 4 bits all zero).
 
-:SCHED  is op_top=0 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 {
+# The three words a control word schedules are instruction slots; the word
+# 32 bytes on is the next control word.
+pslot_i1: a is epsilon [ a = inst_start + 8; ] { export *:8 a; }
+pslot_i2: a is epsilon [ a = inst_start + 16; ] { export *:8 a; }
+pslot_i3: a is epsilon [ a = inst_start + 24; ] { export *:8 a; }
+pslot_c: a is epsilon [ a = inst_start + 32; ] { export *:8 a; }
+
+:SCHED  is cslot=0 & islot=0 & op_top=0 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 & pslot_i1 & pslot_i2 & pslot_i3 & pslot_c
+    [ islot = 1; globalset(pslot_i1, islot); globalset(pslot_i2, islot); globalset(pslot_i3, islot);
+      cslot = 1; globalset(pslot_c, cslot); ]
+{
     Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
 }
 
 # 0x101F control words carry op_top = 1, so the rule above does not reach them.
 # All 51 in the sm_6x corpus are control words (no nvdisasm instruction text)
 # and no real instruction shares the pattern.
-:SCHED  is op_full=0x101F & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 {
+:SCHED  is cslot=0 & islot=0 & op_full=0x101F & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 & pslot_i1 & pslot_i2 & pslot_i3 & pslot_c
+    [ islot = 1; globalset(pslot_i1, islot); globalset(pslot_i2, islot); globalset(pslot_i3, islot);
+      cslot = 1; globalset(pslot_c, cslot); ]
+{
+    Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
+}
+
+# A word in a known control slot is a control word, whatever its top bits.
+:SCHED  is cslot=1 & ctrl_slot0 & ctrl_slot1 & ctrl_slot2 & pslot_i1 & pslot_i2 & pslot_i3 & pslot_c
+    [ islot = 1; globalset(pslot_i1, islot); globalset(pslot_i2, islot); globalset(pslot_i3, islot);
+      cslot = 1; globalset(pslot_c, cslot); ]
+{
     Schedule(ctrl_slot0:4, ctrl_slot1:4, ctrl_slot2:4);
 }

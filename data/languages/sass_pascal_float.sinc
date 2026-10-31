@@ -346,22 +346,34 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # The register form is defined further down, next to the constant-bank and
 # immediate forms, because it shares their operand-modifier sub-tables.
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FMUL pb_rd, pb_ra, pb_rb   is pb_pred_exec & pb_op=0x5C68 & pb_rd & pb_ra & pb_rb
 {
     build pb_pred_exec;
     pb_rd = pb_ra f* pb_rb;
 }
+@endif
+@endif
+@endif
 
 # ============================================================================
 # FFMA - FP32 fused multiply-add
 # ============================================================================
 # 5980028000d7ff09  FFMA R9, RZ, R13, R5
 # 4980030005170400  FFMA R0, R4, c[0x0][0x144], R6
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FFMA pb_rd, pb_ra, pb_rb, pb_rc   is pb_pred_exec & pb_op=0x5980 & pb_rd & pb_ra & pb_rb & pb_rc
 {
     build pb_pred_exec;
     pb_rd = (pb_ra f* pb_rb) f+ pb_rc;
 }
+@endif
+@endif
+@endif
 
 # 0x4980 (constant-bank multiplicand), 0x32xx/0x33xx (FP32 immediate) and the
 # .FTZ / rounding / negate variants of all three forms are decoded further
@@ -381,6 +393,8 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # shares the 0x5C-group operand-modifier bits ([49]=|b|, [48]=-a, [46]=|a|,
 # [45]=-b) - see "Pascal 0x5C ALU operand modifiers".
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :DADD pb_rd, pb_ra, pb_cb64  is pb_pred_exec & pb_op=0x4C70 & pb_rd & pb_ra & pb_cb64
                                 & pb_rd_p & pb_ra_p
@@ -390,7 +404,12 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     pb_rd_p = pb_ra_p f+ c;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DADD pb_rd, pb_ra, pb_dimm  is pb_pred_exec & pb_op=0x3870 & pb_rd & pb_ra & pb_dimm
                                 & pb_rd_p & pb_ra_p
 {
@@ -398,14 +417,26 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local c:8 = pb_dimm;
     pb_rd_p = pb_ra_p f+ c;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DMUL pb_rd, pb_ra, pb_rb  is pb_pred_exec & pb_op=0x5C80 & pb_rd & pb_ra & pb_rb
                               & pb_rd_p & pb_ra_p & pb_rb_p
 {
     build pb_pred_exec;
     pb_rd_p = pb_ra_p f* pb_rb_p;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DMUL pb_rd, pb_ra, pb_dimm  is pb_pred_exec & pb_op=0x3880 & pb_rd & pb_ra & pb_dimm
                                 & pb_rd_p & pb_ra_p
 {
@@ -413,6 +444,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local c:8 = pb_dimm;
     pb_rd_p = pb_ra_p f* c;
 }
+@endif
+@endif
+@endif
 
 # ============================================================================
 # DFMA - FP64 fused multiply-add
@@ -425,6 +459,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 # Observed instances: 5B70 5B71 5B72 5B74 5B79 5371 4B70 3670.
 # The remaining combinations below are the same two negate bits [49:48] and
 # the same rounding field [51:50] applied to the same four forms.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B70
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -434,7 +471,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B71
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -444,7 +487,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B72
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -454,7 +503,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B73
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -464,7 +519,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B74
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -474,7 +535,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B75
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -484,7 +551,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B76
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -494,7 +567,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B77
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -504,7 +583,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B78
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -514,7 +599,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B79
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -524,7 +615,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7A
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -534,7 +631,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7B
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -544,7 +647,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B7C
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -554,7 +663,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B7D
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -564,7 +679,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7E
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -574,7 +695,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7F
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -584,12 +711,18 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
 # --- DFMA with the third source in a constant bank (0x537x) ---------------
 # 5371060800070a02  DFMA R2, R10, -R12, c[0x2][0x0]
 # In this form the *second* source register moves into the Rc field [46:39]
 # and [38:20] carries the constant-bank operand.
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_rc, pb_cb64  is pb_pred_exec & pb_op=0x5370
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -600,7 +733,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_rc, pb_cb64  is pb_pred_exec & pb_op=0x5371
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -611,7 +750,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_rc, "-"^pb_cb64  is pb_pred_exec & pb_op=0x5372
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -622,7 +767,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_rc, "-"^pb_cb64  is pb_pred_exec & pb_op=0x5373
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -633,10 +784,16 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
 # --- DFMA with the second source in a constant bank (0x4B7x) --------------
 # 4b70010800470a06  DFMA R6, R10, c[0x2][0x10], R2
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_cb64, pb_rc  is pb_pred_exec & pb_op=0x4B70
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -647,7 +804,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_cb64, pb_rc  is pb_pred_exec & pb_op=0x4B71
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -658,7 +821,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_cb64, "-"^pb_rc  is pb_pred_exec & pb_op=0x4B72
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -669,7 +838,13 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_cb64, "-"^pb_rc  is pb_pred_exec & pb_op=0x4B73
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -680,10 +855,16 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
 # --- DFMA with an FP64 immediate second source (0x367x) -------------------
 # 3670063fd8070206  DFMA R6, R2, 0.375, R12
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_dimm, pb_rc  is pb_pred_exec & pb_op=0x3670
                               & pb_rd & pb_ra & pb_dimm & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -694,6 +875,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
 :DFMA pb_rd, pb_ra, "-"^pb_dimm, pb_rc  is pb_pred_exec & pb_op=0x3671
                               & pb_rd & pb_ra & pb_dimm & pb_rc
@@ -706,6 +890,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_dimm, "-"^pb_rc  is pb_pred_exec & pb_op=0x3672
                               & pb_rd & pb_ra & pb_dimm & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -716,6 +903,9 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
+@endif
+@endif
+@endif
 
 :DFMA pb_rd, pb_ra, "-"^pb_dimm, "-"^pb_rc  is pb_pred_exec & pb_op=0x3673
                               & pb_rd & pb_ra & pb_dimm & pb_rc
@@ -761,6 +951,8 @@ pd_mufu: ".SQRT"    is pd_mufu_op=8 { }
 # rather than inventing a name for them.
 pd_mufu:            is pd_mufu_op>8 { }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"MUFU"^pd_mufu pb_rd, pb_ra   is pb_pred_exec & pb_op=0x5080 & pd_mufu & pd_mufu_op
                                   & pb_rd & pb_ra
@@ -769,6 +961,8 @@ pd_mufu:            is pd_mufu_op>8 { }
     local k:4 = pd_mufu_op;
     pb_rd = MufuOp(pb_ra, k);
 }
+@endif
+@endif
 @endif
 
 # ============================================================================
@@ -1085,6 +1279,8 @@ macro pd_fcmp(res, cc, a, b) {
 # FSETP - FP32 compare into a predicate pair
 # ----------------------------------------------------------------------------
 # --- srcB in a register ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=0
@@ -1101,7 +1297,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=1
@@ -1118,7 +1318,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) | pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_op5255=0xB & pd_bool=2
@@ -1135,7 +1339,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) ^ pv;
 }
 @endif
+@endif
+@endif
 # --- srcB in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=0
@@ -1152,7 +1360,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=1
@@ -1169,7 +1381,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) | pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_op5255=0xB & pd_bool=2
@@ -1186,7 +1402,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) ^ pv;
 }
 @endif
+@endif
+@endif
 # --- srcB in a FP immediate ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=0
@@ -1203,7 +1423,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=1
@@ -1220,7 +1444,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) | pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa32, pd_pb32, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_op5255=0xB & pd_bool=2
@@ -1237,6 +1465,8 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) ^ pv;
 }
 @endif
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # DSETP - FP64 compare into a predicate pair
@@ -1244,6 +1474,8 @@ macro pd_fcmp(res, cc, a, b) {
 # FP64 has no flush-to-zero mode, so bit [47] is pinned to 0 rather than
 # decoded as .FTZ.
 # --- srcB in a register ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
@@ -1260,7 +1492,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
@@ -1277,7 +1513,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) | pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x5B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
@@ -1294,7 +1534,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) ^ pv;
 }
 @endif
+@endif
+@endif
 # --- srcB in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
@@ -1311,7 +1555,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
@@ -1328,7 +1576,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) | pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x4B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
@@ -1345,7 +1597,11 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) ^ pv;
 }
 @endif
+@endif
+@endif
 # --- srcB in a FP immediate ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".AND" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=0
@@ -1362,7 +1618,12 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pu = (c ^ 1) & pv;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".OR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=1
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1377,7 +1638,13 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c | pv;
     pd_pu = (c ^ 1) | pv;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"DSETP."^pd_cmp_disp^pd_ftzs^".XOR" pd_pd, pd_pu, pd_pa64, pd_pb64, pd_psrc
         is pb_pred_exec & pd_op5763=0x1B & pd_ftz=0 & pd_op5255=0x8 & pd_bool=2
          & pd_cmp & pd_cmp_disp & pd_ftzs & pd_pd & pd_pu & pd_pa64 & pd_pb64 & pd_psrc
@@ -1392,11 +1659,16 @@ macro pd_fcmp(res, cc, a, b) {
     pd_pd = c ^ pv;
     pd_pu = (c ^ 1) ^ pv;
 }
+@endif
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # FSET / DSET - compare into a GPR
 # ----------------------------------------------------------------------------
 # --- FSET, srcB in a register ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=0
@@ -1414,7 +1686,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=1
@@ -1432,7 +1708,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x58 & pd_ftz=0 & pd_bool=2
@@ -1450,7 +1730,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 # --- FSET, srcB in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".AND" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=0
@@ -1468,7 +1752,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".OR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=1
@@ -1486,7 +1774,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"FSET"^pd_settrue^"."^pd_cmp_disp^pd_sftzs^".XOR" pb_rd, pd_sa32, pd_sb32, pd_psrc
         is pb_pred_exec & pd_op5663=0x48 & pd_ftz=0 & pd_bool=2
@@ -1504,7 +1796,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 # --- DSET, srcB in a register ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
@@ -1522,7 +1818,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
@@ -1540,7 +1840,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x59 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
@@ -1558,7 +1862,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 # --- DSET, srcB in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".AND" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=0
@@ -1576,7 +1884,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".OR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=1
@@ -1594,7 +1906,11 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"DSET"^pd_settrue^"."^pd_cmp_disp^".XOR" pb_rd, pd_sa64, pd_sb64, pd_psrc
         is pb_pred_exec & pd_op5663=0x49 & pd_set_ftz=0 & pd_ftz=0 & pd_bool=2
@@ -1612,6 +1928,8 @@ macro pd_fcmp(res, cc, a, b) {
     pb_rd = m & pd_settrue;
 }
 @endif
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # DADD - FP64 add, register source (with operand modifiers)
@@ -1619,6 +1937,9 @@ macro pd_fcmp(res, cc, a, b) {
 # The four opcodes below are the same instruction; bits [49] (|srcB|) and [48]
 # (-srcA) sit inside the 16-bit opcode field, while [46] (|srcA|) and [45]
 # (-srcB) are picked up by the pd_aa64 / pd_ab64 sub-tables.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C70
                               & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
 {
@@ -1627,6 +1948,9 @@ macro pd_fcmp(res, cc, a, b) {
     local y:8 = pd_ab64;
     pb_rd_p = x f+ y;
 }
+@endif
+@endif
+@endif
 :DADD pb_rd, pd_aa64, pd_ab64  is pb_pred_exec & pb_op=0x5C71
                               & pb_rd & pb_rd_p & pd_aa64 & pd_ab64
 {
@@ -1659,6 +1983,9 @@ macro pd_fcmp(res, cc, a, b) {
 # (`PT` is the minimum and `!PT` the maximum, matching nvcc's codegen for
 # fmin()/fmax() - see 5c50038000670408 from PTX `min.f64` and
 # 5c50078000470604 = `DMNMX R4, R6, R4, !PT` in fp64_math_sm_60.)
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C50
                               & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
 {
@@ -1671,6 +1998,9 @@ macro pd_fcmp(res, cc, a, b) {
     local m:8 = -zext(takea);
     pb_rd_p = (x & m) | (y & ~m);
 }
+@endif
+@endif
+@endif
 :DMNMX pb_rd, pd_aa64, pd_ab64, pd_psrc  is pb_pred_exec & pb_op=0x5C51
                               & pb_rd & pb_rd_p & pd_aa64 & pd_ab64 & pd_psrc
 {
@@ -1969,6 +2299,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     pb_rd = (pb_ra f* m) f+ a;
 }
 # --- srcB in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_cb32, pb_rc
         is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=0 & pd_ffma_negc=0 & pd_ffz & pd_frnd
@@ -1980,6 +2313,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local a:4 = pb_rc;
     pb_rd = (pb_ra f* m) f+ a;
 }
+@endif
+@endif
+@endif
 :"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_cb32, "-"^pb_rc
         is pb_pred_exec & pd_op5663=0x49 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=0 & pd_ffma_negc=1 & pd_ffz & pd_frnd
@@ -2014,6 +2350,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     pb_rd = (pb_ra f* m) f+ a;
 }
 # --- srcB in a FP32 immediate ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32, pb_rc
         is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=0 & pd_ffma_negc=0 & pd_ffz & pd_frnd
@@ -2025,6 +2364,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local a:4 = pb_rc;
     pb_rd = (pb_ra f* m) f+ a;
 }
+@endif
+@endif
+@endif
 :"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32, "-"^pb_rc
         is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=0 & pd_ffma_negc=1 & pd_ffz & pd_frnd
@@ -2062,6 +2404,7 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
 # ----------------------------------------------------------------------------
 # FADD32I / FMUL32I - FP32 with a full 32-bit literal
 # ----------------------------------------------------------------------------
+@ifndef GEN_SM50
 :FADD32I pb_rd, pb_ra, pd_imm32v  is pb_pred_exec & pd_op5263=0x080
                                      & pb_rd & pb_ra & pd_imm32v
 {
@@ -2069,7 +2412,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local k:4 = pd_imm32v;
     pb_rd = pb_ra f+ k;
 }
+@endif
 
+@ifndef GEN_SM50
 :FMUL32I pb_rd, pb_ra, pd_imm32v  is pb_pred_exec & pd_op5263=0x1E0
                                      & pb_rd & pb_ra & pd_imm32v
 {
@@ -2077,6 +2422,7 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local k:4 = pd_imm32v;
     pb_rd = pb_ra f* k;
 }
+@endif
 
 # ----------------------------------------------------------------------------
 # FADD / FMUL / DMUL - constant-bank and immediate source forms
@@ -2090,6 +2436,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
 #   5c5a000000a70011  FADD R17, R0,     |R10|
 #   5c58200000a70012  FADD R18, R0,     -R10
 #   5c5b600000a7000a  FADD R10, -|R0|,  -|R10|
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FADD pb_rd, pd_faa, pd_fabr   is pb_pred_exec & pd_op5663=0x5C & pd_op5055=0x16
                                   & pb_rd & pd_faa & pd_fabr
 {
@@ -2098,8 +2447,14 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:4 = pd_fabr;
     pb_rd = x f+ y;
 }
+@endif
+@endif
+@endif
 
 # Constant-bank source.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FADD pb_rd, pd_faa, pd_fabc  is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x16
                                  & pb_rd & pd_faa & pd_fabc
 {
@@ -2108,8 +2463,14 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:4 = pd_fabc;
     pb_rd = x f+ y;
 }
+@endif
+@endif
+@endif
 
 # FP32 immediate source (0x3858 / 0x3958 plus the [49:48] modifier bits).
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FADD pb_rd, pd_faa, pd_fabi  is pb_pred_exec & pd_op5763=0x1C & pd_op5055=0x16
                                  & pb_rd & pd_faa & pd_fabi
 {
@@ -2118,10 +2479,16 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:4 = pd_fabi;
     pb_rd = x f+ y;
 }
+@endif
+@endif
+@endif
 
 # FMUL has a single negate bit at [48] - it negates the product, not an
 # operand - so there is one negate variant per source form rather than the
 # two-operand pair FADD carries.
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FMUL pb_rd, pb_ra, pd_cb32   is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x1A
                                  & pd_fmul_neg=0 & pb_rd & pb_ra & pd_cb32
 {
@@ -2129,6 +2496,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:4 = pd_cb32;
     pb_rd = pb_ra f* y;
 }
+@endif
+@endif
+@endif
 
 :FMUL pb_rd, pb_ra, "-"^pd_cb32 is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x1A
                                  & pd_fmul_neg=1 & pb_rd & pb_ra & pd_cb32
@@ -2138,6 +2508,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     pb_rd = f- (pb_ra f* y);
 }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :FMUL pb_rd, pb_ra, pd_fimm32 is pb_pred_exec & pd_op5763=0x1C & pd_op5055=0x1A
                                  & pd_fmul_neg=0 & pb_rd & pb_ra & pd_fimm32
 {
@@ -2145,7 +2518,13 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:4 = pd_fimm32;
     pb_rd = pb_ra f* y;
 }
+@endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :DMUL pb_rd, pb_ra, pb_cb64   is pb_pred_exec & pd_op5663=0x4C & pd_op5055=0x20
                                  & pd_rsv3947=0
                                  & pb_rd & pb_rd_p & pb_ra & pb_ra_p & pb_cb64
@@ -2154,6 +2533,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local y:8 = pb_cb64;
     pb_rd_p = pb_ra_p f* y;
 }
+@endif
+@endif
+@endif
 
 # ----------------------------------------------------------------------------
 # F2I - float to integer
@@ -2172,6 +2554,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
 # mnemonic and operands are exact either way; only the overflow corner is an
 # approximation, and it is flagged here rather than left to be discovered.
 # --- source in a register ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
         is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2180,6 +2565,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd = trunc(pd_cvs32);
 }
+@endif
+@endif
+@endif
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
         is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2188,6 +2576,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd_p = trunc(pd_cvs32);
 }
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
         is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2196,6 +2587,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd = trunc(pd_cvs64);
 }
+@endif
+@endif
+@endif
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
         is pb_pred_exec & pd_cv_op=0x172C & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2205,6 +2599,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     pb_rd_p = trunc(pd_cvs64);
 }
 # --- source in a constant bank ---
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
         is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2213,6 +2610,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd = trunc(pd_cvs32);
 }
+@endif
+@endif
+@endif
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs32
         is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2221,6 +2621,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd_p = trunc(pd_cvs32);
 }
+@ifndef GEN_SM50
+@ifndef GEN_SM52
+@ifndef GEN_SM60
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
         is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2229,6 +2632,9 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     build pb_pred_exec;
     pb_rd = trunc(pd_cvs64);
 }
+@endif
+@endif
+@endif
 :"F2I"^pd_cvftz^"."^pd_cvsg^pd_cvdw^"."^pd_cvsw^pd_cvrd pb_rd, pd_cvs64
         is pb_pred_exec & pd_cv_op=0x132C & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
          & pd_cvftz & pd_cvsg & pd_cvdw & pd_cvsw & pd_cvrd
@@ -2260,6 +2666,8 @@ pd_f2frd: ".RZ"    is pd_cv_rnd=3 { }
 pd_f2fw:  "F32"    is pd_cv_dw=2 { }
 pd_f2fw:  "F64"    is pd_cv_dw=3 { }
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=2 & pd_cv_rsvd=0
@@ -2270,7 +2678,11 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     pb_rd = pd_cvr32;
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=2 & pd_cv_sw=3 & pd_cv_rsvd=0
@@ -2281,7 +2693,11 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     pb_rd = float2float(pd_cvr64);
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr32
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=2 & pd_cv_rsvd=0
@@ -2292,7 +2708,11 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     pb_rd_p = float2float(pd_cvr32);
 }
 @endif
+@endif
+@endif
 
+@ifndef GEN_SM50
+@ifndef GEN_SM52
 @ifndef GEN_SM60
 :"F2F."^pd_f2fw^"."^pd_cvsw^pd_f2frd pb_rd, pd_cvr64
         is pb_pred_exec & pb_op=0x5CA8 & pd_cv_dw=3 & pd_cv_sw=3 & pd_cv_rsvd=0
@@ -2302,6 +2722,8 @@ pd_f2fw:  "F64"    is pd_cv_dw=3 { }
     build pb_pred_exec;
     pb_rd_p = pd_cvr64;
 }
+@endif
+@endif
 @endif
 
 # ============================================================================

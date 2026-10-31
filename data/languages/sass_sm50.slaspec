@@ -1,0 +1,22 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_50 (Maxwell)
+# Main Sleigh Specification
+# ============================================================================
+#
+# Maxwell uses the same instruction format as Pascal: 64-bit instruction
+# words, three to a bundle behind a scheduling control word.  There is no
+# hand-written Maxwell grammar; every instruction constructor comes from the
+# generated layer (sass_gen_sm50.sinc), probed against nvdisasm -b SM50.
+# sm_52 and sm_53 have their own language (sass_sm52): they add FP16 and
+# sparse-load forms, and nvdisasm decodes some sm_50 words differently there.
+
+@define GEN_SM50 ""
+@include "sass_pascal_base.sinc"
+# every constructor but the control word's: not in a known control slot
+with : cslot=0 {
+@include "sass_pascal_int.sinc"
+@include "sass_pascal_float.sinc"
+@include "sass_pascal_memory.sinc"
+@include "sass_pascal_control.sinc"
+@include "sass_gen_sm50.sinc"
+}

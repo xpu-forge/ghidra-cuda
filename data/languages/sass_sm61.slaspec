@@ -1,0 +1,22 @@
+# ============================================================================
+# NVIDIA SASS Processor Module — sm_61 / sm_62 (Pascal)
+# Main Sleigh Specification
+# ============================================================================
+#
+# sm_61 and sm_62 decode exactly as sm_60 plus the integer dot-product
+# instructions (IDP.2A / IDP.4A) that sm_60 does not have.  This language is
+# the sm_60 grammar with one more generated layer, sass_gen_sm61.sinc, so a
+# word nvdisasm -b SM60 refuses is not decoded under sm_60.
+
+@define GEN_SM60 ""
+@define GEN_SM61 ""
+@include "sass_pascal_base.sinc"
+# every constructor but the control word's: not in a known control slot
+with : cslot=0 {
+@include "sass_pascal_int.sinc"
+@include "sass_pascal_float.sinc"
+@include "sass_pascal_memory.sinc"
+@include "sass_pascal_control.sinc"
+@include "sass_gen_sm60.sinc"
+@include "sass_gen_sm61.sinc"
+}
