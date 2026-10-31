@@ -131,6 +131,17 @@ def family(base: str) -> str:
     return ""
 
 
+def _splittable(g) -> bool:
+    """A group can be split into one form per value only when every value
+    has been seen and prints something.  A value that prints nothing (an
+    optional operand, or a register such as PT that is omitted), or one the
+    probe saw refused in one context but nvdisasm accepts in another (PT
+    under a negation, !PT), would be lost with its piece."""
+    if set(g.values) != set(range(1 << len(g.bits))):
+        return False
+    return all("".join(segs).strip() for segs in g.values.values())
+
+
 @dataclass
 class Emitter:
     prefix: str
@@ -492,7 +503,7 @@ class Emitter:
                 and g.bits
                 and (
                     any(lo == 0 for lo, _ in g.segments)
-                    or self.split.get(tag) == tuple(g.bits)
+                    or (self.split.get(tag) == tuple(g.bits) and _splittable(g))
                 )
             ):
                 self._expand(m, gi, tag)
@@ -1126,8 +1137,22 @@ class Emitter:
             m = self.restrict(m, parent)
         self.form(m, tag)
         eff = self.effective(m)
+        bits = self.split.get(tag)
         for i, c in enumerate(m.children):
-            self.model_tree(c, f"{tag}.{i}", eff)
+            ct = f"{tag}.{i}"
+            # a form split by a group (one constructor per value, each with
+            # its own body) splits its children by the same group, so each
+            # child piece stays a special case of its parent's piece
+            if (
+                bits
+                and ct not in self.split
+                and any(
+                    tuple(g.bits) == bits and g.numeric is None and g.values
+                    for g in c.groups
+                )
+            ):
+                self.split[ct] = bits
+            self.model_tree(c, ct, eff)
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:

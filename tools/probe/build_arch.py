@@ -243,15 +243,9 @@ def choose_semantics(
         if len({(x[0], tuple(x[1])) if x else None for x in rs}) > 1:
             note(t, "hand-written constructors disagree", sorted(used[t]))
             # only forms that take compiled code's words (splitting every form
-            # costs more .sla than Ghidra can load), and not forms with alias
-            # children, which are narrowed to the unsplit form's pattern and
-            # would lose to the split copies
-            if (
-                t not in SPLIT
-                and t in E.models
-                and (t in real or SPLIT_ALL[0])
-                and not E.models[t].children
-            ):
+            # costs more .sla than Ghidra can load); alias children are split
+            # by the same group when emitted (Emitter.model_tree)
+            if t not in SPLIT and t in E.models and (t in real or SPLIT_ALL[0]):
                 ws_, ls_ = zip(*reached[t])
                 bits = _splitting_group(
                     E.models[t], list(ws_), list(ls_), partial=SPLIT_ALL[0]
@@ -296,6 +290,7 @@ def choose_semantics(
 
 _PREPARED: dict = {}
 SPLIT: dict = {}  # tag -> group bits to emit per value (see choose_semantics)
+NOSPLIT: set = set()  # forms whose split pieces clashed: always emitted whole
 SPLIT_ALL = [False]  # split any form, not only those of extra_samples
 SPLIT_BEFORE: dict = {}  # SPLIT before the latest semantics round
 GENERIC: set = set()  # tags whose p-code differed from the hand-written grammar's
@@ -357,6 +352,14 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         mm = re.match(r"^# (\S+): ", ln)
         if mm:
             tag_at[i + 1] = mm.group(1).split("!")[0]
+    # random words of the probed forms (not only the observed ones): a body
+    # right for the widths the observed words use can be wrong for others
+    sw = config.SEEDS / f"semwords_sm{arch}.jsonl"
+    if sw.exists():
+        words = list(words) + [
+            model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+            for r in map(json.loads, open(sw))
+        ]
     words = sorted(set(words))
     ref = nv.decode_raw(arch, words)
     own = CT.ctors(lang, arch, words)
@@ -809,6 +812,8 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix="p")
     E.skip = SKIP
     E.extras = EXTRAS
+    for t in NOSPLIT:
+        SPLIT.pop(t, None)
     E.split = SPLIT
     E.generic = GENERIC
     E.hwcopies = HWCOPY
@@ -854,6 +859,76 @@ def impossible(errs: str, sinc: Path) -> set[str]:
     return {text[ln - 1].split(" { build pred_exec;", 1)[0] for ln in lines}
 
 
+GEN_LIMIT_MIB = 15.5  # Ghidra cannot load a .sla that inflates past 16 MiB
+
+
+def gen_mib(arch: int) -> float:
+    """Inflated size of the generated layer's compiled language."""
+    sla = L / f"sass_gen_sm{arch}.sla"
+    if not sla.exists():
+        return 0.0
+    d = sla.read_bytes()
+    return len(zlib.decompress(d[d.index(b"x") :])) / 2**20
+
+
+def keep_fitting(arch: int, R, ov, compile_fn, snap) -> tuple[emit.Emitter, str]:
+    """Restore EXTRAS and SPLIT to `snap`, then add back the latest round's
+    overlap copies and splits in halves, keeping each part whose language
+    still compiles within GEN_LIMIT_MIB."""
+    ex0, sp0 = snap
+    items = [
+        ("x", t, o) for t, v in EXTRAS.items() for o in v if o not in ex0.get(t, [])
+    ]
+    items += [("s", t, b) for t, b in SPLIT.items() if sp0.get(t) != b]
+
+    def apply(part):
+        EXTRAS.clear()
+        EXTRAS.update({k: list(v) for k, v in ex0.items()})
+        SPLIT.clear()
+        SPLIT.update(sp0)
+        for kind, t, v in part:
+            if kind == "x":
+                EXTRAS.setdefault(t, []).append(v)
+            else:
+                SPLIT[t] = v
+        E = emit_arch(arch, R, ov)
+        return E, compile_fn(E)
+
+    accepted: list = []
+    pending = [items]
+    while pending:
+        part = pending.pop()
+        _E, e = apply(accepted + part)
+        if not e and gen_mib(arch) <= GEN_LIMIT_MIB:
+            accepted += part
+        elif len(part) > 1:
+            pending += [part[len(part) // 2 :], part[: len(part) // 2]]
+    E, errs = apply(accepted)
+    print(
+        f"{len(accepted)} of {len(items)} copies and splits kept within the size limit"
+    )
+    return E, errs
+
+
+def impossible_tags(errs: str, sinc: Path) -> set[str]:
+    """Tags of the generated constructors SLEIGH reports as impossible."""
+    lines = {
+        int(x)
+        for x in re.findall(rf"Impossible pattern.*?{re.escape(sinc.name)}:(\d+)", errs)
+    }
+    if not lines:
+        return set()
+    text = sinc.read_text().splitlines()
+    out = set()
+    for ln in lines:
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                out.add(mm.group(1))
+                break
+    return out
+
+
 def resolve_clashes(
     arch: int, R, ov, compile_fn, spec: str | None = None
 ) -> tuple[emit.Emitter, str]:
@@ -863,10 +938,32 @@ def resolve_clashes(
     E = emit_arch(arch, R, ov)
     errs = compile_fn(E)
     orders = 0
+    snap = None
     # long chains of child forms can clash pair by pair
     for _ in range(48):
-        c = clashes(errs, L / f"sass_gen_sm{arch}.sinc", E, arch) - SKIP
-        imp = impossible(errs, L / f"sass_gen_sm{arch}.sinc") - SKIP
+        sinc = L / f"sass_gen_sm{arch}.sinc"
+        c = clashes(errs, sinc, E, arch) - SKIP
+        imp = impossible(errs, sinc) - SKIP
+        # a piece of a split form that clashes (its value's pattern equals an
+        # alias child's) or cannot match would take the piece's other words
+        # with it: keep the form whole instead, and leave its body to the
+        # p-code check
+        pieces = set(c) | impossible_tags(errs, sinc)
+        unsplit = {
+            mm.group(1)
+            for t in pieces
+            if (mm := re.match(r"^(.*)\[\d+\]$", t)) and mm.group(1) in SPLIT
+        }
+        if unsplit:
+            print(
+                f"not splitting {len(unsplit)} forms whose pieces clash or cannot match"
+            )
+            for t in unsplit:
+                SPLIT.pop(t, None)
+                NOSPLIT.add(t)
+            E = emit_arch(arch, R, ov)
+            errs = compile_fn(E)
+            continue
         if imp:
             print(f"leaving out {len(imp)} constructors whose patterns cannot match")
             SKIP.update(imp)
@@ -876,10 +973,28 @@ def resolve_clashes(
         if not (c or imp) and (errs or spec is None or orders >= 4):
             break
         if not (c or imp):
+            if gen_mib(arch) > GEN_LIMIT_MIB:
+                # Ghidra cannot load the generated layer to check it: undo the
+                # last round's copies and splits and stop ordering
+                print(
+                    f"generated .sla {gen_mib(arch):.2f} MiB: keeping the last"
+                    " round's copies and splits that fit"
+                )
+                if not snap:
+                    break
+                E, errs = keep_fitting(arch, R, ov, compile_fn, snap)
+                break
+            snap = (
+                {k: list(v) for k, v in EXTRAS.items()},
+                dict(SPLIT),
+            )
             orders += 1
             n = order_overlaps(arch, E, spec)
             if INTERCEPT_WORDS.get(arch):
                 n += repair_intercepts(arch, E, INTERCEPT_WORDS[arch])
+                n += ghidra_holes(
+                    arch, E, list(INTERCEPT_WORDS[arch]) + sem_words(arch)
+                )
             if not n:
                 break
         E = emit_arch(arch, R, ov)
@@ -1005,6 +1120,93 @@ def matches(eff: dict[int, int], w: int) -> bool:
 
 
 INTERCEPT_WORDS: dict[int, list[int]] = {}  # arch -> words to check
+
+
+def value_words(E: emit.Emitter, per: int = 1) -> list[int]:
+    """For every generated form, words that set each value of each enumerated
+    group in turn (once with the other groups at the seed, and `per` times
+    with them random): a body checked only on the values the observed and
+    random words happened to use can still be wrong for the others (a .U8
+    store written two bytes wide, REDG.DEC taken as an increment)."""
+    out: set[int] = set()
+    for tag, m in sorted(E.models.items()):
+        rng = random.Random(zlib.crc32(("values|" + tag).encode()))
+        for gi, g in enumerate(m.groups):
+            if g.numeric is not None or not g.values or getattr(g, "literal", False):
+                continue
+            for v in sorted(g.values):
+                out.add(m.word_for({gi: v}))
+                for a in model._assigns(m, per, rng):
+                    a[gi] = v
+                    out.add(m.word_for(a))
+    return sorted(out)
+
+
+def sem_words(arch: int) -> list[int]:
+    """Random words of the probed forms ($PROBE_WORK/seeds/semwords_sm<arch>
+    .jsonl), checked like observed words but never scored."""
+    sw = config.SEEDS / f"semwords_sm{arch}.jsonl"
+    if not sw.exists():
+        return []
+    return [
+        model.normalise_seed(r["lo"] | (r["hi"] << 64), arch)
+        for r in map(json.loads, open(sw))
+    ]
+
+
+def ghidra_holes(arch: int, E: emit.Emitter, words: list[int]) -> int:
+    """Forms Ghidra picks for words they cannot render.
+
+    SLEIGH chooses a constructor by its pattern, in which a sub-table only
+    counts for the bits all its constructors agree on, and does not fall back
+    when a sub-table then has no entry: the word decodes as nothing (or the
+    form is wrong for it).  Decode the words with the compiled language; for
+    each word Ghidra renders differently from nvdisasm, if the constructor it
+    picked is a generated form lacking the word's value of an enumerated
+    group, split that form by the group, so the group's bits are part of each
+    piece's pattern and the word goes to a form that has the value.  Returns
+    the number of forms split."""
+    import ctors as CT
+    import nv
+
+    lid = register_language(arch)
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    text = sinc.read_text().splitlines()
+    tag_line = {}
+    for i, ln in enumerate(text, 1):
+        mm = re.match(r"^# (\S+): ", ln)
+        if mm:
+            tag_line[i + 1] = mm.group(1)
+    words = sorted(set(words))
+    got = CT.ctors(lid, arch, words)
+    ref = nv.decode(arch, words)
+    n = 0
+    for w, (gtxt, locs), (k, t) in zip(words, got, ref):
+        if k != "ok" or model.reserved(t):
+            continue
+        if model.canon(gtxt or "") == model.canon(model.strip_guard(t)):
+            continue
+        if not locs or not locs[0].startswith(sinc.name + ":"):
+            continue
+        tag = tag_line.get(int(locs[0].split(":")[1]), "")
+        if not tag or "!" in tag or "@" in tag or tag in SPLIT:
+            continue
+        m = E.models.get(tag)
+        if m is None or any(((w >> b) & 1) != v for b, v in m.fixed.items()):
+            continue
+        for g in m.groups:
+            if (
+                g.numeric is None
+                and not getattr(g, "literal", False)
+                and g.bits
+                and g.values
+                and model.group_value(w, g.bits) not in g.values
+            ):
+                SPLIT[tag] = tuple(g.bits)
+                n += 1
+                break
+    print(f"{n} forms split where Ghidra picked them for a word they lack")
+    return n
 
 
 def repair_intercepts(arch: int, E: emit.Emitter, words: list[int]) -> int:

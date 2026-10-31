@@ -491,7 +491,43 @@ def main(arch: int):
             E, ov = prefer_handwritten(
                 arch, lid, E, ov, settle, drop_locs, files, covered
             )
+        E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
     _score(lid, arch, ov)
+
+
+def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
+    """A wrong body never ships: whatever still acts differently from the
+    hand-written grammar on the observed or random check words falls back to
+    generic semantics."""
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    for _ in range(4):
+        words = list(BA.INTERCEPT_WORDS[arch]) + [
+            w for t in E.tags for w in E.samples.get(t, [])
+        ]
+        words += BA.value_words(E)
+        _c, bad = BA.verify_semantics(arch, lid, sinc, words)
+        if not bad:
+            break
+        print(f"{len(bad)} forms still act differently: generic")
+        for t in bad:
+            if "@" in t:
+                # a copy of a hand-written root's body: withdraw the copy
+                b, k = t.rsplit("@", 1)
+                b = b.split("~")[-1]
+                if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
+                    BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
+                    BA.HWCOPY[b][int(k)] = None
+                continue
+            BA.GENERIC.add(t)
+            ov.pop(t, None)
+        for b in list(BA.HWCOPY):
+            keep = [i for i, c in enumerate(BA.HWCOPY[b]) if c is not None]
+            BA.HWCOPY_LOC[b] = [BA.HWCOPY_LOC[b][i] for i in keep]
+            BA.HWCOPY[b] = [BA.HWCOPY[b][i] for i in keep]
+        E, errs = settle(ov)
+        if errs:
+            raise SystemExit(errs[:2000])
+    return E, ov
 
 
 def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
@@ -864,7 +900,6 @@ def check_semantics(arch: int, lid: str, E, ov: dict, settle):
                 BA.SPLIT_ALL[0]
                 and t not in BA.SPLIT
                 and m is not None
-                and not m.children
                 and it < rounds - 2
             ):
                 ws_, oks = zip(*checked[t])
