@@ -258,6 +258,40 @@ def align(seed_atoms: list[str], other: list[str]):
     return [op for op in sm.get_opcodes() if op[0] != "equal"]
 
 
+def _subseq(a: tuple, b: tuple) -> bool:
+    it = iter(b)
+    return all(x in it for x in a)
+
+
+def optional_operand(k0: tuple, k1: tuple) -> bool:
+    """Two renderings differ only by operands one of them omits (nvdisasm
+    leaves out a PT predicate output, for instance): the bits are a field
+    with an optional operand, not part of the form's identity."""
+    (m0, o0), (m1, o1) = k0, k1
+    if m0 != m1 or len(o0) == len(o1):
+        return False
+    return _subseq(o0, o1) if len(o0) < len(o1) else _subseq(o1, o0)
+
+
+def needs_reprobe(m: Model) -> bool:
+    """m holds a bit fixed whose flip only adds or drops an operand: it was
+    probed before optional operands were recognised."""
+    if not m.text:
+        return False
+    k0 = kinds(m.text)
+    pinned = getattr(m, "pinned", {})
+    bits = [b for b in m.fixed if b not in pinned]
+    res = nv.decode(m.arch, [m.seed ^ (1 << b) for b in bits])
+    for k, t in res:
+        if (
+            k == "ok"
+            and "INVALID" not in t
+            and optional_operand(k0, kinds(strip_guard(t)))
+        ):
+            return True
+    return any(needs_reprobe(c) for c in m.children)
+
+
 def probe(
     arch: int,
     seed: int,
@@ -291,7 +325,10 @@ def probe(
         if canon(t) == canon(t0):
             ignored.append(b)
             continue
-        if kinds(t) != k0:
+        if (kinds(t) != k0 and not optional_operand(k0, kinds(t))) or (
+            "?PM" in t and "?PM" not in t0
+        ):
+            # (a trailing ?PMn: hint bits 102-103 that compilers never set)
             fixed[b] = (seed >> b) & 1
             continue
         live[b] = align(a0, atoms(t))
@@ -1202,6 +1239,98 @@ def extract_segments(skel, at, segs):
 
 def special_values(n: int) -> set[int]:
     return {0, 1, (1 << n) - 1} | {1 << k for k in range(n)}
+
+
+REUSE_BITS = (122, 123, 124)  # operand reuse hints of sources a, b, c
+
+
+def add_hidden_reuse(m: Model) -> int:
+    """Operand reuse hints the seed's own scheduling bits hide: with some
+    yield/stall settings nvdisasm prints no `.reuse` at all, so the probe saw
+    bits 122-124 change nothing.  Move the seed to compiler-like scheduling
+    bits (never printed) and, where flipping a hint bit then inserts only
+    `.reuse` after an operand, give it a group of its own.  Returns the
+    number of hint bits added over the model tree."""
+    n = sum(add_hidden_reuse(c) for c in m.children)
+    if m.arch < 70 or getattr(m, "width", 128) != 128:
+        return n
+    hidden = [
+        b
+        for b in REUSE_BITS
+        if b in m.ignored and all(b not in g.bits for g in m.groups)
+    ]
+    if not hidden:
+        return n
+    sched = ((1 << 17) - 1) << 105
+    a = (m.seed & ~sched) | ((REAL_CTRL128 << 105) & sched)
+    ws = [a] + [a ^ (1 << b) for b in hidden]
+    res = nv.decode(m.arch, ws)
+    k0, t0 = res[0]
+    if k0 != "ok" or canon(strip_guard(t0)) != canon(m.text):
+        return n
+    added = []
+    for b, (k, t) in zip(hidden, res[1:]):
+        if k != "ok":
+            continue
+        ops = align(m.skel, atoms(strip_guard(t)))
+        if (
+            len(ops) == 1
+            and ops[0][0] == "insert"
+            and atoms(strip_guard(t))[ops[0][3] : ops[0][4]] == [".", "reuse"]
+        ):
+            i = ops[0][1]
+            g = Group(bits=[b], values={0: [""], 1: [".reuse"]}, segments=[(i, i)])
+            added.append(g)
+    if added:
+        m.seed = a
+        for g in added:
+            m.ignored = [x for x in m.ignored if x != g.bits[0]]
+            m.groups.append(g)
+        m.notes.append(f"reuse hints {[g.bits[0] for g in added]} shown")
+    return n + len(added)
+
+
+def pin_special_numbers(m: Model, root: Model | None = None) -> int:
+    """A form probed from a seed whose number sits at a special value (0, 1, a
+    power of two) may hold only at that value: IMAD.SHL shows 0x2, and the
+    same word with 0x3 is a plain IMAD.  Each node's numeric groups at a
+    special seed value are tried at generic values; where nvdisasm renders
+    the node's own words differently from its prediction, the node keeps the
+    seed's value as fixed bits.  Returns how many groups were pinned."""
+    root = root or m
+    n_pinned = 0
+    for g in m.groups:
+        if g.numeric is None or len(g.bits) < 4 or getattr(g, "literal", False):
+            continue
+        n = len(g.bits)
+        v0 = group_value(m.seed, g.bits)
+        if v0 not in special_values(n) or all(b in m.fixed for b in g.bits):
+            continue
+        mask = (1 << (n - 1)) - 1
+        vals = [x & mask for x in (0x2A3C5, 0x13, 0x6D)]
+        ws = []
+        for x in vals:
+            if x in special_values(n):
+                continue
+            w = m.seed
+            for k, b in enumerate(g.bits):
+                w = (w & ~(1 << b)) | (((x >> k) & 1) << b)
+            ws.append(w)
+        wrong = False
+        for w, (k, t) in zip(ws, nv.decode(m.arch, ws)):
+            if k != "ok" or "INVALID" in t or root.route(w) is not m:
+                continue
+            p = root.predict(w)
+            if p is None or canon(p) != canon(t):
+                wrong = True
+                break
+        if wrong:
+            m.fixed.update({b: (v0 >> k) & 1 for k, b in enumerate(g.bits)})
+            m.notes.append(f"bits {g.bits[0]}..{g.bits[-1]} hold only at {v0:#x}")
+            n_pinned += 1
+    for c in m.children:
+        n_pinned += pin_special_numbers(c, root)
+    return n_pinned
 
 
 def dense_seed(m: Model) -> int | None:

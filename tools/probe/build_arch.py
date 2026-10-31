@@ -102,6 +102,10 @@ HW_FILES = {
 }
 
 
+for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
+    HW_FILES[_a] = HW_FILES[80]
+
+
 def corpus_words(arch: int) -> list[int]:
     import glob
     import subprocess
@@ -109,7 +113,10 @@ def corpus_words(arch: int) -> list[int]:
     import nv
 
     fam = {
-        80: ["sm80", "sm_86", "sm_89"],
+        80: ["sm80"],
+        86: ["sm_86"],
+        87: ["sm_87"],
+        89: ["sm_89"],
         90: ["sm_90"],
         75: ["sm_75"],
         70: ["sm_70"],
@@ -342,7 +349,10 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     for i, ln in enumerate(text, 1):
         mm = re.match(r"^# (\S+): ", ln)
         if mm:
-            tag_at[i + 1] = mm.group(1).split("!")[0]
+            t = mm.group(1)
+            # a copy keeps its own tag, so a copy that acts differently is
+            # the copy's fault, not its form's
+            tag_at[i + 1] = t if "@" in t else t.split("!")[0]
     words = sorted(set(words))
     ref = nv.decode_raw(arch, words)
     own = CT.ctors(lang, arch, words)
@@ -386,6 +396,17 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     return checked, bad
 
 
+_REG_RE = re.compile(r"^[-!|~]*(U?R\d+|RZ|URZ|U?P\d|PT|UPT|SR_\w+|B\d+)\b")
+
+
+def _modifier_text(x: str) -> bool:
+    """A group value that names a mode, not an operand: '', '.MOD', or a bare
+    mode word right after the mnemonic's dot (MUFU.COS, VOTE.ALL)."""
+    if x == "" or x.startswith("."):
+        return True
+    return bool(re.match(r"^[A-Z][A-Z0-9_]*$", x)) and not _REG_RE.match(x)
+
+
 def _splitting_group(
     m, words: list[int], locs: list, partial: bool = False
 ) -> tuple | None:
@@ -404,9 +425,7 @@ def _splitting_group(
             continue
         # only modifier groups: a register or other operand value never
         # decides which instruction a word is
-        if not all(
-            x == "" or x.startswith(".") for segs in g.values.values() for x in segs
-        ):
+        if not all(_modifier_text(x) for segs in g.values.values() for x in segs):
             continue
         # nor a reuse hint, which changes nothing the instruction does
         if all(x in ("", ".reuse") for segs in g.values.values() for x in segs):
@@ -445,6 +464,7 @@ def _prepare_one(item):
         if model.wrong_renderings(model.verify(m, 128)) and model.prune_wrong(m):
             return None
     model.numeric_aliases(m)
+    model.pin_special_numbers(m)
     model.post(m)
     # a child form emit cannot express goes; its words, which the parent
     # declines, are left to other forms rather than losing the whole model
@@ -781,7 +801,13 @@ def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
             for t, ln in ((ta, a), (tb, b))
         )
         ra, rb = _renders(arch, E, ta, tb) if E is not None else (0, 0)
-        out.add(max((-ra, da, int(a), ta), (-rb, db, int(b), tb))[3])
+        # a copy on a hand-written root goes before the form it copies; a
+        # copy is left out by its head (its index may change)
+        _c, _r, _d, ln, t = max(
+            ("@" in ta, -ra, da, int(a), ta),
+            ("@" in tb, -rb, db, int(b), tb),
+        )
+        out.add(text[ln - 1].split(" { build pred_exec;", 1)[0] if "@" in t else t)
     return out
 
 

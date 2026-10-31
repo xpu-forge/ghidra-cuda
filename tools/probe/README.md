@@ -170,6 +170,18 @@ heavy hand-written `IMAD` roots last; the longest run that fits is kept, the
 copy that does not is skipped and the rest tried again, and copies SLEIGH
 refuses (identical patterns) are dropped by name. Integers a special-value form
 prints literally (`IMAD.MOV`'s `0x1`) are exported as constants.
+removed. A copy is more specific than its form but not than the form's
+alias children, so each child carries a copy of it with the child's own body,
+which keeps the child the more specific; a copy that still takes words from
+another form, or whose words then decode as nothing, is left out. Integers a
+special-value form prints literally (`IMAD.MOV`'s `0x1`) are exported as
+constants. An operand the body writes is its register even at `RZ` (a source
+at `RZ` reads as the constant 0).
+
+A form probed from a seed whose number sits at a special value (0, 1, a power
+of two) is tried at generic values of that number; where `nvdisasm` renders
+them differently (`IMAD.SHL` at `0x2`, plain `IMAD` at `0x3`), the form holds
+only at the seed's value.
 
 ## Merging
 
@@ -183,11 +195,27 @@ instruction the hand-written grammar decoded is lost. A second pass also drops
 hand-written roots
 that intercept words the generated layer renders correctly, and a third puts
 back a replaced root when that raises the number of observed words decoded
-exactly. `install.py`
+exactly. A replaced root comes back at the end when no form decodes one of
+its observed words any more, unless that costs words elsewhere and no word of
+compiled code needs it. Ghidra cannot load a `.sla` that inflates past 16 MiB, so when the
+kept roots make the merged language larger than 15.5 MiB the hand-written
+`IMAD` roots, which cost most of it, are given up before anything decodes
+with it. `install.py`
 writes the result into `data/languages/`, wrapping each replaced root in
 `@ifndef GEN_SM<arch>` so the shared `.sinc` files still serve every
-architecture. Generated files larger than the repository's 500 KB file limit
-are written as consecutive parts that `sass_gen_sm<arch>.sinc` includes.
+architecture. Re-installing an architecture first removes the guards its
+earlier install left. Generated files larger than the repository's 500 KB
+file limit are written as consecutive parts that `sass_gen_sm<arch>.sinc`
+includes.
+
+Close relatives share models: `transfer.py 80 86` re-targets every verified
+sm_80 model at sm_86 (its seed must render the same, bits it ignored are
+flipped again, and the whole tree is verified against the destination's
+nvdisasm) and probes afresh only the classes that do not carry over.
+
+A bit whose flip only adds or drops an operand (nvdisasm leaves out a `PT`
+predicate output, for instance) is a field with an optional operand, not
+part of the form's identity.
 
 ## Running
 
@@ -195,6 +223,7 @@ are written as consecutive parts that `sass_gen_sm<arch>.sinc` includes.
 export PROBE_WORK=/path/to/workspace        # see config.py for its layout
 export PROBE_NVDISASM=/path/to/cuda-12.6/bin/nvdisasm
 python3 batch.py 80                         # probe every seed form -> models_sm80.pkl
+python3 transfer.py 80 86                   # reuse sm_80 models that verify on sm_86
 python3 build_merged.py 80 --by-words --transplant
 python3 install.py ../.. 80
 ```

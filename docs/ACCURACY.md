@@ -267,6 +267,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.74 MiB |
 | sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.96 MiB |
 | sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 6.19 MiB |
+| sm_80 | 93.42% exact, plus 4.72% float-equivalent¹ (325 of 17,467 not exact: 211 undecoded, 94 with Ghidra's operand split differing, 20 wrong³) | not re-measured on the current corpus | 15.40 MiB |
 | sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (none of 22,182 wrong or undecoded) | 96.37% → 100% (827 words) | 9.06 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
@@ -325,3 +326,10 @@ every corpus word both grammars render exactly on the same random machine
 states: of the 797 such words with real hand-written p-code, 783 act the same
 and none differently; 14 still have a generic user operation (`BSSY` 11, `LDC`
 3).
+
+Every word of the sm_80 cubins decodes, and none to unimplemented p-code.
+
+³ The hand-written `ATOMG.E.EXCH` root (opcode 0x9A8) is kept because the
+cubins use it and no generated form decodes it; it also takes 20 seed words
+of other `ATOMG` operations with a uniform-register address, which it prints
+as an exchange, as the hand-written grammar alone does.

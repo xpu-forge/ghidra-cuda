@@ -48,18 +48,24 @@ def one(args):
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
     if best is not None:
+        model.pin_special_numbers(best[1])
+        model.add_hidden_reuse(best[1])
         best[1].alternates = alternates(arch, ws, best[1])
+        for a in best[1].alternates:
+            model.pin_special_numbers(a)
+            model.add_hidden_reuse(a)
     return best or (cls, None, -1, [], err)
 
 
-def alternates(arch, ws, m, limit=None):
+def alternates(arch, ws, m, limit=None, others=()):
     """Further root forms for the class's seed words the model declines
     (a dimension bit refused at the seed but valid with another value, say).
     Each is probed from the first uncovered word and kept when it renders no
-    word wrongly."""
+    word wrongly.  Words one of `others` (the class's other forms) takes
+    need no new form."""
     if limit is None:
         limit = int(__import__("os").environ.get("PROBE_ALT_LIMIT", "6"))
-    models, out, tried = [m], [], set()
+    models, out, tried = [m, *others], [], set()
     res = dict(zip(ws, nv.decode(arch, ws)))
     for _ in range(limit):
         unc = [

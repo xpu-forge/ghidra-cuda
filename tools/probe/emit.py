@@ -116,6 +116,31 @@ def family(base: str) -> str:
     return ""
 
 
+def _cubes(vals: set, n: int) -> list[dict[int, int]]:
+    """Cover a set of n-bit values exactly with sub-cubes, each given as
+    {bit position: value} for the positions it holds constant."""
+
+    def rec(vs: set, free: list[int], fixed: dict) -> list[dict]:
+        if not vs:
+            return []
+        fixed = dict(fixed)
+        for k in list(free):
+            bs = {(v >> k) & 1 for v in vs}
+            if len(bs) == 1:
+                fixed[k] = bs.pop()
+                free = [x for x in free if x != k]
+        if len(vs) == 1 << len(free):
+            return [fixed]
+        k = free[-1]
+        out = []
+        for bv in (0, 1):
+            sub = {v for v in vs if (v >> k) & 1 == bv}
+            out += rec(sub, free[:-1], {**fixed, k: bv})
+        return out
+
+    return rec(set(vals), list(range(n)), {})
+
+
 @dataclass
 class Emitter:
     prefix: str
@@ -478,10 +503,12 @@ class Emitter:
             if not withc or len(withc) == len(texts) or not (lead or trail):
                 continue
             empty = [v for v, t in texts.items() if t == ""]
-            for v in empty:
+            # one form per sub-cube of the values that print nothing, not per
+            # value: a wide group would otherwise give thousands of forms
+            for cube in _cubes(set(empty), len(g.bits)):
                 m2 = _copy.copy(m)
                 m2.fixed = dict(m.fixed)
-                m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+                m2.fixed.update({g.bits[k]: v for k, v in cube.items()})
                 m2.groups = m.groups[:gi] + m.groups[gi + 1 :]
                 self.form(m2, f"{tag}[-{gi}]")
             m3 = _copy.copy(m)
@@ -628,6 +655,35 @@ class Emitter:
             tb, extra = override
             sem = tb.replace("build pred_exec;", "")
             cons = cons + [x for x in extra if x not in cons]
+        # a body that writes an operand after the first (the register of
+        # ATOMG.CAS P1, R8, ...) needs that operand's register, not the
+        # constant 0 a source operand at RZ reads as.  A body transplanted
+        # in an earlier round may already name the register table.
+        if len(optabs) > 1 and "=" in sem:
+            fam = family(a0[0] if a0 else "")
+            before = set(self.tables)
+            twin = self.operand_tables(
+                ops, syms, fam, nozero=set(range(1, len(optabs)))
+            )
+            dst = {
+                i
+                for i in range(1, len(optabs))
+                if re.search(rf"\b({optabs[i]}|{twin[i]})\s*=(?!=)", sem)
+            }
+            if dst:
+                new = self.operand_tables(ops, syms, fam, nozero=dst)
+                ren = {a: b for a, b in zip(optabs, new) if a != b}
+                if ren:
+                    sem = re.sub(
+                        r"\b(" + "|".join(map(re.escape, ren)) + r")\b",
+                        lambda mm: ren[mm.group(1)],
+                        sem,
+                    )
+                    cons = [ren.get(x, x) for x in cons]
+                    disp = disp.replace(" " + ",".join(optabs), " " + ",".join(new), 1)
+                    optabs = new
+            for t in set(self.tables) - before - set(optabs):
+                del self.tables[t]  # a twin no constructor uses
         if tag in self.skip or f":{disp} is {' & '.join(cons)}" in self.skip:
             return
         line = f"# {tag}: {m.text}\n:{disp} is {' & '.join(cons)} {{ build pred_exec; {sem} }}\n"
@@ -657,12 +713,68 @@ class Emitter:
         # where a hand-written root decodes some of this form's words with
         # its own semantics: a copy restricted to that root's pattern, with
         # the root's body over its own (hidden) operands
+        own = set()
         for k, (hpat, hbody, hbits) in enumerate(self.hwcopies.get(tag, [])):
+            own.add((hpat, tuple(sorted(hbits.items()))))
             more = self.constraint({b: v for b, v in hbits.items() if b not in pins})
+            head = f":{disp} is {' & '.join(cons + more)} & {hpat}"
+            if head in self.skip:
+                continue
             self.ctors.append(
-                f"# {tag}@{k}: {m.text}\n:{disp} is {' & '.join(cons + more)} & {hpat}"
-                f" {{ build pred_exec; {hbody} }}\n"
+                f"# {tag}@{k}: {m.text}\n{head} {{ build pred_exec; {hbody} }}\n"
             )
+        # an ancestor's copy is more specific than the ancestor but not than
+        # this form, and would take this form's words: a copy of this form on
+        # the same pattern, with this form's own body, keeps it the more
+        # specific (tagged <form>%<ancestor>@<k>)
+        anc = [tag[:i] for i, ch in enumerate(tag) if ch in ".[" and i]
+        for a in anc:
+            for k, (hpat, _hbody, hbits) in enumerate(self.hwcopies.get(a, [])):
+                key = (hpat, tuple(sorted(hbits.items())))
+                if key in own:
+                    continue  # this form's own copy, or a nearer ancestor's
+                own.add(key)
+                more = self.constraint(
+                    {b: v for b, v in hbits.items() if b not in pins}
+                )
+                # SLEIGH forbids naming one operand twice: the root's
+                # operands this form already carries are left out of it
+                terms = [x.strip() for x in hpat.strip()[1:-1].split("&")]
+                if any(c in x for x in terms for c in "()|"):
+                    continue
+                pat = " & ".join(x for x in terms if x not in cons)
+                if not pat:
+                    continue
+                head = f":{disp} is {' & '.join(cons + more)} & ({pat})"
+                if head in self.skip:
+                    continue
+                self.ctors.append(
+                    f"# {tag}%{a}@{k}: {m.text}\n{head} {{ build pred_exec; {sem} }}\n"
+                )
+        # likewise an ancestor's overlap copy (<ancestor>!<k>), made to win an
+        # overlap with some other form, would take this form's words (the
+        # IMAD.MOV and IMAD.SHL aliases of IMAD): the same restriction on this
+        # form keeps it the more specific
+        eff = None
+        for a in anc:
+            for k, ex in enumerate(self.extras.get(a, [])):
+                if f"{a}!{k}" in self.skip or f"{tag}%{a}!{k}" in self.skip:
+                    continue
+                if eff is None:
+                    eff = Emitter.effective(m)
+                if any(eff.get(b, v) != v for b, v in ex.items()):
+                    continue  # the copy cannot take this form's words
+                more = self.constraint(
+                    {b: v for b, v in ex.items() if b not in pins and b not in eff}
+                )
+                if not more:
+                    continue
+                head = f":{disp} is {' & '.join(cons + more)}"
+                if head in self.skip:
+                    continue
+                self.ctors.append(
+                    f"# {tag}%{a}!{k}: {m.text}\n{head} {{ build pred_exec; {sem} }}\n"
+                )
         self.optabs_of[tag] = optabs
         import random as _r
 
@@ -864,7 +976,7 @@ class Emitter:
         )
 
     def operand_tables(
-        self, items: list[str], syms: list[str], fam: str = ""
+        self, items: list[str], syms: list[str], fam: str = "", nozero=frozenset()
     ) -> list[str]:
         """Group display items into comma-separated operands; each operand
         becomes exactly one sub-table, so Ghidra's operand list matches the
@@ -879,7 +991,8 @@ class Emitter:
         opers.append(cur)
         out = []
         for oi, op in enumerate(opers):
-            if oi > 0:
+            dst = oi == 0 or oi in nozero  # written, not only read
+            if not dst:
                 op = [self._zero.get(it, it) for it in op]
             op_syms = [it for it in op if not it.startswith('"')]
             disp = "^".join(op) if op else '""'
@@ -929,7 +1042,7 @@ class Emitter:
                 if not body:
                     kind = "other"
                 elif lit_reg and self.is_lit_reg(lit_reg.group(1)):
-                    kind = "lit" if oi else "reg"
+                    kind = "reg" if dst else "lit"
                 elif "local nv" in body:
                     kind = "regsrc"
                 elif "constmem" in body:
@@ -945,7 +1058,7 @@ class Emitter:
                 elif any(x in self._pred_tables for x in op_syms):
                     kind = "pred"
                 elif regs and not nums:
-                    kind = "reg" if oi == 0 else "regsrc"
+                    kind = "reg" if dst else "regsrc"
                 elif nums:
                     kind = "num"
                 else:
