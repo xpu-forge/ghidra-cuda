@@ -125,13 +125,35 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # With the condition predicate at PT nvdisasm prints the target as the only
 # operand, so that case is its own constructor: an empty p3a_cpredc would
 # still count as an operand.
+# Only for a language without a generated layer: each generated layer was
+# built and checked without this constructor, which would take words from it.
+@ifndef GEN_SM70
+@ifndef GEN_SM72
+@ifndef GEN_SM75
+@ifndef GEN_SM80
+@ifndef GEN_SM86
+@ifndef GEN_SM89
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :BRA bra_target                  is pred_exec & op_full=0x947 & ubra_tag=0
                                  & g_pacc_raw=7 & g_pacc_neg=0 & bra_target
 {
     build pred_exec;
     goto bra_target;
 }
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
 @endif
 
 @ifndef GEN_SM70
@@ -1164,13 +1186,35 @@ bssy_target: reloc   is imm32
 
 # With the condition predicate at PT only the barrier and the target are
 # operands (an empty p3a_cpredc would still count as one).
+# Only for a language without a generated layer: each generated layer was
+# built and checked without this constructor, which would take words from it.
+@ifndef GEN_SM70
+@ifndef GEN_SM72
+@ifndef GEN_SM75
+@ifndef GEN_SM80
+@ifndef GEN_SM86
+@ifndef GEN_SM89
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :BSSY bar_bidx, bssy_target     is pred_exec & op_full=0x945
                         & hi_reconv=0 & g_pacc_raw=7 & g_pacc_neg=0 & bar_bidx & bar_bhi=0 & bssy_target
 {
     build pred_exec;
     BarrierSync(bar_bidx);
 }
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
+@endif
 @endif
 
 @ifndef GEN_SM70
