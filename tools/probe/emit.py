@@ -225,6 +225,19 @@ class Emitter:
                     self._attached[fname] = "names"
                     self.attach.append(f"attach names [ {fname} ] [ {' '.join(lst)} ];")
                 return self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
+            if (
+                r.get("style") == "dec"
+                and not r.get("float")
+                and not r.get("pcrel")
+                and len(g.bits) <= 6
+            ):
+                # split over several bit ranges (UF2FP's ???<n> in bits 75-76
+                # and 84-85): one constructor per value
+                lines = []
+                for v in range(1 << len(g.bits)):
+                    cons = " & ".join(self.value_constraint(g.bits, v))
+                    lines.append(f"@T@: {q(M.fmt_numeric(r, v))} is {cons} {{ }}")
+                return self.table(f"dec{g.bits}{r}", lines)
             return self.numeric_table(g)
         render = {v: segs[si] for v, segs in g.values.items()}
         if not render:
@@ -302,6 +315,25 @@ class Emitter:
                     if rf in ("P", "UP"):
                         self._pred_tables.add(t)
                     return t
+                if n == 4 and all(s == f"B{v}" for v, s in render.items()):
+                    # convergence barriers: B0..B7 are the language's barrier
+                    # registers, B8..B15 have none and are their number
+                    raw, top = self.fld(lo, hi), self.fld(hi, hi)
+                    bv = self.fld(lo, lo + 2, "rb")
+                    if bv not in self._attached:
+                        self._attached[bv] = "B"
+                        bregs = " ".join(f"B{i}" for i in range(8))
+                        self.attach.append(f"attach variables [ {bv} ] [ {bregs} ];")
+                    t = self.table(
+                        f"wrapb{fname}",
+                        [
+                            f"@T@: {fname} is {fname} & {top}=0 & {bv} {{ export {bv}; }}",
+                            f"@T@: {fname} is {fname} & {top}=1 & {raw} "
+                            f"{{ export *[const]:1 {raw}; }}",
+                        ],
+                    )
+                    self._num_tables.add(t)
+                    return t
                 t = self.table(f"wrap{fname}", [f"@T@: {fname} is {fname} {{ }}"])
                 self._note_group(t, g.bits, render)
                 return t
@@ -330,8 +362,12 @@ class Emitter:
 
     def _note_group(self, t: str, bits: list[int], render: dict[int, str]) -> None:
         self._namelist[t] = (list(bits), dict(render))
-        if set(render.values()) <= {"", ".reuse"}:
-            self._display_only.add(t)  # an operand-reuse hint changes no value
+        if set(render.values()) <= {"", ".reuse"} or all(
+            re.fullmatch(r"(\?PM\d)?", s) for s in render.values()
+        ):
+            # an operand-reuse hint, or the ?PM scheduling hint nvdisasm
+            # prints after the last operand, changes no value
+            self._display_only.add(t)
 
     def numeric_table(self, g: M.Group) -> str:
         r = g.numeric

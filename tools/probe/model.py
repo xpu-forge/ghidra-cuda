@@ -312,13 +312,43 @@ def probe(
                     return True
         return False
 
+    def grouping(lb):
+        for b in lb:
+            parent[b] = b
+        for x, y in itertools.combinations(lb, 2):
+            if touch(spans[x], spans[y]):
+                parent[find(x)] = find(y)
+        gb: dict[int, list[int]] = {}
+        for b in lb:
+            gb.setdefault(find(b), []).append(b)
+        return gb
+
     lb = sorted(live)
-    for x, y in itertools.combinations(lb, 2):
-        if touch(spans[x], spans[y]):
-            parent[find(x)] = find(y)
-    groups_bits: dict[int, list[int]] = {}
-    for b in lb:
-        groups_bits.setdefault(find(b), []).append(b)
+    groups_bits = grouping(lb)
+    # A bit that moves two separate places of the text can chain fields into
+    # one group too wide to enumerate (REDG's bit 91 turns desc[URx][Ra] into
+    # [Ra+URx] and moves the cache modifiers).  Pin such bridge bits instead:
+    # this form keeps the seed's value, and a child form is probed for each
+    # other value.
+    bridges: list[int] = []
+    for gb in groups_bits.values():
+        if len(gb) <= ENUM_LIMIT:
+            continue
+        br = [
+            b
+            for b in gb
+            if len(spans[b]) >= 2
+            and not all(
+                ranges_touch(r1, r2) for r1 in spans[b] for r2 in spans[b] if r1 != r2
+            )
+        ]
+        if 1 <= len(br) <= 2:
+            bridges += br
+    if bridges:
+        for b in bridges:
+            fixed[b] = (seed >> b) & 1
+        lb = [b for b in lb if b not in bridges]
+        groups_bits = grouping(lb)
     fixed.update(pinned)
     ignored = sorted(ignored + sched)
     m = Model(arch, seed, t0, a0, fixed, ignored, [])
@@ -339,7 +369,7 @@ def probe(
             pins = dict(pinned)
             pins.update({b: (v >> k) & 1 for k, b in enumerate(mb)})
             try:
-                m.children.append(probe(arch, seed2, width, guard_bits, pins))
+                m.children.append(child_probe(arch, seed2, width, guard_bits, pins))
                 m.notes.append(f"mode: bits {mb} = {v} -> '{m.children[-1].text}'")
             except ValueError:
                 pass
@@ -353,11 +383,42 @@ def probe(
             if len(pins) > 48:
                 continue
             try:
-                m.children.append(probe(arch, seed2, width, guard_bits, pins))
+                m.children.append(child_probe(arch, seed2, width, guard_bits, pins))
                 m.notes.append(f"alias: bits {g.bits} = {v} -> '{m.children[-1].text}'")
             except ValueError:
                 pass
+    for v in range(1, 1 << len(bridges)):
+        seed2, pins = m.seed, dict(pinned)
+        for k, b in enumerate(bridges):
+            bit = ((seed >> b) & 1) ^ ((v >> k) & 1)
+            seed2 = (seed2 & ~(1 << b)) | (bit << b)
+            pins[b] = bit
+        try:
+            m.children.append(child_probe(arch, seed2, width, guard_bits, pins))
+            m.notes.append(f"bridge: bits {bridges} -> '{m.children[-1].text}'")
+        except ValueError:
+            pass
     return m
+
+
+def child_probe(
+    arch: int, seed: int, width: int, guard_bits: list[int], pins: dict[int, int]
+) -> Model:
+    """A child form, probed again from a generic seed when the first does not
+    verify: a child pinned at RZ whose seed offset is 0 prints `[RZ]`, which
+    hides that a non-zero offset prints alone, unsigned (`[0x2c8cd0]`)."""
+    c = probe(arch, seed, width, guard_bits, pins)
+    bad = exactness_failures(verify(c, 48, special=True))
+    if not bad:
+        return c
+    w2 = dense_seed(c)
+    if w2 is None or nv.decode(arch, [w2])[0][0] != "ok":
+        return c
+    try:
+        c2 = probe(arch, w2, width, guard_bits, pins)
+    except ValueError:
+        return c
+    return c2 if len(exactness_failures(verify(c2, 48, special=True))) < len(bad) else c
 
 
 def ranges_touch(r1, r2) -> bool:
@@ -956,21 +1017,58 @@ def split_mode_bits(m: Model, g: Group) -> bool:
             runs.append(cur)
             cur = [b]
     runs.append(cur)
-    main = max(runs, key=len)
+    # the number may itself be split (RET's target: bits 16-23 and 34-81),
+    # so every run longer than two bits stays in it
+    main = [b for r in runs if len(r) > 2 for b in r]
     stray = [b for b in bs if b not in main]
     if len(main) < 8 or not stray or len(stray) > 2:
         return False
     trial = Group(bits=list(main))
     fit_numeric(m, trial)
     if trial.numeric is None:
-        return False
+        return _split_runs(m, g, runs, stray)
     for b in stray:
         m.fixed[b] = (m.seed >> b) & 1
     m.__dict__.setdefault("mode_bits", []).append(stray)
     g.bits, g.numeric, g.segments = trial.bits, trial.numeric, trial.segments
     g.values, g.rejected = {}, set()
-    m.notes.append(f"mode bits {stray} pinned; run {main[0]}..{main[-1]} is numeric")
+    m.notes.append(f"mode bits {stray} pinned; bits {main[0]}..{main[-1]} are numeric")
     return True
+
+
+def _split_runs(m: Model, g: Group, runs, stray) -> bool:
+    """With the stray bits pinned, each run may be a field of its own (LDGSTS's
+    bits 9 and 76 choose desc[URx][Ra] and chain the uniform register in bits
+    64-69 to the offset in bits 32-43): fit or enumerate the runs apart.  True
+    when every run is."""
+    saved = dict(m.fixed)
+    for b in stray:
+        m.fixed[b] = (m.seed >> b) & 1
+    parts = []
+    for r in (r for r in runs if len(r) > 2):
+        p_ = Group(bits=list(r))
+        if len(r) >= 9:
+            fit_numeric(m, p_)
+        if p_.numeric is None:
+            if len(r) > ENUM_LIMIT:
+                break
+            p_.values, p_.rejected = {}, set()
+            enumerate_group(m, p_)
+            if not p_.values:
+                break
+        parts.append(p_)
+    else:
+        if len(parts) >= 2:
+            m.__dict__.setdefault("mode_bits", []).append(stray)
+            g.__dict__.update(parts[0].__dict__)
+            m.groups.extend(parts[1:])
+            m.notes.append(
+                f"mode bits {stray} pinned; runs {[r[0] for r in runs if len(r) > 2]} are fields of their own"
+            )
+            return True
+    m.fixed.clear()
+    m.fixed.update(saved)
+    return False
 
 
 def enumerate_group(m: Model, g: Group) -> None:
@@ -1156,7 +1254,9 @@ def dense_seed(m: Model) -> int | None:
                 cur = [b]
         runs.append(cur)
         for r in runs:
-            if len(r) < 8:
+            # a six-bit uniform register at URZ next to an offset hides
+            # whether it prints at all (LDGSTS's [R8.U32+UR4+0x10])
+            if len(r) < (5 if g.numeric is None else 8):
                 continue
             v = 0x2A3C5 & ((1 << (len(r) - 1)) - 1)
             for k, b in enumerate(r):
@@ -1334,6 +1434,8 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
             if k2 == "ok" and p2 is not None and canon(p2) == canon(t2):
                 votes[(id(owner), gi, v)] = votes.get((id(owner), gi, v), 0) + 1  # type: ignore[index]
         if not votes:
+            if pin_ignored(m, bad):
+                continue
             m.notes.append(f"refine: {len(bad)} mismatches with no single-field cause")
             return m
         (oid, gi, v), _n = max(votes.items(), key=lambda kv: kv[1])  # type: ignore[misc]
@@ -1345,7 +1447,7 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
         pins = dict(owner.pinned)  # type: ignore[attr-defined]
         pins.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
         try:
-            child = probe(m.arch, seed2, owner.width, owner.guard_bits, pins)  # type: ignore[attr-defined]
+            child = child_probe(m.arch, seed2, owner.width, owner.guard_bits, pins)  # type: ignore[attr-defined]
         except ValueError as e:
             m.notes.append(f"refine: child seed refused: {e}")
             return m
@@ -1354,6 +1456,38 @@ def refine(m: Model, depth: int = 0, rounds: int = 6) -> Model:
         g.rejected.add(v)
         m.notes.append(f"split on bits {g.bits} = {v}: '{child.text}'")
     return m
+
+
+def pin_ignored(m: Model, bad) -> bool:
+    """A bit that changes nothing at the seed can matter once other bits the
+    seed holds at zero are set: BAR's bit 9 picks an immediate count from bits
+    42-53, which the seed leaves at zero, so neither looks live alone.  Fix at
+    its seed value the ignored bit whose reset renders the most failing words
+    right (other values are left to the other forms).  True when one was."""
+    trials = []
+    for w, _nvt, _pred in bad:
+        owner = m.route(w)
+        for b in owner.ignored:
+            if (w >> b) & 1 != (owner.seed >> b) & 1:
+                trials.append((owner, b, w ^ (1 << b)))
+    if not trials:
+        return False
+    res = nv.decode(m.arch, [t_[2] for t_ in trials])
+    votes: dict = {}
+    for (owner, b, w2), (k2, t2) in zip(trials, res):
+        p2 = owner.predict(w2)
+        if k2 == "ok" and p2 is not None and canon(p2) == canon(t2):
+            votes[(id(owner), b)] = votes.get((id(owner), b), 0) + 1
+    if not votes:
+        return False
+    (oid, b), n = max(votes.items(), key=lambda kv: kv[1])
+    if n * 4 < len(bad):
+        return False
+    owner = _find(m, oid)
+    owner.ignored = [x for x in owner.ignored if x != b]
+    owner.fixed[b] = (owner.seed >> b) & 1
+    m.notes.append(f"ignored bit {b} pinned at the seed's value ({n} words)")
+    return True
 
 
 def reset_candidates(owner: Model, w: int) -> list[int]:
@@ -1515,8 +1649,12 @@ def repair(m: Model, rounds: int = 6) -> int:
     return len(exactness_failures(verify(m, 128)))
 
 
-def verify(m: Model, n: int = 64) -> list[tuple[int, str, str]]:
-    """Random joint assignments: model prediction vs nvdisasm.  Returns mismatches."""
+def verify(m: Model, n: int = 64, special: bool = False) -> list[tuple[int, str, str]]:
+    """Random joint assignments: model prediction vs nvdisasm.  Returns mismatches.
+
+    With `special`, also each wide enumerated group at its first and last
+    value (R0 and RZ), the others random: a zero register is one value in
+    256, which random words rarely reach, yet it often prints differently."""
     rng = random.Random(m.seed)
     assigns = []
     for _ in range(n):
@@ -1527,6 +1665,15 @@ def verify(m: Model, n: int = 64) -> list[tuple[int, str, str]]:
             elif g.values:
                 a[gi] = rng.choice(sorted(g.values))
         assigns.append(a)
+    if special:
+        for gi, g in enumerate(m.groups):
+            if g.numeric is not None or len(g.values) < 32:
+                continue
+            for v in (min(g.values), max(g.values)):
+                for _ in range(4):
+                    a = dict(rng.choice(assigns))
+                    a[gi] = v
+                    assigns.append(a)
     words = [m.word_for(a) for a in assigns]
     free = [
         b

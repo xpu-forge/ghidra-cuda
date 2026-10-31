@@ -24,6 +24,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import config  # noqa: E402
+import width_copies as WC  # noqa: E402
+
+X_BEGIN, X_END = "    # -- extra fields begin", "    # -- extra fields end"
 
 L = config.GHIDRA / "Ghidra" / "Extensions" / "ghidra-cuda" / "data" / "languages"
 HW = {
@@ -171,15 +174,31 @@ def main(repo: Path, archs: list[int]) -> None:
     fields64: set[str] = set()
     per_file: dict[str, dict[int, list[int]]] = {}
     for a in archs:
+        # constructors for forms the generated layer does not render
+        # (sass_gen_sm<arch>_x.sinc) are kept, with their fields
+        xs = dst / f"sass_gen_sm{a}_x.sinc"
+        ff = dst / f"sass_gen_fields_sm{a}.sinc"
+        extra = ""
+        if xs.exists() and ff.exists():
+            mm = re.search(
+                re.escape(X_BEGIN) + r".*?" + re.escape(X_END) + r"\n",
+                ff.read_text(),
+                re.S,
+            )
+            extra = mm.group(0) if mm else ""
         write_split(
             dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
+        WC.apply(dst, a)
+        if xs.exists():
+            g = dst / f"sass_gen_sm{a}.sinc"
+            g.write_text(g.read_text() + f'@include "{xs.name}"\n')
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
         if a >= 70:
             # one field file per language, included in the token only when
             # that language is built, so no .sla carries the others' fields
             fl = sorted(x for x in f if x.strip())
-            (dst / f"sass_gen_fields_sm{a}.sinc").write_text("\n".join(fl) + "\n")
+            ff.write_text("\n".join(fl) + "\n" + extra)
             _include_in_token(
                 dst / "sass_base.sinc",
                 "define token instr128(128)",

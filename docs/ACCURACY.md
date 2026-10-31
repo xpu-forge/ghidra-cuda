@@ -267,6 +267,7 @@ against CUDA 12.6 `nvdisasm`, one word at a time.
 | sm_70 | 93.12% exact, plus 6.88% float-equivalent¹ (0 of 9,234 wrong) | 97.44% → 100.00% (39 words) | 2.74 MiB |
 | sm_72 | 93.43% exact, plus 6.57% float-equivalent¹ (0 of 9,666 wrong) | 97.44% → 100.00% (39 words) | 2.96 MiB |
 | sm_75 | 96.25% exact, plus 3.74% float-equivalent¹ and 2 words whose operands Ghidra splits differently² (0 of 17,357 wrong) | 96.30% → 100.00% (324 words) | 6.19 MiB |
+| sm_90 | 93.70% exact, plus 6.15% float-equivalent¹ and 32 words whose operands Ghidra splits differently² (none of 22,182 wrong or undecoded) | 96.37% → 100% (827 words) | 9.06 MiB |
 
 ¹ SLEIGH cannot print floating-point immediates, so the generated layer shows
 the IEEE bit pattern. A word counts as float-equivalent only when that pattern
@@ -305,3 +306,22 @@ would either reject valid sm_72 instructions or name instructions for sm_70
 words that `nvdisasm` rejects. Of the 8,677 distinct compute-instruction probe words of the two
 architectures, 412 are accepted only for SM72 and none only for SM70; the
 two renderings differ on one more word.
+
+The sm_90 probe words include the graphics-only instruction forms as well as
+the compute ones. On the same words the hand-written grammar alone renders
+24.41% correctly, most of the rest decoding to nothing. The generated layer
+also replaces the hand-written `IMAD` roots (the hand-written sm_90 `.sla` is
+15.74 MiB). Every probe word and every corpus word is rendered correctly. The figures above were
+measured on the grammar as installed in `data/languages/`.
+
+A generated constructor takes the p-code of the hand-written constructors only
+when every hand-written root its words reach has the same body; where they
+differ (one generated `ISETP` form covers every comparison), the form is split
+by the modifier group that separates them, and a form still left generic gets
+copies restricted to each hand-written root that renders its words exactly,
+carrying that root's own p-code, as far as the `.sla` budget allows.
+`tools/probe/pcode_check.py` runs the installed and the hand-written p-code of
+every corpus word both grammars render exactly on the same random machine
+states: of the 797 such words with real hand-written p-code, 783 act the same
+and none differently; 14 still have a generic user operation (`BSSY` 11, `LDC`
+3).

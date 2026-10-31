@@ -39,6 +39,24 @@ Several refinements keep a model from being thrown off by its seed:
 - **Mode bits.** One or two bits that reshape a wide field's text (bit 91
   adding `+URx` inside an address) are pinned, and each other value is probed
   as a child form.
+- **Split numbers.** A number may sit in two bit ranges with a mode bit
+  beside them (`RET`'s target in bits 16-23 and 34-81, bit 85 choosing
+  `.ABS` or `.REL`): the stray bits are pinned and the ranges fitted as one
+  number. With the stray bits pinned, runs that are fields of their own
+  (`LDGSTS`'s uniform register and offset) are fitted or enumerated apart.
+- **Bridge bits.** A bit that moves two separate places of the text chains
+  unrelated fields into one group too wide to enumerate (`REDG`'s bit 71
+  turns `[Ra.64+URx]` into `desc[URx][Ra.64]`): it is pinned, and each other
+  value is probed as a child form.
+- **Bits that matter only together.** A bit that changes nothing at the seed
+  can matter once bits the seed holds at zero are set (`BAR`'s bit 9 picks an
+  immediate count from bits 42-53). When verification fails with no group
+  to blame, the ignored bit whose reset renders the most failing words right
+  is pinned at the seed's value.
+- **Child forms from generic seeds.** A child form that does not verify is
+  probed again from a generic seed, checked at the zero register as well (a
+  child pinned at `RZ` with a zero offset prints `[RZ]`, hiding that a
+  non-zero offset prints alone and unsigned).
 - **Alternate roots.** A class's other seed words that the model declines
   (a bit refused at the seed but valid with another field value) are probed as
   further root forms.
@@ -50,13 +68,20 @@ Several refinements keep a model from being thrown off by its seed:
   seed and corpus word it accepts. A word it renders wrongly gets a child form
   pinned at its special number, or the value causing it is declined; a child
   form that renders randomly drawn words wrongly is pruned rather than
-  dropping the whole model.
+  dropping the whole model, and so is a child form with a group emit cannot
+  express (it would be emitted as its seed's literal text, matching words it
+  does not constrain). Where one form renders an observed word right and
+  another wrongly, the wrong one gets a child form pinned at the value of the
+  group its rendering depends on (`TXQ`'s `.B`, under which a register field
+  of 255 prints `???255`), so the order SLEIGH gives the two does not
+  matter.
 
 `emit.py` turns verified models into SLEIGH:
 
 - fixed bits become pattern constraints;
 - register fields become attached register variables;
-- small groups become name lists;
+- small groups become name lists (a decimal number split over several bit
+  ranges, `UF2FP`'s `???0`, one constructor per value);
 - wide groups become computed values;
 - each operand nvdisasm prints is exactly one sub-table, so Ghidra's operand
   list matches nvdisasm's.
@@ -135,10 +160,16 @@ sub-tables as hidden operands: the text is the generated form's, the p-code
 the hand-written one, and SLEIGH prefers the copy on the words both match
 because its pattern is narrower. Where the root renders only some of the
 form's words right, the copies are limited to the values of a group of the
-form for which it does. A copy that costs any observed word its exact
+form for which it does; where no one group separates them, one narrow copy
+per combination of enumerated values that compiled code uses and the root
+renders right. A copy that costs any observed word its exact
 rendering, does not compile, or acts differently in the p-code check is
-removed. Integers a special-value form prints literally (`IMAD.MOV`'s `0x1`)
-are exported as constants.
+removed. When all the copies would not fit the `.sla` (on sm_90 they inflate it
+to 23 MiB), those for compiled code's words go first and the copies on the
+heavy hand-written `IMAD` roots last; the longest run that fits is kept, the
+copy that does not is skipped and the rest tried again, and copies SLEIGH
+refuses (identical patterns) are dropped by name. Integers a special-value form
+prints literally (`IMAD.MOV`'s `0x1`) are exported as constants.
 
 ## Merging
 

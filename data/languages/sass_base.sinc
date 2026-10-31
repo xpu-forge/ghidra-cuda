@@ -195,6 +195,10 @@ define token instr128(128)
 @ifdef GEN_SM70
 @include "sass_gen_fields_sm70.sinc"
 @endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM90
+@include "sass_gen_fields_sm90.sinc"
+@endif
     # ---- Lower half (bits 0..63): opcode + operands ----
     op_full     = (0,11)
     op_lo6      = (0,5)
