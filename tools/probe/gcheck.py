@@ -40,6 +40,13 @@ def float_equiv(nv_text, gh_text):
     for x, y in zip(a, b):
         if norm(x) == norm(y):
             continue
+        # a modifier printed after the immediate (2.5.NP, 0x40200000.H1)
+        sx = re.search(r"((?:\.[A-Z][A-Z0-9_]*)+)$", x)
+        sy = re.search(r"((?:\.[A-Z][A-Z0-9_]*)+)$", y)
+        if sx or sy:
+            if not (sx and sy) or sx.group(1) != sy.group(1):
+                return False
+            x, y = x[: sx.start()], y[: sy.start()]
         m = re.match(r"^(-?\|?-?)?0x([0-9a-f]+)(\|?)$", y)
         if not m:
             return False
@@ -74,7 +81,7 @@ def check(lang, arch, words):
         if "\u0001" in g:
             g, nops = g.rsplit("\u0001", 1)
             nops = int(nops)
-        if k != "ok" or "INVALID" in t:
+        if k != "ok" or model.reserved(t):
             continue
         none = g.startswith("<none>") or g.upper().startswith("UNKNOWN")
         v = (

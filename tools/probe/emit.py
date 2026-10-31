@@ -24,7 +24,14 @@ REGFILES = {
     "UR": ([f"UR{i}" for i in range(63)] + ["URZ"], 6),
     "P": ([f"P{i}" for i in range(7)] + ["PT"], 3),
     "UP": ([f"UP{i}" for i in range(7)] + ["UPT"], 3),
+    # Blackwell: 8-bit uniform-register field, URZ = 255 (UR63 is a real register)
+    "UR8": ([f"UR{i}" for i in range(255)] + ["URZ"], 8),
+    # Blackwell 6-bit uniform-register fields: 63 is UR63, not URZ
+    "UR6B": ([f"UR{i}" for i in range(64)], 6),
 }
+
+
+UR8_EXTRA = [f"UR{i}" for i in range(63, 255)]  # not in the hand-written register file
 
 
 def ranges_of(bits: list[int]) -> list[tuple[int, int]]:
@@ -38,9 +45,17 @@ def ranges_of(bits: list[int]) -> list[tuple[int, int]]:
     return out
 
 
+PCREL: dict[str, int] = {}  # quoted atom -> its PC-relative value at address 0
+
+
 def q(s: str) -> str:
+    pc = "\u00a7" in s
     s = s.replace("\u00a7", "")
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    out = '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    hx = re.match(r"^(-?)0x([0-9a-fA-F]+)$", s)
+    if pc and hx:
+        PCREL[out] = int(hx.group(2), 16) * (-1 if hx.group(1) else 1)
+    return out
 
 
 def score(m: M.Model, n: int = 64) -> int:
@@ -139,6 +154,15 @@ def _cubes(vals: set, n: int) -> list[dict[int, int]]:
         return out
 
     return rec(set(vals), list(range(n)), {})
+def _splittable(g) -> bool:
+    """A group can be split into one form per value only when every value
+    has been seen and prints something.  A value that prints nothing (an
+    optional operand, or a register such as PT that is omitted), or one the
+    probe saw refused in one context but nvdisasm accepts in another (PT
+    under a negation, !PT), would be lost with its piece."""
+    if set(g.values) != set(range(1 << len(g.bits))):
+        return False
+    return all("".join(segs).strip() for segs in g.values.values())
 
 
 @dataclass
@@ -165,6 +189,7 @@ class Emitter:
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
     opkind: dict = field(default_factory=dict)
+    _wide: set = field(default_factory=set)  # tables exporting 8 bytes
     sem_override: dict = field(default_factory=dict)
     skip: set = field(default_factory=set)  # tags left out (pattern clashes)
     generic: set = field(default_factory=set)  # tags kept to generic semantics
@@ -196,9 +221,10 @@ class Emitter:
         runs = []
         for lo, hi in ranges_of(list(bits)):
             # a token field is at most 64 bits wide: keep constraint fields short
-            while hi - lo >= 32:
-                runs.append((lo, lo + 31))
-                lo += 32
+            while hi - lo >= 32 or (lo < 64 <= hi):
+                cut = min(lo + 31, 63 if lo < 64 <= hi else lo + 31)
+                runs.append((lo, cut))
+                lo = cut + 1
             runs.append((lo, hi))
         for lo, hi in runs:
             v = sum(bits[b] << (b - lo) for b in range(lo, hi + 1))
@@ -288,11 +314,15 @@ class Emitter:
                         f"wrap{fname}",
                         [f"@T@: {fname} is {fname} {{ export {fname}; }}"],
                     )
-                    (self._ureg_tables if rf == "UR" else self._reg_tables).add(t)
+                    (
+                        self._ureg_tables
+                        if rf in ("UR", "UR8", "UR6B")
+                        else self._reg_tables
+                    ).add(t)
                     self._reg_field[t] = (lo, hi)
                     if rf in ("P", "UP"):
                         self._pred_tables.add(t)
-                    if rf in ("R", "UR"):
+                    if rf in ("R", "UR", "UR8", "UR6B"):
                         raw = self.fld(lo, hi)
                         zero = len(names) - 1
                         z = self.table(
@@ -304,7 +334,11 @@ class Emitter:
                         )
                         self._zero[t] = z
                         self._reg_field[z] = (lo, hi)
-                        (self._ureg_tables if rf == "UR" else self._reg_tables).add(z)
+                        (
+                            self._ureg_tables
+                            if rf in ("UR", "UR8", "UR6B")
+                            else self._reg_tables
+                        ).add(z)
                     return t
             # an attached name list with holes still matches the hole values
             # and then fails to resolve, so the word decodes as nothing rather
@@ -417,6 +451,7 @@ class Emitter:
         if r.get("pcrel"):
             val = f"inst_start + {r.get('bias', 0)} + {val}"
         pat = " & ".join(fl)
+        sz = 4
         if r.get("pcrel"):
             inner = self.table(
                 f"numv{g.bits}{r}",
@@ -424,7 +459,15 @@ class Emitter:
             )
             self._target_tables.add(inner)
         else:
-            sz = 8 if (r.get("float") and r["shift"] + len(g.bits) > 32) else 4
+            wide = len(g.bits) + max(r.get("scale", 1), 1).bit_length() - 1
+            sz = (
+                8
+                if (
+                    (r.get("float") and r["shift"] + len(g.bits) > 32)
+                    or (not r.get("float") and wide > 31)
+                )
+                else 4
+            )
             inner = self.table(
                 f"numv{g.bits}{r}",
                 [f"@T@: val is {pat} [ val = {val}; ] {{ export *[const]:{sz} val; }}"],
@@ -434,7 +477,7 @@ class Emitter:
         zero = r.get("zero_empty")
         if zero:
             zc = " & ".join(f"{f}=0" for f in fl)
-            lines.append(f"@T@: is {zc} {{ export 0:4; }}")
+            lines.append(f"@T@: is {zc} {{ export 0:{8 if r.get('pcrel') else sz}; }}")
         if plus == 2 or (plus == 1 and not r["signed"]):
             lines.append(f'@T@: "+"^{inner} is {inner} {{ export {inner}; }}')
         elif plus == 1:
@@ -443,6 +486,42 @@ class Emitter:
             self.fields[sg] = f"    {sg} = ({hi},{hi})"
             lines.append(f'@T@: "+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}')
             lines.append(f"@T@: {inner} is {inner} & {sg}=1 {{ export {inner}; }}")
+        elif (
+            len(rs) == 1
+            and rs[0][0] % 4 == 0
+            and not r.get("pcrel")
+            and r["scale"] == 1
+            and (
+                (len(g.bits) == 64 and not r["signed"] and not r.get("float"))
+                or (
+                    r.get("float")
+                    and r["shift"] % 4 == 0
+                    and len(g.bits) % 4 == 0
+                    and r["shift"] + len(g.bits) == 64
+                )
+            )
+        ):
+            # SLEIGH shows a 64-bit constant as a signed number; nvdisasm shows
+            # it unsigned (or, for a double, as its bit pattern here).  With the
+            # top bit set, print it digit by digit.
+            lo, hi = rs[0]
+            sg = f"{self.prefix}f_{hi}_{hi}_sgn"
+            self.fields[sg] = f"    {sg} = ({hi},{hi})"
+            digits = []
+            for k in range(len(g.bits) // 4 - 1, -1, -1):
+                fname = self.fld(lo + 4 * k, lo + 4 * k + 3, "hex")
+                if fname not in self._attached:
+                    self._attached[fname] = "names"
+                    names = " ".join(q(f"{v:x}") for v in range(16))
+                    self.attach.append(f"attach names [ {fname} ] [ {names} ];")
+                digits.append(fname)
+            zeros = "0" * (r.get("shift", 0) // 4) if r.get("float") else ""
+            tail = f'^"{zeros}"' if zeros else ""
+            lines.append(f"@T@: {inner} is {inner} & {sg}=0 {{ export {inner}; }}")
+            lines.append(
+                f'@T@: "0x"^{"^".join(digits)}{tail} is {inner} & {sg}=1 & '
+                f'{" & ".join(digits)} {{ export {inner}; }}'
+            )
         else:
             lines.append(f"@T@: {inner} is {inner} {{ export {inner}; }}")
         t = self.table(f"num{g.bits}{r}", lines)
@@ -450,7 +529,9 @@ class Emitter:
             self._wide.add(t)  # a 64-bit value (a double's bit pattern)
         if r.get("pcrel"):
             self._target_tables.add(t)
-        else:
+        elif not (sz == 8 and not r.get("float")):
+            # 64-bit integer immediates (BMOV.64, CALL.ABS, ...) are display and
+            # data-flow only: arithmetic templates and address bodies are 32-bit
             self._num_tables.add(t)
         return t
 
@@ -481,7 +562,7 @@ class Emitter:
                 and g.bits
                 and (
                     any(lo == 0 for lo, _ in g.segments)
-                    or self.split.get(tag) == tuple(g.bits)
+                    or (self.split.get(tag) == tuple(g.bits) and _splittable(g))
                 )
             ):
                 self._expand(m, gi, tag)
@@ -609,6 +690,20 @@ class Emitter:
         mn_syms = [x for x in mn if not x.startswith('"')]
         syms = mn_syms + optabs
         pins = dict(m.fixed)
+        # a group that prints nothing still accepts only its values (a
+        # reserved value left out of it must not match): pin each bit all its
+        # values agree on, since no sub-table carries the constraint
+        for g in m.groups:
+            if (
+                g.numeric is None
+                and g.values
+                and not g.segments
+                and not getattr(g, "literal", False)
+            ):
+                for k, b in enumerate(g.bits):
+                    vals = {(v >> k) & 1 for v in g.values}
+                    if len(vals) == 1 and b not in pins:
+                        pins[b] = vals.pop()
         cons = ["pred_exec"] + self.constraint(pins) + sorted(set(syms))
         eff = dict(pins)
         for g in m.groups:
@@ -718,7 +813,7 @@ class Emitter:
             own.add((hpat, tuple(sorted(hbits.items()))))
             more = self.constraint({b: v for b, v in hbits.items() if b not in pins})
             head = f":{disp} is {' & '.join(cons + more)} & {hpat}"
-            if head in self.skip:
+            if head in self.skip or f"{tag}@{k}" in self.skip:
                 continue
             self.ctors.append(
                 f"# {tag}@{k}: {m.text}\n{head} {{ build pred_exec; {hbody} }}\n"
@@ -1072,6 +1167,17 @@ class Emitter:
                 )
                 self.opkind[t] = kind
                 out.append(t)
+            elif len(op) == 1 and op[0] in PCREL:
+                # a PC-relative number fixed by the form: the text nvdisasm
+                # printed is the target at address 0, so compute it here
+                v = PCREL[op[0]]
+                e = f"inst_start + {v:#x}" if v >= 0 else f"inst_start - {-v:#x}"
+                t = self.table(
+                    f"oppc{v}",
+                    [f"@T@: val is epsilon [ val = {e}; ] {{ export *:8 val; }}"],
+                )
+                self.opkind[t] = "target"
+                out.append(t)
             else:
                 lit = "".join(x[1:-1] for x in op)
                 body = f"export {lit};" if self.is_lit_reg(lit) else ""
@@ -1176,13 +1282,31 @@ class Emitter:
             m = self.restrict(m, parent)
         self.form(m, tag)
         eff = self.effective(m)
+        bits = self.split.get(tag)
         for i, c in enumerate(m.children):
-            self.model_tree(c, f"{tag}.{i}", eff)
+            ct = f"{tag}.{i}"
+            # a form split by a group (one constructor per value, each with
+            # its own body) splits its children by the same group, so each
+            # child piece stays a special case of its parent's piece
+            if (
+                bits
+                and ct not in self.split
+                and any(
+                    tuple(g.bits) == bits and g.numeric is None and g.values
+                    for g in c.groups
+                )
+            ):
+                self.split[ct] = bits
+            self.model_tree(c, ct, eff)
 
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:
             f.write("\n".join(sorted(self.fields.values())) + "\n")
         with open(path_prefix + ".sinc", "w") as f:
+            if {"UR8", "UR6B"} & set(self._attached.values()):
+                f.write(
+                    f"define register offset=0x4000 size=4 [ {' '.join(UR8_EXTRA)} ];\n\n"
+                )
             f.write(
                 "\n".join(f"define pcodeop {p};" for p in sorted(self.pcodeops))
                 + "\n\n"

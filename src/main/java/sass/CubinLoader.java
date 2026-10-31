@@ -264,26 +264,33 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      * Coverage:
      *   - sm_60 (Pascal):             sass_sm60 grammar (64-bit instruction encoding)
      *   - sm_61/62 (Pascal):          sass_sm61 grammar (sm_60 plus IDP)
-     *   - sm_70/72 (Volta):           sass_sm70 grammar (128-bit format)
+     *   - sm_70 (Volta):              sass_sm70 grammar (128-bit format)
+     *   - sm_72 (Volta):              sass_sm72 grammar (sm_70 plus the forms nvdisasm accepts only for SM72)
      *   - sm_75 (Turing):             sass_sm75 grammar (Volta + IMMA)
      *   - sm_80 (Ampere):             sass_sm80 grammar
      *   - sm_86/87 (Ampere):          sass_sm86 grammar (one encoding for both)
      *   - sm_89 (Ada Lovelace):       sass_sm89 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
-     *   - sm_100/120 (Blackwell):     sass_sm100 grammar (tcgen05, UMMA, FP8/6/4)
+     *   - sm_100/101/103/120 (Blackwell): own grammars (tcgen05, UMMA, FP8/6/4);
+     *     sm_121 uses the sm_120 grammar
      *   - sm_50 (Maxwell):            sass_sm50 grammar (Pascal hand-written + generated)
      *   - sm_52/53 (Maxwell):         sass_sm52 grammar (Pascal hand-written + generated)
      *   - Kepler and earlier:         not supported.
      */
     static String getSmVariant(int smCode) {
-        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100, sm_120)
+        if (smCode >= 0x79) return "sm_121";      // Blackwell (sm_121, GB10)
+        if (smCode >= 0x78) return "sm_120";      // Blackwell (sm_120, consumer)
+        if (smCode >= 0x67) return "sm_103";      // Blackwell Ultra (sm_103)
+        if (smCode >= 0x65) return "sm_101";      // Blackwell (sm_101, Thor)
+        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100)
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
         if (smCode >= 0x57) return "sm_87";       // Ampere (sm_87, Jetson Orin)
         if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86)
         if (smCode >= 0x50) return "sm_80";       // Ampere base (sm_80)
         if (smCode >= 0x4B) return "sm_75";       // Turing (sm_75)
-        if (smCode >= 0x46) return "sm_70";       // Volta (sm_70, sm_72)
+        if (smCode >= 0x48) return "sm_72";       // Volta (sm_72, Xavier)
+        if (smCode >= 0x46) return "sm_70";       // Volta (sm_70)
         if (smCode >= 0x3E) return "sm_62";       // Pascal (sm_62: Tegra X2)
         if (smCode >= 0x3D) return "sm_61";       // Pascal (sm_61: adds IDP)
         if (smCode >= 0x3C) return "sm_60";       // Pascal (sm_60)

@@ -27,6 +27,10 @@
 # IMMA.S8.S8 — 8-bit integer MMA, INT32 accumulator
 @ifndef GEN_SM75
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :IMMA.8816.S8.S8 rd, rs1, rs2, rs3    is pred_exec & op_full=0x238 & rd & rs1 & rs2 & rs3
 
 {
@@ -35,10 +39,18 @@
 }
 @endif
 @endif
+@endif
+@endif
+@endif
+@endif
 
 # IMMA.U8.U8 — unsigned 8-bit integer MMA
 @ifndef GEN_SM75
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :IMMA.8816.U8.U8 rd, rs1, rs2, rs3    is pred_exec & op_full=0x239 & rd & rs1 & rs2 & rs3
 
 {
@@ -47,16 +59,28 @@
 }
 @endif
 @endif
+@endif
+@endif
+@endif
+@endif
 
 # IMMA.S4.S4 — 4-bit integer MMA (Turing, deprecated in Hopper)
 @ifndef GEN_SM75
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :IMMA.8832.S4.S4 rd, rs1, rs2, rs3    is pred_exec & op_full=0x23A & rd & rs1 & rs2 & rs3
 
 {
     build pred_exec;
     rd = Imma(rs1, rs2, rs3);
 }
+@endif
+@endif
+@endif
+@endif
 @endif
 @endif
 
@@ -74,12 +98,20 @@
 # Turing added wider tensor shapes than Volta's 8x8x4.
 @ifndef GEN_SM75
 @ifndef GEN_SM90
+@ifndef GEN_SM100
+@ifndef GEN_SM101
+@ifndef GEN_SM103
+@ifndef GEN_SM120
 :HMMA.16816.F16.F16 rd, rs1, rs2, rs3 is pred_exec & op_full=0x23C & rd & rs1 & rs2 & rs3
 
 {
     build pred_exec;
     rd = Hmma(rs1, rs2, rs3);
 }
+@endif
+@endif
+@endif
+@endif
 @endif
 @endif
 

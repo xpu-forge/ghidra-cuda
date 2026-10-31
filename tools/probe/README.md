@@ -1,5 +1,26 @@
 # tools/probe — encodings from black-box probing of nvdisasm
 
+## Which tools built which grammar
+
+Each architecture family's grammar was built by its own copy of these tools,
+and those copies differ. The copy that built a family's installed grammar is
+kept beside this directory, unchanged except for the path to the repository
+root, so any architecture can be rebuilt exactly as installed:
+
+| directory | architectures |
+|---|---|
+| `tools/probe/pascal/` | sm_50, sm_52/53, sm_60, sm_61/62 |
+| `tools/probe/turing/` | sm_70, sm_72, sm_75 |
+| `tools/probe/ampere/` | sm_80, sm_86/87, sm_89 |
+| `tools/probe/hopper/` | sm_90 |
+| `tools/probe/blackwell/` | sm_100, sm_101, sm_103, sm_120/121 |
+
+The tools in this directory combine the Turing, Ampere, Hopper and Blackwell
+copies. They do not reproduce any family's installed grammar byte for byte:
+a rebuild with them gives every architecture the other families' changes too,
+and has to pass the checks again before it is installed. Once every
+architecture has been rebuilt with them, the per-family copies go.
+
 These tools derive SLEIGH constructors by probing `nvdisasm --binary`:
 they watch how nvdisasm's rendering changes as bits of a word change.
 
@@ -38,7 +59,13 @@ Several refinements keep a model from being thrown off by its seed:
   `RZ`.
 - **Mode bits.** One or two bits that reshape a wide field's text (bit 91
   adding `+URx` inside an address) are pinned, and each other value is probed
-  as a child form.
+  as a child form. A bit that changes the mnemonic's modifiers and changes a
+  number by other than one bit's worth (`RET.ABS 0x10` becoming
+  `RET.REL 0x140`) is a mode bit too: it is held fixed, so each mode is
+  learned as a form of its own.
+- **Fullest seed.** Among a class's seed words with equally few special
+  values, the one with the most printed parts is probed first: an elided
+  offset or register hides its field.
 - **Split numbers.** A number may sit in two bit ranges with a mode bit
   beside them (`RET`'s target in bits 16-23 and 34-81, bit 85 choosing
   `.ABS` or `.REL`): the stray bits are pinned and the ranges fitted as one
@@ -189,7 +216,7 @@ only at the seed's value.
 constructors, and the hand-written root constructors that are still needed. A
 hand-written root is dropped only when the generated layer renders at least as
 many of its observed words exactly. The observed words are the seed words plus
-every instruction in `test/cubins`. A root is kept, though, while it is the
+every instruction in `test/cubins`. Words near the seed words that `nvdisasm` accepts can be added as further observed words (`$PROBE_WORK/seeds/extra_sm<arch>.jsonl`); they shape the forms like the seed words do but are not scored. A root is kept, though, while it is the
 only decoder of an observed word that names `nvdisasm`'s mnemonic, so no
 instruction the hand-written grammar decoded is lost. A second pass also drops
 hand-written roots
@@ -224,9 +251,15 @@ export PROBE_WORK=/path/to/workspace        # see config.py for its layout
 export PROBE_NVDISASM=/path/to/cuda-12.6/bin/nvdisasm
 python3 batch.py 80                         # probe every seed form -> models_sm80.pkl
 python3 transfer.py 80 86                   # reuse sm_80 models that verify on sm_86
+python3 batch.py 80 --only=classes.txt      # re-probe listed classes, keep the better
 python3 build_merged.py 80 --by-words --transplant
 python3 install.py ../.. 80
+GHIDRA_TEST=/path/to/test-ghidra python3 synth_guard.py ../.. 80
 ```
+
+`synth_guard.py` runs the grammar self-test (`tests/test_synth_grammars.py`)
+and compiles out, through `$PROBE_WORK/guard_sm<arch>.txt` and `install.py`,
+the hand-written root constructors the generated layer shadows.
 
 The seed words are an input (`$PROBE_WORK/seeds/sm_<arch>.jsonl`). They decide
 only which parts of the encoding space get probed.

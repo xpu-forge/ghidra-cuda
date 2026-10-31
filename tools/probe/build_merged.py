@@ -8,6 +8,7 @@ hand-written semantics transplanted where available).
 from __future__ import annotations
 
 import collections
+import copy
 import json
 import pickle
 import re
@@ -37,6 +38,24 @@ HW = {
         ],
         ['@define SPLIT_BRANCH_OFFSET "1"'],
     ),
+    **{
+        a: (
+            "sass_base.sinc",
+            [
+                "sass_int.sinc",
+                "sass_float.sinc",
+                "sass_memory.sinc",
+                "sass_control.sinc",
+                "sass_volta.sinc",
+                "sass_turing.sinc",
+                "sass_hopper.sinc",
+                "sass_blackwell.sinc",
+                "sass_misc.sinc",
+            ],
+            ['@define SPLIT_BRANCH_OFFSET "1"', '@define P3A_BLACKWELL_ALU "1"'],
+        )
+        for a in (100, 101, 103, 120, 121)
+    },
     75: (
         "sass_base.sinc",
         [
@@ -193,6 +212,7 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     words = sorted(
         {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
         | set(BA.corpus_words(arch))
+        | set(BA.extra_words(arch))
     )
     # words drawn at random to widen the checks (variant -1) were never seen
     # in compiled code: a root is not kept for them alone
@@ -211,8 +231,8 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
         lambda: [0, 0, 0, 0]
     )  # words, generated exact, hand-written exact, decoded only by hand-written
     for w, (htxt, locs), (k, t), g in zip(words, hw, ref, gen):
-        # reserved encodings nvdisasm prints as INVALIDn are not scored
-        if not locs or k != "ok" or "INVALID" in t or w in drawn:
+        # reserved encodings nvdisasm prints as INVALIDn (12.6) or ???n (12.9) are not scored
+        if not locs or k != "ok" or model.reserved(t) or w in drawn:
             continue
         g = g.split("\u0001")[0]
         gexact = not g.startswith("<none>") and (
@@ -224,7 +244,8 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
         ok_by_loc[locs[0]][2] += hexact
         ok_by_loc[locs[0]][3] += g.startswith("<none>") and same_mnemonic(htxt, t)
     # replace a root only where the generated layer renders at least as many of
-    # its words exactly and leaves none of them undecoded
+    # its words exactly and leaves none of them undecoded (the hand-written
+    # p-code comes back through copies, see prefer_handwritten)
     drop = {
         loc
         for loc, (n, ge, he, lost) in ok_by_loc.items()
@@ -234,7 +255,7 @@ def droppable_roots(arch: int, E: emit.Emitter) -> set[str]:
     GEN_NONE.clear()
     for w, (k, t), g in zip(words, ref, gen):
         g = g.split("\u0001")[0]
-        GEN_NONE[w] = k == "ok" and "INVALID" not in t and g.startswith("<none>")
+        GEN_NONE[w] = k == "ok" and not model.reserved(t) and g.startswith("<none>")
         GEN_EXACT[w] = (
             k == "ok"
             and not g.startswith("<none>")
@@ -309,6 +330,7 @@ def main(arch: int):
     BA.INTERCEPT_WORDS[arch] = sorted(
         {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
         | set(BA.corpus_words(arch))
+        | set(BA.extra_words(arch))
     )
     E, errs = BA.resolve_clashes(
         arch, load(), None, gen_only, f"sass_gen_sm{arch}.slaspec"
@@ -317,6 +339,16 @@ def main(arch: int):
         raise SystemExit(errs[:2000])
     covered = set() if "--keep-all" in sys.argv else form_ops(E, arch)
     drop_locs = droppable_roots(arch, E) if "--by-words" in sys.argv else None
+    if drop_locs is not None and arch >= 100:
+        # the generic hand-written IMAD root costs ~14.5 MiB of .sla on its own;
+        # on Blackwell the generated IMAD forms replace it outright so the
+        # language fits the 16 MiB limit
+        for i, ln in enumerate(
+            (L / "sass_int.sinc").read_text(errors="replace").splitlines()
+        ):
+            if ln.startswith(':"IMAD"^g_imad_mod'):
+                drop_locs.add(f"sass_int.sinc:{i + 1}")
+                drop_locs_observed.append(f"sass_int.sinc:{i + 1}")
     base, files, prelude = HW[arch]
     inc = [base]
     tot = collections.Counter()
@@ -379,6 +411,7 @@ def main(arch: int):
                         break
             for t in [x for x in drop if "@" in x]:
                 base, k = t.rsplit("@", 1)
+                base = base.split("~")[-1]
                 if base in BA.HWCOPY and int(k) < len(BA.HWCOPY[base]):
                     BA.HWCOPY[base][int(k)] = None
                     BA.HWCOPY_REFUSED.add((base, BA.HWCOPY_LOC[base][int(k)]))
@@ -488,13 +521,16 @@ def main(arch: int):
     if "--transplant" in sys.argv:
         E, ov = check_semantics(arch, lid, E, ov, settle)
         if drop_locs is not None:
-            E, ov = prefer_handwritten(
+            E, ov = (prefer_handwritten_sm100 if arch >= 100 else prefer_handwritten)(
                 arch, lid, E, ov, settle, drop_locs, files, covered
             )
-    if drop_locs is not None:
+    if drop_locs is not None and arch < 100:
         keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
     if "--transplant" in sys.argv:
-        E, ov = last_differences(arch, lid, ov, settle, E)
+        if arch >= 100:
+            E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
+        else:
+            E, ov = last_differences(arch, lid, ov, settle, E)
     _score(lid, arch, ov)
 
 
@@ -658,6 +694,41 @@ def keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile):
     if errs:
         print(errs[:2000])
     return drop_locs
+
+
+def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
+    """A wrong body never ships: whatever still acts differently from the
+    hand-written grammar on the observed or random check words falls back to
+    generic semantics."""
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    for _ in range(4):
+        words = list(BA.INTERCEPT_WORDS[arch]) + [
+            w for t in E.tags for w in E.samples.get(t, [])
+        ]
+        words += BA.value_words(E)
+        _c, bad = BA.verify_semantics(arch, lid, sinc, words)
+        if not bad:
+            break
+        print(f"{len(bad)} forms still act differently: generic")
+        for t in bad:
+            if "@" in t:
+                # a copy of a hand-written root's body: withdraw the copy
+                b, k = t.rsplit("@", 1)
+                b = b.split("~")[-1]
+                if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
+                    BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
+                    BA.HWCOPY[b][int(k)] = None
+                continue
+            BA.GENERIC.add(t)
+            ov.pop(t, None)
+        for b in list(BA.HWCOPY):
+            keep = [i for i, c in enumerate(BA.HWCOPY[b]) if c is not None]
+            BA.HWCOPY_LOC[b] = [BA.HWCOPY_LOC[b][i] for i in keep]
+            BA.HWCOPY[b] = [BA.HWCOPY[b][i] for i in keep]
+        E, errs = settle(ov)
+        if errs:
+            raise SystemExit(errs[:2000])
+    return E, ov
 
 
 def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
@@ -1055,6 +1126,290 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
     return E, ov
 
 
+def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered):
+    """The decompiler must not lose what the hand-written grammar gave it.
+    Where a generated form with generic semantics takes words that a
+    hand-written root renders exactly, the form gets a copy restricted to
+    that root's pattern, carrying the root's own body over the root's own
+    operand sub-tables (as hidden operands): its text stays the generated
+    one, its p-code is the hand-written one.  A root gets a copy only when
+    it renders every observed or sampled word of the form it decodes
+    exactly.  A copy that costs any observed word its exact rendering, or
+    whose p-code differs, is removed."""
+    import ctors as CT
+    import nv
+    import pcode_check as PC
+    import transplant as TP
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    hw_lang = f"SASS:LE:64:sm_{arch}"
+    hw_words = [w for w, _, _ in HW_RES]
+    base_ok = exact_count(arch, lid)[1]
+    lib = TP.Library(L, files)
+    refused: set = set()  # (tag, root) pairs that lost words or failed
+    whole: dict = {}  # tag -> root whose body and pattern the form itself took
+    own0 = BA.corpus_owners(arch, lid, sinc, hw_words)
+    # roots whose operand sub-tables alone would pass the .sla limit
+    big = {
+        loc
+        for loc in heavy_roots(files)
+        if (L / loc.split(":")[0])
+        .read_text(errors="replace")
+        .splitlines()[int(loc.split(":")[1]) - 1]
+        .startswith(':"IMAD"^g_imad_mod')
+    }
+    for it in range(4):
+        gen_tags = [t for t in E.tags if t not in ov]
+        words = sorted(
+            set(BA.INTERCEPT_WORDS[arch])
+            | {w for t in gen_tags for w in E.samples.get(t, [])}
+        )
+        own = BA.corpus_owners(arch, lid, sinc, words)
+        ref = nv.decode_raw(arch, words)
+        gp = PC.pcode(lid, arch, words)
+        hw = CT.ctors(hw_lang, arch, words)
+        by = collections.defaultdict(lambda: collections.defaultdict(list))
+        n_hw = 0
+        for w, (k, t), (gt, gops), (ht, hl) in zip(words, ref, gp, hw):
+            tag = own.get(w)
+            if k != "ok" or model.reserved(t) or tag is None or "@" in tag:
+                continue
+            if not PC.is_generic(gops) or not hl:
+                continue
+            n = gcheck.norm(t)
+            if not (gcheck.norm(gt) == n or gcheck.float_equiv(t, gt)):
+                continue
+            hx = gcheck.same_meaning(t, ht)
+            n_hw += hx
+            by[tag][hl[0]].append((w, hx))
+        added = 0
+        mixed = {}
+        new_whole: set = set()
+        new_copies: list = []
+        specs: list = []  # ("whole"|"copy", tag, value, root) offered this round
+        for tag, roots in by.items():
+            # one root renders every generic word of the form right: the form
+            # itself takes the root's body, its pattern narrowed by the root's
+            # (a copy would have the same pattern when the form's lies within
+            # the root's, which SLEIGH refuses)
+            if (
+                len(roots) == 1
+                and tag not in whole
+                and tag not in ov
+                and (tag, "*") not in refused
+            ):
+                ((loc, rows),) = roots.items()
+                c = lib.by_loc.get(loc)
+                if c is not None and all(hx for _, hx in rows):
+                    pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
+                    specs.append(("whole", tag, (c.body, [f"({pat})"]), loc))
+                    added += 1
+                    continue
+            for loc, rows in roots.items():
+                xs = [hx for _, hx in rows]
+                if not any(xs) or loc in big:
+                    continue
+                c = lib.by_loc.get(loc)
+                if (
+                    c is None
+                    or (tag, loc) in refused
+                    or (tag, loc) in BA.HWCOPY_REFUSED
+                ):
+                    mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
+                    continue
+                if loc in BA.HWCOPY_LOC.get(tag, []):
+                    continue
+                # where the root renders only some of the form's words right,
+                # the copies are restricted to the values of a group of the
+                # form for which it does
+                variants = [{}]
+                if not all(xs):
+                    m = E.models.get(tag)
+                    g = _uniform_group(m, rows) if m is not None else None
+                    if g is None:
+                        mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
+                        continue
+                    bits, good = g
+                    variants = [
+                        {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
+                    ]
+                pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
+                body = c.body.replace("build pred_exec;", "")
+                for vb in variants:
+                    specs.append(("copy", tag, (f"({pat})", body, vb), loc))
+                    added += 1
+        print(
+            f"generic words the hand-written grammar renders exactly: {n_hw}; "
+            f"{added} copies on hand-written roots added; {len(mixed)} forms "
+            "with roots that also render some of their words differently"
+        )
+        (BA.config.TMP / f"prefer_hw_sm{arch}_{it}.json").write_text(
+            json.dumps({"mixed": mixed}, indent=1)
+        )
+        if not added:
+            break
+        pre_c = {b: list(v) for b, v in BA.HWCOPY.items()}
+        pre_l = {b: list(v) for b, v in BA.HWCOPY_LOC.items()}
+
+        def build(chosen):
+            BA.HWCOPY.clear()
+            BA.HWCOPY.update({b: list(v) for b, v in pre_c.items()})
+            BA.HWCOPY_LOC.clear()
+            BA.HWCOPY_LOC.update({b: list(v) for b, v in pre_l.items()})
+            for kind, tag, val, loc in specs:
+                if kind == "whole":
+                    ov.pop(tag, None)
+                    whole.pop(tag, None)
+            new_whole.clear()
+            new_copies.clear()
+            for kind, tag, val, loc in chosen:
+                if kind == "whole":
+                    ov[tag] = val
+                    whole[tag] = loc
+                    new_whole.add(tag)
+                else:
+                    new_copies.append((tag, len(BA.HWCOPY.get(tag, []))))
+                    BA.HWCOPY.setdefault(tag, []).append(val)
+                    BA.HWCOPY_LOC.setdefault(tag, []).append(loc)
+            E2, errs2 = settle(ov)
+            if not errs2 and sla_mib(arch) > LIMIT_MIB:
+                errs2 = f"merged .sla {sla_mib(arch):.2f} MiB"
+            return E2, errs2
+
+        E, errs = build(specs)
+        if errs and "merged .sla" in errs:
+            # the copies make the .sla too large to load: keep the subsets that fit
+            print(f"{errs} with every copy: keeping the copies that fit")
+            accepted: list = []
+            pending = [specs]
+            while pending:
+                part = pending.pop()
+                E2, e2 = build(accepted + part)
+                if not e2:
+                    accepted += part
+                elif len(part) > 1:
+                    pending += [part[len(part) // 2 :], part[: len(part) // 2]]
+                else:
+                    kind, tag, _v, loc = part[0]
+                    refused.add((tag, "*" if kind == "whole" else loc))
+            E, errs = build(accepted)
+            print(f"{len(accepted)} of {len(specs)} copies kept within the size limit")
+        if errs:
+            print(errs[:2000])
+            break
+        ok = exact_count(arch, lid)[1]
+        lost = [w for w, a, b in zip(hw_words, base_ok, ok) if a and not b]
+        bad = set()
+        if lost:
+            now = CT.ctors(lid, arch, lost)
+            text = sinc.read_text().splitlines()
+            for _txt, ls in now:
+                if ls and ls[0].startswith(sinc.name + ":"):
+                    ln = int(ls[0].split(":")[1])
+                    mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
+                    if mm and "@" in mm.group(1):
+                        bad.add(mm.group(1))
+            print(f"{len(lost)} words lost: {len(bad)} copies removed")
+        _c, differ = BA.verify_semantics(arch, lid, sinc, words)
+        bad |= {t for t in differ if "@" in t}
+        # forms that took a root's body whole: undone where they lost words
+        # or act differently
+        undo = {
+            t
+            for t in whole
+            if t in differ or any(own0.get(w, "").split("!")[0] == t for w in lost)
+        }
+        for t in undo:
+            ov.pop(t, None)
+            refused.add((t, "*"))
+            del whole[t]
+        if lost and not bad and not undo:
+            # not attributable: give back everything this round added
+            undo = {t for t in whole if t in new_whole}
+            for t in undo:
+                ov.pop(t, None)
+                refused.add((t, "*"))
+                del whole[t]
+            for base, k in new_copies:
+                bad.add(f"{base}@{k}")
+        if undo:
+            print(f"{len(undo)} forms gave back a hand-written body")
+        if bad or undo:
+            for t in bad:
+                if "@" not in t:
+                    continue
+                base, k = t.rsplit("@", 1)
+                base = base.split("~")[-1]
+                refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
+                BA.HWCOPY[base][int(k)] = None
+            for base in list(BA.HWCOPY):
+                keep = [i for i, c in enumerate(BA.HWCOPY[base]) if c is not None]
+                BA.HWCOPY_LOC[base] = [BA.HWCOPY_LOC[base][i] for i in keep]
+                BA.HWCOPY[base] = [BA.HWCOPY[base][i] for i in keep]
+            E, errs = settle(ov)
+            if errs:
+                print(errs[:2000])
+                break
+    # every removal above changes what SLEIGH prefers: check again until no
+    # observed word has lost its exact rendering
+    for _ in range(8):
+        ok = exact_count(arch, lid)[1]
+        lost = [w for w, a, b in zip(hw_words, base_ok, ok) if a and not b]
+        if not lost:
+            break
+        text = sinc.read_text().splitlines()
+        culprits = set()
+        for _txt, ls in CT.ctors(lid, arch, lost):
+            if ls and ls[0].startswith(sinc.name + ":"):
+                ln = int(ls[0].split(":")[1])
+                mm = re.match(r"^# (\S+): ", text[ln - 2]) if ln >= 2 else None
+                if mm and ("@" in mm.group(1) or mm.group(1).split("!")[0] in whole):
+                    culprits.add(mm.group(1).split("!")[0])
+        trial = None
+        if not culprits:
+            # not attributable to one copy: give back every copy and whole
+            # body, but only keep that if it brings the words back
+            culprits = {f"{b}@{k}" for b, v in BA.HWCOPY.items() for k in range(len(v))}
+            culprits |= set(whole)
+            trial = copy.deepcopy(
+                (BA.HWCOPY, BA.HWCOPY_LOC, BA.HWCOPY_REFUSED, ov, whole)
+            )
+        print(f"{len(lost)} words lost: {len(culprits)} copies withdrawn")
+        for t in culprits:
+            if "@" in t:
+                b, k = t.rsplit("@", 1)
+                b = b.split("~")[-1]
+                if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
+                    BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
+                    BA.HWCOPY[b][int(k)] = None
+            elif t in whole:
+                ov.pop(t, None)
+                del whole[t]
+        for b in list(BA.HWCOPY):
+            keep = [i for i, c in enumerate(BA.HWCOPY[b]) if c is not None]
+            BA.HWCOPY_LOC[b] = [BA.HWCOPY_LOC[b][i] for i in keep]
+            BA.HWCOPY[b] = [BA.HWCOPY[b][i] for i in keep]
+        E, errs = settle(ov)
+        if errs:
+            raise SystemExit(errs[:2000])
+        if trial is not None:
+            ok2 = exact_count(arch, lid)[1]
+            back = [w for w, a, b in zip(hw_words, base_ok, ok2) if a and not b]
+            if len(back) >= len(lost):
+                # the copies were not the cause: keep them, accept the loss
+                BA.HWCOPY, BA.HWCOPY_LOC, BA.HWCOPY_REFUSED, ov, whole = trial
+                E, errs = settle(ov)
+                if errs:
+                    raise SystemExit(errs[:2000])
+                print(
+                    f"withdrawing every copy did not bring the {len(lost)} words back: copies kept"
+                )
+                break
+    words = list(BA.INTERCEPT_WORDS[arch])
+    BA.verify_semantics(arch, lid, sinc, words)  # the observed words, as built
+    return E, ov
+
+
 def _word_variants(m, rows, cw, limit: int = 16) -> list:
     """Bit constraints, one per combination of m's enumerated group values
     among the compiled-code words of rows [(word, exact)] the root renders
@@ -1168,7 +1523,6 @@ def check_semantics(arch: int, lid: str, E, ov: dict, settle):
                 BA.SPLIT_ALL[0]
                 and t not in BA.SPLIT
                 and m is not None
-                and not m.children
                 and it < rounds - 2
             ):
                 ws_, oks = zip(*checked[t])
@@ -1235,7 +1589,7 @@ def exact_count(arch: int, lid: str) -> tuple[int, list]:
         ok.append(
             w in DRAWN
             or k == "ok"
-            and "INVALID" not in t
+            and not model.reserved(t)
             and (gcheck.norm(txt) == gcheck.norm(t) or gcheck.float_equiv(t, txt))
         )
     return sum(ok), ok
@@ -1248,7 +1602,13 @@ def restore_roots(arch, lid, drop_locs, files, covered, E, write_and_compile):
     base, ok = exact_count(arch, lid)
     cand = set()
     for (w, (htxt, locs), (k, t)), good in zip(HW_RES, ok):
-        if good or k != "ok" or "INVALID" in t or not locs or locs[0] not in drop_locs:
+        if (
+            good
+            or k != "ok"
+            or model.reserved(t)
+            or not locs
+            or locs[0] not in drop_locs
+        ):
             continue
         if w in DRAWN:
             continue
@@ -1315,6 +1675,12 @@ def _score(lid, arch, ov):
     json.dump(
         [(hex(w), t, g, v) for w, t, g, v in rows],
         open(BA.config.WORK / f"check_merged_sm{arch}.json", "w"),
+    )
+    # why each generated form has the semantics it has (private report)
+    json.dump(
+        {t: [k, repr(d)[:300]] for t, (k, d) in BA.REASON.items()},
+        open(BA.config.WORK / f"semantics_sm{arch}.json", "w"),
+        indent=0,
     )
 
 

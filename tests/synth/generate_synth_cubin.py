@@ -50,7 +50,10 @@ SM_CODES = {
     "sm_89": 0x59,
     "sm_90": 0x5A,
     "sm_100": 0x64,
+    "sm_101": 0x65,
+    "sm_103": 0x67,
     "sm_120": 0x78,
+    "sm_121": 0x79,
 }
 
 # SM variants whose grammar uses the 64-bit (Pascal) instruction encoding

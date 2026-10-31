@@ -7,6 +7,7 @@ Ghidra copy:
   sass_gen_sm<arch>.sinc         generated constructors
   sass_gen_sm<arch>_fields.sinc  their token fields
   m<arch>_<file>.sinc            hand-written files with replaced roots marked
+  $PROBE_WORK/guard_sm<arch>.txt  more roots to guard (file:line), if present
 and writes into <repo>/data/languages:
   sass_gen_sm<arch>.sinc         comments reduced to the rendered seed text
   hand-written files             replaced root constructors removed
@@ -30,6 +31,20 @@ X_BEGIN, X_END = "    # -- extra fields begin", "    # -- extra fields end"
 
 L = config.GHIDRA / "Ghidra" / "Extensions" / "ghidra-cuda" / "data" / "languages"
 HW = {
+    **{
+        a: [
+            "sass_int.sinc",
+            "sass_float.sinc",
+            "sass_memory.sinc",
+            "sass_control.sinc",
+            "sass_volta.sinc",
+            "sass_turing.sinc",
+            "sass_hopper.sinc",
+            "sass_blackwell.sinc",
+            "sass_misc.sinc",
+        ]
+        for a in (100, 101, 103, 120, 121)
+    },
     90: [
         "sass_int.sinc",
         "sass_float.sinc",
@@ -232,6 +247,14 @@ def main(repo: Path, archs: list[int]) -> None:
             if marked.exists():
                 for ln in dropped_roots(marked):
                     per_file.setdefault(hw, {}).setdefault(ln, []).append(a)
+        # roots the grammar self-test found shadowed (synth_guard.py)
+        extra = config.WORK / f"guard_sm{a}.txt"
+        if extra.exists():
+            for loc in extra.read_text().split():
+                hw, ln = loc.split(":")
+                who = per_file.setdefault(hw, {}).setdefault(int(ln), [])
+                if a not in who:
+                    who.append(a)
         print(f"sm_{a}: generated layer installed")
     for hw, drops in per_file.items():
         orig = L / hw  # pristine hand-written copy in the private Ghidra tree

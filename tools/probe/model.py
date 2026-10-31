@@ -37,6 +37,11 @@ REAL_CTRL128 = (
 ) & 0x7FFFFF  # bits 105..127 of a compiler-emitted IMAD
 
 
+def reserved(t: str) -> bool:
+    """nvdisasm's spelling of a reserved field value: INVALIDn (12.6), ???n (12.9)."""
+    return "INVALID" in t or "???" in t
+
+
 def normalise_seed(w: int, arch: int) -> int:
     """Guard -> PT, and (SM70+) real-code scheduling bits."""
     if arch >= 70:
@@ -44,6 +49,10 @@ def normalise_seed(w: int, arch: int) -> int:
         w = (w & ~(0x7FFFFF << 105)) | (REAL_CTRL128 << 105)
     else:
         w = (w & ~(0xF << 16)) | (7 << 16)
+    if arch >= 100:
+        w &= ~(
+            3 << 102
+        )  # ?PM hint bits: compilers never set them; nvdisasm then drops the mnemonic
     return w
 
 
@@ -93,6 +102,38 @@ def split_operands(t: str) -> list[str]:
     if cur.strip():
         out.append(cur.strip())
     return out
+
+
+NUM_OP = re.compile(r"^(-?)\u00a7?(-?)(0x[0-9a-fA-F]+|\d+)$")
+
+
+def mode_flip(t0: str, t: str) -> bool:
+    """A flip that changes the mnemonic's modifiers and changes a number by
+    other than one bit's worth (RET.ABS 0x10 -> RET.REL 0x140): a mode bit
+    that reinterprets the number, not part of it.  Kept fixed, so each mode
+    is learned as a form of its own."""
+    for x, y in zip(split_operands(t0), split_operands(t)):
+        # a memory operand that switches addressing mode (a descriptor, a
+        # 64-bit base): the fields after it mean something else
+        if x.startswith(("[", "desc[")) and (
+            x.startswith("desc[") != y.startswith("desc[")
+            or (".64" in x) != (".64" in y)
+        ):
+            return True
+    if t0.split(" ", 1)[0] == t.split(" ", 1)[0]:
+        return False
+    for x, y in zip(split_operands(t0), split_operands(t)):
+        mx, my = NUM_OP.match(x.split()[-1]), NUM_OP.match(y.split()[-1])
+        if x == y or not (mx and my):
+            continue
+        if ("\u00a7" in x) != ("\u00a7" in y):
+            return True  # absolute <-> PC-relative
+        a = int(mx.group(3), 0) * (-1 if mx.group(1) or mx.group(2) else 1)
+        b = int(my.group(3), 0) * (-1 if my.group(1) or my.group(2) else 1)
+        d = abs(a - b)
+        if d & (d - 1):
+            return True
+    return False
 
 
 def kinds(t: str) -> tuple:
@@ -325,8 +366,10 @@ def probe(
         if canon(t) == canon(t0):
             ignored.append(b)
             continue
-        if (kinds(t) != k0 and not optional_operand(k0, kinds(t))) or (
-            "?PM" in t and "?PM" not in t0
+        if (
+            (kinds(t) != k0 and not optional_operand(k0, kinds(t)))
+            or ("?PM" in t and "?PM" not in t0)
+            or mode_flip(t0, t)
         ):
             # (a trailing ?PMn: hint bits 102-103 that compilers never set)
             fixed[b] = (seed >> b) & 1
@@ -668,7 +711,7 @@ def numericize(g: Group) -> None:
         return
     n = len(g.bits)
     for signed in (False, True):
-        for scale in (1, 2, 4, 8, 16):
+        for scale in (1, 2, 4, 8, 16, 32, 64, 128):
             for style in ("hex", "dec"):
                 for plus in (0, 1, 2):
                     for zero_empty in (False, True):
@@ -736,7 +779,7 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
         tries = [(zb, zv, setv(setv(m.seed, g.bits, r), zb, zv)) for zb, zv in zeros]
         res = nv.decode(m.arch, [w for *_, w in tries])
         for (zb, zv, w), (k, t) in zip(tries, res):
-            if k != "ok" or "INVALID" in t:
+            if k != "ok" or reserved(t):
                 continue
             if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
                 continue
@@ -772,7 +815,7 @@ def numeric_aliases(m: Model, depth: int = 0) -> int:
                 cands.append((dict(base), setv(setv(m.seed, g.bits, v), rb, rv)))
         res = nv.decode(m.arch, [w for _, w in cands])
         for (pv, w), (k, t) in zip(cands, res):
-            if k != "ok" or "INVALID" in t:
+            if k != "ok" or reserved(t):
                 continue
             if any(all(((w >> b) & 1) == vv for b, vv in c.pinned.items()) for c in m.children):  # type: ignore[attr-defined]
                 continue
@@ -875,7 +918,7 @@ def interact_merge(m: Model, max_bits: int = 10) -> int:
                     assigns.append((a, b))
             res = nv.decode(m.arch, words)
             for w, (k, t) in zip(words, res):
-                if k != "ok" or "INVALID" in t:
+                if k != "ok" or reserved(t):
                     continue
                 p = m.predict(w)
                 if p is None or canon(p) != canon(t):
@@ -896,9 +939,85 @@ def interact_merge(m: Model, max_bits: int = 10) -> int:
     return merged
 
 
+def _ranges(bits):
+    out = []
+    for i, b in enumerate(bits):
+        if out and b == bits[out[-1][-1]] + 1:
+            out[-1].append(i)
+        else:
+            out.append([i])
+    return out  # lists of indices into bits, one per contiguous run
+
+
+def split_ranges(g: Group):
+    """Single-segment enumerated group over several bit runs whose text is the
+    concatenation of each run's own text: one group per run (contiguous, so
+    it can be a name list).  None unless exact for every observed value."""
+    if (
+        g.numeric is not None
+        or getattr(g, "literal", False)
+        or len(g.segments) != 1
+        or not g.values
+    ):
+        return None
+    runs = _ranges(g.bits)
+    if len(runs) < 2:
+        return None
+    A, B = runs[0], [i for r in runs[1:] for i in r]
+
+    def proj(v, idx):
+        return sum(((v >> i) & 1) << j for j, i in enumerate(idx))
+
+    vals = {v: segs[0] for v, segs in g.values.items()}
+    base = [v for v, t in vals.items() if t == ""]
+    if not base:
+        return None
+    v0 = base[0]
+    a0, b0 = proj(v0, A), proj(v0, B)
+    hA, hB = {}, {}
+    for v, t in vals.items():
+        if proj(v, B) == b0:
+            hA[proj(v, A)] = t
+        if proj(v, A) == a0:
+            hB[proj(v, B)] = t
+    for order in ("AB", "BA"):
+        ok = True
+        for v, t in vals.items():
+            a, b = proj(v, A), proj(v, B)
+            if a not in hA or b not in hB:
+                ok = False
+                break
+            if (hA[a] + hB[b] if order == "AB" else hB[b] + hA[a]) != t:
+                ok = False
+                break
+        if not ok:
+            continue
+        out = []
+        for idx, h, slot in ((A, hA, 0), (B, hB, 1)):
+            ng = Group(bits=[g.bits[i] for i in idx])
+            ng.values = {x: [t] for x, t in h.items()}
+            ng.rejected = set(range(1 << len(idx))) - set(h)
+            ng.segments = list(g.segments)
+            ng.slot = getattr(g, "slot", 0) * 10 + (slot if order == "AB" else 1 - slot)  # type: ignore[attr-defined]
+            out.append(ng)
+        res = []
+        for ng in out:
+            r = split_ranges(ng)
+            res.extend(r if r else [ng])
+        return res
+    return None
+
+
 def post(m: Model) -> None:
     """Re-run splitting/factoring on a (possibly unpickled) model tree."""
     factor_groups(m)
+    # non-contiguous groups whose text concatenates per bit run (register +
+    # abs/neg + .reuse): one contiguous group per run, so each can be a field
+    out = []
+    for g in m.groups:
+        r = split_ranges(g)
+        out.extend(r if r else [g])
+    m.groups = out
     for g in m.groups:
         numericize(g)
     for c in m.children:
@@ -955,7 +1074,7 @@ def concat_ok(m: Model, gx: Group, gy: Group) -> bool:
     res = nv.decode(m.arch, words)
     ok_xy = ok_yx = True
     for (a, b), (k, t) in zip(pairs, res):
-        if k != "ok" or "INVALID" in t:
+        if k != "ok" or reserved(t):
             continue
         sx_, sy_ = gx.values[a][ix], gy.values[b][iy]
         at = atoms(strip_guard(t))
@@ -1119,7 +1238,7 @@ def enumerate_group(m: Model, g: Group) -> None:
     res = nv.decode(m.arch, words)
     texts = {}
     for v, (k, t) in enumerate(res):
-        if k != "ok" or "INVALID" in t:
+        if k != "ok" or reserved(t):
             g.rejected.add(v)
             continue
         texts[v] = atoms(strip_guard(t))
@@ -1333,12 +1452,14 @@ def pin_special_numbers(m: Model, root: Model | None = None) -> int:
     return n_pinned
 
 
-def dense_seed(m: Model) -> int | None:
+def dense_seed(m: Model, top: bool = False) -> int | None:
     """The seed made generic: every run of eight or more bits in a wide
     unfitted group, or in a numeric group sitting at a special value, is set
     to a value with several bits set, so no single flip reaches a special
     value (0, 1, a power of two) whose alias would merge the run with the
     mnemonic; and a register field at RZ/URZ is moved to a real register.
+    With top, a wide number also gets its top bit set (a negative value
+    shows whether the number is printed signed for every other field value).
     None when nothing changes."""
     w, hit = m.seed, False
     zero_regs = ("RZ", "URZ")
@@ -1370,7 +1491,7 @@ def dense_seed(m: Model) -> int | None:
                     hit = True
             continue
         if g.numeric is not None and (
-            len(g.bits) < 8 or sv not in special_values(len(g.bits))
+            len(g.bits) < 8 or (sv not in special_values(len(g.bits)) and not top)
         ):
             continue
         bs = sorted(g.bits)
@@ -1388,6 +1509,8 @@ def dense_seed(m: Model) -> int | None:
             if len(r) < (5 if g.numeric is None else 8):
                 continue
             v = 0x2A3C5 & ((1 << (len(r) - 1)) - 1)
+            if top and r is runs[-1]:
+                v |= 1 << (len(r) - 1)
             for k, b in enumerate(r):
                 w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
             hit = True
@@ -1412,7 +1535,7 @@ def fit_numeric(m: Model, g: Group) -> None:
     res = nv.decode(m.arch, words)
     obs = {}
     for v, (k, t) in zip(samples, res):
-        if k == "ok" and "INVALID" not in t:
+        if k == "ok" and not reserved(t):
             obs[v] = atoms(strip_guard(t))
     if not obs:
         m.notes.append(f"group {g.bits}: wide group, nothing accepted")
@@ -1463,8 +1586,16 @@ def fit_numeric(m: Model, g: Group) -> None:
                     "signed": False,
                     "scale": 1,
                 }
-                if all(
-                    fmt_numeric(rule, v).strip() == s_.strip() for v, s_ in vals.items()
+                # zero, infinities and NaNs print with the sign another field
+                # shows (-0.0, -INF): the bit pattern decides the kind, not them
+                plain = {
+                    v: s_
+                    for v, s_ in vals.items()
+                    if s_.strip().lstrip("+-") not in ("INF", "QNAN", "NAN", "0.0", "0")
+                }
+                if len(plain) >= 16 and all(
+                    fmt_numeric(rule, v).strip() == s_.strip()
+                    for v, s_ in plain.items()
                 ):
                     g.numeric = rule
                     return
@@ -1475,7 +1606,7 @@ def fit_numeric(m: Model, g: Group) -> None:
             return -int(t[3:], 16) if t.startswith("-") else int(t, 16)
 
         for signed in (True, False):
-            for scale in (1, 2, 4, 8, 16):
+            for scale in (1, 2, 4, 8, 16, 32, 64, 128):
                 for bias in sorted({pv(vals[0]) if 0 in vals else 16, 16, 8, 0}):
                     rule = {
                         "width": n,
@@ -1493,7 +1624,7 @@ def fit_numeric(m: Model, g: Group) -> None:
         if not pool:
             continue
         for signed in (False, True):
-            for scale in (1, 2, 4, 8, 16):
+            for scale in (1, 2, 4, 8, 16, 32, 64, 128):
                 for style in ("hex", "dec"):
                     for plus in (0, 1, 2):
                         for zero_empty in (False, True):
@@ -1821,7 +1952,7 @@ def verify(m: Model, n: int = 64, special: bool = False) -> list[tuple[int, str,
     bad = []
     for w, (k, t) in zip(words, res):
         pred = m.predict(w)
-        if k == "ok" and "INVALID" in t:
+        if k == "ok" and reserved(t):
             k = "rej"
         if k != "ok":
             if pred is not None:

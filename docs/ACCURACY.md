@@ -207,6 +207,70 @@ in the wrong position, so this grammar models predication in p-code
 The headline figure therefore excludes the guard, and the strict figure
 charging it is given alongside.
 
+## Blackwell: the probe-derived generated layer
+
+sm_100, sm_101, sm_103 and sm_120 each carry a generated layer
+(`sass_gen_sm<arch>.sinc`) derived by black-box probing of `nvdisasm --binary`
+from CUDA 12.9 (see PROVENANCE.md and `tools/probe/README.md`). Hand-written
+root constructors the layer renders at least as well are compiled out for that
+architecture with `@ifndef GEN_SM<arch>`. sm_121 uses the sm_120 grammar:
+`nvdisasm` renders every probed word the same under both (the 19,689 seed
+words of the two architectures it decodes, and 20,000 random words, of which
+523 decode). Volta
+through Hopper and Pascal are unaffected: their rendering is identical to the
+unmodified grammar on 72,629 seed words.
+
+Measured against `nvdisasm` 12.9 on the probe words (up to sixteen per form)
+and on the real cubins in `test/cubins`. "Exact or equivalent" counts a float
+immediate shown as its IEEE bit pattern (SLEIGH cannot print floating point)
+and an exact text whose Ghidra operand count differs.
+
+| language | probe words | hand-written alone | with generated layer | real-cubin words | .sla (inflated) |
+|---|---:|---:|---:|---:|---:|
+| sm_100 | 9,490 | 21.13% | **99.53%** (99.82%) | 288 -> **296 of 296** | 6.69 MiB |
+| sm_101 | 9,089 | 21.31% | **99.33%** (99.76%) | (no cubins) | 6.12 MiB |
+| sm_103 | 9,562 | 20.77% | **99.31%** (99.76%) | (no cubins) | 6.20 MiB |
+| sm_120 | 9,404 | 20.64% | **99.17%** (99.54%) | (no cubins) | 7.09 MiB |
+| sm_121 (sm_120 grammar) | 9,381 | 20.68% | **99.20%** (99.62%) | (no cubins) | (sm_120's) |
+
+The figure in brackets also counts the branch and call words whose target is
+negative only because the probe places them at address 0: with `nvdisasm`
+and Ghidra both loading the words at 0x400000000000000, every one of them
+(28, 39, 43, 35 and 39 words) renders the same. A real program cannot branch
+below its own image.
+
+The grammar also generalises beyond the probe words: on words one or two
+operand bits away from them (about 26,000 per language that `nvdisasm`
+accepts, none of them used to build the grammar) it renders 99.25% (sm_100),
+99.12% (sm_101), 99.00% (sm_103), 99.02% (sm_120) and 99.08% (sm_121) the
+same, most of the rest again negative branch targets.
+
+Semantics are checked by evaluation (`tools/probe/pcode_check.py`): on every
+probe and cubin word the hand-written grammar renders exactly, the installed
+grammar's p-code is run against the hand-written p-code on the same random
+machine states. No word acts differently on any of the five languages, and
+none produces unimplemented p-code. Where the generated layer would give such
+a word a generic `sass_<OP>` body, the form carries a copy restricted to the
+hand-written root's pattern with the root's own p-code, unless that copy costs
+an exactly rendered word or the `.sla` budget. Generic bodies remain on 174
+(sm_100), 92 (sm_101), 121 (sm_103), 97 (sm_120) and 98 (sm_121) of the words
+the hand-written grammar renders exactly with a real body, mostly memory
+forms (`LDG`, `LDC`, `STS`, `STL`) whose hand-written root also renders some
+of the form's words wrong (a `desc[UR63]` operand printed as `URZ`, for one),
+and `IMAD` forms whose hand-written root alone is about 14.5 MiB of `.sla`.
+
+What remains of the text, by cause:
+
+* `desc[UR63]` memory operands decoded by the hand-written `LD`/`ST` roots,
+  which print `URZ` (the Blackwell uniform register field is 8 bits wide; the
+  hand-written one is 6);
+* forms whose model does not verify on every field combination (wide
+  `LDG`/`STG` `.256`, `LDGSTS`, `SULD`/`SUST`, `UTCHMMA`, some `HFMA2`
+  and `I2F.F64.S64` forms): their words decode as nothing;
+* opcode slots `nvdisasm` accepts but prints with no mnemonic (44 12-bit
+  opcodes on sm_100, 28 on sm_101, 41 on sm_103, 37 on sm_120): black-box
+  probing has nothing to name them with; they are not among the probe words.
+
 ## Method
 
 For each cubin, the same bytes are decoded twice -- once by Ghidra with this
