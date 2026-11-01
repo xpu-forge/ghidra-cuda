@@ -614,8 +614,11 @@ def last_differences(arch, lid, ov, settle, E=None):
                     BA.HWCOPY_REFUSED.add((base, BA.HWCOPY_LOC[base][int(k)]))
                     BA.HWCOPY[base][int(k)] = None
                 continue
-            BA.GENERIC.add(t)
-            ov.pop(t, None)
+            # a piece's copy of its ancestor's body (piece%ancestor) has no
+            # body of its own: the piece and the ancestor both go generic
+            for x in t.split("%"):
+                BA.GENERIC.add(x)
+                ov.pop(x, None)
         for base in list(BA.HWCOPY):
             keep = [i for i, c in enumerate(BA.HWCOPY[base]) if c is not None]
             BA.HWCOPY_LOC[base] = [BA.HWCOPY_LOC[base][i] for i in keep]

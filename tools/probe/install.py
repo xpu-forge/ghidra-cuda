@@ -228,6 +228,17 @@ def main(repo: Path, archs: list[int]) -> None:
         if xs.exists():
             g = dst / f"sass_gen_sm{a}.sinc"
             g.write_text(g.read_text() + f'@include "{xs.name}"\n')
+            # a user operation the generated layer now defines too is
+            # defined once
+            ops = {
+                ln
+                for p in dst.glob(f"sass_gen_sm{a}_part*.sinc")
+                for ln in p.read_text().splitlines()
+                if ln.startswith("define pcodeop ")
+            }
+            xt = xs.read_text().splitlines()
+            if any(ln in ops for ln in xt):
+                xs.write_text("\n".join(ln for ln in xt if ln not in ops) + "\n")
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
         if a >= 70:
             # one field file per language, included in the token only when
