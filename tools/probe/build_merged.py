@@ -127,7 +127,11 @@ def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
     return ops
 
 
-LIMIT_MIB = 15.5  # Ghidra cannot load a .sla that inflates past 16 MiB
+# Ghidra cannot load a .sla that inflates past 16 MiB.  The install adds
+# constructors the build does not see (sass_gen_sm<arch>_x.sinc and the
+# body patches), so a language with them builds against a lower limit:
+# PROBE_SLA_RESERVE_MIB is what the install measured to add.
+LIMIT_MIB = 15.5 - float(__import__("os").environ.get("PROBE_SLA_RESERVE_MIB", "0"))
 drop_locs_observed: list = []
 HW_RES: list = []  # (word, hand-written (text, locs), nvdisasm raw) per observed word
 GEN_EXACT: dict = {}

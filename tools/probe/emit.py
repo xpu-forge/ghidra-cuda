@@ -154,6 +154,12 @@ def _cubes(vals: set, n: int) -> list[dict[int, int]]:
         return out
 
     return rec(set(vals), list(range(n)), {})
+
+
+def _base(m: M.Model) -> str:
+    return m.skel[0] if m.skel else ""
+
+
 def _splittable(g) -> bool:
     """A group can be split into one form per value only when every value
     has been seen and prints something.  A value that prints nothing (an
@@ -188,6 +194,7 @@ class Emitter:
     _namelist: dict = field(default_factory=dict)  # group table -> (bits, render)
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
+    _op_field: dict = field(default_factory=dict)  # operand table -> raw register field
     opkind: dict = field(default_factory=dict)
     _wide: set = field(default_factory=set)  # tables exporting 8 bytes
     sem_override: dict = field(default_factory=dict)
@@ -563,6 +570,7 @@ class Emitter:
                 and (
                     any(lo == 0 for lo, _ in g.segments)
                     or (self.split.get(tag) == tuple(g.bits) and _splittable(g))
+                    or (SEM.memory(_base(m)) and SEM.width_group(g.values))
                 )
             ):
                 self._expand(m, gi, tag)
@@ -733,13 +741,28 @@ class Emitter:
             for t in it[1:-1].split(".")
             if t and t != base
         ]
+        variable = bool(mn_syms)
+        if SEM.memory(base):
+            # cache, scope and eviction hints leave a single thread's value
+            # alone; only a width or sign does not (and is expanded above)
+            variable = any(
+                SEM.width_group(g.values)
+                for g in m.groups
+                if g.numeric is None and not getattr(g, "literal", False) and g.bits
+            )
         sem = SEM.body(
             base,
             mods,
             [(t, self.opkind.get(t, "other")) for t in optabs],
             self.pcodeops,
-            variable_mods=bool(mn_syms),
+            variable_mods=variable,
+            reg_fields={t: self._op_field[t] for t in optabs if t in self._op_field},
         )
+        # a raw register field the body indexes the register file with is
+        # part of the pattern
+        for f in dict.fromkeys(self._op_field.values()):
+            if re.search(rf"\b{f}\b", sem) and f not in cons:
+                cons.append(f)
         override = self.sem_override.get(tag)
         if override is None and tag in self.generic:
             # measured to differ from the hand-written p-code on some word
@@ -1166,6 +1189,8 @@ class Emitter:
                     ],
                 )
                 self.opkind[t] = kind
+                if len(regs) == 1 and regs[0] in self._reg_field and len(op_syms) == 1:
+                    self._op_field[t] = self.fld(*self._reg_field[regs[0]])
                 out.append(t)
             elif len(op) == 1 and op[0] in PCREL:
                 # a PC-relative number fixed by the form: the text nvdisasm

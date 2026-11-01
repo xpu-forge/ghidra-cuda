@@ -926,7 +926,11 @@ def impossible(errs: str, sinc: Path) -> set[str]:
     return {text[ln - 1].split(" { build pred_exec;", 1)[0] for ln in lines}
 
 
-GEN_LIMIT_MIB = 15.5  # Ghidra cannot load a .sla that inflates past 16 MiB
+# Ghidra cannot load a .sla that inflates past 16 MiB.  The install adds
+# constructors the build does not see (sass_gen_sm<arch>_x.sinc and the
+# body patches), so a language with them builds against a lower limit:
+# PROBE_SLA_RESERVE_MIB is what the install measured to add.
+GEN_LIMIT_MIB = 15.5 - float(__import__("os").environ.get("PROBE_SLA_RESERVE_MIB", "0"))
 
 
 def gen_mib(arch: int) -> float:

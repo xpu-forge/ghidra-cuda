@@ -25,6 +25,25 @@ SPACE = {"G": "global", "S": "shared", "L": "local", "": "global"}
 WRITABLE = ("reg", "pred")
 
 
+WIDTH_TOKENS = {"U8", "S8", "U16", "S16", "32", "64", "128"}
+MEMORY_RE = re.compile(r"^(LD|ST)([GSL]?)$")
+
+
+def memory(base: str) -> bool:
+    """A plain load or store, whose p-code the probe's operands determine."""
+    return bool(MEMORY_RE.match(base))
+
+
+def width_group(values: dict) -> bool:
+    """A modifier group whose values name an access width or sign."""
+    return any(
+        t in WIDTH_TOKENS
+        for segs in values.values()
+        for seg in segs
+        for t in seg.split(".")
+    )
+
+
 def pcodeop_name(base: str) -> str:
     return "sass_" + re.sub(r"[^A-Za-z0-9]", "_", base)
 
@@ -46,12 +65,17 @@ def body(
     ops: list[tuple[str, str]],
     ops_used: set[str],
     variable_mods: bool = False,
+    reg_fields: dict[str, str] | None = None,
 ) -> str:
     """Return the semantic statements (after `build pred_exec;`).
 
     variable_mods: part of the mnemonic is a group (one form prints several
     modifiers), so mods does not say which one a word has: only control flow
-    gets a precise template then."""
+    gets a precise template then.
+
+    reg_fields: operand table -> raw field of its register, for accesses wider
+    than one register (written or read through the register file)."""
+    reg_fields = reg_fields or {}
     names = [n for n, _ in ops]
     kinds = [k for _, k in ops]
     srcs = [n for n, k in ops[1:] if k not in ("other",)]
@@ -74,15 +98,18 @@ def body(
     if variable_mods:
         return generic(base, ops, ops_used)
     # ---- memory ---------------------------------------------------------
-    m = re.match(r"^(LD|ST)([GSL]?)$", base)
+    m = MEMORY_RE.match(base)
     addr = next((n for n, k in ops if k in ("addr", "addr64")), None)
     addr64 = any(k == "addr64" for _, k in ops)
-    # wider than a register, or a 64-bit (.E) address held in a register
-    # pair, is more than one exported value can say: generic semantics
-    wide_mem = width(mods) > 4 or (
+    # a 64-bit (.E) address held in one 32-bit register is more than one
+    # exported value can say: generic semantics
+    narrow_e = (
         m is not None and SPACE[m.group(2)] == "global" and "E" in mods and not addr64
     )
-    if m and addr and not wide_mem:
+    # a predicate written first (LDG ... P4, R24, [R8]) says something the
+    # probe has not modelled: generic semantics
+    pred_out = bool(ops) and kinds[0] == "pred"
+    if m and addr and not narrow_e and not pred_out:
         w = width(mods)
         sp = SPACE[m.group(2)]
         pre = ""
@@ -94,6 +121,15 @@ def body(
             addr = "a4"
         if m.group(1) == "LD" and dest_ok():
             d = names[0]
+            if w > 4:
+                # a register pair or quad: written through the register file
+                f = reg_fields.get(d)
+                if f is None:
+                    return generic(base, ops, ops_used)
+                return (
+                    pre
+                    + f"local ro:4 = zext({f}:1) * 4; *[register]:{w} ro = *[{sp}]:{w} {addr};"
+                )
             if w < 4:
                 return pre + f"{d} = {ext(mods)}(*[{sp}]:{w} {addr});"
             return pre + f"{d} = *[{sp}]:4 {addr};"
@@ -102,6 +138,14 @@ def body(
                 (n for n, k in ops if k in ("reg", "regsrc") and n != addr), None
             )
             if val:
+                if w > 4:
+                    f = reg_fields.get(val)
+                    if f is None:
+                        return generic(base, ops, ops_used)
+                    return (
+                        pre
+                        + f"local ro:4 = zext({f}:1) * 4; *[{sp}]:{w} {addr} = *[register]:{w} ro;"
+                    )
                 if w < 4:
                     return pre + f"*[{sp}]:{w} {addr} = {val}:{w};"
                 return pre + f"*[{sp}]:4 {addr} = {val};"
