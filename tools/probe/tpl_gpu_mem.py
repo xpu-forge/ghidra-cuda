@@ -120,6 +120,21 @@ def _width(sel: dict) -> tuple[int, str] | None:
     return WIDTHS[present[0]] if present else (4, "zext")
 
 
+def _width_paths(sel: dict) -> list[tuple[str, int, str]] | None:
+    """For a form whose width group varies: (condition, bytes, extension) per
+    width token it can print, plus the plain 32-bit access when none holds."""
+    present = [t for t in WIDTHS if t in sel]
+    if not present or _fixed(sel, present):
+        return None
+    return [(sel[t], *WIDTHS[t]) for t in present] + [("", 4, "zext")]
+
+
+def _reserved_conds(sel: dict) -> list[str]:
+    """Conditions for the reserved values of the form's groups (nvdisasm prints
+    ???n): an invalid encoding the hardware refuses, given no effect here."""
+    return [v for k, v in sel.items() if ("???" in k or "INVALID" in k) and v != "0:1"]
+
+
 def lds(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
     """LDS[.U8|.S8|.U16|.S16|.64|.128] Rd, [Ra(.X4|.X8|.X16)(+imm)], fitted on
     the A100 (sm_80): address = Ra * scale + sext(imm24) (RZ reads 0); Rd
@@ -132,14 +147,32 @@ def lds(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
     if len(ops) != 2 or kinds[0] not in ("reg", "regsrc"):
         return None
     w = _width(sel)
-    if w is None:
+    paths = None if w is not None else _width_paths(sel)
+    if w is None and paths is None:
         return None
-    n, ext = w
     a = _shared_address(sel, names[1], kinds[1], rf, "0")
     fd = rf.get(names[0])
     if a is None or fd is None:
         return None
     pre, sa = a
+    if paths is not None:
+        # one block per width the form can print, the plain 32-bit last
+        body = pre + f" if ({fd}:1 == 255) goto <ldz>; local ro:4 = zext({fd}:1) * 4;"
+        body += "".join(f" if ({c}) goto <ldz>;" for c in _reserved_conds(sel))
+        for k, (c, _n, _e) in enumerate(paths[:-1]):
+            body += f" if ({c}) goto <lw{k}>;"
+        body += f" goto <lw{len(paths) - 1}>;"
+        for k, (_c, n, ext) in enumerate(paths):
+            body += f" <lw{k}>"
+            if n < 4:
+                body += f" {names[0]} = {ext}(*[shared]:{n} {sa});"
+            elif n == 4:
+                body += f" {names[0]} = *[shared]:4 {sa};"
+            else:
+                body += f" *[register]:{n} ro = *[shared]:{n} {sa};"
+            body += " goto <ldz>;"
+        return body + " <ldz>"
+    n, ext = w
     body = pre + f" if ({fd}:1 == 255) goto <ldz>;"
     if n < 4:
         body += f" {names[0]} = {ext}(*[shared]:{n} {sa});"
@@ -163,13 +196,34 @@ def sts(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
     if len(ops) != 2 or kinds[1] not in ("reg", "regsrc"):
         return None
     w = _width(sel)
-    if w is None:
+    paths = None if w is not None else _width_paths(sel)
+    if w is None and paths is None:
         return None
-    n, _ext = w
     a = _shared_address(sel, names[0], kinds[0], rf, "0")
     if a is None:
         return None
     pre, sa = a
+    if paths is not None:
+        fb = rf.get(names[1])
+        if fb is None:
+            return None
+        body = pre + f" local ro:4 = zext({fb}:1) * 4; local zb:1 = {fb}:1 == 255;"
+        body += "".join(f" if ({c}) goto <swd>;" for c in _reserved_conds(sel))
+        for k, (c, _n, _e) in enumerate(paths[:-1]):
+            body += f" if ({c}) goto <sw{k}>;"
+        body += f" goto <sw{len(paths) - 1}>;"
+        for k, (_c, n, _e) in enumerate(paths):
+            body += f" <sw{k}>"
+            if n <= 4:
+                body += f" *[shared]:{n} {sa} = {names[1]}:{n};"
+            else:
+                body += (
+                    f" local v{k}:{n} = *[register]:{n} ro; v{k} = zext(!zb) * v{k};"
+                    f" *[shared]:{n} {sa} = v{k};"
+                )
+            body += " goto <swd>;"
+        return body + " <swd>"
+    n, _ext = w
     if n <= 4:
         return pre + f" *[shared]:{n} {sa} = {names[1]}:{n};"
     fb = rf.get(names[1])

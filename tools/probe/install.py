@@ -238,7 +238,17 @@ def main(repo: Path, archs: list[int]) -> None:
             }
             xt = xs.read_text().splitlines()
             if any(ln in ops for ln in xt):
-                xs.write_text("\n".join(ln for ln in xt if ln not in ops) + "\n")
+                xt = [ln for ln in xt if ln not in ops]
+            # and one the extras use that the generated layer no longer
+            # declares (its forms now have real p-code) is declared here
+            have = ops | {ln for ln in xt if ln.startswith("define pcodeop ")}
+            used = sorted(set(re.findall(r"\b(sass_\w+)\(", "\n".join(xt))))
+            need = [
+                f"define pcodeop {u};"
+                for u in used
+                if f"define pcodeop {u};" not in have
+            ]
+            xs.write_text("\n".join(need + xt) + "\n")
         f = (L / f"sass_gen_sm{a}_fields.sinc").read_text().splitlines()
         if a >= 70:
             # one field file per language, included in the token only when
