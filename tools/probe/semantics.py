@@ -19,10 +19,12 @@ per-mnemonic user operation over the remaining operands.
 
 from __future__ import annotations
 
+import os
 import re
 
 SPACE = {"G": "global", "S": "shared", "L": "local", "": "global"}
 WRITABLE = ("reg", "pred")
+VALUED = ("reg", "regsrc", "num", "cbuf")
 
 
 WIDTH_TOKENS = {"U8", "S8", "U16", "S16", "32", "64", "128"}
@@ -34,6 +36,30 @@ def memory(base: str) -> bool:
     return bool(MEMORY_RE.match(base))
 
 
+# families split into one form per value of a group printing one of these
+# tokens: the values write different registers, so no one body covers them
+SPLIT_BY = {"IMAD": {"WIDE", "HI"}}
+
+
+def split_group(base: str, values: dict) -> bool:
+    """A group the emitter expands for this family: a memory access's width,
+    or one of SPLIT_BY's tokens."""
+    # PROBE_NO_WIDTH_SPLIT: a language near the 16 MiB limit whose hand-written
+    # copies already model its loads and stores (sm_80) keeps them whole
+    if (
+        memory(base)
+        and width_group(values)
+        and not os.environ.get("PROBE_NO_WIDTH_SPLIT")
+    ):
+        return True
+    toks = set(SPLIT_BY.get(base, ()))
+    if not os.environ.get("PROBE_NO_WIDTH_SPLIT"):
+        toks |= OPTIONAL_SPLIT_BY.get(base, set())
+    return bool(toks) and any(
+        t in toks for segs in values.values() for seg in segs for t in seg.split(".")
+    )
+
+
 def width_group(values: dict) -> bool:
     """A modifier group whose values name an access width or sign."""
     return any(
@@ -42,6 +68,143 @@ def width_group(values: dict) -> bool:
         for seg in segs
         for t in seg.split(".")
     )
+
+
+def _s(sel: dict, t: str) -> str:
+    """The selector of modifier token t: when the word has it (0 when no
+    value of the form prints it)."""
+    return sel.get(t, "0:1")
+
+
+def _pset(name: str, expr: str, f: str | None, k: int) -> str:
+    """Write a predicate operand, unless its field says PT (7): PT is a
+    register in the language, and writing it would change what 'true' reads."""
+    if f is None:
+        return f" {name} = {expr};"
+    return f" local pv{k}:1 = {expr}; if ({f}:1 == 7) goto <np{k}>; {name} = pv{k}; <np{k}>"
+
+
+def isetp(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
+    """ISETP.<cmp>[.U32].<bop> Pu, Pv, Ra, Sb, Pp: c = Ra <cmp> Sb, signed
+    unless .U32; Pu = c <bop> Pp, Pv = !c <bop> Pp (checked on the A100,
+    sm_80: Pu wins when Pu and Pv are one predicate)."""
+    kinds = [k for _, k in ops]
+    names = [n for n, _ in ops]
+    if len(ops) != 5 or kinds[0] != "pred" or kinds[1] != "pred" or kinds[4] != "pred":
+        return None
+    if sel.get("EX") or not any(t in sel for t in ("AND", "OR", "XOR")):
+        return None
+    if not all(k in ("reg", "regsrc", "num", "cbuf") for k in kinds[2:4]):
+        return None  # a source with no value to compare (display only)
+    a, b = names[2], names[3]
+    rf = reg_fields or {}
+    S = {
+        t: _s(sel, t)
+        for t in ("LT", "EQ", "LE", "GT", "NE", "GE", "T", "U32", "AND", "OR", "XOR")
+    }
+    return (
+        f"local a:4 = {a}:4; local b:4 = {b}:4; local u:1 = {S['U32']};"
+        " local lt:1 = (u && (a < b)) || (!u && (a s< b)); local eq:1 = a == b;"
+        f" local c:1 = ({S['LT']} && lt) || ({S['EQ']} && eq) || ({S['LE']} && (lt || eq))"
+        f" || ({S['GT']} && !(lt || eq)) || ({S['NE']} && !eq) || ({S['GE']} && !lt) || {S['T']};"
+        f" local p:1 = {names[4]} != 0; local n:1 = !c;"
+        # Pv first: with one predicate as both destinations the GPU keeps Pu
+        + _pset(
+            names[1],
+            f"({S['AND']} && (n && p)) || ({S['OR']} && (n || p)) || ({S['XOR']} && (n ^^ p))",
+            rf.get(names[1]),
+            1,
+        )
+        + _pset(
+            names[0],
+            f"({S['AND']} && (c && p)) || ({S['OR']} && (c || p)) || ({S['XOR']} && (c ^^ p))",
+            rf.get(names[0]),
+            0,
+        )
+    )
+
+
+def shf(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
+    """SHF/USHF.<L|R>[.W].<U32|S32|U64|S64>[.HI] Rd, Ra, Sb, Rc, fitted on the
+    A100 (sm_80): v = Rc:Ra; a count k = Sb masked to 31 (32-bit types) or 63
+    with .W, else clamped at 32 or 64; Rd is the low word of v << k or
+    v >> k (arithmetic for the signed types), the high word with .HI."""
+    kinds = [k for _, k in ops]
+    names = [n for n, _ in ops]
+    if len(ops) != 4 or kinds[0] not in WRITABLE:
+        return None
+    if not all(k in ("reg", "regsrc", "num", "cbuf") for k in kinds[1:]):
+        return None
+    if not any(t in sel for t in ("L", "R")) or not any(
+        t in sel for t in ("U32", "S32", "U64", "S64")
+    ):
+        return None
+    S = {t: _s(sel, t) for t in ("L", "W", "HI", "S32", "S64", "U64")}
+    return (
+        f"local v:8 = (zext({names[3]}:4) << 32) | zext({names[1]}:4); local n:4 = {names[2]}:4;"
+        f" local w64:1 = {S['S64']} || {S['U64']}; local sg:1 = {S['S32']} || {S['S64']};"
+        f" local wr:1 = {S['W']}; local lim:4 = zext(w64) * 32 + 32; local m:4 = lim - 1;"
+        " local cl:4 = zext(n < lim) * n + zext(n >= lim) * lim;"
+        " local k:4 = zext(wr) * (n & m) + zext(!wr) * cl;"
+        f" local lf:1 = {S['L']};"
+        " local r:8 = zext(lf) * (v << k) + zext(!lf && sg) * (v s>> k) + zext(!lf && !sg) * (v >> k);"
+        f" local hi:1 = {S['HI']};"
+        f" {names[0]} = zext(hi) * r(4) + zext(!hi) * r:4;"
+    )
+
+
+def imnmx(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
+    """IMNMX[.U32] Rd, Ra, Sb, Pp, fitted on the A100 (sm_80): Rd = min(Ra, Sb)
+    when Pp, else max(Ra, Sb); signed unless .U32."""
+    kinds = [k for _, k in ops]
+    names = [n for n, _ in ops]
+    if len(ops) != 4 or kinds[0] not in WRITABLE or kinds[3] != "pred":
+        return None
+    if not all(k in ("reg", "regsrc", "num", "cbuf") for k in kinds[1:3]):
+        return None
+    return (
+        f"local a:4 = {names[1]}:4; local b:4 = {names[2]}:4; local u:1 = {_s(sel, 'U32')};"
+        " local lt:1 = (u && (a < b)) || (!u && (a s< b));"
+        " local mn:4 = zext(lt) * a + zext(!lt) * b; local mx:4 = zext(lt) * b + zext(!lt) * a;"
+        f" local p:1 = {names[3]} != 0; {names[0]} = zext(p) * mn + zext(!p) * mx;"
+    )
+
+
+def lop3(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
+    """LOP3/ULOP3.LUT Rd, Ra, Sb, Rc, lut, Pp, fitted on the A100 (sm_80): bit i
+    of Rd is bit (a_i b_i c_i) of the lookup table; Pp changes nothing.  A
+    form writing a predicate first is not modelled."""
+    kinds = [k for _, k in ops]
+    names = [n for n, _ in ops]
+    if len(ops) < 5 or kinds[0] not in WRITABLE or kinds[0] == "pred":
+        return None
+    if not all(k in VALUED for k in kinds[1:4]) or kinds[4] != "num":
+        return None
+    if any(k != "pred" for k in kinds[5:]):
+        return None
+    a, b, c, lut = names[1], names[2], names[3], names[4]
+    # the table's bit for (a, b, c), selected bit by bit: the 8 minterms
+    terms = []
+    for v in range(8):
+        x = "a" if v & 4 else "~a"
+        y = "b" if v & 2 else "~b"
+        z = "c" if v & 1 else "~c"
+        terms.append(f"(({x} & {y} & {z}) & (0 - ((lt >> {v}) & 1)))")
+    return (
+        f"local a:4 = {a}:4; local b:4 = {b}:4; local c:4 = {c}:4; local lt:4 = {lut}:4;"
+        f" {names[0]} = " + " | ".join(terms) + ";"
+    )
+
+
+# whether the last body() came from a GPU-checked template (SELECTED)
+LAST_SELECTED = [False]
+
+# families whose body follows from the modifier selectors, whatever groups print them
+SELECTED: dict = {"SHF": shf, "USHF": shf, "IMNMX": imnmx, "LOP3": lop3, "ULOP3": lop3}
+# where each template's evidence comes from, for the per-architecture coverage
+# report: "gpu-sm80" fitted by running words on an A100; "ptx" from what ptxas
+# compiles each PTX instruction to (no hardware)
+EVIDENCE: dict = {k: "gpu-sm80" for k in SELECTED}
 
 
 def pcodeop_name(base: str) -> str:
@@ -66,6 +229,7 @@ def body(
     ops_used: set[str],
     variable_mods: bool = False,
     reg_fields: dict[str, str] | None = None,
+    sel: dict[str, str] | None = None,
 ) -> str:
     """Return the semantic statements (after `build pred_exec;`).
 
@@ -76,6 +240,7 @@ def body(
     reg_fields: operand table -> raw field of its register, for accesses wider
     than one register (written or read through the register file)."""
     reg_fields = reg_fields or {}
+    LAST_SELECTED[0] = False
     names = [n for n, _ in ops]
     kinds = [k for _, k in ops]
     srcs = [n for n, k in ops[1:] if k not in ("other",)]
@@ -95,6 +260,11 @@ def body(
         dst = next((n for n, k in ops if k in ("reg", "regsrc")), None)
         if dst:
             return f"goto [{dst}];"
+    if base in SELECTED and sel is not None:
+        r = SELECTED[base](sel, ops, reg_fields)
+        if r is not None:
+            LAST_SELECTED[0] = True
+            return r
     if variable_mods:
         return generic(base, ops, ops_used)
     # ---- memory ---------------------------------------------------------
@@ -203,3 +373,55 @@ def generic(base: str, ops: list[tuple[str, str]], ops_used: set[str]) -> str:
 
 def mods_has(mods, *xs):
     return any(x in mods for x in xs)
+
+
+# ---- templates fitted on the A100 (sm_80) and by compiler correspondence ----
+# imported last: they use the helpers above
+import tpl_gpu_int as _INT  # noqa: E402
+import tpl_gpu_mem as _MEM  # noqa: E402
+import tpl_ptx_bw as _BW  # noqa: E402
+import tpl_gpu_float as _FLT  # noqa: E402
+
+
+def _first(*fns):
+    """The first of several templates that models the form."""
+
+    def f(sel, ops, reg_fields=None):
+        for fn in fns:
+            r = fn(sel, ops, reg_fields)
+            if r is not None:
+                return r
+        return None
+
+    return f
+
+
+def _isetp(sel, ops, reg_fields=None):
+    """64-bit compares (.S64/.U64) by compiler correspondence; the rest
+    (including .EX) fitted on the A100."""
+    if any(t in sel for t in ("S64", "U64")):
+        return _BW.isetp_bw(sel, ops, reg_fields)
+    return _INT.isetp(sel, ops, reg_fields)
+
+
+# the compiler-correspondence module builds on the 32-bit add: give it the
+# version fitted on the A100 (the earlier one here had Pv win a shared
+# predicate and misplaced a lone printed carry-out)
+iadd3 = _INT.iadd3
+
+for _k, _f in _BW.PROPOSED.items():
+    SELECTED[_k] = _f
+    EVIDENCE[_k] = "ptx"
+for _mod in (_FLT, _MEM, _INT):
+    for _k, _f in _mod.PROPOSED.items():
+        SELECTED[_k] = _f
+        EVIDENCE[_k] = "gpu-sm80"
+SELECTED["ISETP"] = _isetp
+EVIDENCE["ISETP"] = "gpu-sm80 (64-bit: ptx)"
+SELECTED["USEL"] = _first(_MEM.sel_select, _BW.sel_)
+SELECTED["UIADD3"] = _BW.iadd3_bw
+EVIDENCE["UIADD3"] = "ptx (rule also run on the A100)"
+for _k, _v in _BW.PROPOSED_SPLIT_BY.items():
+    SPLIT_BY.setdefault(_k, set()).update(_v)
+# splits a size-limited language (PROBE_NO_WIDTH_SPLIT) leaves out
+OPTIONAL_SPLIT_BY: dict = {k: set(v) for k, v in _MEM.SPLIT_BY_PROPOSED.items()}

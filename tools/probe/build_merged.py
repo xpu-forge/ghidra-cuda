@@ -11,6 +11,7 @@ import collections
 import copy
 import json
 import pickle
+import os
 import re
 import sys
 from pathlib import Path
@@ -343,10 +344,13 @@ def main(arch: int):
         raise SystemExit(errs[:2000])
     covered = set() if "--keep-all" in sys.argv else form_ops(E, arch)
     drop_locs = droppable_roots(arch, E) if "--by-words" in sys.argv else None
-    if drop_locs is not None and arch >= 100:
+    if drop_locs is not None and (
+        arch >= 100 or os.environ.get("PROBE_DROP_IMAD_ROOT")
+    ):
         # the generic hand-written IMAD root costs ~14.5 MiB of .sla on its own;
-        # on Blackwell the generated IMAD forms replace it outright so the
-        # language fits the 16 MiB limit
+        # on Blackwell (and where PROBE_DROP_IMAD_ROOT asks, as on sm_80 once its
+        # templates leave no room) the generated IMAD forms replace it outright
+        # so the language fits the 16 MiB limit
         for i, ln in enumerate(
             (L / "sass_int.sinc").read_text(errors="replace").splitlines()
         ):
@@ -1692,7 +1696,6 @@ def _score(lid, arch, ov):
 
 
 if __name__ == "__main__":
-    import os
 
     if os.environ.get("PYTHONHASHSEED") != "0":
         # set and dict-of-set iteration over strings follows the per-process

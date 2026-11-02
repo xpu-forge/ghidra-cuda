@@ -126,6 +126,11 @@ def family(base: str) -> str:
         "UFLO",
         "BREV",
         "UBREV",
+        # a printed -R exports -R (their templates read it): compiler
+        # correspondence, sm_100/103/120
+        "VIADD",
+        "UVIADD",
+        "VIADDMNMX",
     ):
         return "i"
     return ""
@@ -154,6 +159,42 @@ def _cubes(vals: set, n: int) -> list[dict[int, int]]:
         return out
 
     return rec(set(vals), list(range(n)), {})
+
+
+class _Selectors(dict):
+    """Token -> p-code condition, each built on first read."""
+
+    def __init__(self, build, tokens):
+        super().__init__({t: None for t in tokens})
+        self._build = build
+
+    def __getitem__(self, t):
+        v = dict.__getitem__(self, t)
+        if v is None:
+            v = self._build(t)
+            dict.__setitem__(self, t, v)
+        return v
+
+    def get(self, t, default=None):
+        return self[t] if t in self else default
+
+    def items(self):
+        return [(t, self[t]) for t in self]
+
+    def values(self):
+        return [self[t] for t in self]
+
+
+def _n_mn(m: M.Model) -> int:
+    """The atom index where m's operands begin (the mnemonic is before it)."""
+    first_space = m.text.find(" ")
+    pos = 0
+    for i, at in enumerate(m.skel):
+        k = m.text.find(at, pos)
+        if first_space >= 0 and k > first_space:
+            return i
+        pos = k + len(at)
+    return len(m.skel)
 
 
 def _base(m: M.Model) -> str:
@@ -195,6 +236,8 @@ class Emitter:
     _zero: dict = field(default_factory=dict)
     _reg_field: dict = field(default_factory=dict)
     _op_field: dict = field(default_factory=dict)  # operand table -> raw register field
+    _num8: set = field(default_factory=set)  # 32-bit immediates exported as 8 bytes
+    trusted: set = field(default_factory=set)  # tags with a GPU-checked template body
     opkind: dict = field(default_factory=dict)
     _wide: set = field(default_factory=set)  # tables exporting 8 bytes
     sem_override: dict = field(default_factory=dict)
@@ -240,6 +283,36 @@ class Emitter:
 
     def value_constraint(self, gbits: list[int], v: int) -> list[str]:
         return self.constraint({b: (v >> k) & 1 for k, b in enumerate(gbits)})
+
+    def selectors(self, m: M.Model, mods: list[str]) -> dict[str, str]:
+        """Each modifier token of the form, as a p-code condition on the bits
+        of the group that prints it ("1:1" when the mnemonic always has it).
+        The tokens are found up front; a token's condition is built only when
+        a template reads it (a group of registers or codes has hundreds of
+        values, and most forms' templates read a handful of tokens)."""
+        where: dict[str, list[tuple[list[int], int]]] = {}
+        for g in m.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                continue
+            for v, segs in g.values.items():
+                for t in {t for seg in segs for t in seg.split(".") if t}:
+                    where.setdefault(t, []).append((g.bits, v))
+
+        def cond(t: str) -> str:
+            return " || ".join(
+                "("
+                + " && ".join(
+                    "({}:4 == {})".format(*c.split("="))
+                    for c in self.value_constraint(bits, v)
+                )
+                + ")"
+                for bits, v in where[t]
+            )
+
+        out = _Selectors(cond, where)
+        for t in mods:
+            dict.__setitem__(out, t, "1:1")
+        return out
 
     # ---- segment sub-tables ------------------------------------------
     def table(self, key: str, lines: list[str]) -> str:
@@ -540,6 +613,10 @@ class Emitter:
             # 64-bit integer immediates (BMOV.64, CALL.ABS, ...) are display and
             # data-flow only: arithmetic templates and address bodies are 32-bit
             self._num_tables.add(t)
+        elif wide <= 32:
+            # a 32-bit immediate exported as 8 bytes only so it displays
+            # unsigned: a plain immediate operand still exports its low 4 bytes
+            self._num8.add(t)
         return t
 
     # ---- constructors --------------------------------------------------
@@ -570,7 +647,11 @@ class Emitter:
                 and (
                     any(lo == 0 for lo, _ in g.segments)
                     or (self.split.get(tag) == tuple(g.bits) and _splittable(g))
-                    or (SEM.memory(_base(m)) and SEM.width_group(g.values))
+                    or (
+                        g.segments
+                        and min(lo for lo, _ in g.segments) < _n_mn(m)
+                        and SEM.split_group(_base(m), g.values)
+                    )
                 )
             ):
                 self._expand(m, gi, tag)
@@ -757,14 +838,25 @@ class Emitter:
             self.pcodeops,
             variable_mods=variable,
             reg_fields={t: self._op_field[t] for t in optabs if t in self._op_field},
+            sel=self.selectors(m, mods),
         )
+        # a raw field a modifier selector tests is part of the pattern
+        for f in dict.fromkeys(re.findall(r"\b(pf_\d+_\d+)\b", sem)):
+            if f not in cons:
+                cons.append(f)
         # a raw register field the body indexes the register file with is
         # part of the pattern
-        for f in dict.fromkeys(self._op_field.values()):
+        for f in dict.fromkeys(
+            self._op_field[t] for t in optabs if t in self._op_field
+        ):
             if re.search(rf"\b{f}\b", sem) and f not in cons:
                 cons.append(f)
         override = self.sem_override.get(tag)
-        if override is None and tag in self.generic:
+        if SEM.LAST_SELECTED[0]:
+            # a GPU-checked template: no hand-written body replaces it
+            self.trusted.add(tag)
+            override = None
+        elif override is None and tag in self.generic:
             # measured to differ from the hand-written p-code on some word
             sem = SEM.generic(
                 base, [(t, self.opkind.get(t, "other")) for t in optabs], self.pcodeops
@@ -832,7 +924,9 @@ class Emitter:
         # its own semantics: a copy restricted to that root's pattern, with
         # the root's body over its own (hidden) operands
         own = set()
-        for k, (hpat, hbody, hbits) in enumerate(self.hwcopies.get(tag, [])):
+        # a GPU-checked template keeps all its words: no hand-written copy
+        mine = [] if tag in self.trusted else self.hwcopies.get(tag, [])
+        for k, (hpat, hbody, hbits) in enumerate(mine):
             own.add((hpat, tuple(sorted(hbits.items()))))
             more = self.constraint({b: v for b, v in hbits.items() if b not in pins})
             head = f":{disp} is {' & '.join(cons + more)} & {hpat}"
@@ -1001,6 +1095,8 @@ class Emitter:
         symbols that needs; ('', []) when the printed operand says more than
         the exported value would (a modifier group, a negation the family
         does not define, an address part not understood)."""
+        if shape == "N" and len(op_syms) == 1 and op_syms[0] in self._num8:
+            return f"local nv:4 = {op_syms[0]}:4; export nv;", []
         if any(
             not self._valued_table(x) and x not in self._display_only for x in op_syms
         ):
@@ -1117,13 +1213,14 @@ class Emitter:
             if op_syms:
                 pat = " & ".join(dict.fromkeys(op_syms))
                 regs = [x for x in op_syms if self._is_reg_table(x)]
-                nums = [x for x in op_syms if x in self._num_tables]
+                nums = [x for x in op_syms if x in self._num_tables or x in self._num8]
                 core = [
                     it
                     for it in op
                     if it.startswith('"')
                     or it in self._reg_tables
                     or it in self._num_tables
+                    or it in self._num8
                     or it in self._ureg_tables
                 ]
                 shape = "".join(
@@ -1189,7 +1286,7 @@ class Emitter:
                     ],
                 )
                 self.opkind[t] = kind
-                if len(regs) == 1 and regs[0] in self._reg_field and len(op_syms) == 1:
+                if len(regs) == 1 and regs[0] in self._reg_field:
                     self._op_field[t] = self.fld(*self._reg_field[regs[0]])
                 out.append(t)
             elif len(op) == 1 and op[0] in PCREL:
@@ -1324,6 +1421,33 @@ class Emitter:
                 self.split[ct] = bits
             self.model_tree(c, ct, eff)
 
+    @staticmethod
+    def _settle_fields(ctor: str) -> str:
+        """A raw field a body reads (pf_a_b, an operand of the constructor)
+        that a derived constructor also constrains (pf_a_b=v) cannot be both
+        in SLEIGH: it is that constant in every word the constructor
+        matches, so the body reads the constant."""
+        m = re.search(r"\bis (.*?) \{ build pred_exec;", ctor)
+        if not m:
+            return ctor
+        pat = m.group(1)
+        terms = [t.strip() for t in pat.split("&")]
+        fixed = {
+            mm.group(1): mm.group(2)
+            for t in terms
+            if (mm := re.fullmatch(r"(pf_\d+_\d+)=(\d+)", t))
+        }
+        both = [t for t in terms if t in fixed]
+        if not both:
+            return ctor
+        pat2 = " & ".join(t for t in terms if t not in fixed)
+        body = ctor[m.end(0) :]
+        for f in both:
+            body = re.sub(
+                rf"\b{f}\b(:\d+)?", lambda x, f=f: f"{fixed[f]}{x.group(1) or ''}", body
+            )
+        return ctor[: m.start(1)] + pat2 + " { build pred_exec;" + body
+
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:
             f.write("\n".join(sorted(self.fields.values())) + "\n")
@@ -1340,4 +1464,4 @@ class Emitter:
             for name, lines in self.tables.items():
                 f.write("\n".join(lines) + "\n")
             f.write("\n")
-            f.write("\n".join(self.ctors))
+            f.write("\n".join(self._settle_fields(c) for c in self.ctors))

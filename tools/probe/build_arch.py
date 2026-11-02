@@ -398,6 +398,13 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         stats["same" if ok else "different"] += 1
         if not ok:
             bad[tag].append((w, t, why, gops, hops))
+    trusted = [t for t in bad if t in TRUSTED]
+    for t in trusted:
+        del bad[t]
+    if trusted:
+        print(
+            f"{len(trusted)} template forms differ from the hand-written p-code: kept"
+        )
     print(f"p-code check: {dict(stats)}; {len(bad)} forms differ")
     n = len(list(config.TMP.glob(f"pcode_check_sm{arch}_*.json")))
     config.TMP.mkdir(parents=True, exist_ok=True)
@@ -873,6 +880,10 @@ def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
 
 
 SRC: dict[int, Path] = {}  # arch -> models pickle, for prepare's memo
+# forms whose body is a template checked against the GPU (semantics.SELECTED):
+# the hand-written grammar is not their reference, so a difference from it
+# neither makes them generic nor brings a copy of its body
+TRUSTED: set = set()
 
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
@@ -888,6 +899,8 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):
         E.model_tree(m, cls)
+    TRUSTED.clear()
+    TRUSTED.update(E.trusted)
     return E
 
 
