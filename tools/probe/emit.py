@@ -167,6 +167,7 @@ class _Selectors(dict):
     def __init__(self, build, tokens):
         super().__init__({t: None for t in tokens})
         self._build = build
+        self.mn: set = set()  # tokens a mnemonic group prints
 
     def __getitem__(self, t):
         v = dict.__getitem__(self, t)
@@ -312,6 +313,20 @@ class Emitter:
         out = _Selectors(cond, where)
         for t in mods:
             dict.__setitem__(out, t, "1:1")
+        n_mn = _n_mn(m)
+        out.mn = set(mods) | {
+            t
+            for g in m.groups
+            if g.numeric is None
+            and not getattr(g, "literal", False)
+            and g.bits
+            and g.segments
+            and min(lo for lo, _ in g.segments) < n_mn
+            for segs in g.values.values()
+            for seg in segs
+            for t in seg.split(".")
+            if t
+        }
         return out
 
     # ---- segment sub-tables ------------------------------------------
@@ -826,10 +841,15 @@ class Emitter:
         if SEM.memory(base):
             # cache, scope and eviction hints leave a single thread's value
             # alone; only a width or sign does not (and is expanded above)
+            n_mn = _n_mn(m)
             variable = any(
                 SEM.width_group(g.values)
                 for g in m.groups
-                if g.numeric is None and not getattr(g, "literal", False) and g.bits
+                if g.numeric is None
+                and not getattr(g, "literal", False)
+                and g.bits
+                and g.segments
+                and min(lo for lo, _ in g.segments) < n_mn
             )
         sem = SEM.body(
             base,

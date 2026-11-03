@@ -60,6 +60,34 @@ def split_group(base: str, values: dict) -> bool:
     )
 
 
+def _mem_by_width(base, sel, ops, ops_used, reg_fields) -> str | None:
+    """A load or store whose width group varies (no split: a language near the
+    16 MiB limit): one block per width the form can print, each the fixed-width
+    body; a reserved value (nvdisasm prints ???n, an invalid encoding) has no
+    effect, and the plain 32-bit access is the last block."""
+    mn = getattr(sel, "mn", set(sel))
+    toks = [t for t in ("U8", "S8", "U16", "S16", "64", "128") if t in sel and t in mn]
+    if not toks or any(sel[t] == "1:1" for t in toks):
+        return None
+    lits = [t for t in sel if sel.get(t) == "1:1" and t not in toks]
+    reserved = [sel[t] for t in sel if ("???" in t or "INVALID" in t) and t in mn]
+    paths = [(sel[t], [t]) for t in toks] + [("", [])]
+    blocks = []
+    for _c, extra in paths:
+        b = body(base, lits + extra, ops, ops_used, False, reg_fields, None)
+        if b.startswith(pcodeop_name(base)) or "sass_" in b or "CALLOTHER" in b:
+            return None  # some width has no exact body: keep the form generic
+        blocks.append(b)
+    out = "".join(f" if ({c}) goto <mw_end>;" for c in reserved)
+    out += "".join(f" if ({c}) goto <mw{k}>;" for k, (c, _e) in enumerate(paths[:-1]))
+    out += f" goto <mw{len(paths) - 1}>;"
+    for k, b in enumerate(blocks):
+        # each block's locals get the block's number (they share one body)
+        b = re.sub(r"\b(a8|a4|ro)\b", lambda x: f"{x.group(1)}_{k}", b)
+        out += f" <mw{k}> {b} goto <mw_end>;"
+    return out + " <mw_end>"
+
+
 def width_group(values: dict) -> bool:
     """A modifier group whose values name an access width or sign."""
     return any(
@@ -264,6 +292,10 @@ def body(
         r = SELECTED[base](sel, ops, reg_fields)
         if r is not None:
             LAST_SELECTED[0] = True
+            return r
+    if variable_mods and memory(base) and sel is not None:
+        r = _mem_by_width(base, sel, ops, ops_used, reg_fields)
+        if r is not None:
             return r
     if variable_mods:
         return generic(base, ops, ops_used)
