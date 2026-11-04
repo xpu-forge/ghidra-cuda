@@ -573,6 +573,8 @@ def main(arch: int):
                 )
                 E, ov = last_differences(arch, lid, ov, settle, E)
         E, ov = unsplit_worse(arch, lid, E, ov, settle)
+        if drop_locs is not None and arch < 100:
+            keep_exact_roots(arch, lid, drop_locs, files, covered, E, write_and_compile)
     _score(lid, arch, ov)
 
 
@@ -886,6 +888,47 @@ def keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile):
     errs = write_and_compile(E)
     if errs:
         print(errs[:2000])
+    return drop_locs
+
+
+def keep_exact_roots(arch, lid, drop_locs, files, covered, E, write_and_compile):
+    """The build's last word on text: an observed word the hand-written
+    grammar renders exactly and the merged grammar does not (a generated
+    piece outranking the alias children that print IMAD.MOV) gets back the
+    replaced root that decoded it, where that renders more words exactly."""
+    import ctors as CT
+
+    for _ in range(3):
+        before, ok = exact_count(arch, lid)
+        words = [w for w, _, _ in HW_RES]
+        back = set()
+        for (w, (htxt, locs), (k, t)), (_txt, ls), good in zip(
+            HW_RES, CT.ctors(lid, arch, words), ok
+        ):
+            if good or k != "ok" or model.reserved(t) or not locs:
+                continue
+            if not (gcheck.norm(htxt) == gcheck.norm(t) or gcheck.float_equiv(t, htxt)):
+                continue
+            if locs[0] in drop_locs:
+                back.add(locs[0])
+        if not back:
+            break
+        for f in files:
+            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - back)
+        errs = write_and_compile(E)
+        after = exact_count(arch, lid)[0] if not errs else -1
+        print(
+            f"{len(back)} replaced roots render words the merged grammar does not: "
+            f"observed words exact {before} -> {after}"
+        )
+        if after <= before:
+            for f in files:
+                strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+            errs = write_and_compile(E)
+            if errs:
+                raise SystemExit(errs[:2000])
+            break
+        drop_locs -= back
     return drop_locs
 
 
