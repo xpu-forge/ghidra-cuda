@@ -572,6 +572,7 @@ def main(arch: int):
                     arch, lid, E, ov, settle, drop_locs, files, covered
                 )
                 E, ov = last_differences(arch, lid, ov, settle, E)
+        E, ov = unsplit_worse(arch, lid, E, ov, settle)
     _score(lid, arch, ov)
 
 
@@ -753,6 +754,91 @@ def last_differences(arch, lid, ov, settle, E=None):
             )
             if differ:
                 raise SystemExit(f"{len(differ)} forms differ after undoing splits")
+    return E, ov
+
+
+def unsplit_worse(arch, lid, E, ov, settle):
+    """A word an earlier round's split renders worse than nvdisasm (a piece
+    outranks an alias child of the unsplit form: RED [UR32] printed
+    [RZ.U32+UR32]): the split of the form whose piece decodes it is undone,
+    the form keeping generic semantics, where that renders more words
+    exactly.  Generic is acceptable, wrong text isn't."""
+    import ctors as CT
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    n0, ok = exact_count(arch, lid)
+    bad = [w for (w, _, _), k in zip(HW_RES, ok) if not k]
+    if not bad:
+        return E, ov
+    text = sinc.read_text().splitlines()
+    tag_at = {}
+    for i, ln in enumerate(text, 1):
+        mm = re.match(r"^# (\S+): ", ln)
+        if mm:
+            tag_at[i + 1] = mm.group(1)
+    split_of = []
+    for _txt, locs in CT.ctors(lid, arch, bad):
+        if not locs or not locs[0].startswith(sinc.name + ":"):
+            continue
+        tag = tag_at.get(int(locs[0].split(":")[1]), "")
+        tag = re.split(r"[!@%]", tag)[0]
+        while (mm := re.match(r"^(.*)\[[^\]]*\]$", tag)) is not None:
+            tag = mm.group(1)
+            if tag not in BA.SPLIT:
+                continue
+            # a child's split is its parent's, passed down by the emitter:
+            # undo it where it starts
+            top = tag
+            while "." in top and BA.SPLIT.get(top.rsplit(".", 1)[0]) == BA.SPLIT[tag]:
+                top = top.rsplit(".", 1)[0]
+            if top not in split_of:
+                split_of.append(top)
+    for t in split_of:
+        if t not in BA.SPLIT:
+            continue
+        bits = BA.SPLIT[t]
+        group = [
+            x
+            for x in list(BA.SPLIT)
+            if (x == t or x.startswith(t + ".")) and BA.SPLIT[x] == bits
+        ]
+        for x in group:
+            BA.SPLIT.pop(x)
+        was_generic = {x for x in group if x in BA.GENERIC}
+        was_mode = {x for x in group if x in MODE_SPLITS}
+        saved = {
+            x: ov[x]
+            for x in list(ov)
+            if any(x == g or x.startswith(g + "[") for g in group)
+        }
+        for x in saved:
+            ov.pop(x)
+        for x in group:
+            BA.NOSPLIT.add(x)
+            BA.GENERIC.add(x)
+            MODE_SPLITS.discard(x)
+        E, errs = settle(ov)
+        n1 = None if errs else exact_count(arch, lid)[0]
+        if n1 is not None and n1 > n0:
+            _c, differ = BA.verify_semantics(
+                arch, lid, sinc, list(BA.INTERCEPT_WORDS[arch]) + BA.sem_words(arch)
+            )
+            if not differ:
+                print(
+                    f"{t}: split undone ({len(group)} forms), {n1 - n0} more words exact"
+                )
+                n0 = n1
+                continue
+        for x in group:
+            BA.SPLIT[x] = bits
+            BA.NOSPLIT.discard(x)
+            if x not in was_generic:
+                BA.GENERIC.discard(x)
+        MODE_SPLITS.update(was_mode)
+        ov.update(saved)
+        E, errs = settle(ov)
+        if errs:
+            raise SystemExit(errs[:2000])
     return E, ov
 
 
@@ -956,7 +1042,9 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                             {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
                         ]
                     else:
-                        variants = _word_variants(m, rows_all, cw, mods_only=arch < 70) or [{}]
+                        variants = _word_variants(
+                            m, rows_all, cw, mods_only=arch < 70
+                        ) or [{}]
                 if not all(xs):
                     m = E.models.get(tag)
                     g = _uniform_group(m, rows) if m is not None else None
@@ -1527,7 +1615,9 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
 REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
 
 
-def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> list:  # noqa: C901
+def _word_variants(
+    m, rows, cw, limit: int = 16, mods_only: bool = False
+) -> list:  # noqa: C901
     """Bit constraints, one per combination of m's enumerated group values
     among the compiled-code words of rows [(word, exact)] the root renders
     exactly, leaving out any combination a word it renders wrongly shares.
