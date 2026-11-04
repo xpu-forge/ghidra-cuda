@@ -1214,6 +1214,97 @@ def order_overlaps(arch: int, E: emit.Emitter, spec: str) -> int:
     return added
 
 
+def order_hw_overlaps(arch: int, E: emit.Emitter, spec: str, lid: str) -> int:
+    """Generated forms against kept hand-written roots (sm_5x/6x): for each
+    pair `sleigh -l` cannot order, where the generated form renders every
+    sampled word of the overlap as nvdisasm does and the root, which Ghidra
+    then picks, renders one of them wrongly, the form gets a copy restricted
+    to the root's pattern, which SLEIGH prefers.  Returns the copies added."""
+    import ctors as CT
+    import nv
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    gen = sinc.name
+    text = sinc.read_text().splitlines()
+
+    def tag_at(ln):
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                return mm.group(1)
+        return None
+
+    p = subprocess.run(
+        [str(G / "support" / "sleigh"), "-l", spec],
+        cwd=L,
+        capture_output=True,
+        text=True,
+    )
+    rx = re.compile(
+        r"(?:InstructionPattern\{|DisjointPattern\{[01. ]+ : )([01. ]+)\}"
+        r" table \S+ constructor from (\S+):(\d+)"
+    )
+    todo, seen = [], set()
+    for blk in (p.stdout + p.stderr).split("cannot be distinguished")[1:]:
+        ms = rx.findall(blk)[:2]
+        if len(ms) < 2 or (ms[0][1] == gen) == (ms[1][1] == gen):
+            continue
+        (pg, _, lg), (ph, fh, lh) = ms if ms[0][1] == gen else ms[::-1]
+        if not fh.startswith(f"m{arch}_"):
+            continue
+        t = tag_at(int(lg))
+        if not t or "!" in t or "@" in t or "%" in t:
+            continue
+        m = E.models.get(t)
+        if m is None or (t, fh, lh) in seen:
+            continue
+        seen.add((t, fh, lh))
+        a, b = pattern_bits(pg), pattern_bits(ph)
+        both = {**a, **b}
+        if any(a.get(k, v) != v for k, v in b.items()):
+            continue
+        rng = random.Random(zlib.crc32(f"{t}|{fh}:{lh}".encode()))
+        ws = []
+        for w in [m.seed] + [m.word_for(x) for x in model._assigns(m, 8, rng)]:
+            for k, v in both.items():
+                w = (w & ~(1 << k)) | (v << k)
+            if w not in ws:
+                ws.append(w)
+        todo.append((t, m, f"{fh}:{lh}", b, ws))
+    allw = sorted({w for x in todo for w in x[-1]})
+    if not allw:
+        return 0
+    ref = dict(zip(allw, nv.decode(arch, allw)))
+    got = dict(zip(allw, CT.ctors(lid, arch, allw)))
+    added = 0
+    for t, m, loc, b, ws in todo:
+        good = [w for w in ws if ref[w][0] == "ok" and not model.reserved(ref[w][1])]
+        if not good:
+            continue
+        want = {w: model.canon(model.strip_guard(ref[w][1])) for w in good}
+        if not all(
+            (r := own_render(m, w)) is not None and model.canon(r) == want[w]
+            for w in good
+        ):
+            continue
+        # the root takes some of them and renders it wrongly
+        lost = [
+            w
+            for w in good
+            if got[w][1]
+            and got[w][1][0] == loc
+            and not gcheck.same_meaning(ref[w][1], got[w][0])
+        ]
+        if not lost:
+            continue
+        ex = E.extras.setdefault(t, [])
+        if b not in ex:
+            ex.append(b)
+            added += 1
+    print(f"{len(todo)} generated/hand-written pairs unordered; {added} copies added")
+    return added
+
+
 def matches(eff: dict[int, int], w: int) -> bool:
     return all(((w >> b) & 1) == v for b, v in eff.items())
 

@@ -492,6 +492,16 @@ def main(arch: int):
         print(errs[:3000])
         return
     _register(lid, arch)
+    if arch < 70:
+        # 64-bit words: a kept hand-written root SLEIGH cannot order against
+        # a generated form gives the form the words both match
+        for _ in range(3):
+            if not BA.order_hw_overlaps(arch, E, spec.name, lid):
+                break
+            E, errs = settle(ov)
+            if errs:
+                print(errs[:3000])
+                return
     if drop_locs is not None:
         for it in range(4):
             more = intercepts(arch, lid) - drop_locs
