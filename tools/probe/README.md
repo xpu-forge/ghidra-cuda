@@ -15,8 +15,9 @@ root, so any architecture can be rebuilt exactly as installed:
 | `tools/probe/hopper/` | sm_90 |
 | `tools/probe/blackwell/` | sm_100, sm_101, sm_103, sm_120/121 |
 
-The tools in this directory combine the Turing, Ampere, Hopper and Blackwell
-copies. They do not reproduce any family's installed grammar byte for byte:
+The tools in this directory combine all five copies: the Turing, Ampere,
+Hopper and Blackwell ones, and the Pascal one's support for the 64-bit-word
+architectures (see *Maxwell and Pascal* below). They do not reproduce any family's installed grammar byte for byte:
 a rebuild with them gives every architecture the other families' changes too,
 and has to pass the checks again before it is installed. Once every
 architecture has been rebuilt with them, the per-family copies go.
@@ -243,6 +244,33 @@ nvdisasm) and probes afresh only the classes that do not carry over.
 A bit whose flip only adds or drops an operand (nvdisasm leaves out a `PT`
 predicate output, for instance) is a field with an optional operand, not
 part of the form's identity.
+
+## Maxwell and Pascal
+
+sm_50, sm_52/53, sm_60 and sm_61/62 have 64-bit instruction words, packed
+three to a 32-byte bundle behind a scheduling-control word. Every fourth word
+is a control word, recognised by its top four bits being zero, which
+instructions such as `FADD32I` and `LOP32I` share. A control word marks the
+three words it schedules as instruction slots (the `islot` context in
+`sass_pascal_base.sinc`), and generated forms whose top four bits are zero
+match only there; the Ghidra scripts mark each probed word's slot the same
+way. The hand-written grammar is Pascal's (`sass_pascal_*.sinc`) for all four;
+a Maxwell language keeps or replaces its roots by what they render on
+Maxwell words, like any other. Each language's generated fields go in their
+own file (`sass_gen_sm<arch>_fields.sinc`), included in the 64-bit token only
+when that language is built.
+
+The p-code templates (`semantics.SELECTED`, the `tpl_*.py` modules) and the
+splits made for them were fitted on sm_80 SASS, another instruction set:
+they are not used below sm_70 (`semantics.templates_apply`). The plain
+structural bodies (control flow, loads and stores, moves, `FADD`/`FMUL`/
+`FFMA`) are, and are checked against the hand-written grammar's p-code like
+every other body.
+
+`build_extra.py 61 60` emits only the forms whose words the base arch's
+nvdisasm refuses (IDP on sm_61) as an extra layer over the base arch's merged
+language. `reprobe.py <arch> [--failing] [--missing] [CLASS ...]` probes some
+classes again and updates the pickle.
 
 ## Running
 

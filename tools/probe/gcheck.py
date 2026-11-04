@@ -23,6 +23,17 @@ def same_meaning(nv_text, gh_text):
     return norm(a) == norm(b) or float_equiv(a, b)
 
 
+# 64-bit words (sm_5x/6x): a 64-bit pattern with its top bit set prints as a
+# negative number, whose pattern is its two's complement (set per arch:
+# for_arch)
+NEG64 = [False]
+
+
+def for_arch(arch: int) -> None:
+    NEG64[0] = arch < 70
+    model.BRACE_LIST[0] = arch < 70
+
+
 FLOAT_TOK = re.compile(r"[+-]?(?:\d+\.\d*(?:e[+-]?\d+)?|\d+e[+-]?\d+|INF|QNAN|NAN)|\d+")
 
 
@@ -51,11 +62,15 @@ def float_equiv(nv_text, gh_text):
         if not m:
             return False
         bits = int(m.group(2), 16)
+        pats = [bits]
+        if NEG64[0] and "-" in (m.group(1) or "") and bits < (1 << 64):
+            pats.append((1 << 64) - bits)
         cands = []
-        for fmt, nbits in (("<e", 16), ("<f", 32), ("<d", 64)):
-            if bits < (1 << nbits):
-                v = struct.unpack(fmt, bits.to_bytes(nbits // 8, "little"))[0]
-                cands.append(v)
+        for pb in pats:
+            for fmt, nbits in (("<e", 16), ("<f", 32), ("<d", 64)):
+                if 0 <= pb < (1 << nbits):
+                    v = struct.unpack(fmt, pb.to_bytes(nbits // 8, "little"))[0]
+                    cands.append(v)
         xs = x.lstrip("-|").rstrip("|")
         try:
             if "QNAN" in xs or "NAN" in xs:
@@ -73,6 +88,7 @@ def float_equiv(nv_text, gh_text):
 
 
 def check(lang, arch, words):
+    for_arch(arch)
     nvr = nv.decode_raw(arch, words)
     gr = ghd.disasm(lang, arch, words)
     rows = []

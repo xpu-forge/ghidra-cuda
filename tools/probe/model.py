@@ -83,16 +83,22 @@ KIND_RE = [
 ]
 
 
+# 64-bit words (sm_5x/6x): a {...} list is one operand (set per arch, with
+# gcheck.for_arch)
+BRACE_LIST = [False]
+
+
 def split_operands(t: str) -> list[str]:
     t = strip_guard(t)
     if " " not in t:
         return []
     rest = t.split(" ", 1)[1]
     out, depth, cur = [], 0, ""
+    opn, cls = ("[({", "])}") if BRACE_LIST[0] else ("[(", "])")
     for ch in rest:
-        if ch in "[(":
+        if ch in opn:
             depth += 1
-        elif ch in "])":
+        elif ch in cls:
             depth -= 1
         if ch == "," and depth == 0:
             out.append(cur.strip())
@@ -263,6 +269,15 @@ def nvfloat(bits: int, kind: str) -> str:
 
 
 def fmt_numeric(rule: dict, v: int) -> str:
+    # special-value spellings, a printed prefix and a zero's own text are
+    # what the 64-bit (sm_5x/6x) probe records (R2P's elided 0xffff, the
+    # ", " before an optional operand, [RZ] for a zero offset)
+    if v in rule.get("special", {}):
+        return rule["special"][v]
+    if rule.get("prefix"):
+        return rule["prefix"] + fmt_numeric(
+            {k: x for k, x in rule.items() if k not in ("prefix", "special")}, v
+        )
     if rule.get("float"):
         return nvfloat(v << rule["shift"], rule["float"])
     n = len(rule["bits"]) if "bits" in rule else rule["width"]
@@ -274,6 +289,8 @@ def fmt_numeric(rule: dict, v: int) -> str:
         return "\u00a7" + ("-" if x < 0 else "") + "0x%x" % abs(x)
     if x == 0 and rule.get("zero_empty"):
         return ""
+    if x == 0 and "zero_text" in rule:
+        return rule["zero_text"]
     if rule.get("style") == "dec":
         body = str(abs(x))
     else:

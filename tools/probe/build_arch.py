@@ -118,6 +118,10 @@ HW_FILES = {
 
 for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
     HW_FILES[_a] = HW_FILES[80]
+# Maxwell shares Pascal's hand-written grammar; which of its roots a Maxwell
+# language keeps is decided word by word like any other arch's
+for _a in (50, 52):
+    HW_FILES[_a] = HW_FILES[60]
 
 
 def corpus_words(arch: int) -> list[int]:
@@ -880,6 +884,10 @@ def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
 
 
 SRC: dict[int, Path] = {}  # arch -> models pickle, for prepare's memo
+# an extra layer over another arch's language (build_extra.py): its own
+# symbol prefix, and only the classes the base arch refuses
+EMIT_PREFIX = ["p"]
+EMIT_ONLY: list = [None]
 # forms whose body is a template checked against the GPU (semantics.SELECTED):
 # the hand-written grammar is not their reference, so a difference from it
 # neither makes them generic nor brings a copy of its body
@@ -887,7 +895,8 @@ TRUSTED: set = set()
 
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
-    E = emit.Emitter(prefix="p")
+    E = emit.Emitter(prefix=EMIT_PREFIX[0])
+    E.ctrl_slot = arch < 70
     E.skip = SKIP
     E.extras = EXTRAS
     for t in NOSPLIT:
@@ -898,7 +907,10 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):
-        E.model_tree(m, cls)
+        if EMIT_ONLY[0] is None or cls in EMIT_ONLY[0]:
+            # a tag is one word in the `# tag: text` comments the build
+            # reads back (a seed class may be named `I RED`)
+            E.model_tree(m, re.sub(r"\s+", "_", cls))
     TRUSTED.clear()
     TRUSTED.update(E.trusted)
     return E
@@ -1108,8 +1120,11 @@ def unordered_pairs(spec: str, gen: str) -> list[tuple[int, int, dict, dict]]:
         text=True,
     )
     txt = p.stdout + p.stderr
+    # a constructor with a context constraint (islot on sm_5x/6x) prints as
+    # DisjointPattern{context : instruction}; only the instruction bits matter
     rx = re.compile(
-        r"InstructionPattern\{([01. ]+)\} table \S+ constructor from (\S+):(\d+)"
+        r"(?:InstructionPattern\{|DisjointPattern\{[01. ]+ : )([01. ]+)\}"
+        r" table \S+ constructor from (\S+):(\d+)"
     )
     out, seen = [], set()
     for blk in txt.split("cannot be distinguished")[1:]:
@@ -1375,6 +1390,7 @@ def _write_gen(arch: int, E: emit.Emitter) -> None:
 
 
 def main(arch: int):
+    gcheck.for_arch(arch)
     SRC[arch] = config.WORK / (
         f"models_sm{arch}.pkl"
         if len(sys.argv) < 3 or sys.argv[2].startswith("--")

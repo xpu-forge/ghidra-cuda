@@ -257,6 +257,9 @@ class Emitter:
     tags: list = field(default_factory=list)
     optabs_of: dict = field(default_factory=dict)
     pcodeops: set = field(default_factory=set)
+    # 64-bit words (sm_5x/6x): control words share the opcode space, so a
+    # form whose top four bits are zero matches only in an instruction slot
+    ctrl_slot: bool = False
 
     # ---- fields -------------------------------------------------------
     def fld(self, lo: int, hi: int, kind: str = "") -> str:
@@ -573,14 +576,30 @@ class Emitter:
         if zero:
             zc = " & ".join(f"{f}=0" for f in fl)
             lines.append(f"@T@: is {zc} {{ export 0:{8 if r.get('pcrel') else sz}; }}")
+        elif r.get("zero_text") is not None:
+            # a zero printed as text of its own ([RZ] for a zero offset)
+            zc = " & ".join(f"{f}=0" for f in fl)
+            zt = q(r["zero_text"]) if r["zero_text"] else ""
+            lines.append(f"@T@: {zt} is {zc} {{ export 0:{sz}; }}")
+        fsh = r["shift"] if r.get("float") else 0
+        for v, text in sorted(r.get("special", {}).items()):
+            # a value with a spelling of its own (R2P's 0xffff, printed as nothing)
+            vc = " & ".join(self.value_constraint(g.bits, v))
+            lines.append(
+                f"@T@: {q(text) if text else ''} is {vc} {{ export {v << fsh:#x}:{sz}; }}"
+            )
+        # a printed prefix (the ", " of an optional operand) goes before the value
+        pre = f'{q(r["prefix"])}^' if r.get("prefix") else ""
         if plus == 2 or (plus == 1 and not r["signed"]):
-            lines.append(f'@T@: "+"^{inner} is {inner} {{ export {inner}; }}')
+            lines.append(f'@T@: {pre}"+"^{inner} is {inner} {{ export {inner}; }}')
         elif plus == 1:
             hi = rs[-1][1]
             sg = f"{self.prefix}f_{hi}_{hi}_sgn"
             self.fields[sg] = f"    {sg} = ({hi},{hi})"
-            lines.append(f'@T@: "+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}')
-            lines.append(f"@T@: {inner} is {inner} & {sg}=1 {{ export {inner}; }}")
+            lines.append(
+                f'@T@: {pre}"+"^{inner} is {inner} & {sg}=0 {{ export {inner}; }}'
+            )
+            lines.append(f"@T@: {pre}{inner} is {inner} & {sg}=1 {{ export {inner}; }}")
         elif (
             len(rs) == 1
             and rs[0][0] % 4 == 0
@@ -612,13 +631,13 @@ class Emitter:
                 digits.append(fname)
             zeros = "0" * (r.get("shift", 0) // 4) if r.get("float") else ""
             tail = f'^"{zeros}"' if zeros else ""
-            lines.append(f"@T@: {inner} is {inner} & {sg}=0 {{ export {inner}; }}")
+            lines.append(f"@T@: {pre}{inner} is {inner} & {sg}=0 {{ export {inner}; }}")
             lines.append(
-                f'@T@: "0x"^{"^".join(digits)}{tail} is {inner} & {sg}=1 & '
+                f'@T@: {pre}"0x"^{"^".join(digits)}{tail} is {inner} & {sg}=1 & '
                 f'{" & ".join(digits)} {{ export {inner}; }}'
             )
         else:
-            lines.append(f"@T@: {inner} is {inner} {{ export {inner}; }}")
+            lines.append(f"@T@: {pre}{inner} is {inner} {{ export {inner}; }}")
         t = self.table(f"num{g.bits}{r}", lines)
         if not r.get("pcrel") and sz == 8:
             self._wide.add(t)  # a 64-bit value (a double's bit pattern)
@@ -635,6 +654,38 @@ class Emitter:
         return t
 
     # ---- constructors --------------------------------------------------
+    def _comma_parts(self, g: M.Group, si: int, a0, lo: int, hi: int):
+        """(lo, hi, table) per operand when segment si of g spans a
+        top-level comma of the seed text, else None."""
+        if g.numeric is not None or getattr(g, "literal", False) or not g.values:
+            return None
+        cuts, depth = [], 0
+        for k in range(lo, hi):
+            if a0[k] in ("[", "(", "{"):
+                depth += 1
+            elif a0[k] in ("]", ")", "}"):
+                depth -= 1
+            elif a0[k] == "," and depth == 0:
+                cuts.append(k)
+        if not cuts:
+            return None
+        texts = {v: segs[si].split(",") for v, segs in g.values.items()}
+        if any(len(t) != len(cuts) + 1 for t in texts.values()):
+            return None
+        bounds = [lo] + [c + 1 for c in cuts]
+        ends = cuts + [hi]
+        out = []
+        for k, (plo, phi) in enumerate(zip(bounds, ends)):
+            lines = []
+            for v, t in sorted(texts.items()):
+                cons = " & ".join(self.value_constraint(g.bits, v))
+                part = t[k].strip()
+                lines.append(f"@T@: {q(part) if part else ''} is {cons} {{ }}")
+            t_ = self.table(f"cpart{g.bits}{si}{k}", lines)
+            self._note_group(t_, g.bits, {v: t[k].strip() for v, t in texts.items()})
+            out.append((plo, phi, t_))
+        return out
+
     def _expand(self, m: M.Model, gi: int, tag: str) -> None:
         """One form per value of group gi, its text made literal."""
         g = m.groups[gi]
@@ -665,12 +716,61 @@ class Emitter:
                     or (
                         g.segments
                         and min(lo for lo, _ in g.segments) < _n_mn(m)
-                        and SEM.split_group(_base(m), g.values)
+                        and SEM.split_group(_base(m), g.values, m.arch)
                     )
                 )
             ):
                 self._expand(m, gi, tag)
                 return
+        # (64-bit words) an operand nvdisasm omits for one value (zero, or a
+        # default such as R2P's 0xffff): a form with that value pinned and no
+        # operand, and a form that always prints it, so Ghidra's operand
+        # count matches
+        for gi, g in enumerate(m.groups if self.ctrl_slot else []):
+            r = g.numeric
+            if r is None or len(g.segments) != 1 or r.get("float") or r.get("pcrel"):
+                continue
+            empty = [v for v, t in r.get("special", {}).items() if t == ""]
+            if r.get("zero_empty") and 0 not in empty:
+                empty.append(0)
+            if not empty:
+                continue
+            lo, hi = g.segments[0]
+            nmn = _n_mn(m)
+            whole = (
+                lo == nmn or (lo > 0 and m.skel[lo - 1] == ",") or r.get("prefix")
+            ) and (hi == len(m.skel) or m.skel[hi] == ",")
+            if not whole or lo < nmn:
+                continue
+            for v in empty:
+                m2 = _copy.copy(m)
+                m2.fixed = dict(m.fixed)
+                m2.fixed.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+                gone = M.Group(bits=[])  # prints nothing in place of the seed's text
+                gone.values = {0: [""]}
+                gone.segments = list(g.segments)
+                gone.literal = True  # type: ignore[attr-defined]
+                m2.groups = m.groups[:gi] + [gone] + m.groups[gi + 1 :]
+                self.form(m2, f"{tag}[-{gi}.{v}]")
+            g2 = _copy.copy(g)
+            r2 = dict(r)
+            r2["zero_empty"] = False
+            r2.pop("zero_text", None)
+            r2["special"] = {v: t for v, t in r.get("special", {}).items() if t}
+            pre = r2.pop("prefix", "")
+            g2.numeric = r2
+            m3 = _copy.copy(m)
+            extra = []
+            if pre:
+                comma = M.Group(bits=[])
+                comma.values = {0: [pre]}
+                comma.segments = list(g.segments)
+                comma.literal = True  # type: ignore[attr-defined]
+                comma.slot = getattr(g, "slot", 0) - 1  # type: ignore[attr-defined]
+                extra = [comma]
+            m3.groups = m.groups[:gi] + extra + [g2] + m.groups[gi + 1 :]
+            self.form(m3, f"{tag}[+{gi}]")
+            return
         # optional operands: a group printing ", X" for some values and nothing
         # for others becomes two forms, so the operand is a real operand
         for gi, g in enumerate(m.groups):
@@ -681,6 +781,9 @@ class Emitter:
                 or not g.values
             ):
                 continue
+            lo_ = g.segments[0][0]
+            if self.ctrl_slot and m.skel[:lo_].count("{") > m.skel[:lo_].count("}"):
+                continue  # a member of a {...} list, not an optional operand
             texts = {v: t[0] for v, t in g.values.items()}
             lead = all((not t) or t.startswith(",") for t in texts.values())
             trail = all((not t) or t.endswith(",") for t in texts.values())
@@ -722,6 +825,17 @@ class Emitter:
         syms = []
         for g in m.groups:
             for si, (lo, hi) in enumerate(g.segments):
+                parts = (
+                    self._comma_parts(g, si, a0, lo, hi) if self.ctrl_slot else None
+                )
+                if parts:
+                    # (64-bit words) one segment that prints several operands
+                    # ("RZ, R96"): a sub-table per operand, so Ghidra counts
+                    # them apart
+                    for plo, phi, t in parts:
+                        repl.append((plo, phi, t, False, getattr(g, "slot", 0)))
+                        syms.append(t)
+                    continue
                 sym = self.segment_symbol(g, si)
                 if sym is None:
                     continue
@@ -819,6 +933,10 @@ class Emitter:
             ):
                 (v,) = g.values
                 eff.update({b: (v >> k) & 1 for k, b in enumerate(g.bits)})
+        if self.ctrl_slot and all(eff.get(b_) == 0 for b_ in range(60, 64)):
+            # top four bits zero: a control word unless it sits in an
+            # instruction slot (sass_pascal_base.sinc, islot)
+            cons.append("islot=1")
         # the groups' value sets are part of the pattern too: two forms with
         # the same fixed bits but different accepted values are different
         key = " & ".join(sorted(self.constraint(eff))) + repr(
@@ -859,6 +977,7 @@ class Emitter:
             variable_mods=variable,
             reg_fields={t: self._op_field[t] for t in optabs if t in self._op_field},
             sel=self.selectors(m, mods),
+            arch=m.arch,
         )
         # a raw field a modifier selector tests is part of the pattern
         for f in dict.fromkeys(re.findall(r"\b(pf_\d+_\d+)\b", sem)):
@@ -1215,9 +1334,15 @@ class Emitter:
         """Group display items into comma-separated operands; each operand
         becomes exactly one sub-table, so Ghidra's operand list matches the
         operands nvdisasm prints."""
-        opers, cur = [], []
+        opers, cur, depth = [], [], 0
         for it in items:
-            if it == q(","):
+            # (64-bit words) a comma inside {...}, [...] or (...) separates no
+            # operands
+            if self.ctrl_slot and it in (q("{"), q("["), q("(")):
+                depth += 1
+            elif self.ctrl_slot and it in (q("}"), q("]"), q(")")):
+                depth -= 1
+            if it == q(",") and depth <= 0:
                 opers.append(cur)
                 cur = []
             else:

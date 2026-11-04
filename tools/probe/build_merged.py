@@ -118,6 +118,8 @@ HW = {
 }
 for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
     HW[_a] = HW[80]
+for _a in (50, 52):  # Maxwell: Pascal's hand-written grammar
+    HW[_a] = HW[60]
 
 
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
@@ -318,6 +320,7 @@ def strip_roots(
 
 
 def main(arch: int):
+    gcheck.for_arch(arch)
     pkl = next(
         (a for a in sys.argv[2:] if not a.startswith("--")), f"models_sm{arch}.pkl"
     )
