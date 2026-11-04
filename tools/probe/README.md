@@ -264,6 +264,16 @@ that renders some of the overlap wrongly where the form renders all of it
 right, gives the overlap to the form: the form gets a copy restricted to the
 root's pattern (`build_arch.order_hw_overlaps`).
 
+Pascal's hand-written grammar spreads its fields over several tokens; a
+generated constructor has one, so a hand-written body or root pattern that
+reads a field of another token reads an alias of it in the generated token,
+and a sub-table of another token is copied over it (`transplant.MAIN`).
+Pascal operands print modifiers (`R8.CC`, `R16.H1`, `-R24`) whose generated
+sub-tables export no value; a body offered over the root's own operands
+reads every operand through the root's fields and sub-tables. Where a root
+renders only some of a form's words right, its copies are restricted to the
+modifier values it renders right, whatever the registers.
+
 The probe records numbers with spellings of their own (R2P's mask, elided
 at `0xffff`; `[RZ]` for a zero address), printed prefixes and optional
 numeric operands; the emitter makes forms of these as it does of optional
