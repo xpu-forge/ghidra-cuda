@@ -293,7 +293,12 @@ def body(
         if r is not None:
             LAST_SELECTED[0] = True
             return r
-    if variable_mods and memory(base) and sel is not None:
+    if (
+        variable_mods
+        and memory(base)
+        and sel is not None
+        and not os.environ.get("PROBE_NO_MEM_BY_WIDTH")
+    ):
         r = _mem_by_width(base, sel, ops, ops_used, reg_fields)
         if r is not None:
             return r

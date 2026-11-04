@@ -618,6 +618,8 @@ def last_differences(arch, lid, ov, settle, E=None):
             f"{len(differ)} forms still act differently: "
             f"{nsplit} split by a group, the rest generic"
         )
+        with open(BA.config.WORK / f"generic_sm{arch}.txt", "a") as log:
+            log.write(f"round {it}: " + " ".join(sorted(differ)) + "\n")
         for t in differ:
             if t in split_done and t in BA.SPLIT and nsplit:
                 continue
