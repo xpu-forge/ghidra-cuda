@@ -455,5 +455,10 @@ SELECTED["UIADD3"] = _BW.iadd3_bw
 EVIDENCE["UIADD3"] = "ptx (rule also run on the A100)"
 for _k, _v in _BW.PROPOSED_SPLIT_BY.items():
     SPLIT_BY.setdefault(_k, set()).update(_v)
+# a language near the 16 MiB limit may leave named families to the build's
+# hand-written copies (their templates are the largest bodies)
+for _k in filter(None, os.environ.get("PROBE_SKIP_TEMPLATES", "").split(",")):
+    SELECTED.pop(_k, None)
+
 # splits a size-limited language (PROBE_NO_WIDTH_SPLIT) leaves out
 OPTIONAL_SPLIT_BY: dict = {k: set(v) for k, v in _MEM.SPLIT_BY_PROPOSED.items()}

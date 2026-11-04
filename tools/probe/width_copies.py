@@ -94,10 +94,11 @@ def _apply(s: str, rule: dict) -> str:
         )
         blocks.append(_block(rule["comment"], head, body))
         if rule.get("zero"):
+            # the offset-0 alias child gets its own copy where the build made
+            # one; a build without it (its words go to the form) needs none
             m = re.search(rule["zero"].format(w=w), s, re.M)
-            if m is None:
-                raise ValueError(f"offset-0 form of width {w} not found")
-            blocks.append(_block(rule["comment"], f"{m.group(1)} & {root}", body))
+            if m is not None:
+                blocks.append(_block(rule["comment"], f"{m.group(1)} & {root}", body))
     if rule["place"] == "after_form":
         at = s.index("\n\n", s.index(form + " {"))
     else:
