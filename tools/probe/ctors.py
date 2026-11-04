@@ -43,7 +43,12 @@ def ctors(lang, arch, words):
             env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
         )
         if not out.exists():
-            raise RuntimeError(r.stdout[-2000:])
+            why = [
+                ln
+                for ln in (r.stdout + r.stderr).splitlines()
+                if "ERROR" in ln or "Exception" in ln or "rror:" in ln
+            ]
+            raise RuntimeError("\n".join(why[:20])[:4000] or r.stdout[-2000:])
         res = []
         for ln in out.read_text().splitlines():
             t = ln.split("\t", 1)[1]

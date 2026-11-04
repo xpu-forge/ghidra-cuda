@@ -916,7 +916,11 @@ def keep_exact_roots(arch, lid, drop_locs, files, covered, E, write_and_compile)
         for f in files:
             strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - back)
         errs = write_and_compile(E)
-        after = exact_count(arch, lid)[0] if not errs else -1
+        try:
+            after = exact_count(arch, lid)[0] if not errs else -1
+        except RuntimeError as e:
+            print(f"the language with those roots back does not load: {e}"[:3000])
+            after = -1
         print(
             f"{len(back)} replaced roots render words the merged grammar does not: "
             f"observed words exact {before} -> {after}"
