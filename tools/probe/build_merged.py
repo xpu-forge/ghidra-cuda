@@ -593,6 +593,9 @@ def last_differences(arch, lid, ov, settle, E=None):
     sinc = L / f"sass_gen_sm{arch}.sinc"
     sem = BA.sem_words(arch)
     split_done: set = set()
+    # a split must not make a word render worse: its pieces can outrank an
+    # alias child of the unsplit form (RED [UR32] printed [RZ.U32+UR32])
+    base_ok = exact_count(arch, lid)[1]
     for it in range(6):
         words = list(BA.INTERCEPT_WORDS[arch]) + sem
         if E is not None:
@@ -601,6 +604,7 @@ def last_differences(arch, lid, ov, settle, E=None):
         if not differ:
             break
         nsplit = 0
+        round_splits: set = set()
         if it < 3 and E is not None:
             for t in differ:
                 if t in split_done:
@@ -608,6 +612,7 @@ def last_differences(arch, lid, ov, settle, E=None):
                 before = set(BA.SPLIT)
                 if split_by_mode(E, t, checked):
                     split_done |= set(BA.SPLIT) - before
+                    round_splits |= set(BA.SPLIT) - before
                     nsplit += 1
         print(
             f"{len(differ)} forms still act differently: "
@@ -634,6 +639,23 @@ def last_differences(arch, lid, ov, settle, E=None):
         E, errs = settle(ov)
         if errs:
             raise SystemExit(errs[:2000])
+        if round_splits:
+            ok = exact_count(arch, lid)[1]
+            worse = sum(1 for a, b in zip(base_ok, ok) if a and not b)
+            if worse:
+                print(
+                    f"splitting {len(round_splits)} forms renders {worse} words worse: "
+                    "not split, generic instead"
+                )
+                for t in round_splits:
+                    BA.SPLIT.pop(t, None)
+                    MODE_SPLITS.discard(t)
+                    split_done.discard(t)
+                    BA.GENERIC.add(t)
+                    ov.pop(t, None)
+                E, errs = settle(ov)
+                if errs:
+                    raise SystemExit(errs[:2000])
     else:
         raise SystemExit("forms still act differently after the last round")
     # a split none of whose pieces kept a body only costs .sla: undo it
