@@ -258,7 +258,16 @@ way. The hand-written grammar is Pascal's (`sass_pascal_*.sinc`) for all four;
 a Maxwell language keeps or replaces its roots by what they render on
 Maxwell words, like any other. Each language's generated fields go in their
 own file (`sass_gen_sm<arch>_fields.sinc`), included in the 64-bit token only
-when that language is built.
+when that language is built. A kept hand-written root that SLEIGH cannot
+order against a generated form (`sleigh -l` on the merged language), and
+that renders some of the overlap wrongly where the form renders all of it
+right, gives the overlap to the form: the form gets a copy restricted to the
+root's pattern (`build_arch.order_hw_overlaps`).
+
+The probe records numbers with spellings of their own (R2P's mask, elided
+at `0xffff`; `[RZ]` for a zero address), printed prefixes and optional
+numeric operands; the emitter makes forms of these as it does of optional
+register operands, and a `{...}` list is one operand.
 
 The p-code templates (`semantics.SELECTED`, the `tpl_*.py` modules) and the
 splits made for them were fitted on sm_80 SASS, another instruction set:
