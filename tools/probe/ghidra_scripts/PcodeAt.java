@@ -31,6 +31,16 @@ public class PcodeAt extends GhidraScript {
         Language lang = currentProgram.getLanguage();
         PseudoDisassembler pd = new PseudoDisassembler(currentProgram);
         MemoryBlock b = currentProgram.getMemory().getBlocks()[0];
+        // 64-bit words sit in the instruction slots of their bundle (see
+        // islot in sass_pascal_base.sinc); 128-bit languages have no islot
+        ghidra.program.model.lang.Register slot = currentProgram.getLanguage().getRegister("islot");
+        if (slot != null) {
+            for (String o : offs) {
+                if (o.isEmpty()) continue;
+                Address x = b.getStart().add(Long.parseLong(o.trim()));
+                currentProgram.getProgramContext().setValue(slot, x, x.add(7), java.math.BigInteger.ONE);
+            }
+        }
         try (PrintWriter w = new PrintWriter(out)) {
             for (int i = 0; i < offs.size(); i++) {
                 if (offs.get(i).isEmpty()) continue;

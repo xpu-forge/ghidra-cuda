@@ -39,9 +39,22 @@ def memory(base: str) -> bool:
 # families split into one form per value of a group printing one of these
 # tokens: the values write different registers, so no one body covers them
 SPLIT_BY = {"IMAD": {"WIDE", "HI"}}
+# the splits of the Maxwell/Pascal (64-bit word) languages: none of the
+# templates' (they were fitted on sm_80 SASS, another instruction set)
+SPLIT_BY_64 = {k: set(v) for k, v in SPLIT_BY.items()}
 
 
-def split_group(base: str, values: dict) -> bool:
+DENY_64 = ("SAT", "X", "CC", "RS", "LS", "D2", "D4", "D8", "M2", "M4", "M8")
+
+
+def templates_apply(arch: int | None) -> bool:
+    """The templates (SELECTED) and the splits made for them hold for the
+    128-bit-word architectures (sm_70 and later) only: Maxwell and Pascal
+    give their operands and modifiers other meanings."""
+    return arch is None or arch >= 70
+
+
+def split_group(base: str, values: dict, arch: int | None = None) -> bool:
     """A group the emitter expands for this family: a memory access's width,
     or one of SPLIT_BY's tokens."""
     # PROBE_NO_WIDTH_SPLIT: a language near the 16 MiB limit whose hand-written
@@ -52,9 +65,12 @@ def split_group(base: str, values: dict) -> bool:
         and not os.environ.get("PROBE_NO_WIDTH_SPLIT")
     ):
         return True
-    toks = set(SPLIT_BY.get(base, ()))
-    if not os.environ.get("PROBE_NO_WIDTH_SPLIT"):
-        toks |= OPTIONAL_SPLIT_BY.get(base, set())
+    if not templates_apply(arch):
+        toks = set(SPLIT_BY_64.get(base, ()))
+    else:
+        toks = set(SPLIT_BY.get(base, ()))
+        if not os.environ.get("PROBE_NO_WIDTH_SPLIT"):
+            toks |= OPTIONAL_SPLIT_BY.get(base, set())
     return bool(toks) and any(
         t in toks for segs in values.values() for seg in segs for t in seg.split(".")
     )
@@ -258,8 +274,12 @@ def body(
     variable_mods: bool = False,
     reg_fields: dict[str, str] | None = None,
     sel: dict[str, str] | None = None,
+    arch: int | None = None,
 ) -> str:
     """Return the semantic statements (after `build pred_exec;`).
+
+    arch: the form's architecture; the templates (SELECTED) apply only
+    where templates_apply(arch).
 
     variable_mods: part of the mnemonic is a group (one form prints several
     modifiers), so mods does not say which one a word has: only control flow
@@ -288,7 +308,7 @@ def body(
         dst = next((n for n, k in ops if k in ("reg", "regsrc")), None)
         if dst:
             return f"goto [{dst}];"
-    if base in SELECTED and sel is not None:
+    if base in SELECTED and sel is not None and templates_apply(arch):
         r = SELECTED[base](sel, ops, reg_fields)
         if r is not None:
             LAST_SELECTED[0] = True
@@ -361,6 +381,11 @@ def body(
         if cb:
             return f"{names[0]} = {cb};"
     # ---- moves and simple arithmetic ------------------------------------
+    # (64-bit words) a modifier that changes the arithmetic (saturation, a
+    # carry in or out, a scaled product) or what is written: the data flow
+    # only, rather than a body that ignores it
+    if not templates_apply(arch) and mods_has(mods, *DENY_64):
+        return generic(base, ops, ops_used)
     if base in ("MOV", "UMOV") and dest_ok() and len(srcs) >= 1:
         return f"{names[0]} = {srcs[0]};"
     if (

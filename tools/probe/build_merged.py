@@ -118,6 +118,8 @@ HW = {
 }
 for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
     HW[_a] = HW[80]
+for _a in (50, 52):  # Maxwell: Pascal's hand-written grammar
+    HW[_a] = HW[60]
 
 
 def form_ops(E: emit.Emitter, arch: int = 80) -> set[int]:
@@ -318,6 +320,12 @@ def strip_roots(
 
 
 def main(arch: int):
+    gcheck.for_arch(arch)
+    if arch < 70:
+        # the hand-written grammar has fields in several tokens
+        import transplant as TP
+
+        TP.MAIN[0] = "instr64"
     pkl = next(
         (a for a in sys.argv[2:] if not a.startswith("--")), f"models_sm{arch}.pkl"
     )
@@ -406,6 +414,8 @@ def main(arch: int):
             text = (L / f"sass_gen_sm{arch}.sinc").read_text().splitlines()
             drop = set()
             skipped = len(BA.SKIP)
+            nbad = len(_TP().BAD_CLONES)
+            bad = _drop_bad_clones(bad, text, ov, drop)
             for ln in bad:
                 for k in range(ln - 1, max(ln - 6, 0), -1):
                     mm = re.match(r"^# (\S+): ", text[k - 1])
@@ -429,7 +439,12 @@ def main(arch: int):
                 BA.HWCOPY[base] = [BA.HWCOPY[base][i] for i in keep]
             copies = {x for x in drop if "@" in x}
             drop &= set(ov)
-            if not drop and not copies and len(BA.SKIP) == skipped:
+            if (
+                not drop
+                and not copies
+                and len(BA.SKIP) == skipped
+                and len(_TP().BAD_CLONES) == nbad
+            ):
                 break
             print(f"falling back to generic semantics for {len(drop)} constructors")
             for ln in [x for x in errs.splitlines() if "sass_gen_sm" in x][:3]:
@@ -489,6 +504,16 @@ def main(arch: int):
         print(errs[:3000])
         return
     _register(lid, arch)
+    if arch < 70:
+        # 64-bit words: a kept hand-written root SLEIGH cannot order against
+        # a generated form gives the form the words both match
+        for _ in range(3):
+            if not BA.order_hw_overlaps(arch, E, spec.name, lid):
+                break
+            E, errs = settle(ov)
+            if errs:
+                print(errs[:3000])
+                return
     if drop_locs is not None:
         for it in range(4):
             more = intercepts(arch, lid) - drop_locs
@@ -538,8 +563,55 @@ def main(arch: int):
         if arch >= 100:
             E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
         else:
+            gen0 = set(BA.GENERIC)
             E, ov = last_differences(arch, lid, ov, settle, E)
+            if arch < 70 and drop_locs is not None and set(BA.GENERIC) - gen0:
+                # (sm_5x/6x) forms the last check left generic may still take
+                # copies of the hand-written roots that render their words
+                E, ov = prefer_handwritten(
+                    arch, lid, E, ov, settle, drop_locs, files, covered
+                )
+                E, ov = last_differences(arch, lid, ov, settle, E)
     _score(lid, arch, ov)
+
+
+def _TP():
+    import transplant as TP
+
+    return TP
+
+
+def _drop_bad_clones(bad: list, text: list, ov: dict, drop: set) -> list:
+    """Error lines in a copied hand-written sub-table (transplant.CLONES,
+    sm_5x/6x): the copy goes, and the bodies and root copies that read it
+    with it (their forms keep generic semantics).  Returns the other lines."""
+    import transplant as TP
+
+    if not TP.CLONES:
+        return bad
+    rest = []
+    for ln in bad:
+        head = re.match(r"^(\w+):", text[ln - 1]) if ln <= len(text) else None
+        if not head or head.group(1) not in TP.CLONES:
+            rest.append(ln)
+            continue
+        name = head.group(1)
+        TP.BAD_CLONES.add(name)
+        rx = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])")
+        for t, v in ov.items():
+            if v and rx.search(v[0] + " " + " ".join(v[1])):
+                drop.add(t)
+        for t, cs in BA.HWCOPY.items():
+            for k, c in enumerate(cs):
+                if c is not None and rx.search(c[0] + " " + c[1]):
+                    cs[k] = None
+                    BA.HWCOPY_REFUSED.add((t, BA.HWCOPY_LOC[t][k]))
+        for t in [t for t, cs in BA.HWCOPY.items() if None in cs]:
+            keep = [i for i, c in enumerate(BA.HWCOPY[t]) if c is not None]
+            BA.HWCOPY_LOC[t] = [BA.HWCOPY_LOC[t][i] for i in keep]
+            BA.HWCOPY[t] = [BA.HWCOPY[t][i] for i in keep]
+        print(f"   copied sub-table {name} does not compile: left out")
+    return rest
 
 
 SPLIT_BY_MODE = {"MUFU", "VOTE", "VOTEU"}
@@ -833,14 +905,14 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                 and (tag, "*") not in refused
             ):
                 ((loc, rows),) = roots.items()
-                c = lib.by_loc.get(loc)
-                if c is not None and all(hx for _, hx in rows):
-                    pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
+                rp = lib.root_parts(loc)
+                if rp is not None and all(hx for _, hx in rows):
+                    pat, hbody = rp
                     adds.append(
                         (
                             "whole",
                             tag,
-                            (c.body, [f"({pat})"]),
+                            (hbody, [f"({pat})"]),
                             loc,
                             len(rows) + 1000 * sum(w in cw for w, _ in rows),
                         )
@@ -884,7 +956,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                             {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
                         ]
                     else:
-                        variants = _word_variants(m, rows_all, cw) or [{}]
+                        variants = _word_variants(m, rows_all, cw, mods_only=arch < 70) or [{}]
                 if not all(xs):
                     m = E.models.get(tag)
                     g = _uniform_group(m, rows) if m is not None else None
@@ -897,12 +969,19 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                         # no one group separates them: one narrow copy per
                         # combination of enumerated values that compiled
                         # code uses and the root renders right
-                        variants = _word_variants(m, rows, cw) if m is not None else []
+                        variants = (
+                            _word_variants(m, rows, cw, mods_only=arch < 70)
+                            if m is not None
+                            else []
+                        )
                         if not variants:
                             mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
                             continue
-                pat = re.sub(r"\bpred_exec\s*&\s*", "", " ".join(c.pattern.split()))
-                body = c.body.replace("build pred_exec;", "")
+                rp = lib.root_parts(loc)
+                if rp is None:
+                    mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
+                    continue
+                pat, body = rp[0], rp[1].replace("build pred_exec;", "")
                 for vb in variants:
                     adds.append(
                         (
@@ -1445,15 +1524,37 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
     return E, ov
 
 
-def _word_variants(m, rows, cw, limit: int = 16) -> list:
+REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
+
+
+def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> list:  # noqa: C901
     """Bit constraints, one per combination of m's enumerated group values
     among the compiled-code words of rows [(word, exact)] the root renders
-    exactly, leaving out any combination a word it renders wrongly shares."""
+    exactly, leaving out any combination a word it renders wrongly shares.
+
+    mods_only (sm_5x/6x, where compiled code is scarce): only the modifier
+    groups count, not the register fields, and every word of rows does."""
     groups = [
         g
         for g in m.groups
         if g.numeric is None and not getattr(g, "literal", False) and g.bits
     ]
+    if mods_only:
+        groups = [
+            g
+            for g in groups
+            if g.values
+            and not all(
+                REG_NAME.match(seg.strip())
+                for segs in g.values.values()
+                for seg in segs
+                if seg.strip()
+            )
+        ]
+        # compiled code's combinations first
+        rows = sorted(rows, key=lambda r: r[0] not in cw)
+        cw = {w for w, _ in rows}
+        limit = 3 * limit
 
     def combo(w):
         return tuple((b, (w >> b) & 1) for g in groups for b in g.bits)

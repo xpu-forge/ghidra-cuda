@@ -118,6 +118,10 @@ HW_FILES = {
 
 for _a in (86, 87, 89):  # the Ampere/Ada languages share the sm_80 hand-written files
     HW_FILES[_a] = HW_FILES[80]
+# Maxwell shares Pascal's hand-written grammar; which of its roots a Maxwell
+# language keeps is decided word by word like any other arch's
+for _a in (50, 52):
+    HW_FILES[_a] = HW_FILES[60]
 
 
 def corpus_words(arch: int) -> list[int]:
@@ -880,6 +884,10 @@ def clashes(errs: str, sinc: Path, E=None, arch: int = 0) -> set[str]:
 
 
 SRC: dict[int, Path] = {}  # arch -> models pickle, for prepare's memo
+# an extra layer over another arch's language (build_extra.py): its own
+# symbol prefix, and only the classes the base arch refuses
+EMIT_PREFIX = ["p"]
+EMIT_ONLY: list = [None]
 # forms whose body is a template checked against the GPU (semantics.SELECTED):
 # the hand-written grammar is not their reference, so a difference from it
 # neither makes them generic nor brings a copy of its body
@@ -887,7 +895,20 @@ TRUSTED: set = set()
 
 
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
-    E = emit.Emitter(prefix="p")
+    E = emit.Emitter(prefix=EMIT_PREFIX[0])
+    E.ctrl_slot = arch < 70
+    # aliases and sub-table copies the hand-written bodies of another token
+    # need (transplant.MAIN, sm_5x/6x only)
+    import transplant as TP
+
+    for name, (d, at) in sorted(TP.ALIASES.items()):
+        E.fields[name] = d
+        if at:
+            E.attach.append(at)
+            E._attached[name] = "hw"
+    for name, lines in TP.CLONES.items():
+        if name not in TP.BAD_CLONES:
+            E.tables[name] = list(lines)
     E.skip = SKIP
     E.extras = EXTRAS
     for t in NOSPLIT:
@@ -898,7 +919,10 @@ def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     if overrides:
         E.sem_override = overrides
     for cls, m in prepare(arch, R, SRC.get(arch)):
-        E.model_tree(m, cls)
+        if EMIT_ONLY[0] is None or cls in EMIT_ONLY[0]:
+            # a tag is one word in the `# tag: text` comments the build
+            # reads back (a seed class may be named `I RED`)
+            E.model_tree(m, re.sub(r"\s+", "_", cls))
     TRUSTED.clear()
     TRUSTED.update(E.trusted)
     return E
@@ -1108,8 +1132,11 @@ def unordered_pairs(spec: str, gen: str) -> list[tuple[int, int, dict, dict]]:
         text=True,
     )
     txt = p.stdout + p.stderr
+    # a constructor with a context constraint (islot on sm_5x/6x) prints as
+    # DisjointPattern{context : instruction}; only the instruction bits matter
     rx = re.compile(
-        r"InstructionPattern\{([01. ]+)\} table \S+ constructor from (\S+):(\d+)"
+        r"(?:InstructionPattern\{|DisjointPattern\{[01. ]+ : )([01. ]+)\}"
+        r" table \S+ constructor from (\S+):(\d+)"
     )
     out, seen = [], set()
     for blk in txt.split("cannot be distinguished")[1:]:
@@ -1196,6 +1223,97 @@ def order_overlaps(arch: int, E: emit.Emitter, spec: str) -> int:
             ex.append(other)
             added += 1
     print(f"{len(pairs)} unordered constructor pairs; {added} overlap copies added")
+    return added
+
+
+def order_hw_overlaps(arch: int, E: emit.Emitter, spec: str, lid: str) -> int:
+    """Generated forms against kept hand-written roots (sm_5x/6x): for each
+    pair `sleigh -l` cannot order, where the generated form renders every
+    sampled word of the overlap as nvdisasm does and the root, which Ghidra
+    then picks, renders one of them wrongly, the form gets a copy restricted
+    to the root's pattern, which SLEIGH prefers.  Returns the copies added."""
+    import ctors as CT
+    import nv
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    gen = sinc.name
+    text = sinc.read_text().splitlines()
+
+    def tag_at(ln):
+        for k in range(ln - 1, max(ln - 6, 0), -1):
+            mm = re.match(r"^# (\S+): ", text[k - 1]) if k - 1 < len(text) else None
+            if mm:
+                return mm.group(1)
+        return None
+
+    p = subprocess.run(
+        [str(G / "support" / "sleigh"), "-l", spec],
+        cwd=L,
+        capture_output=True,
+        text=True,
+    )
+    rx = re.compile(
+        r"(?:InstructionPattern\{|DisjointPattern\{[01. ]+ : )([01. ]+)\}"
+        r" table \S+ constructor from (\S+):(\d+)"
+    )
+    todo, seen = [], set()
+    for blk in (p.stdout + p.stderr).split("cannot be distinguished")[1:]:
+        ms = rx.findall(blk)[:2]
+        if len(ms) < 2 or (ms[0][1] == gen) == (ms[1][1] == gen):
+            continue
+        (pg, _, lg), (ph, fh, lh) = ms if ms[0][1] == gen else ms[::-1]
+        if not fh.startswith(f"m{arch}_"):
+            continue
+        t = tag_at(int(lg))
+        if not t or "!" in t or "@" in t or "%" in t:
+            continue
+        m = E.models.get(t)
+        if m is None or (t, fh, lh) in seen:
+            continue
+        seen.add((t, fh, lh))
+        a, b = pattern_bits(pg), pattern_bits(ph)
+        both = {**a, **b}
+        if any(a.get(k, v) != v for k, v in b.items()):
+            continue
+        rng = random.Random(zlib.crc32(f"{t}|{fh}:{lh}".encode()))
+        ws = []
+        for w in [m.seed] + [m.word_for(x) for x in model._assigns(m, 8, rng)]:
+            for k, v in both.items():
+                w = (w & ~(1 << k)) | (v << k)
+            if w not in ws:
+                ws.append(w)
+        todo.append((t, m, f"{fh}:{lh}", b, ws))
+    allw = sorted({w for x in todo for w in x[-1]})
+    if not allw:
+        return 0
+    ref = dict(zip(allw, nv.decode(arch, allw)))
+    got = dict(zip(allw, CT.ctors(lid, arch, allw)))
+    added = 0
+    for t, m, loc, b, ws in todo:
+        good = [w for w in ws if ref[w][0] == "ok" and not model.reserved(ref[w][1])]
+        if not good:
+            continue
+        want = {w: model.canon(model.strip_guard(ref[w][1])) for w in good}
+        if not all(
+            (r := own_render(m, w)) is not None and model.canon(r) == want[w]
+            for w in good
+        ):
+            continue
+        # the root takes some of them and renders it wrongly
+        lost = [
+            w
+            for w in good
+            if got[w][1]
+            and got[w][1][0] == loc
+            and not gcheck.same_meaning(ref[w][1], got[w][0])
+        ]
+        if not lost:
+            continue
+        ex = E.extras.setdefault(t, [])
+        if b not in ex:
+            ex.append(b)
+            added += 1
+    print(f"{len(todo)} generated/hand-written pairs unordered; {added} copies added")
     return added
 
 
@@ -1375,6 +1493,11 @@ def _write_gen(arch: int, E: emit.Emitter) -> None:
 
 
 def main(arch: int):
+    gcheck.for_arch(arch)
+    if arch < 70:
+        import transplant as TP
+
+        TP.MAIN[0] = "instr64"
     SRC[arch] = config.WORK / (
         f"models_sm{arch}.pkl"
         if len(sys.argv) < 3 or sys.argv[2].startswith("--")
