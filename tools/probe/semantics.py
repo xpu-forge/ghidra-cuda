@@ -443,6 +443,7 @@ import tpl_gpu_int as _INT  # noqa: E402
 import tpl_gpu_mem as _MEM  # noqa: E402
 import tpl_ptx_bw as _BW  # noqa: E402
 import tpl_gpu_float as _FLT  # noqa: E402
+import tpl_gpu_half as _HALF  # noqa: E402
 
 
 def _first(*fns):
@@ -474,7 +475,7 @@ iadd3 = _INT.iadd3
 for _k, _f in _BW.PROPOSED.items():
     SELECTED[_k] = _f
     EVIDENCE[_k] = "ptx"
-for _mod in (_FLT, _MEM, _INT):
+for _mod in (_FLT, _HALF, _MEM, _INT):
     for _k, _f in _mod.PROPOSED.items():
         SELECTED[_k] = _f
         EVIDENCE[_k] = "gpu-sm80"
