@@ -1565,6 +1565,11 @@ class Emitter:
             ):
                 self.split[ct] = bits
             self.model_tree(c, ct, eff)
+        # (64-bit words) the Pascal probe keeps a class's alternate root
+        # forms on the model (m.alts); the others' are classes of their own
+        for i, a in enumerate(getattr(m, "alts", []) if self.ctrl_slot else []):
+            if Emitter.emittable(a):
+                self.model_tree(a, f"{tag}#a{i}")
 
     @staticmethod
     def _settle_fields(ctor: str) -> str:
