@@ -92,13 +92,17 @@ def _apply(s: str, rule: dict) -> str:
             if rule["pin"]
             else f"{form} & {root}"
         )
+        if head + " {" in s:
+            continue  # the build already made this exact copy
         blocks.append(_block(rule["comment"], head, body))
         if rule.get("zero"):
             # the offset-0 alias child gets its own copy where the build made
             # one; a build without it (its words go to the form) needs none
             m = re.search(rule["zero"].format(w=w), s, re.M)
-            if m is not None:
+            if m is not None and f"{m.group(1)} & {root} {{" not in s:
                 blocks.append(_block(rule["comment"], f"{m.group(1)} & {root}", body))
+    if not blocks:
+        return s
     if rule["place"] == "after_form":
         at = s.index("\n\n", s.index(form + " {"))
     else:
