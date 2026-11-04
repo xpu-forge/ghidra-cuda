@@ -44,6 +44,9 @@ SPLIT_BY = {"IMAD": {"WIDE", "HI"}}
 SPLIT_BY_64 = {k: set(v) for k, v in SPLIT_BY.items()}
 
 
+DENY_64 = ("SAT", "X", "CC", "RS", "LS", "D2", "D4", "D8", "M2", "M4", "M8")
+
+
 def templates_apply(arch: int | None) -> bool:
     """The templates (SELECTED) and the splits made for them hold for the
     128-bit-word architectures (sm_70 and later) only: Maxwell and Pascal
@@ -373,6 +376,11 @@ def body(
         if cb:
             return f"{names[0]} = {cb};"
     # ---- moves and simple arithmetic ------------------------------------
+    # (64-bit words) a modifier that changes the arithmetic (saturation, a
+    # carry in or out, a scaled product) or what is written: the data flow
+    # only, rather than a body that ignores it
+    if not templates_apply(arch) and mods_has(mods, *DENY_64):
+        return generic(base, ops, ops_used)
     if base in ("MOV", "UMOV") and dest_ok() and len(srcs) >= 1:
         return f"{names[0]} = {srcs[0]};"
     if (
