@@ -924,7 +924,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                             {b: (v >> k) & 1 for k, b in enumerate(bits)} for v in good
                         ]
                     else:
-                        variants = _word_variants(m, rows_all, cw) or [{}]
+                        variants = _word_variants(m, rows_all, cw, mods_only=arch < 70) or [{}]
                 if not all(xs):
                     m = E.models.get(tag)
                     g = _uniform_group(m, rows) if m is not None else None
@@ -937,7 +937,11 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
                         # no one group separates them: one narrow copy per
                         # combination of enumerated values that compiled
                         # code uses and the root renders right
-                        variants = _word_variants(m, rows, cw) if m is not None else []
+                        variants = (
+                            _word_variants(m, rows, cw, mods_only=arch < 70)
+                            if m is not None
+                            else []
+                        )
                         if not variants:
                             mixed.setdefault(tag, []).append((loc, sum(xs), len(xs)))
                             continue
@@ -1488,15 +1492,35 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
     return E, ov
 
 
-def _word_variants(m, rows, cw, limit: int = 16) -> list:
+REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
+
+
+def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> list:
     """Bit constraints, one per combination of m's enumerated group values
     among the compiled-code words of rows [(word, exact)] the root renders
-    exactly, leaving out any combination a word it renders wrongly shares."""
+    exactly, leaving out any combination a word it renders wrongly shares.
+
+    mods_only (sm_5x/6x, where compiled code is scarce): only the modifier
+    groups count, not the register fields, and every word of rows does."""
     groups = [
         g
         for g in m.groups
         if g.numeric is None and not getattr(g, "literal", False) and g.bits
     ]
+    if mods_only:
+        groups = [
+            g
+            for g in groups
+            if g.values
+            and len(g.values) <= 16
+            and not all(
+                REG_NAME.match(seg.strip())
+                for segs in g.values.values()
+                for seg in segs
+                if seg.strip()
+            )
+        ]
+        cw = {w for w, _ in rows}
 
     def combo(w):
         return tuple((b, (w >> b) & 1) for g in groups for b in g.bits)
