@@ -895,44 +895,47 @@ def keep_exact_roots(arch, lid, drop_locs, files, covered, E, write_and_compile)
     """The build's last word on text: an observed word the hand-written
     grammar renders exactly and the merged grammar does not (a generated
     piece outranking the alias children that print IMAD.MOV) gets back the
-    replaced root that decoded it, where that renders more words exactly."""
+    replaced root that decoded it.  One root at a time, most words first:
+    each is kept only when the language still loads (all of them at once
+    can inflate the .sla past what Ghidra reads) and more observed words
+    render exactly."""
     import ctors as CT
 
-    for _ in range(3):
-        before, ok = exact_count(arch, lid)
-        words = [w for w, _, _ in HW_RES]
-        back = set()
-        for (w, (htxt, locs), (k, t)), (_txt, ls), good in zip(
-            HW_RES, CT.ctors(lid, arch, words), ok
-        ):
-            if good or k != "ok" or model.reserved(t) or not locs:
-                continue
-            if not (gcheck.norm(htxt) == gcheck.norm(t) or gcheck.float_equiv(t, htxt)):
-                continue
-            if locs[0] in drop_locs:
-                back.add(locs[0])
-        if not back:
-            break
+    before, ok = exact_count(arch, lid)
+    words = [w for w, _, _ in HW_RES]
+    count: collections.Counter = collections.Counter()
+    for (w, (htxt, locs), (k, t)), (_txt, ls), good in zip(
+        HW_RES, CT.ctors(lid, arch, words), ok
+    ):
+        if good or k != "ok" or model.reserved(t) or not locs:
+            continue
+        if not (gcheck.norm(htxt) == gcheck.norm(t) or gcheck.float_equiv(t, htxt)):
+            continue
+        if locs[0] in drop_locs:
+            count[locs[0]] += 1
+    kept = 0
+    for loc, n in count.most_common(12):
         for f in files:
-            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - back)
+            strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs - {loc})
         errs = write_and_compile(E)
         try:
             after = exact_count(arch, lid)[0] if not errs else -1
         except RuntimeError as e:
-            print(f"the language with those roots back does not load: {e}"[:3000])
+            print(f"{loc}: the language with this root back does not load: {e}"[:600])
             after = -1
-        print(
-            f"{len(back)} replaced roots render words the merged grammar does not: "
-            f"observed words exact {before} -> {after}"
-        )
-        if after <= before:
-            for f in files:
-                strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
-            errs = write_and_compile(E)
-            if errs:
-                raise SystemExit(errs[:2000])
-            break
-        drop_locs -= back
+        if after > before:
+            print(
+                f"{loc}: replaced root put back, observed words exact {before} -> {after}"
+            )
+            drop_locs.discard(loc)
+            before = after
+            kept += 1
+    for f in files:
+        strip_roots(L / f, L / f"m{arch}_{f}", covered, drop_locs)
+    errs = write_and_compile(E)
+    if errs:
+        raise SystemExit(errs[:2000])
+    print(f"{kept} of {len(count)} replaced roots that render words exactly put back")
     return drop_locs
 
 
