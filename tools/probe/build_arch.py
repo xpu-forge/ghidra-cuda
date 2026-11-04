@@ -897,6 +897,18 @@ TRUSTED: set = set()
 def emit_arch(arch: int, R, overrides=None) -> emit.Emitter:
     E = emit.Emitter(prefix=EMIT_PREFIX[0])
     E.ctrl_slot = arch < 70
+    # aliases and sub-table copies the hand-written bodies of another token
+    # need (transplant.MAIN, sm_5x/6x only)
+    import transplant as TP
+
+    for name, (d, at) in sorted(TP.ALIASES.items()):
+        E.fields[name] = d
+        if at:
+            E.attach.append(at)
+            E._attached[name] = "hw"
+    for name, lines in TP.CLONES.items():
+        if name not in TP.BAD_CLONES:
+            E.tables[name] = list(lines)
     E.skip = SKIP
     E.extras = EXTRAS
     for t in NOSPLIT:
@@ -1482,6 +1494,10 @@ def _write_gen(arch: int, E: emit.Emitter) -> None:
 
 def main(arch: int):
     gcheck.for_arch(arch)
+    if arch < 70:
+        import transplant as TP
+
+        TP.MAIN[0] = "instr64"
     SRC[arch] = config.WORK / (
         f"models_sm{arch}.pkl"
         if len(sys.argv) < 3 or sys.argv[2].startswith("--")
