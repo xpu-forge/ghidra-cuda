@@ -563,7 +563,15 @@ def main(arch: int):
         if arch >= 100:
             E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
         else:
+            gen0 = set(BA.GENERIC)
             E, ov = last_differences(arch, lid, ov, settle, E)
+            if arch < 70 and drop_locs is not None and set(BA.GENERIC) - gen0:
+                # (sm_5x/6x) forms the last check left generic may still take
+                # copies of the hand-written roots that render their words
+                E, ov = prefer_handwritten(
+                    arch, lid, E, ov, settle, drop_locs, files, covered
+                )
+                E, ov = last_differences(arch, lid, ov, settle, E)
     _score(lid, arch, ov)
 
 
@@ -1495,7 +1503,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
 REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
 
 
-def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> list:
+def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> list:  # noqa: C901
     """Bit constraints, one per combination of m's enumerated group values
     among the compiled-code words of rows [(word, exact)] the root renders
     exactly, leaving out any combination a word it renders wrongly shares.
@@ -1512,7 +1520,6 @@ def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> lis
             g
             for g in groups
             if g.values
-            and len(g.values) <= 16
             and not all(
                 REG_NAME.match(seg.strip())
                 for segs in g.values.values()
@@ -1520,7 +1527,10 @@ def _word_variants(m, rows, cw, limit: int = 16, mods_only: bool = False) -> lis
                 if seg.strip()
             )
         ]
+        # compiled code's combinations first
+        rows = sorted(rows, key=lambda r: r[0] not in cw)
         cw = {w for w, _ in rows}
+        limit = 3 * limit
 
     def combo(w):
         return tuple((b, (w >> b) & 1) for g in groups for b in g.bits)
