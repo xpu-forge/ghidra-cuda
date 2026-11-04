@@ -327,6 +327,19 @@ class Library:
             return None
         if len(c.operands) != len(optabs):
             return None
+        if keep_hw and MAIN[0] is not None:
+            # (sm_5x/6x) the body reads every operand through the root's own
+            # fields and sub-tables: a Pascal operand prints modifiers (R8.CC,
+            # R16.H1, -R24) the generated tables do not export a value for
+            used = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", c.body))
+            pattern = re.sub(
+                r"\$\((\w+)\)",
+                lambda m: self.defines.get(m.group(1), m.group(0)),
+                c.pattern,
+            )
+            pat_syms = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", pattern))
+            extra = sorted((used & pat_syms) - {"pred_exec", "build"})
+            return self._localize(c.body, extra)
         ren = {}
         for syms, t in zip(c.operands, optabs):
             if not syms:
