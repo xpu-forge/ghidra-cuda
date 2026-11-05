@@ -10,8 +10,8 @@ from __future__ import annotations
 import collections
 import copy
 import json
-import pickle
 import os
+import pickle
 import re
 import sys
 from pathlib import Path
@@ -549,6 +549,19 @@ def main(arch: int):
                 return
             after = exact_count(arch, lid)[0]
             print(f"observed words exact: {before} -> {after}")
+    if os.environ.get("PROBE_FOLD"):
+        # keep only the value-alias folds (fold.py) that leave every word
+        # rendering and acting as unfolded; later writes read the skip list
+        import fold_check as FC
+
+        FC.settle_folds(
+            arch, sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch)))
+        )
+        errs = write_and_compile(E)
+        if errs:
+            print(errs[:2000])
+            return
+        print(f"after folding: merged .sla {sla_mib(arch):.2f} MiB")
     if sla_mib(arch) > LIMIT_MIB:
         print(f"merged .sla {sla_mib(arch):.2f} MiB is still over {LIMIT_MIB} MiB")
     if "--transplant" in sys.argv:

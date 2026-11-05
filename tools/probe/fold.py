@@ -1,0 +1,177 @@
+"""Fold value aliases into their parent form, so the decision tree stops
+splitting on the values that name them.
+
+A form's children for special values of a number (numeric_aliases: IMAD.SHL
+for a power-of-two multiplier with RZ addend, IMAD.MOV, IMAD.IADD) each pin
+every bit of the number.  In the root table that makes SLEIGH's decision tree
+split on those bits, and every other form of the opcode is copied into each
+leaf: on sm_80 345 IMAD/UIMAD alias constructors cost 3.9 MiB of the .sla.
+
+fold_text moves them under their parent:
+  * a descendant whose mnemonic only adds tokens (IMAD.SHL against IMAD) and
+    whose pattern only pins fields becomes one constructor of a suffix table
+    sfx<n>_<parent>, which also has an empty default; the parent prints
+    "<base>"^sfx<n>_<parent> and its pattern no longer involves the values;
+  * a descendant printing the same mnemonic as its parent (a special value
+    split off for another piece's sake) is left to the parent.
+Folded words take the parent's body and operand tables.  fold_check.py
+compares every checked word with the unfolded grammar and adds to the skip
+list each parent whose words render or act differently."""
+
+from __future__ import annotations
+
+import collections
+import re
+
+LAST: dict[str, str] = {}  # folded child tag -> parent tag, of the last fold_text
+
+
+def _ctors(lines: list[str]) -> dict[str, tuple[int, int, str]]:
+    out = {}
+    i = 0
+    while i < len(lines):
+        if not lines[i].startswith(":"):
+            i += 1
+            continue
+        j, depth = i, 0
+        while j < len(lines):
+            code = re.sub(r'"[^"]*"', "", lines[j].split("#", 1)[0])
+            depth += code.count("{") - code.count("}")
+            j += 1
+            if depth <= 0 and "{" in "".join(lines[i:j]):
+                break
+        m = re.match(r"^# (\S+): (.*)$", lines[i - 1]) if i else None
+        if m:
+            out[m.group(1)] = (i, j, m.group(2))
+        i = j
+    return out
+
+
+def _parse(line: str):
+    head = line.split("{", 1)[0]
+    disp, pat = head[1:].split(" is ", 1)
+    mn, _, ops = disp.partition(" ")
+    top = re.sub(r"\([^()]*\)", "", pat)
+    return (
+        mn,
+        ops.strip(),
+        set(re.findall(r"\bpf_\d+_\d+=\d+", top)),
+        re.findall(r"\b(pt_\w+)\b", top),
+    )
+
+
+def _ancestors(tag: str, ctors) -> list[str]:
+    """Proper ancestors, nearest first: X.n -> X, X!n -> X, and a piece of a
+    child X.n[k] -> the same piece of the parent X[k]."""
+    out = []
+    t = tag
+    while True:
+        m = re.match(r"^(.*)(?:\.\d+|!\d+)$", t)
+        if m:
+            t = m.group(1)
+        else:
+            m = re.match(r"^(.*)\.\d+((?:\[[^\]]*\])+)$", t)
+            if not m:
+                return out
+            t = m.group(1) + m.group(2)
+        if t in ctors:
+            out.append(t)
+
+
+def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[str, int]:
+    """The folded grammar text and the number of constructors folded."""
+    skip = skip or set()
+    MN = re.compile(mnemonics)
+    lines = text.split("\n")
+    tabcons = collections.defaultdict(list)
+    for ln in lines:
+        mt = re.match(r"^(pt_\w+):.* is (.*?)\{", ln)
+        if mt:
+            tabcons[mt.group(1)].append(re.sub(r"\([^()]*\)", "", mt.group(2)))
+
+    def pins(table):
+        cs = tabcons.get(table)
+        if not cs or len(cs) != 1:
+            return None
+        return set(re.findall(r"\bpf_\d+_\d+=\d+", cs[0]))
+
+    ctors = _ctors(lines)
+
+    def mods(t):
+        return t.split()[0].split(".")[1:]
+
+    def qualifies(tag, ptag):
+        i, _j, text_ = ctors[tag]
+        pi, _pj, ptext = ctors[ptag]
+        cm, pm = mods(text_), mods(ptext)
+        if text_.split()[0].split(".")[0] != ptext.split()[0].split(".")[0]:
+            return None
+        extra = [t for t in cm if t not in pm]
+        if [t for t in pm if t not in cm]:
+            return None
+        if not extra and text_.split()[0] != ptext.split()[0]:
+            return None
+        cmn, cops, ccons, ctabs = _parse(lines[i])
+        _pmn, pops, pcons, ptabs = _parse(lines[pi])
+        if len(cops.split(",")) != len(pops.split(",")) or not pcons <= ccons:
+            return None
+        pat = set(ccons - pcons)
+        for t in set(ctabs) - set(ptabs):
+            p = pins(t)
+            if p is None:
+                if t in cops or t in cmn:
+                    continue  # a display table: the parent's prints the word
+                return None
+            pat |= p
+        if not pat:
+            return None
+        return (("." + ".".join(extra)) if extra else ""), pat
+
+    fold = collections.defaultdict(list)
+    for tag, (_i, _j, text_) in ctors.items():
+        if not MN.match(text_):
+            continue
+        for ptag in reversed(_ancestors(tag, ctors)):  # highest ancestor first
+            if ptag in skip:
+                continue
+            q = qualifies(tag, ptag)
+            if q:
+                fold[ptag].append((tag, q[0], q[1]))
+                break
+    folded = {t for kids in fold.values() for t, _s, _p in kids}
+    for ptag in [p for p in fold if p in folded]:
+        del fold[ptag]
+    LAST.clear()
+
+    out = list(lines)
+    drop: set[int] = set()
+    tables: list[str] = []
+    n_folded = 0
+    for n, (ptag, kids) in enumerate(sorted(fold.items())):
+        pi = ctors[ptag][0]
+        base = re.match(r'^:("[A-Z0-9_]+")', out[pi])
+        named = [(sfx, pat) for _t, sfx, pat in kids if sfx]
+        if named and not base:
+            continue
+        for tag, _sfx, _pat in kids:
+            i, j, _ = ctors[tag]
+            drop.update(range(i - 1, j))
+            n_folded += 1
+            LAST[tag] = ptag
+        if not named:
+            continue  # only same-text pieces: the parent takes their words
+        name = f"sfx{n}_" + re.sub(r"\W", "_", ptag)
+        out[pi] = ":" + base.group(1) + "^" + name + out[pi][1 + len(base.group(1)):]
+        head, body = out[pi].split("{", 1)
+        out[pi] = head.rstrip() + f" & {name} {{" + body
+        seen = set()
+        for sfx, pat in named:
+            key = (sfx, frozenset(pat))
+            if key not in seen:
+                seen.add(key)
+                tables.append(f'{name}: "{sfx}" is ' + " & ".join(sorted(pat)) + " { }")
+        tables.append(f'{name}: "" is epsilon {{ }}')
+    res = [ln for k, ln in enumerate(out) if k not in drop]
+    first = next((k for k, ln in enumerate(res) if ln.startswith(":")), len(res))
+    res = res[:first] + tables + [""] + res[first:]
+    return "\n".join(res), n_folded

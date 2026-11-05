@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy as _copy
 import hashlib
+import os
 import re
 import zlib
 from dataclasses import dataclass, field
@@ -1253,6 +1254,13 @@ class Emitter:
                 f"local ca:4 = (zext({u_}) << 16) + {o_}; export *[constmem]:4 ca;",
                 [],
             )
+        md = re.match(r"^desc\[U\](\[.*\])$", shape)
+        if md:
+            # desc[URx][Ra.64+off]: the uniform register holds the access
+            # policy, not part of the address, which is the register pair
+            # plus the offset (as the hand-written grammar reads it)
+            shape = md.group(1)
+            regs = [x for x in regs if x not in self._ureg_tables]
         m = self.ADDR_RE.match(shape)
         if m:
             kind0, pair, scale, ur, num = m.groups()
@@ -1601,17 +1609,31 @@ class Emitter:
     def write(self, path_prefix: str) -> None:
         with open(path_prefix + "_fields.sinc", "w") as f:
             f.write("\n".join(sorted(self.fields.values())) + "\n")
-        with open(path_prefix + ".sinc", "w") as f:
-            if {"UR8", "UR6B"} & set(self._attached.values()):
-                f.write(
-                    f"define register offset=0x4000 size=4 [ {' '.join(UR8_EXTRA)} ];\n\n"
-                )
-            f.write(
-                "\n".join(f"define pcodeop {p};" for p in sorted(self.pcodeops))
-                + "\n\n"
+        out = []
+        if {"UR8", "UR6B"} & set(self._attached.values()):
+            out.append(
+                f"define register offset=0x4000 size=4 [ {' '.join(UR8_EXTRA)} ];\n\n"
             )
-            f.write("\n".join(self.attach) + "\n\n")
-            for name, lines in self.tables.items():
-                f.write("\n".join(lines) + "\n")
-            f.write("\n")
-            f.write("\n".join(self._settle_fields(c) for c in self.ctors))
+        out.append(
+            "\n".join(f"define pcodeop {p};" for p in sorted(self.pcodeops)) + "\n\n"
+        )
+        out.append("\n".join(self.attach) + "\n\n")
+        for name, lines in self.tables.items():
+            out.append("\n".join(lines) + "\n")
+        out.append("\n")
+        out.append("\n".join(self._settle_fields(c) for c in self.ctors))
+        text = "".join(out)
+        fold_re = os.environ.get("PROBE_FOLD")
+        if fold_re:
+            # value aliases under their parent form (fold.py); the unfolded
+            # text stays beside it for fold_check.py
+            import fold as F
+
+            with open(path_prefix + ".unfolded", "w") as f:
+                f.write(text)
+            name = os.path.basename(path_prefix)
+            sk = os.path.join(os.environ.get("PROBE_WORK", "."), f"fold_skip_{name}.txt")
+            skip = set(open(sk).read().split()) if os.path.exists(sk) else set()
+            text, _n = F.fold_text(text, fold_re, skip)
+        with open(path_prefix + ".sinc", "w") as f:
+            f.write(text)
