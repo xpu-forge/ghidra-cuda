@@ -118,6 +118,9 @@ public class VerifySynthCubin extends GhidraScript {
             // (2) operand-token count — RZ for register fields, PT for pred fields.
             // Synth uses 0xFF/0x7 fillers for those, which Ghidra renders as RZ/PT.
             int rzCount = countOccurrences(full, "RZ");
+            // A 0xFF filler where a register pair is required (ATOM.CAS on
+            // sm_5x/6x) is no valid register: nvdisasm prints it as ???255.
+            rzCount += countOccurrences(full, "???255");
             // addr64 sub-table can render as either "RZ.64" or "RZ_64" depending
             // on attach/print semantics. Either form contains "RZ".
             if (rzCount < e.regCount) {

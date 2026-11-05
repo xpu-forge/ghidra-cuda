@@ -272,6 +272,12 @@ def parse_sinc(sinc_path: Path, defines: set[str] | None = None) -> list[Constru
         reg_count = sum(
             1 for f in field_refs if f in _REG_FIELDS and f not in constraints
         )
+        # A Pascal address register filled with RZ is no register at all:
+        # nvdisasm prints the address alone (`LDG.E.U8 RZ, [0xf800ff]`), so
+        # the base inside the brackets adds no RZ to the text.
+        display = text[header_match.start() : header_match.start("is_clause")]
+        if re.search(r"\[\s*pb_ra\b", display) and "pb_ra" not in constraints:
+            reg_count -= 1
         pred_count = sum(
             1 for f in field_refs if f in _PRED_FIELDS and f not in constraints
         )
