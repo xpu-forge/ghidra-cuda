@@ -8,14 +8,11 @@ define pcodeop sass_ALD;
 define pcodeop sass_AST;
 define pcodeop sass_ATOM;
 define pcodeop sass_ATOMG;
-define pcodeop sass_ATOMS;
 define pcodeop sass_B2R;
 define pcodeop sass_BAR;
 define pcodeop sass_BMOV;
-define pcodeop sass_BMSK;
 define pcodeop sass_BPT;
 define pcodeop sass_BREAK;
-define pcodeop sass_BREV;
 define pcodeop sass_BRX;
 define pcodeop sass_BSSY;
 define pcodeop sass_BSYNC;
@@ -32,16 +29,10 @@ define pcodeop sass_DMUL;
 define pcodeop sass_DSETP;
 define pcodeop sass_ERRBAR;
 define pcodeop sass_F2I;
-define pcodeop sass_FADD;
 define pcodeop sass_FCHK;
 define pcodeop sass_FFMA;
-define pcodeop sass_FLO;
-define pcodeop sass_FMNMX;
-define pcodeop sass_FMUL;
 define pcodeop sass_FRND;
 define pcodeop sass_FSEL;
-define pcodeop sass_FSET;
-define pcodeop sass_FSETP;
 define pcodeop sass_FSWZADD;
 define pcodeop sass_GETLMEMBASE;
 define pcodeop sass_HADD2;
@@ -51,8 +42,6 @@ define pcodeop sass_HMUL2;
 define pcodeop sass_HSET2;
 define pcodeop sass_HSETP2;
 define pcodeop sass_I2F;
-define pcodeop sass_IABS;
-define pcodeop sass_IADD3;
 define pcodeop sass_IDP;
 define pcodeop sass_IMAD;
 define pcodeop sass_IPA;
@@ -67,18 +56,15 @@ define pcodeop sass_LDL;
 define pcodeop sass_LDS;
 define pcodeop sass_LEA;
 define pcodeop sass_LEPC;
-define pcodeop sass_LOP3;
 define pcodeop sass_MATCH;
 define pcodeop sass_MEMBAR;
 define pcodeop sass_MUFU;
 define pcodeop sass_NANOSLEEP;
 define pcodeop sass_NOP;
 define pcodeop sass_OUT;
-define pcodeop sass_P2R;
 define pcodeop sass_PIXLD;
 define pcodeop sass_PLOP3;
 define pcodeop sass_PMTRIG;
-define pcodeop sass_POPC;
 define pcodeop sass_PRMT;
 define pcodeop sass_QSPC;
 define pcodeop sass_R2B;
@@ -87,16 +73,12 @@ define pcodeop sass_RED;
 define pcodeop sass_RPCMOV;
 define pcodeop sass_RTT;
 define pcodeop sass_S2R;
-define pcodeop sass_SEL;
 define pcodeop sass_SETCTAID;
 define pcodeop sass_SETLMEMBASE;
-define pcodeop sass_SGXT;
-define pcodeop sass_SHF;
 define pcodeop sass_SHFL;
 define pcodeop sass_ST;
 define pcodeop sass_STG;
 define pcodeop sass_STL;
-define pcodeop sass_STS;
 define pcodeop sass_SUATOM;
 define pcodeop sass_SULD;
 define pcodeop sass_SURED;
@@ -109,7 +91,6 @@ define pcodeop sass_TXD;
 define pcodeop sass_TXQ;
 define pcodeop sass_VABSDIFF;
 define pcodeop sass_VABSDIFF4;
-define pcodeop sass_VOTE;
 define pcodeop sass_WARPSYNC;
 define pcodeop sass_YIELD;
 
@@ -127,9 +108,11 @@ attach names [ pf_80_80_n026472 ] [ "" ".DEFER_BLOCKING" ];
 attach variables [ pf_87_89_rp ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 attach names [ pf_90_90_n59a43c ] [ "" "!" ];
 attach names [ pf_24_27_n63278b ] [ "B0" "B1" "B2" "B3" "B4" "B5" "B6" "B7" "B8" "B9" "B10" "B11" "B12" "B13" "B14" "B15" ];
+attach variables [ pf_24_26_rb ] [ B0 B1 B2 B3 B4 B5 B6 B7 ];
 attach names [ pf_84_84_n00512f ] [ "" ".CLEAR" ];
 attach names [ pf_24_27_n53c524 ] [ "THREAD_STATE_ENUM.0" "THREAD_STATE_ENUM.1" "THREAD_STATE_ENUM.2" "THREAD_STATE_ENUM.3" "THREAD_STATE_ENUM.4" "TRAP_RETURN_PC.LO" "TRAP_RETURN_PC.HI" "TRAP_RETURN_MASK" "MEXITED" "MKILL" "MACTIVE" "MATEXIT" "OPT_STACK" "API_CALL_DEPTH" "ATEXIT_PC.LO" "ATEXIT_PC.HI" ];
 attach names [ pf_16_19_n63278b ] [ "B0" "B1" "B2" "B3" "B4" "B5" "B6" "B7" "B8" "B9" "B10" "B11" "B12" "B13" "B14" "B15" ];
+attach variables [ pf_16_18_rb ] [ B0 B1 B2 B3 B4 B5 B6 B7 ];
 attach names [ pf_84_84_n636b3f ] [ "" ".PQUAD" ];
 attach names [ pf_75_75_nd7d35a ] [ "" ".W" ];
 attach names [ pf_122_122_nce6360 ] [ "" ".reuse" ];
@@ -141,9 +124,18 @@ attach names [ pf_87_87_n8c69ea ] [ "IVALLP" "WBALL" ];
 attach names [ pf_87_88_n468b0f ] [ "PF1" "PF2" "WB" "IV" ];
 attach names [ pf_89_89_neadeb1 ] [ "PF2" "RS" ];
 attach names [ pf_72_79_n7bcdda ] [ "SR_LANEID" "SR_CLOCK" "SR_VIRTCFG" "SR_VIRTID" "SR4" "SR5" "SR6" "SR7" "SR8" "SR9" "SR10" "SR11" "SR12" "SR13" "SR14" "SR_ORDERING_TICKET" "SR_PRIM_TYPE" "SR_INVOCATION_ID" "SR_Y_DIRECTION" "SR_THREAD_KILL" "SM_SHADER_TYPE" "SR_DIRECTCBEWRITEADDRESSLOW" "SR_DIRECTCBEWRITEADDRESSHIGH" "SR_DIRECTCBEWRITEENABLED" "SR_MACHINE_ID_0" "SR_MACHINE_ID_1" "SR_MACHINE_ID_2" "SR_MACHINE_ID_3" "SR_AFFINITY" "SR_INVOCATION_INFO" "SR_WSCALEFACTOR_XY" "SR_WSCALEFACTOR_Z" "SR_TID" "SR_TID.X" "SR_TID.Y" "SR_TID.Z" "SR36" "SR_CTAID.X" "SR_CTAID.Y" "SR_CTAID.Z" "SR_NTID" "SR_CirQueueIncrMinusOne" "SR_NLATC" "SR43" "SR_SM_SPA_VERSION" "SR_MULTIPASSSHADERINFO" "SR_LWINHI" "SR_SWINHI" "SR_SWINLO" "SR_SWINSZ" "SR_SMEMSZ" "SR_SMEMBANKS" "SR_LWINLO" "SR_LWINSZ" "SR_LMEMLOSZ" "SR_LMEMHIOFF" "SR_EQMASK" "SR_LTMASK" "SR_LEMASK" "SR_GTMASK" "SR_GEMASK" "SR_REGALLOC" "SR_BARRIERALLOC" "SR63" "SR_GLOBALERRORSTATUS" "SR65" "SR_WARPERRORSTATUS" "SR_VIRTUALSMID" "SR_VIRTUALENGINEID" "SR69" "SR70" "SR71" "SR72" "SR73" "SR74" "SR75" "SR76" "SR77" "SR78" "SR79" "SR_CLOCKLO" "SR_CLOCKHI" "SR_GLOBALTIMERLO" "SR_GLOBALTIMERHI" "SR_ESR_PC" "SR_ESR_PC_HI" "SR86" "SR87" "SR88" "SR89" "SR90" "SR91" "SR92" "SR93" "SR94" "SR95" "SR_HWTASKID" "SR_CIRCULARQUEUEENTRYINDEX" "SR_CIRCULARQUEUEENTRYADDRESSLOW" "SR_CIRCULARQUEUEENTRYADDRESSHIGH" "SR_PM0" "SR_PM_HI0" "SR_PM1" "SR_PM_HI1" "SR_PM2" "SR_PM_HI2" "SR_PM3" "SR_PM_HI3" "SR_PM4" "SR_PM_HI4" "SR_PM5" "SR_PM_HI5" "SR_PM6" "SR_PM_HI6" "SR_PM7" "SR_PM_HI7" "SR_SNAP_PM0" "SR_SNAP_PM_HI0" "SR_SNAP_PM1" "SR_SNAP_PM_HI1" "SR_SNAP_PM2" "SR_SNAP_PM_HI2" "SR_SNAP_PM3" "SR_SNAP_PM_HI3" "SR_SNAP_PM4" "SR_SNAP_PM_HI4" "SR_SNAP_PM5" "SR_SNAP_PM_HI5" "SR_SNAP_PM6" "SR_SNAP_PM_HI6" "SR_SNAP_PM7" "SR_SNAP_PM_HI7" "SR132" "SR133" "SR134" "SR135" "SR136" "SR137" "SR138" "SR139" "SR140" "SR141" "SR142" "SR143" "SR144" "SR145" "SR146" "SR147" "SR148" "SR149" "SR150" "SR151" "SR152" "SR153" "SR154" "SR155" "SR156" "SR157" "SR158" "SR159" "SR160" "SR161" "SR162" "SR163" "SR164" "SR165" "SR166" "SR167" "SR168" "SR169" "SR170" "SR171" "SR172" "SR173" "SR174" "SR175" "SR176" "SR177" "SR178" "SR179" "SR180" "SR181" "SR182" "SR183" "SR184" "SR185" "SR186" "SR187" "SR188" "SR189" "SR190" "SR191" "SR192" "SR193" "SR194" "SR195" "SR196" "SR197" "SR198" "SR199" "SR200" "SR201" "SR202" "SR203" "SR204" "SR205" "SR206" "SR207" "SR208" "SR209" "SR210" "SR211" "SR212" "SR213" "SR214" "SR215" "SR216" "SR217" "SR218" "SR219" "SR220" "SR221" "SR222" "SR223" "SR224" "SR225" "SR226" "SR227" "SR228" "SR229" "SR230" "SR231" "SR232" "SR233" "SR234" "SR235" "SR236" "SR237" "SR238" "SR239" "SR240" "SR241" "SR242" "SR243" "SR244" "SR245" "SR246" "SR247" "SR248" "SR249" "SR250" "SR251" "SR252" "SR253" "SR254" "SRZ" ];
+attach names [ pf_80_80_n7c7b1f ] [ ".32" "" ];
 attach names [ pf_62_63_na83668 ] [ "" "|" "-" "-|" ];
 attach names [ pf_62_63_n98ac9b ] [ "" "|" "" "|" ];
 attach names [ pf_78_79_n667795 ] [ "" ".RM" ".RP" ".RZ" ];
+attach names [ pf_60_63_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_56_59_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_52_55_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_48_51_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_44_47_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_40_43_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_36_39_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
+attach names [ pf_32_35_hex ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f" ];
 attach names [ pf_76_79_ne9daec ] [ "MIN" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM" "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "MAX" ];
 attach variables [ pf_84_86_rp ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 attach names [ pf_72_72_n5e4742 ] [ "U64" "S64" ];
@@ -189,9 +181,8 @@ attach variables [ pf_77_79_rp ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
 attach names [ pf_80_80_n59a43c ] [ "" "!" ];
 attach names [ pf_74_74_n6c1f47 ] [ "U8" "S8" ];
 attach names [ pf_73_73_n800e3c ] [ ".U32" "" ];
-attach names [ pf_0_0_n50b881 ] [ "" ".WIDE" ];
 attach names [ pf_73_73_nb0625b ] [ "U32." "" ];
-attach names [ pf_76_78_na973da ] [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
+attach names [ pf_72_72_n1ae121 ] [ "" ".EX" ];
 attach names [ pf_76_76_n509bd2 ] [ "" "PRIVATE." ];
 attach names [ pf_78_79_nfffd41 ] [ "" ".IL" ".IS" ".ISL" ];
 attach names [ pf_80_80_nfb2cde ] [ "" ".PAND" ];
@@ -206,10 +197,10 @@ attach names [ pf_87_89_nfe818e ] [ "ADD" "MIN" "MAX" "INC" "DEC" "AND" "OR" "XO
 attach names [ pf_86_86_n300c45 ] [ "" ".NODEC" ];
 attach names [ pf_31_31_n8d3c0b ] [ "LO" "HI" ];
 attach names [ pf_78_79_nc1897d ] [ ".X" ".Y" ".Z" "" ];
-attach names [ pf_73_74_nc55629 ] [ "S64" "U64" "S32" "U32" ];
 attach names [ pf_75_75_nd1c4b1 ] [ "" "W." ];
-attach names [ pf_76_76_nf265f9 ] [ "L" "R" ];
 attach names [ pf_80_80_nf6f4d8 ] [ "" ".HI" ];
+attach names [ pf_73_74_nc55629 ] [ "S64" "U64" "S32" "U32" ];
+attach names [ pf_76_76_nf265f9 ] [ "L" "R" ];
 attach names [ pf_58_59_ncdc004 ] [ "IDX" "UP" "DOWN" "BFLY" ];
 attach names [ pf_72_72_n58f2bb ] [ "" "BA." ];
 attach names [ pf_64_71_nf44309 ] [ "R0" "R1" "R2" "R3" "R4" "R5" "R6" "R7" "R8" "R9" "R10" "R11" "R12" "R13" "R14" "R15" "R16" "R17" "R18" "R19" "R20" "R21" "R22" "R23" "R24" "R25" "R26" "R27" "R28" "R29" "R30" "R31" "R32" "R33" "R34" "R35" "R36" "R37" "R38" "R39" "R40" "R41" "R42" "R43" "R44" "R45" "R46" "R47" "R48" "R49" "R50" "R51" "R52" "R53" "R54" "R55" "R56" "R57" "R58" "R59" "R60" "R61" "R62" "R63" "R64" "R65" "R66" "R67" "R68" "R69" "R70" "R71" "R72" "R73" "R74" "R75" "R76" "R77" "R78" "R79" "R80" "R81" "R82" "R83" "R84" "R85" "R86" "R87" "R88" "R89" "R90" "R91" "R92" "R93" "R94" "R95" "R96" "R97" "R98" "R99" "R100" "R101" "R102" "R103" "R104" "R105" "R106" "R107" "R108" "R109" "R110" "R111" "R112" "R113" "R114" "R115" "R116" "R117" "R118" "R119" "R120" "R121" "R122" "R123" "R124" "R125" "R126" "R127" "R128" "R129" "R130" "R131" "R132" "R133" "R134" "R135" "R136" "R137" "R138" "R139" "R140" "R141" "R142" "R143" "R144" "R145" "R146" "R147" "R148" "R149" "R150" "R151" "R152" "R153" "R154" "R155" "R156" "R157" "R158" "R159" "R160" "R161" "R162" "R163" "R164" "R165" "R166" "R167" "R168" "R169" "R170" "R171" "R172" "R173" "R174" "R175" "R176" "R177" "R178" "R179" "R180" "R181" "R182" "R183" "R184" "R185" "R186" "R187" "R188" "R189" "R190" "R191" "R192" "R193" "R194" "R195" "R196" "R197" "R198" "R199" "R200" "R201" "R202" "R203" "R204" "R205" "R206" "R207" "R208" "R209" "R210" "R211" "R212" "R213" "R214" "R215" "R216" "R217" "R218" "R219" "R220" "R221" "R222" "R223" "R224" "R225" "R226" "R227" "R228" "R229" "R230" "R231" "R232" "R233" "R234" "R235" "R236" "R237" "R238" "R239" "R240" "R241" "R242" "R243" "R244" "R245" "R246" "R247" "R248" "R249" "R250" "R251" "R252" "R253" "R254" "???255" ];
@@ -259,7 +250,7 @@ attach names [ pf_74_74_n7aa741 ] [ "" ".U16" ];
 attach names [ pf_32_39_nd8d4a4 ] [ "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20" "21" "22" "23" "24" "25" "26" "27" "28" "29" "30" "31" "32" "33" "34" "35" "36" "37" "38" "39" "40" "41" "42" "43" "44" "45" "46" "47" "48" "49" "50" "51" "52" "53" "54" "55" "56" "57" "58" "59" "60" "61" "62" "63" "64" "65" "66" "67" "68" "69" "70" "71" "72" "73" "74" "75" "76" "77" "78" "79" "80" "81" "82" "83" "84" "85" "86" "87" "88" "89" "90" "91" "92" "93" "94" "95" "96" "97" "98" "99" "100" "101" "102" "103" "104" "105" "106" "107" "108" "109" "110" "111" "112" "113" "114" "115" "116" "117" "118" "119" "120" "121" "122" "123" "124" "125" "126" "127" "128" "129" "130" "131" "132" "133" "134" "135" "136" "137" "138" "139" "140" "141" "142" "143" "144" "145" "146" "147" "148" "149" "150" "151" "152" "153" "154" "155" "156" "157" "158" "159" "160" "161" "162" "163" "164" "165" "166" "167" "168" "169" "170" "171" "172" "173" "174" "175" "176" "177" "178" "179" "180" "181" "182" "183" "184" "185" "186" "187" "188" "189" "190" "191" "192" "193" "194" "195" "196" "197" "198" "199" "200" "201" "202" "203" "204" "205" "206" "207" "208" "209" "210" "211" "212" "213" "214" "215" "216" "217" "218" "219" "220" "221" "222" "223" "224" "225" "226" "227" "228" "229" "230" "231" "232" "233" "234" "235" "236" "237" "238" "239" "240" "241" "242" "243" "244" "245" "246" "247" "248" "249" "250" "251" "252" "253" "254" "255" ];
 attach names [ pf_79_79_n1a94dd ] [ "EMIT" "EMIT_THEN_CUT" ];
 attach names [ pf_78_80_n290600 ] [ "" ".COVMASK" ".CENTROID_OFFSET" ".MY_INDEX" ".INNER_COVERAGE" ".???5" ".???6" ".???7" ];
-attach names [ pf_72_72_n1ae121 ] [ "" ".EX" ];
+attach names [ pf_76_78_na973da ] [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
 
 pt_868b833a41: pf_16_23_rr is pf_16_23_rr { export pf_16_23_rr; }
 pt_e61947d758: pf_16_23_rr is pf_16_23_rr & pf_16_23=255 { export 0:4; }
@@ -419,6 +410,7 @@ pt_3bf24a01f4: "NA.S32.STRONG." is pf_73_75=1 & pf_79_80=2 & pf_84_86=5 { }
 pt_3bf24a01f4: "NA.64.STRONG." is pf_73_75=2 & pf_79_80=2 & pf_84_86=5 { }
 pt_d75ef62e69: "CAS" is pf_87_87=0 { }
 pt_712f642e26: pt_7fa477b080 is pt_7fa477b080 { export pt_7fa477b080; }
+pt_5be6811683: pt_868b833a41 is pt_868b833a41 { export pt_868b833a41; }
 pt_56f39ac6cd: "EF." is pf_73_75=0 & pf_79_80=1 & pf_84_86=0 & pf_88_88=0 { }
 pt_56f39ac6cd: "EF.S32." is pf_73_75=1 & pf_79_80=1 & pf_84_86=0 & pf_88_88=0 { }
 pt_56f39ac6cd: "EF.64." is pf_73_75=2 & pf_79_80=1 & pf_84_86=0 & pf_88_88=0 { }
@@ -507,7 +499,6 @@ pt_a041c16e3b: pt_64203f0581 is pt_64203f0581 { export pt_64203f0581; }
 pt_720b3c8cdb:  is pf_73_74=0 { }
 pt_720b3c8cdb: ".S32" is pf_73_74=1 { }
 pt_720b3c8cdb: ".64" is pf_73_74=2 { }
-pt_5be6811683: pt_868b833a41 is pt_868b833a41 { export pt_868b833a41; }
 pt_a87d0ba71f:  is pf_73_74=0 & pf_88_88=0 { }
 pt_a87d0ba71f: ".S32" is pf_73_74=1 & pf_88_88=0 { }
 pt_a87d0ba71f: ".64" is pf_73_74=2 & pf_88_88=0 { }
@@ -4639,22 +4630,24 @@ pt_9fcf1b3d46: "0xffd" is pf_42_49=253 & pf_51_53=7 { }
 pt_9fcf1b3d46: "0xffe" is pf_42_49=254 & pf_51_53=7 { }
 pt_9fcf1b3d46: "0xfff" is pf_42_49=255 & pf_51_53=7 { }
 pt_96a354dd0d: pt_9fcf1b3d46 is pt_9fcf1b3d46 {  }
-pt_cbeb0fee39: pf_24_27_n63278b is pf_24_27_n63278b { }
+pt_8646b4d3eb: pf_24_27_n63278b is pf_24_27_n63278b & pf_27_27=0 & pf_24_26_rb { export pf_24_26_rb; }
+pt_8646b4d3eb: pf_24_27_n63278b is pf_24_27_n63278b & pf_27_27=1 & pf_24_27 { export *[const]:1 pf_24_27; }
 pt_4805b7a566: pf_84_84_n00512f is pf_84_84_n00512f { }
-pt_a17c46bd4d: pt_cbeb0fee39 is pt_cbeb0fee39 {  }
+pt_8a39888fbd: pt_8646b4d3eb is pt_8646b4d3eb { export pt_8646b4d3eb; }
 pt_1aca9fe927: pf_24_27_n53c524 is pf_24_27_n53c524 { }
 pt_c27e1009aa: pt_1aca9fe927 is pt_1aca9fe927 {  }
-pt_5f2af54b2a: pf_16_19_n63278b is pf_16_19_n63278b { }
-pt_9a59e21737: pt_5f2af54b2a is pt_5f2af54b2a {  }
+pt_b3191a2be4: pf_16_19_n63278b is pf_16_19_n63278b & pf_19_19=0 & pf_16_18_rb { export pf_16_18_rb; }
+pt_b3191a2be4: pf_16_19_n63278b is pf_16_19_n63278b & pf_19_19=1 & pf_16_19 { export *[const]:1 pf_16_19; }
+pt_f8969280bf: pt_b3191a2be4 is pt_b3191a2be4 { export pt_b3191a2be4; }
 pt_88e73b2350: val is pf_40_53_s [ val = (pf_40_53_s) * 4; ] { export *[const]:4 val; }
 pt_4444f30e00: pt_88e73b2350 is pt_88e73b2350 { export pt_88e73b2350; }
 pt_6e9883b123: val is pf_54_58 [ val = pf_54_58 + 0; ] { export *[const]:4 val; }
 pt_30d80ae13e: pt_6e9883b123 is pt_6e9883b123 { export pt_6e9883b123; }
 pt_e557073cc4: "ATEXIT_PC" is epsilon {  }
 pt_01676da1c8: "c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]" is pt_30d80ae13e & pt_4444f30e00 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; export *[constmem]:4 ca; }
-pt_96e6f605b0: val is pf_34_80 [ val = (pf_34_80) * 4; ] { export *[const]:4 val; }
-pt_0668d4b79c: pt_96e6f605b0 is pt_96e6f605b0 { export pt_96e6f605b0; }
-pt_48d32ae41d: pt_0668d4b79c is pt_0668d4b79c { export pt_0668d4b79c; }
+pt_2403bc68e2: val is pf_34_80 [ val = (pf_34_80) * 4; ] { export *[const]:8 val; }
+pt_d519aab0ab: pt_2403bc68e2 is pt_2403bc68e2 { export pt_2403bc68e2; }
+pt_2257328626: pt_d519aab0ab is pt_d519aab0ab {  }
 pt_50f586e13f: pf_84_84_n636b3f is pf_84_84_n636b3f { }
 pt_708977aac1: "32THREAD_STATE_ENUM.0" is pf_0_0=0 & pf_24_27=0 & pf_29_29=0 & pf_84_84=0 { }
 pt_708977aac1: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=0 & pf_29_29=0 & pf_84_84=0 { }
@@ -4785,9 +4778,9 @@ pt_708977aac1: "32.PQUAD???63" is pf_0_0=0 & pf_24_27=15 & pf_29_29=1 & pf_84_84
 pt_708977aac1: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=15 & pf_29_29=1 & pf_84_84=1 { }
 pt_11aea501d0: "" is epsilon {  }
 pt_5371f37421: "MKILL" is epsilon {  }
-pt_0978fac180: val is pf_32_63 [ val = pf_32_63 + 0; ] { export *[const]:4 val; }
-pt_ebc012c23a: pt_0978fac180 is pt_0978fac180 { export pt_0978fac180; }
-pt_b65f94f1a0: pt_ebc012c23a is pt_ebc012c23a { export pt_ebc012c23a; }
+pt_d686d7f3b0: val is pf_32_63 [ val = pf_32_63 + 0; ] { export *[const]:8 val; }
+pt_80e85bfc1a: pt_d686d7f3b0 is pt_d686d7f3b0 { export pt_d686d7f3b0; }
+pt_99d81650b4: pt_80e85bfc1a is pt_80e85bfc1a { local nv:4 = pt_80e85bfc1a:4; export nv; }
 pt_300b58947d: "32THREAD_STATE_ENUM.0" is pf_0_0=0 & pf_24_27=0 & pf_29_29=0 & pf_84_84=0 { }
 pt_300b58947d: "32THREAD_STATE_ENUM.1" is pf_0_0=0 & pf_24_27=1 & pf_29_29=0 & pf_84_84=0 { }
 pt_300b58947d: "32THREAD_STATE_ENUM.2" is pf_0_0=0 & pf_24_27=2 & pf_29_29=0 & pf_84_84=0 { }
@@ -4898,9 +4891,6 @@ pt_d49f9b3fbb: "PAUSE_QUIET" is pf_85_86=3 { }
 pt_9f53cb9e00: "INT" is pf_84_85=0 { }
 pt_9f53cb9e00: "DRAIN" is pf_84_85=1 { }
 pt_9f53cb9e00: "PAUSE_QUIET" is pf_84_85=2 { }
-pt_b6dbbe940d: val is pf_34_81_s [ val = inst_start + 16 + (pf_34_81_s) * 4; ] { export *:8 val; }
-pt_4c3b9b9a10: pt_b6dbbe940d is pt_b6dbbe940d { export pt_b6dbbe940d; }
-pt_c98d5fccc9: pt_4c3b9b9a10 is pt_4c3b9b9a10 { export pt_4c3b9b9a10; }
 pt_6e0f6aa5bc:  is pf_32_33=0 & pf_85_86=0 { }
 pt_6e0f6aa5bc: ".U" is pf_32_33=1 & pf_85_86=0 { }
 pt_6e0f6aa5bc: ".DIV" is pf_32_33=2 & pf_85_86=0 { }
@@ -4913,13 +4903,16 @@ pt_6e0f6aa5bc: ".DEC" is pf_32_33=0 & pf_85_86=2 { }
 pt_6e0f6aa5bc: ".DEC.U" is pf_32_33=1 & pf_85_86=2 { }
 pt_6e0f6aa5bc: ".DEC.DIV" is pf_32_33=2 & pf_85_86=2 { }
 pt_6e0f6aa5bc: ".DEC.CONV" is pf_32_33=3 & pf_85_86=2 { }
-pt_d433ebf89f: val is pf_34_81_s [ val = (pf_34_81_s) * 4; ] { export *[const]:4 val; }
-pt_cb523c6f35: is pf_34_81_s=0 { export 0:4; }
-pt_cb523c6f35: pt_d433ebf89f is pt_d433ebf89f { export pt_d433ebf89f; }
+pt_b6dbbe940d: val is pf_34_81_s [ val = inst_start + 16 + (pf_34_81_s) * 4; ] { export *:8 val; }
+pt_4c3b9b9a10: pt_b6dbbe940d is pt_b6dbbe940d { export pt_b6dbbe940d; }
+pt_c98d5fccc9: pt_4c3b9b9a10 is pt_4c3b9b9a10 { export pt_4c3b9b9a10; }
+pt_395c053591: val is pf_34_81_s [ val = (pf_34_81_s) * 4; ] { export *[const]:8 val; }
+pt_985531a345: is pf_34_81_s=0 { export 0:8; }
+pt_985531a345: pt_395c053591 is pt_395c053591 { export pt_395c053591; }
 pt_3bdf5053f0:  is pf_85_86=0 { }
 pt_3bdf5053f0: ".INC" is pf_85_86=1 { }
 pt_3bdf5053f0: ".DEC" is pf_85_86=2 { }
-pt_a4836d6455: pt_52ab359690^pt_cb523c6f35 is pt_52ab359690 & pt_cb523c6f35 {  }
+pt_d8308b8c3e: pt_52ab359690^pt_985531a345 is pt_52ab359690 & pt_985531a345 {  }
 pt_369e47046f: val is pf_34_63_s [ val = inst_start + 16 + (pf_34_63_s) * 4; ] { export *:8 val; }
 pt_e11cc8d2af: pt_369e47046f is pt_369e47046f { export pt_369e47046f; }
 pt_721df5926d: pt_e11cc8d2af is pt_e11cc8d2af { export pt_e11cc8d2af; }
@@ -4931,9 +4924,9 @@ pt_a0e7b42c16: pt_52ab359690^pt_4c3b9b9a10 is pt_52ab359690 & pt_4c3b9b9a10 {  }
 pt_ca16261de7: pf_78_79_n2dbc2d is pf_78_79_n2dbc2d { }
 pt_a38eb956da: pf_88_88_nfcb0f3 is pf_88_88_nfcb0f3 { }
 pt_e9907da528: pf_87_87_n8c69ea is pf_87_87_n8c69ea { }
-pt_23f1a50e92: val is pf_32_63_s [ val = pf_32_63_s + 0; ] { export *[const]:4 val; }
-pt_a2c156966a: is pf_32_63_s=0 { export 0:4; }
-pt_a2c156966a: "+"^pt_23f1a50e92 is pt_23f1a50e92 { export pt_23f1a50e92; }
+pt_9cb94a72e1: val is pf_32_63_s [ val = pf_32_63_s + 0; ] { export *[const]:8 val; }
+pt_8178e4f7de: is pf_32_63_s=0 { export 0:8; }
+pt_8178e4f7de: "+"^pt_9cb94a72e1 is pt_9cb94a72e1 { export pt_9cb94a72e1; }
 pt_242b619d38:  is pf_72_72=0 & pf_78_80=0 { }
 pt_242b619d38: "E." is pf_72_72=1 & pf_78_80=0 { }
 pt_242b619d38: "U." is pf_72_72=0 & pf_78_80=1 { }
@@ -4951,8 +4944,8 @@ pt_242b619d38: "E.???6." is pf_72_72=1 & pf_78_80=6 { }
 pt_242b619d38: "???7." is pf_72_72=0 & pf_78_80=7 { }
 pt_242b619d38: "E.???7." is pf_72_72=1 & pf_78_80=7 { }
 pt_fef2ba39a3: pf_87_88_n468b0f is pf_87_88_n468b0f { }
-pt_3418f4dbe9: "["^pt_52ab359690^pt_a2c156966a^"]" is pt_52ab359690 & pt_a2c156966a { local ea:4 = pt_52ab359690; ea = ea + pt_a2c156966a; export ea; }
-pt_bcc5565276: "["^pt_ebc012c23a^"]" is pt_ebc012c23a { export pt_ebc012c23a; }
+pt_b335691996: "["^pt_52ab359690^pt_8178e4f7de^"]" is pt_52ab359690 & pt_8178e4f7de {  }
+pt_6dfaf1b185: "["^pt_80e85bfc1a^"]" is pt_80e85bfc1a {  }
 pt_228a0003e1: pf_89_89_neadeb1 is pf_89_89_neadeb1 { }
 pt_e092e0f28f: "["^pt_52ab359690^pt_d80e97f0c0^"]" is pt_52ab359690 & pt_d80e97f0c0 { local ea:4 = pt_52ab359690; ea = ea + pt_d80e97f0c0; export ea; }
 pt_9b77440a07: val is pf_40_53 [ val = pf_40_53 + 0; ] { export *[const]:4 val; }
@@ -4960,6 +4953,7 @@ pt_0af57629fa: pt_9b77440a07 is pt_9b77440a07 { export pt_9b77440a07; }
 pt_e4c4871b03: pt_30d80ae13e is pt_30d80ae13e { export pt_30d80ae13e; }
 pt_11b805ba71: pt_0af57629fa is pt_0af57629fa { export pt_0af57629fa; }
 pt_b840973b5b: pf_72_79_n7bcdda is pf_72_79_n7bcdda { }
+pt_bbf146dc50: pf_80_80_n7c7b1f is pf_80_80_n7c7b1f { }
 pt_fc733561bb: pt_b840973b5b is pt_b840973b5b {  }
 pt_b83a749541: pf_62_63_na83668 is pf_62_63_na83668 { }
 pt_f9fdc252bc: pf_62_63_n98ac9b is pf_62_63_n98ac9b { }
@@ -5008,8 +5002,9 @@ pt_93eeab43d4: ".reuse" is pf_74_75=2 & pf_123_124=2 { }
 pt_93eeab43d4: "|.reuse" is pf_74_75=3 & pf_123_124=2 { }
 pt_de5f1cd581: pt_7b788034fc^pt_7fa477b080^pt_93eeab43d4 is pt_7b788034fc & pt_7fa477b080 & pt_93eeab43d4 {  }
 pt_91ca4aefa1: val is pf_32_63 [ val = (pf_32_63) << 32; ] { export *[const]:8 val; }
-pt_ade0f4980f: pt_91ca4aefa1 is pt_91ca4aefa1 { export pt_91ca4aefa1; }
-pt_b9708c9809: pt_ade0f4980f is pt_ade0f4980f { export pt_ade0f4980f; }
+pt_4964a72024: pt_91ca4aefa1 is pt_91ca4aefa1 & pf_63_63_sgn=0 { export pt_91ca4aefa1; }
+pt_4964a72024: "0x"^pf_60_63_hex^pf_56_59_hex^pf_52_55_hex^pf_48_51_hex^pf_44_47_hex^pf_40_43_hex^pf_36_39_hex^pf_32_35_hex^"00000000" is pt_91ca4aefa1 & pf_63_63_sgn=1 & pf_60_63_hex & pf_56_59_hex & pf_52_55_hex & pf_48_51_hex & pf_44_47_hex & pf_40_43_hex & pf_36_39_hex & pf_32_35_hex { export pt_91ca4aefa1; }
+pt_1aec1c1e9b: pt_4964a72024 is pt_4964a72024 { export pt_4964a72024; }
 pt_19748e8220: val is pf_38_43 [ val = pf_38_43 + 0; ] { export *[const]:4 val; }
 pt_1235140664: pt_19748e8220 is pt_19748e8220 { export pt_19748e8220; }
 pt_249d20eabc: "SB0" is pf_44_46=0 { }
@@ -6313,17 +6308,3 @@ pt_bc242d4819: "R39.reuse" is pf_64_71=39 & pf_74_75=0 & pf_124_124=1 { }
 pt_bc242d4819: "R40.reuse" is pf_64_71=40 & pf_74_75=0 & pf_124_124=1 { }
 pt_bc242d4819: "R41.reuse" is pf_64_71=41 & pf_74_75=0 & pf_124_124=1 { }
 pt_bc242d4819: "R42.reuse" is pf_64_71=42 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R43.reuse" is pf_64_71=43 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R44.reuse" is pf_64_71=44 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R45.reuse" is pf_64_71=45 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R46.reuse" is pf_64_71=46 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R47.reuse" is pf_64_71=47 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R48.reuse" is pf_64_71=48 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R49.reuse" is pf_64_71=49 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R50.reuse" is pf_64_71=50 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R51.reuse" is pf_64_71=51 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R52.reuse" is pf_64_71=52 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R53.reuse" is pf_64_71=53 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R54.reuse" is pf_64_71=54 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R55.reuse" is pf_64_71=55 & pf_74_75=0 & pf_124_124=1 { }
-pt_bc242d4819: "R56.reuse" is pf_64_71=56 & pf_74_75=0 & pf_124_124=1 { }

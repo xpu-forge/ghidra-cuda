@@ -475,9 +475,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 @endif
 @endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B71
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -487,13 +484,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B72
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -503,13 +494,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^"" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B73
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -519,13 +504,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B74
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -535,13 +514,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B75
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -551,13 +524,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B76
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -567,13 +534,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RM" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B77
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -583,13 +544,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B78
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -599,13 +554,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B79
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -615,13 +564,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7A
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -631,13 +574,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RP" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7B
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -647,13 +584,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B7C
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -663,13 +594,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, "-"^pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5B7D
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -679,13 +604,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7E
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -695,13 +614,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :"DFMA"^".RZ" pb_rd, pb_ra, "-"^pb_rb, "-"^pb_rc  is pb_pred_exec & pb_op=0x5B7F
                               & pb_rd & pb_ra & pb_rb & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rb_p & pb_rc_p
@@ -711,9 +624,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
 # --- DFMA with the third source in a constant bank (0x537x) ---------------
 # 5371060800070a02  DFMA R2, R10, -R12, c[0x2][0x0]
@@ -737,9 +647,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 @endif
 @endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_rc, pb_cb64  is pb_pred_exec & pb_op=0x5371
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -750,13 +657,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_rc, "-"^pb_cb64  is pb_pred_exec & pb_op=0x5372
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -767,13 +668,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_rc, "-"^pb_cb64  is pb_pred_exec & pb_op=0x5373
                               & pb_rd & pb_ra & pb_rc & pb_cb64
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -784,9 +679,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- k;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
 # --- DFMA with the second source in a constant bank (0x4B7x) --------------
 # 4b70010800470a06  DFMA R6, R10, c[0x2][0x10], R2
@@ -808,9 +700,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 @endif
 @endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_cb64, pb_rc  is pb_pred_exec & pb_op=0x4B71
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -821,13 +710,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_cb64, "-"^pb_rc  is pb_pred_exec & pb_op=0x4B72
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -838,13 +721,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, "-"^pb_cb64, "-"^pb_rc  is pb_pred_exec & pb_op=0x4B73
                               & pb_rd & pb_ra & pb_cb64 & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -855,9 +732,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
 # --- DFMA with an FP64 immediate second source (0x367x) -------------------
 # 3670063fd8070206  DFMA R6, R2, 0.375, R12
@@ -890,9 +764,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
 
-@ifndef GEN_SM50
-@ifndef GEN_SM52
-@ifndef GEN_SM60
 :DFMA pb_rd, pb_ra, pb_dimm, "-"^pb_rc  is pb_pred_exec & pb_op=0x3672
                               & pb_rd & pb_ra & pb_dimm & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
@@ -903,9 +774,6 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
     local a:8 = f- pb_rc_p;
     pb_rd_p = (pb_ra_p f* m) f+ a;
 }
-@endif
-@endif
-@endif
 
 :DFMA pb_rd, pb_ra, "-"^pb_dimm, "-"^pb_rc  is pb_pred_exec & pb_op=0x3673
                               & pb_rd & pb_ra & pb_dimm & pb_rc
