@@ -992,7 +992,15 @@ class Emitter:
             if re.search(rf"\b{f}\b", sem) and f not in cons:
                 cons.append(f)
         override = self.sem_override.get(tag)
-        if SEM.LAST_SELECTED[0]:
+        if SEM.LAST_SELECTED[0] and tag in self.generic:
+            # a template the p-code check rejected (it differs from the
+            # hand-written body where the A100 has not confirmed it)
+            self.trusted.discard(tag)
+            override = None
+            sem = SEM.generic(
+                base, [(t, self.opkind.get(t, "other")) for t in optabs], self.pcodeops
+            )
+        elif SEM.LAST_SELECTED[0]:
             # a GPU-checked template: no hand-written body replaces it
             self.trusted.add(tag)
             override = None
