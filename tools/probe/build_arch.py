@@ -351,6 +351,18 @@ _CONFIRMED: set | None = None
 _CONTRADICTED: set | None = None
 
 
+_HWOK: set | None = None
+
+
+def _handwritten_ok() -> set:
+    """Contradicted mnemonics whose hand-written body the A100 confirmed."""
+    global _HWOK
+    if _HWOK is None:
+        f = Path(__file__).resolve().parent / "hw_handwritten_ok_sm80.json"
+        _HWOK = set(json.loads(f.read_text())) if f.exists() else set()
+    return _HWOK
+
+
 def _contradicted() -> set:
     """Mnemonics whose template the A100 contradicted on sm_80 (rounding,
     NaN and overflow cases of DFMA/F2I/I2F, VOTE's warp ballot)."""
@@ -439,9 +451,10 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
             stats["generic"] += 1
             continue
         ok, why = PC.equivalent(gops, hops, special)
-        if tag in TRUSTED and (t.split()[1] if t.startswith("@") else t.split()[0]) in _contradicted():
-            # the A100 says this template is wrong, whatever the hand-written
-            # body does
+        mn_ = t.split()[1] if t.startswith("@") else t.split()[0]
+        if mn_ in _contradicted() and not (mn_ in _handwritten_ok() and tag not in TRUSTED):
+            # the A100 contradicts both the template and the hand-written body
+            # of this mnemonic: no body is right, whichever the form has
             ok, why = False, ("contradicted on the A100",)
         checked[tag].append((w, ok))
         stats["same" if ok else "different"] += 1
