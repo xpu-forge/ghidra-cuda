@@ -659,7 +659,10 @@ def vote(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
     return (body + _pset(names[0], expr, rf.get(names[0]), 0)).strip()
 
 
-PROPOSED.update({"R2P": r2p, "P2R": p2r, "VOTE": vote, "VOTEU": vote})
+# VOTE/VOTEU are left out: the ballot and the predicate combine every
+# active lane, which one thread's p-code cannot see (the A100 contradicts the
+# one-lane body on random states)
+PROPOSED.update({"R2P": r2p, "P2R": p2r})
 
 
 def uldc(sel: dict, ops: list[tuple[str, str]], reg_fields=None) -> str | None:
