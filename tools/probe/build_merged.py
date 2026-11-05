@@ -380,6 +380,36 @@ def main(arch: int):
     spec = L / f"sass_merged_sm{arch}.slaspec"
 
     def write_and_compile(Em):
+        errs = _write_and_compile(Em)
+        if not errs or not os.environ.get("PROBE_FOLD"):
+            return errs
+        # a fold that does not compile (its pins clash with the parent's
+        # operand tables) is left out: its parent goes on the skip list
+        import fold as F
+
+        sk = BA.config.WORK / f"fold_skip_sass_gen_sm{arch}.txt"
+        for _ in range(12):
+            lines_ = [int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)]
+            par, traced = F.parents_at((L / f"sass_gen_sm{arch}.sinc").read_text(), lines_)
+            if not par or not traced:
+                break
+            old = set(sk.read_text().split()) if sk.exists() else set()
+            sk.write_text("\n".join(sorted(old | par)) + "\n")
+            print(f"{len(par)} folds do not compile: left unfolded")
+            errs = _write_and_compile(Em)
+            if not errs:
+                return errs
+        # errors the folds do not explain: try without folding at all
+        fold_re = os.environ.pop("PROBE_FOLD")
+        e2 = _write_and_compile(Em)
+        if e2:
+            # not the folds: back to the folded grammar and its errors
+            os.environ["PROBE_FOLD"] = fold_re
+            return _write_and_compile(Em)
+        print("folding left off: the folded grammar does not compile")
+        return e2
+
+    def _write_and_compile(Em):
         Em.write(str(L / f"sass_gen_sm{arch}"))
         BA.write_fields(arch)
         spec.write_text(
@@ -554,9 +584,13 @@ def main(arch: int):
         # rendering and acting as unfolded; later writes read the skip list
         import fold_check as FC
 
-        FC.settle_folds(
-            arch, sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch)))
-        )
+        try:
+            FC.settle_folds(
+                arch, sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch)))
+            )
+        except SystemExit as e:
+            print(f"folding left off: {str(e)[:300]}")
+            os.environ.pop("PROBE_FOLD", None)
         errs = write_and_compile(E)
         if errs:
             print(errs[:2000])

@@ -24,6 +24,26 @@ import collections
 import re
 
 LAST: dict[str, str] = {}  # folded child tag -> parent tag, of the last fold_text
+TABLES: dict[str, str] = {}  # suffix table -> parent tag, of the last fold_text
+
+
+def parents_at(text: str, lines_: list[int]) -> tuple[set[str], bool]:
+    """The fold parents behind error lines of a folded grammar, and whether
+    every line was traced to one."""
+    ls = text.split("\n")
+    out, all_found = set(), True
+    for n in lines_:
+        ln = ls[n - 1] if 0 < n <= len(ls) else ""
+        m = re.match(r"^(sfx\d+_\w+):", ln) or re.search(r"\^(sfx\d+_\w+)", ln)
+        if m and m.group(1) in TABLES:
+            out.add(TABLES[m.group(1)])
+            continue
+        c = re.match(r"^# (\S+): ", ls[n - 2]) if n >= 2 else None
+        if c and c.group(1) in set(LAST.values()):
+            out.add(c.group(1))
+            continue
+        all_found = False
+    return out, all_found
 
 
 def _ctors(lines: list[str]) -> dict[str, tuple[int, int, str]]:
@@ -142,6 +162,7 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
     for ptag in [p for p in fold if p in folded]:
         del fold[ptag]
     LAST.clear()
+    TABLES.clear()
 
     out = list(lines)
     drop: set[int] = set()
@@ -161,6 +182,7 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
         if not named:
             continue  # only same-text pieces: the parent takes their words
         name = f"sfx{n}_" + re.sub(r"\W", "_", ptag)
+        TABLES[name] = ptag
         out[pi] = ":" + base.group(1) + "^" + name + out[pi][1 + len(base.group(1)):]
         head, body = out[pi].split("{", 1)
         out[pi] = head.rstrip() + f" & {name} {{" + body
@@ -173,5 +195,7 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
         tables.append(f'{name}: "" is epsilon {{ }}')
     res = [ln for k, ln in enumerate(out) if k not in drop]
     first = next((k for k, ln in enumerate(res) if ln.startswith(":")), len(res))
+    if first and res[first - 1].startswith("# "):
+        first -= 1  # above the first constructor's comment, which names it
     res = res[:first] + tables + [""] + res[first:]
     return "\n".join(res), n_folded

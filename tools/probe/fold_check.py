@@ -62,6 +62,24 @@ def settle_folds(arch: int, words: list[int]) -> set:
         if errs:
             raise SystemExit("\n".join(errs[:5]))
 
+    def fold_compiled(skip: set) -> tuple[str, int, dict]:
+        """The folded text, compiled; folds that do not compile are skipped."""
+        for _ in range(12):
+            text_f, n = F.fold_text(text_u, regex, skip)
+            mapping = dict(F.LAST)
+            sinc.write_text(text_f)
+            p = subprocess.run(
+                [str(BA.G / "support" / "sleigh"), spec.name], cwd=L, capture_output=True, text=True
+            )
+            out = p.stdout + p.stderr
+            if not re.search(r"^ERROR|^Error", out, re.M):
+                return text_f, n, mapping
+            par, traced = F.parents_at(text_f, [int(x) for x in re.findall(rf"{sinc.name}:(\d+)", out)])
+            if not par or not traced:
+                raise SystemExit("folded grammar does not compile:\n" + out[-1500:])
+            skip |= par
+        raise SystemExit("folds still do not compile after 12 rounds")
+
     def measure():
         txt = {r[0]: r for r in gcheck.check(lid, arch, words)}
         pc = dict(zip(words, PC.pcode(lid, arch, words)))
@@ -83,10 +101,7 @@ def settle_folds(arch: int, words: list[int]) -> set:
     hw = dict(zip(words, PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)))
     skip = set(skipf.read_text().split()) if skipf.exists() else set()
     for it in range(8):
-        text_f, n = F.fold_text(text_u, regex, skip)
-        mapping = dict(F.LAST)
-        sinc.write_text(text_f)
-        compile_()
+        text_f, n, mapping = fold_compiled(skip)
         b_txt, b_pc, b_own = measure()
         b_tags = tag_at(text_f)
         special = PC.special_offsets([o for _, o in a_pc.values()] + [o for _, o in b_pc.values()])
