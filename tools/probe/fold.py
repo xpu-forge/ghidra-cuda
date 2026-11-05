@@ -109,6 +109,27 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
         if mt:
             tabcons[mt.group(1)].append(re.sub(r"\([^()]*\)", "", mt.group(2)))
 
+    # the bits each table reads: a field pf_<lo>_<hi>[_suffix] in its constructors
+    tabbits = collections.defaultdict(set)
+    tabrefs = collections.defaultdict(set)
+    for ln in lines:
+        mt = re.match(r"^(pt_\w+):", ln)
+        if mt:
+            head_ = ln.split("{", 1)[0]
+            for a_, b_ in re.findall(r"\bpf_(\d+)_(\d+)", head_):
+                tabbits[mt.group(1)] |= set(range(int(a_), int(b_) + 1))
+            tabrefs[mt.group(1)] |= set(re.findall(r"\b(pt_\w+)\b", head_[len(mt.group(0)):]))
+
+    def allbits(t, seen=None):
+        seen = seen if seen is not None else set()
+        if t in seen:
+            return set()
+        seen.add(t)
+        out = set(tabbits.get(t, ()))
+        for r in tabrefs.get(t, ()):
+            out |= allbits(r, seen)
+        return out
+
     def pins(table):
         cs = tabcons.get(table)
         if not cs or len(cs) != 1:
@@ -145,6 +166,15 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
             pat |= p
         if not pat:
             return None
+        # a value alias pins only bits of the parent's operands (the number,
+        # a register printed as RZ); a child pinning a modifier is another form
+        opbits = set()
+        for t in re.findall(r"\b(pt_\w+)\b", pops):
+            opbits |= allbits(t)
+        for c in pat:
+            a_, b_ = map(int, re.match(r"pf_(\d+)_(\d+)=", c).groups())
+            if not set(range(a_, b_ + 1)) <= opbits:
+                return None
         return (("." + ".".join(extra)) if extra else ""), pat
 
     fold = collections.defaultdict(list)
