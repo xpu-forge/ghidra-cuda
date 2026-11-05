@@ -94,8 +94,18 @@ def settle_folds(arch: int, words: list[int]) -> set:
                 out[k + 1] = m.group(1)
         return out
 
+    folded_now = sinc.read_text()
     sinc.write_text(text_u)
-    compile_()
+    try:
+        compile_()
+    except SystemExit:
+        # the build resolved its clashes on the folded grammar, so the
+        # unfolded one may not compile: no baseline, the folded grammar stays
+        # and the build's own checks judge it
+        sinc.write_text(folded_now)
+        compile_()
+        print(f"sm_{arch}: the unfolded grammar does not compile; folds kept as built")
+        return set(skipf.read_text().split()) if skipf.exists() else set()
     a_txt, a_pc, a_own = measure()
     a_tags = tag_at(text_u)
     hw = dict(zip(words, PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)))
