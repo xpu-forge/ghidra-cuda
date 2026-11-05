@@ -1638,7 +1638,11 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
                 if "@" not in t:
                     continue
                 base, k = t.rsplit("@", 1)
-                base = base.split("~")[-1]
+                # a piece's copy of its ancestor's (piece%ancestor@k) is the
+                # ancestor's copy k
+                base = base.split("~")[-1].split("%")[-1]
+                if base not in BA.HWCOPY or int(k) >= len(BA.HWCOPY[base]):
+                    continue
                 refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
                 BA.HWCOPY[base][int(k)] = None
             for base in list(BA.HWCOPY):
