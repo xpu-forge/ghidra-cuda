@@ -355,7 +355,9 @@ _HWOK: set | None = None
 
 
 def _handwritten_ok() -> set:
-    """Contradicted mnemonics whose hand-written body the A100 confirmed."""
+    """Contradicted mnemonics whose hand-written body ships: the A100
+    confirmed it, or (DFMA) it differs only by the second rounding p-code
+    cannot avoid, since it has no fused multiply-add."""
     global _HWOK
     if _HWOK is None:
         f = Path(__file__).resolve().parent / "hw_handwritten_ok_sm80.json"
