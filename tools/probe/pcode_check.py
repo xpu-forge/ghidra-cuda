@@ -10,10 +10,8 @@ PcodeAt.java prints each operation as `out = OPCODE in...`, a varnode as
 """
 
 import math
-import os
 import re
 import struct
-import subprocess
 import tempfile
 import zlib
 from pathlib import Path
@@ -361,12 +359,7 @@ def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
                 str(out),
                 "-deleteProject",
             ]
-            r = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
-            )
+            r = ghd.headless(cmd, d, out)
             if not out.exists():
                 raise RuntimeError((r.stdout + r.stderr)[-6000:])
             for ln in out.read_text().splitlines():

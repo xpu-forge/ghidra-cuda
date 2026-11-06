@@ -1,7 +1,5 @@
 """Which constructor (file:line, plus sub-constructors) Ghidra used per word."""
 
-import os
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -36,12 +34,7 @@ def ctors(lang, arch, words):
             str(out),
             "-deleteProject",
         ]
-        r = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
-        )
+        r = ghd.headless(cmd, d, out)
         if not out.exists():
             why = [
                 ln

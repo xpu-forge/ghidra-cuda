@@ -15,6 +15,21 @@ GHIDRA = config.GHIDRA
 SCRIPTS = ROOT / "ghidra_scripts"
 
 
+def headless(cmd: list[str], d: str | Path, out: Path) -> subprocess.CompletedProcess:
+    """Run analyzeHeadless once more if it wrote no output.  Each run gets a
+    temp directory of its own under d: concurrent runs share
+    <tmpdir>/<user>-ghidra otherwise, and one recreating it makes another's
+    import fail with "Permission denied"."""
+    jtmp = Path(d) / "jtmp"
+    jtmp.mkdir(exist_ok=True)
+    env = dict(os.environ, _JAVA_OPTIONS=f"-Djava.awt.headless=true -Djava.io.tmpdir={jtmp}")
+    for _try in range(2):
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        if out.exists():
+            break
+    return r
+
+
 def disasm(lang: str, arch: int, words: list[int]) -> list[str]:
     b, addrs = nv._layout(arch, words)
     with tempfile.TemporaryDirectory(dir=nv.TMP) as d:
@@ -42,12 +57,7 @@ def disasm(lang: str, arch: int, words: list[int]) -> list[str]:
             str(out),
             "-deleteProject",
         ]
-        r = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
-        )
+        r = headless(cmd, d, out)
         if not out.exists():
             raise RuntimeError(r.stdout[-3000:] + r.stderr[-2000:])
         lines = out.read_text().splitlines()
