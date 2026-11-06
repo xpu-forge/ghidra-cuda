@@ -10,6 +10,7 @@ PcodeAt.java prints each operation as `out = OPCODE in...`, a varnode as
 """
 
 import math
+import os
 import re
 import struct
 import tempfile
@@ -317,6 +318,8 @@ def special_offsets(oplists):
 
 def equivalent(a, b, special, seeds=8):
     """Same effect on `seeds` random states?  Returns (bool, first difference)."""
+    if a == b:
+        return True, None
     for k in range(seeds):
         ra, ea = run(a, k, special)
         rb, eb = run(b, k, special)
@@ -327,6 +330,30 @@ def equivalent(a, b, special, seeds=8):
             d = [(x, ra.get(x), rb.get(x)) for x in keys if ra.get(x) != rb.get(x)][:6]
             return False, (d, ea[:4], eb[:4])
     return True, None
+
+
+_EQ_SPECIAL: list = []
+
+
+def _eq_init(special) -> None:
+    _EQ_SPECIAL[:] = [special]
+
+
+def _eq_one(pair):
+    return equivalent(pair[0], pair[1], _EQ_SPECIAL[0])
+
+
+def equivalent_many(pairs: list, special) -> list:
+    """equivalent() for each (a, b), over PROBE_EQ_JOBS processes: the
+    interpreter takes milliseconds a word, and a check covers up to a few
+    hundred thousand words."""
+    jobs = int(os.environ.get("PROBE_EQ_JOBS", "16"))
+    if jobs <= 1 or len(pairs) < 2000:
+        return [equivalent(a, b, special) for a, b in pairs]
+    import multiprocessing as mp
+
+    with mp.get_context("fork").Pool(jobs, _eq_init, (special,)) as pool:
+        return pool.map(_eq_one, pairs, chunksize=256)
 
 
 def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:

@@ -438,6 +438,7 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     checked = collections.defaultdict(list)  # tag -> [(word, same)]
     bad = collections.defaultdict(list)
     stats = collections.Counter()
+    todo = []
     for w, (k, t), (_txt, locs), (gt, gops), (ht, hops) in zip(words, ref, own, gp, hp):
         if k != "ok" or model.reserved(t):
             continue
@@ -452,7 +453,9 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         if PC.is_generic(gops) and not PC.is_generic(hops):
             stats["generic"] += 1
             continue
-        ok, why = PC.equivalent(gops, hops, special)
+        todo.append((w, t, tag, gops, hops))
+    eq = PC.equivalent_many([(g, h) for _w, _t, _tag, g, h in todo], special)
+    for (w, t, tag, gops, hops), (ok, why) in zip(todo, eq):
         mn_ = t.split()[1] if t.startswith("@") else t.split()[0]
         if mn_ in _contradicted() and not (mn_ in _handwritten_ok() and tag not in TRUSTED):
             # the A100 contradicts both the template and the hand-written body
