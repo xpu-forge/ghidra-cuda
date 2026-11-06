@@ -583,9 +583,16 @@ def main(arch: int):
         # rendering and acting as unfolded; later writes read the skip list
         import fold_check as FC
 
+        def refold():
+            nonlocal E
+            E, errs_ = settle(ov)
+            return errs_
+
         try:
             FC.settle_folds(
-                arch, sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch)))
+                arch,
+                sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch))),
+                refold,
             )
         except SystemExit as e:
             print(f"folding left off: {str(e)[:300]}")
@@ -1057,6 +1064,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             set(BA.INTERCEPT_WORDS[arch])
             | {w for t in gen_tags for w in E.samples.get(t, [])}
         )
+        words = sorted(set(words) | _siblings(arch, lid, E, words))
         own = BA.corpus_owners(arch, lid, sinc, words)
         ref = nv.decode_raw(arch, words)
         gp = PC.pcode(lid, arch, words)
@@ -1472,6 +1480,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
             set(BA.INTERCEPT_WORDS[arch])
             | {w for t in gen_tags for w in E.samples.get(t, [])}
         )
+        words = sorted(set(words) | _siblings(arch, lid, E, words))
         own = BA.corpus_owners(arch, lid, sinc, words)
         ref = nv.decode_raw(arch, words)
         gp = PC.pcode(lid, arch, words)
@@ -1766,6 +1775,42 @@ def _word_variants(
             continue
         out.append(dict(c))
     return out[:limit]
+
+
+def _siblings(arch, lid, E, words, cap=32) -> set:
+    """For each form still generic on `words`, its first word with each value
+    of each enumerated group set: a form spanning several hand-written roots
+    (MUFU's function, one root per value) shows them all, so its copies
+    can follow the roots instead of one root's body taking the whole form."""
+    import pcode_check as PC
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    own = BA.corpus_owners(arch, lid, sinc, words)
+    first: dict = {}
+    for w, (_t, ops) in zip(words, PC.pcode(lid, arch, words)):
+        tag = (own.get(w) or "").split("%")[0]
+        if tag and "@" not in tag and PC.is_generic(ops):
+            first.setdefault(tag, w)
+    out: set = set()
+    for tag, w0 in first.items():
+        m = E.models.get(tag)
+        if m is None:
+            continue
+        n = 0
+        for g in m.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                continue
+            if not g.values or len(g.values) > 16:
+                continue
+            for v in g.values:
+                w = w0
+                for k, b in enumerate(g.bits):
+                    w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
+                out.add(w)
+                n += 1
+            if n >= cap:
+                break
+    return out - set(words)
 
 
 def _uniform_group(m, rows):

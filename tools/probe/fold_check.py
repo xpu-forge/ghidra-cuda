@@ -47,10 +47,12 @@ def main(arch: int) -> None:
     settle_folds(arch, sorted({int(r[0], 16) for r in rows}))
 
 
-def settle_folds(arch: int, words: list[int]) -> set:
+def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
     """Fold, compare with the unfolded grammar on `words`, skip the parents
     whose words change, until none do; leaves the folded grammar compiled
-    and returns the skip list."""
+    and returns the skip list.  `rebuild` (the build's emit-and-settle,
+    which reads the skip list and resolves clashes) replaces the plain
+    compile where the unfolded grammar does not compile."""
     L = BA.L
     sinc = L / f"sass_gen_sm{arch}.sinc"
     unf = L / f"sass_gen_sm{arch}.unfolded"
@@ -70,8 +72,6 @@ def settle_folds(arch: int, words: list[int]) -> set:
         if errs:
             raise SystemExit("\n".join(errs[:5]))
 
-    forced: set[str] = set()  # restored children that clashed: folded again
-
     def fold_compiled(skip: set) -> tuple[str, int, dict]:
         """The folded text, compiled; folds that do not compile are skipped."""
         for _ in range(40):
@@ -86,16 +86,6 @@ def settle_folds(arch: int, words: list[int]) -> set:
                 return text_f, n, mapping
             at = [int(x) for x in re.findall(rf"{sinc.name}:(\d+)", out)]
             par, traced = F.parents_at(text_f, at)
-            if not traced:
-                # a child the skip list restored that clashes with another
-                # constructor goes back into its parent's fold, as the
-                # build's clash rule would have left it out
-                tags = tag_at(text_f)
-                kids = {tags.get(n) for n in at} & skip & set(F.CAND)
-                if kids:
-                    skip -= kids
-                    forced.update(kids)
-                    continue
             if not par or not traced:
                 raise SystemExit("folded grammar does not compile:\n" + out[-1500:])
             skip |= par
@@ -120,14 +110,23 @@ def settle_folds(arch: int, words: list[int]) -> set:
         hand-written p-code.  A word that renders wrongly or not at all
         blames the folded children whose fixed fields it matches, or else
         every folded child of the fold parent that owns it; blamed children
-        are left out of the fold.  A word of a folded child takes the
+        are left out of the fold, and the build's own settling resolves the
+        clashes they bring back.  A word of a folded child takes the
         parent's body: unless that body is generic or acts like the
         hand-written language's, the child is blamed too (the p-code check
         would otherwise make the parent generic for all its words)."""
         skip = set(skipf.read_text().split()) if skipf.exists() else set()
         hw = dict(zip(words, PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)))
         for it in range(8):
-            text_f, n, mapping = fold_compiled(skip)
+            skipf.write_text("\n".join(sorted(skip)) + "\n")
+            if rebuild is not None:
+                errs = rebuild()
+                if errs:
+                    raise SystemExit("folded grammar does not compile:\n" + errs[:1500])
+                text_f, mapping = sinc.read_text(), dict(F.LAST)
+                n = len(mapping)
+            else:
+                text_f, n, mapping = fold_compiled(skip)
             pins = dict(F.PINS)
             txt = {r[0]: r for r in gcheck.check(lid, arch, words)}
             own = dict(zip(words, CT.ctors(lid, arch, words)))
@@ -153,19 +152,14 @@ def settle_folds(arch: int, words: list[int]) -> set:
                     if tg in parents:
                         kids = [c for c, p_ in mapping.items() if p_ == tg]
                 for c in kids:
-                    if c not in forced:
-                        blame[c] += 1
-            print(
-                f"round {it}: {n} folded, {len(skip)} left out, {len(forced)} folded again"
-                f" for clashes, {sum(blame.values())} word blames"
-            )
+                    blame[c] += 1
+            print(f"round {it}: {n} folded, {len(skip)} left out, {sum(blame.values())} word blames")
             if not blame:
                 break
             skip |= set(blame)
         else:
-            raise SystemExit("folds still change words after 8 rounds")
-        skipf.write_text("\n".join(sorted(skip)) + "\n")
-        print(f"sm_{arch}: {len(skip)} children left out of the fold, {len(forced)} folded again for clashes")
+            print(f"sm_{arch}: folds still blamed after 8 rounds: {sorted(blame)[:20]}")
+        print(f"sm_{arch}: {len(skip)} children left out of the fold")
         return skip
 
     folded_now = sinc.read_text()
