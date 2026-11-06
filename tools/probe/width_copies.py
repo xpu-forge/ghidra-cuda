@@ -121,13 +121,11 @@ def _apply(s: str, rule: dict) -> str:
                 blocks.append(_block(rule["comment"], f"{m.group(1)} & {root}", body))
     if not blocks:
         return s
-    if rule["place"] == "after_form":
-        at = s.index("\n\n", s.index(form + " {"))
-    else:
-        # after the last constructor of the form (the form and its copies)
-        k = s.rindex(form)
-        eol = s.index("\n", k)
-        at = eol if s[k:eol].rstrip().endswith("}") else s.index("\n }", k) + 3
+    # after the form's constructor, or after the last constructor of the
+    # form (the form and its copies); a body may hold blank lines
+    k = s.index(form + " {") if rule["place"] == "after_form" else s.rindex(form)
+    eol = s.index("\n", k)
+    at = eol if s[k:eol].rstrip().endswith("}") else s.index("\n }", k) + 3
     return s[:at] + "\n\n" + "\n\n".join(blocks) + s[at:]
 
 
