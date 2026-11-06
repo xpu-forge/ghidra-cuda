@@ -51,6 +51,15 @@ RULES = {
             r" & pf_24_31=255 & pf_38_53=0 & pf_73_75={w} & pf_91_91=0"
             r" & pt_1a2ea0531f & pt_5be6811683 & pt_7222b000dd)(?: & ldc_src)? \{{",
             "place": "after_form",
+            # a folded build leaves the zero-register child to its parent,
+            # which already has ldc_src
+            "alt": {
+                "comment": "# LDC R8, c[0x0][R16]",
+                "form": ':"LDC"^pt_afc362774a^pt_1a2ea0531f pt_5be6811683,pt_3361edb4ae'
+                " is pred_exec & pf_0_11=2946 & pf_91_91=0 & pt_1a2ea0531f"
+                " & pt_3361edb4ae & pt_5be6811683 & pt_afc362774a & ldc_src",
+                "root": "op_full=0xB82 & mem_width={w} & ldc_mode=0 & {r}",
+            },
         },
         {
             # LDG.E Rd, desc[URx][Ra.64]: a copy per width, after the form's
@@ -68,6 +77,15 @@ RULES = {
             "bodies": LDG_BODY,
             "skip_if_pinned": "pf_73_75",
             "place": "after_copies",
+            # the descriptor address in a table of its own
+            "alt": {
+                "form": ':"LDG"^"."^pt_6350198140^pt_988b607329^pt_fefee89b1c'
+                "^pt_58c0806781^pt_a01d01ae8b pt_5be6811683,pt_0c8b591969"
+                " is pred_exec & pf_0_11=2433 & pf_64_67=0 & pf_76_76=1"
+                " & pf_81_83=7 & pf_90_91=3 & pt_0c8b591969 & pt_58c0806781"
+                " & pt_5be6811683 & pt_6350198140 & pt_988b607329 & pt_a01d01ae8b"
+                " & pt_fefee89b1c",
+            },
         },
     ],
 }
@@ -118,13 +136,15 @@ def apply(dst: Path, arch: int) -> int:
     many rules were applied."""
     n = 0
     parts = sorted(dst.glob(f"sass_gen_sm{arch}_part*.sinc"))
-    for rule in RULES.get(arch, []):
+    for rule0 in RULES.get(arch, []):
+        alt = {**rule0, **rule0["alt"], "zero": None} if "alt" in rule0 else None
         for p in parts:
             s = p.read_text()
-            if rule["form"] + " {" in s:
+            rule = next((r for r in (rule0, alt) if r and r["form"] + " {" in s), None)
+            if rule:
                 p.write_text(_apply(s, rule))
                 n += 1
                 break
         else:
-            raise SystemExit(f"sm_{arch}: width-copy form not found: {rule['comment']}")
+            raise SystemExit(f"sm_{arch}: width-copy form not found: {rule0['comment']}")
     return n
