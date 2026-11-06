@@ -25,6 +25,8 @@ import re
 
 LAST: dict[str, str] = {}  # folded child tag -> parent tag, of the last fold_text
 TABLES: dict[str, str] = {}  # suffix table -> parent tag, of the last fold_text
+PINS: dict[str, set[str]] = {}  # folded child tag -> the fields it fixed, pf_<lo>_<hi>=<v>
+CAND: dict[str, str] = {}  # child tag -> parent, folded or left by the skip list
 
 
 def parents_at(text: str, lines_: list[int]) -> tuple[set[str], bool]:
@@ -99,7 +101,9 @@ def _ancestors(tag: str, ctors) -> list[str]:
 
 
 def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[str, int]:
-    """The folded grammar text and the number of constructors folded."""
+    """The folded grammar text and the number of constructors folded.  The
+    skip list names parents left unfolded, or single children left out of
+    their parent's fold."""
     skip = skip or set()
     MN = re.compile(mnemonics)
     lines = text.split("\n")
@@ -175,9 +179,11 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
             a_, b_ = map(int, re.match(r"pf_(\d+)_(\d+)=", c).groups())
             if not set(range(a_, b_ + 1)) <= opbits:
                 return None
-        return (("." + ".".join(extra)) if extra else ""), pat
+        return (("." + ".".join(extra)) if extra else ""), pat | ccons
 
     fold = collections.defaultdict(list)
+    PINS.clear()
+    CAND.clear()
     for tag, (_i, _j, text_) in ctors.items():
         if not MN.match(text_):
             continue
@@ -186,7 +192,11 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
                 continue
             q = qualifies(tag, ptag)
             if q:
-                fold[ptag].append((tag, q[0], q[1]))
+                CAND[tag] = ptag
+                if tag in skip:
+                    break  # a child the skip list leaves unfolded
+                fold[ptag].append((tag, q[0], q[1] - _parse(lines[ctors[ptag][0]])[2]))
+                PINS[tag] = q[1]
                 break
     folded = {t for kids in fold.values() for t, _s, _p in kids}
     for ptag in [p for p in fold if p in folded]:
@@ -223,6 +233,8 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
                 seen.add(key)
                 tables.append(f'{name}: "{sfx}" is ' + " & ".join(sorted(pat)) + " { }")
         tables.append(f'{name}: "" is epsilon {{ }}')
+    for t in [t for t in PINS if t not in LAST]:
+        del PINS[t]
     res = [ln for k, ln in enumerate(out) if k not in drop]
     first = next((k for k, ln in enumerate(res) if ln.startswith(":")), len(res))
     if first and res[first - 1].startswith("# "):

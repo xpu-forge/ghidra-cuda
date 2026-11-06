@@ -4,7 +4,9 @@
 
 Run after build_merged.py with PROBE_FOLD, in its environment.  Every word
 the build checked (check_merged_sm<arch>.json) is decoded with the unfolded
-grammar (sass_gen_sm<arch>.unfolded) and the folded one.  A parent whose
+grammar (sass_gen_sm<arch>.unfolded) and the folded one; where the
+unfolded grammar does not compile, the folded one is judged by nvdisasm's
+text alone.  A parent whose
 words render worse against nvdisasm, or whose p-code acts differently, goes
 on the skip list ($PROBE_WORK/fold_skip_sass_gen_sm<arch>.txt) and the fold
 is redone, until nothing differs.  A word the unfolded grammar left generic
@@ -32,6 +34,12 @@ import gcheck  # noqa: E402
 import pcode_check as PC  # noqa: E402
 
 GOOD = ("exact", "exact_float_as_bits", "exact_text_operand_count_differs")
+
+
+def _field(w: int, f: str) -> bool:
+    """Whether word w holds the value a pf_<lo>_<hi>=<v> constraint fixes."""
+    lo, hi, v = map(int, re.match(r"pf_(\d+)_(\d+)=(\d+)$", f).groups())
+    return (w >> lo) & ((1 << (hi - lo + 1)) - 1) == v
 
 
 def main(arch: int) -> None:
@@ -62,9 +70,11 @@ def settle_folds(arch: int, words: list[int]) -> set:
         if errs:
             raise SystemExit("\n".join(errs[:5]))
 
+    forced: set[str] = set()  # restored children that clashed: folded again
+
     def fold_compiled(skip: set) -> tuple[str, int, dict]:
         """The folded text, compiled; folds that do not compile are skipped."""
-        for _ in range(12):
+        for _ in range(40):
             text_f, n = F.fold_text(text_u, regex, skip)
             mapping = dict(F.LAST)
             sinc.write_text(text_f)
@@ -74,11 +84,22 @@ def settle_folds(arch: int, words: list[int]) -> set:
             out = p.stdout + p.stderr
             if not re.search(r"^ERROR|^Error", out, re.M):
                 return text_f, n, mapping
-            par, traced = F.parents_at(text_f, [int(x) for x in re.findall(rf"{sinc.name}:(\d+)", out)])
+            at = [int(x) for x in re.findall(rf"{sinc.name}:(\d+)", out)]
+            par, traced = F.parents_at(text_f, at)
+            if not traced:
+                # a child the skip list restored that clashes with another
+                # constructor goes back into its parent's fold, as the
+                # build's clash rule would have left it out
+                tags = tag_at(text_f)
+                kids = {tags.get(n) for n in at} & skip & set(F.CAND)
+                if kids:
+                    skip -= kids
+                    forced.update(kids)
+                    continue
             if not par or not traced:
                 raise SystemExit("folded grammar does not compile:\n" + out[-1500:])
             skip |= par
-        raise SystemExit("folds still do not compile after 12 rounds")
+        raise SystemExit("folds still do not compile after 40 rounds")
 
     def measure():
         txt = {r[0]: r for r in gcheck.check(lid, arch, words)}
@@ -94,18 +115,72 @@ def settle_folds(arch: int, words: list[int]) -> set:
                 out[k + 1] = m.group(1)
         return out
 
+    def settle_by_text() -> set:
+        """Without the unfolded grammar, by nvdisasm's text and the
+        hand-written p-code.  A word that renders wrongly or not at all
+        blames the folded children whose fixed fields it matches, or else
+        every folded child of the fold parent that owns it; blamed children
+        are left out of the fold.  A word of a folded child takes the
+        parent's body: unless that body is generic or acts like the
+        hand-written language's, the child is blamed too (the p-code check
+        would otherwise make the parent generic for all its words)."""
+        skip = set(skipf.read_text().split()) if skipf.exists() else set()
+        hw = dict(zip(words, PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)))
+        for it in range(8):
+            text_f, n, mapping = fold_compiled(skip)
+            pins = dict(F.PINS)
+            txt = {r[0]: r for r in gcheck.check(lid, arch, words)}
+            own = dict(zip(words, CT.ctors(lid, arch, words)))
+            pc = dict(zip(words, PC.pcode(lid, arch, words)))
+            special = PC.special_offsets([o for _, o in pc.values()] + [o for _, o in hw.values()])
+            tags = tag_at(text_f)
+            parents = set(mapping.values())
+            blame = collections.Counter()
+            for w in words:
+                kids = [c for c, pc_ in pins.items() if all(_field(w, f) for f in pc_)]
+                t = txt.get(w)
+                bad = t is None or t[3] not in GOOD
+                if not bad and kids:
+                    ob, oh = pc[w][1], hw[w][1]
+                    bad = not (PC.is_generic(ob) or PC.equivalent(ob, oh, special)[0])
+                if not bad:
+                    continue
+                if not kids:
+                    locs = own[w][1]
+                    tg = None
+                    if locs and locs[0].startswith(sinc.name + ":"):
+                        tg = tags.get(int(locs[0].split(":")[1]))
+                    if tg in parents:
+                        kids = [c for c, p_ in mapping.items() if p_ == tg]
+                for c in kids:
+                    if c not in forced:
+                        blame[c] += 1
+            print(
+                f"round {it}: {n} folded, {len(skip)} left out, {len(forced)} folded again"
+                f" for clashes, {sum(blame.values())} word blames"
+            )
+            if not blame:
+                break
+            skip |= set(blame)
+        else:
+            raise SystemExit("folds still change words after 8 rounds")
+        skipf.write_text("\n".join(sorted(skip)) + "\n")
+        print(f"sm_{arch}: {len(skip)} children left out of the fold, {len(forced)} folded again for clashes")
+        return skip
+
     folded_now = sinc.read_text()
     sinc.write_text(text_u)
     try:
         compile_()
-    except SystemExit:
+    except SystemExit as e:
+        print(f"sm_{arch}: unfolded grammar: {str(e).splitlines()[0][:200]}")
         # the build resolved its clashes on the folded grammar, so the
         # unfolded one may not compile: no baseline, the folded grammar stays
         # and the build's own checks judge it
         sinc.write_text(folded_now)
         compile_()
-        print(f"sm_{arch}: the unfolded grammar does not compile; folds kept as built")
-        return set(skipf.read_text().split()) if skipf.exists() else set()
+        print(f"sm_{arch}: the unfolded grammar does not compile; judging the folds by nvdisasm's text")
+        return settle_by_text()
     a_txt, a_pc, a_own = measure()
     a_tags = tag_at(text_u)
     hw = dict(zip(words, PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)))
