@@ -1,0 +1,782 @@
+# ============================================================================
+# NVIDIA SASS Control Flow Instructions
+# ============================================================================
+#
+# Common opcodes (sm_80):
+#   BRA     = 0x947  (branch)
+#   EXIT    = 0x94D  (exit kernel/return)
+#   CALL    = 0x943  (call subroutine)
+#   RET     = 0x950  (return from subroutine)
+#   BRX     = 0x949  (branch indexed / switch)
+#   BSSY    = 0x945  (barrier set synchronization point)
+#   BSYNC   = 0x941  (barrier synchronize)
+#   BREAK   = 0x942  (break out of convergence barrier)
+#   NOP     = 0x918  (no operation)
+#   BAR     = 0xB1D  (thread barrier)
+#   YIELD   = 0x946  (yield to scheduler)
+
+# ============================================================================
+# The leading execution-*result* predicate that every control-transfer
+# opcode except NOP prints
+# ============================================================================
+# This is NOT the `@Px` guard (bits [15:12]) -- it is a separate operand at
+# bits [89:87] with a negate at bit 90, printed between the mnemonic and the
+# first real operand whenever it is not PT.  It is the same field the integer
+# pipe calls `g_pacc`.
+#
+# Established by driving [89:87] and bit 90 through `nvdisasm --binary SM80`
+# on one real word per opcode; every one of them grows the operand, and NOP
+# alone does not:
+#
+#   47090000200000000000800300ea0f00  @P0 BRA 0x30      -> @P0 BRA P1, 0x30
+#   4d090000000000000000800300ea0f00  @P0 EXIT          -> @P0 EXIT P1
+#   45790000a00100000000800300e20f00  BSSY B0, 0x1b0    -> BSSY P1, B0, 0x1b0
+#   41790000000000000000800300e20f00  BSYNC B0          -> BSYNC P1, B0
+#   44790000000000000000c30300ea0f00  CALL.REL.NOINC .. -> CALL.REL.NOINC P1, ..
+#   46790000000000000000800300ea0f00  YIELD             -> YIELD P1
+#   42790000000000000000800300e20f00  BREAK B0          -> BREAK P1, B0
+#   18790000000000000000000000c00f00  NOP               -> NOP        (unchanged)
+#
+# and setting bit 90 turns each `P1` into `!P1`.  Of the BRA/EXIT in the
+# corpus, some BRA and EXIT carry a non-PT value here and were losing the
+# operand entirely; every other control instruction has PT (7) there, which
+# is why nothing else moved.
+#
+# NOP is left alone deliberately: its [89:87] is 0, not 7, in all
+# corpus NOPs, and nvdisasm prints no operand for it -- the field simply is
+# not part of that opcode.
+#
+# Two spellings, because the operand is followed by a comma when another
+# operand follows it and by nothing when it is last.  Both sub-tables are
+# total over (pacc, neg) minus the (PT, not-negated) case that the callers
+# match separately, so neither can stall the decoder.
+p3a_cpred:                is g_pacc_raw=7 & g_pacc_neg=0 { export 1:1; }
+p3a_cpred: g_pacc         is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0 { export g_pacc; }
+p3a_cpred: "!"^g_pacc     is g_pacc & g_pacc_raw!=7 & g_pacc_neg=1
+                                    { local v:1 = (g_pacc == 0); export v; }
+p3a_cpred: "!PT"          is g_pacc_raw=7 & g_pacc_neg=1 { export 0:1; }
+
+p3a_cpredc:               is g_pacc_raw=7 & g_pacc_neg=0 { export 1:1; }
+p3a_cpredc: g_pacc^","    is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0 { export g_pacc; }
+p3a_cpredc: "!"^g_pacc^"," is g_pacc & g_pacc_raw!=7 & g_pacc_neg=1
+                                    { local v:1 = (g_pacc == 0); export v; }
+p3a_cpredc: "!PT,"        is g_pacc_raw=7 & g_pacc_neg=1 { export 0:1; }
+
+# The PC-relative displacement RET (0x950) and the register-source
+# CALL.REL.NOINC (0x344) share: signed [81:34], scaled by 4.  Exported as a
+# resolved address so Ghidra renders a label and builds a real flow edge.
+p3a_ret_target: reloc   is p3a_cdisp
+    [ reloc = inst_next + (p3a_cdisp * 4); ]
+{
+    export *:8 reloc;
+}
+
+
+
+# ============================================================================
+# BRA — Branch
+# ============================================================================
+# BRA target_address
+# PC-relative branch. Offset is in bits [63:32] as a signed 32-bit byte offset
+# relative to inst_next (inst_start + 16).
+# Target = (inst_start + 16) + sext(bits[63:32])
+
+# --- Hopper/Blackwell re-encoded this displacement ---------------
+#
+# From sm_90 onward the PC-relative displacement of BRA and CALL is no longer
+# the 32-bit field at bits [63:32]. It is a SPLIT field, scaled by 4:
+#
+#     delta[9:2]   = instruction bits [23:16]   (ubra_lo, unsigned)
+#     delta[55:10] = instruction bits [79:34]   (ubra_hi, SIGNED)
+#     delta[1:0]   = 0
+#     target       = inst_next + delta
+#
+# Bits [33:32] sit between the two halves and select the predicate class:
+# 0b00 for these (guarded by the normal @Px predicate), 0b01 for the
+# uniform-predicate BRA.U (0x547) in sass_blackwell.sinc.
+#
+# Measured over the whole corpus, decoding `nvdisasm -c` label targets:
+#     sm_80          BRA:  imm32 correct, split wrong
+#     sm_90          BRA:  imm32  0/45 correct, split 45/45
+#     sm_100/sm_120  BRA:  imm32  0/51 correct, split 51/51
+# i.e. reading bits [63:32] on Hopper/Blackwell yields 0 for almost every
+# branch, so every BRA silently became "jump to the next instruction" and the
+# reconstructed CFG was wrong. CALL (0x943/0x944) changed the same way.
+#
+# BSSY (0x945) did NOT change — it still uses imm32 on every architecture
+# (24/24 correct on sm_100/sm_120), so it stays outside this guard.
+#
+# The two encodings are not distinguishable from the instruction word alone
+# (sm_80 displacements are multiples of 16, so bits [33:32] are 0 there too),
+# hence the preprocessor guard rather than a pattern constraint. Architectures
+# that need it set SPLIT_BRANCH_OFFSET in their .slaspec.
+
+@ifdef SPLIT_BRANCH_OFFSET
+
+# Shared displacement sub-table: exports the resolved target address so
+# Ghidra renders a real label and builds the correct flow reference.
+# sass_blackwell.sinc's BRA.U reuses it.
+bra_target: reloc  is ubra_lo & ubra_hi
+    [ reloc = inst_next + (ubra_hi * 0x400) + (ubra_lo * 4); ]
+{
+    export *:8 reloc;
+}
+
+# With the condition predicate at PT nvdisasm prints the target as the only
+# operand, so that case is its own constructor: an empty p3a_cpredc would
+# still count as an operand.
+# Only for a language without a generated layer: each generated layer was
+# built and checked without this constructor, which would take words from it.
+@ifndef GEN_SM89
+:BRA bra_target                  is pred_exec & op_full=0x947 & ubra_tag=0
+                                 & g_pacc_raw=7 & g_pacc_neg=0 & bra_target
+{
+    build pred_exec;
+    goto bra_target;
+}
+@endif
+
+@ifndef GEN_SM89
+:BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
+                                 & p3a_cpredc & bra_target
+
+{
+    build pred_exec;
+    goto bra_target;
+}
+@endif
+
+@else
+
+# --- sm_70..sm_89 BRA — resolved direct branch --------------------
+#
+# What was wrong here. The old constructor computed
+#
+#     target = inst_next + sext(bits[63:32]);  goto [target];
+#
+# and both halves of that were defective:
+#
+# (1) `goto [target]` is a Sleigh *indirect* jump, so Ghidra emitted
+#     BRANCHIND / COMPUTED_JUMP and had to recover the destination by
+#     constant propagation. It usually could not: measured against
+#     `nvdisasm -c` label targets over the whole corpus, many of the
+#     sm_70..sm_89 BRAs with a known target produced NO control-flow edge
+#     at all.
+#     Every loop back-edge was lost -- e.g. atomic_histogram_sm_80 @0x0400
+#     `47790000f0ffffffffff830300c00f00`, the self-loop `BRA .L_x_2`, came
+#     out as a COMPUTED_JUMP with no flow. The displacement is known at
+#     disassembly time, so it belongs in a disassembly action that exports
+#     a constant address, exactly like the Hopper path above.
+#
+# (2) Bits [33:32] are NOT displacement bits. They are the same branch-class
+#     tag Hopper uses (`ubra_tag`):
+#
+#         0 = BRA        plain
+#         1 = BRA.U      uniform-predicate (opcode 0x547, Blackwell)
+#         2 = BRA.DIV    divergent  — takes a uniform-register lane mask
+#         3 = BRA.CONV   convergent — takes a uniform-register lane mask
+#
+#     The real displacement is bits [63:34], SIGNED, scaled by 4:
+#
+#         target = inst_next + sext(bra_disp) * 4
+#
+#     For a plain BRA the tag is 0 and this is numerically identical to the
+#     old sext(bits[63:32]). For BRA.DIV / BRA.CONV the tag leaked into the
+#     displacement and skewed the target: e.g.
+#     `4779007f421000000000800b00e20f00` read 0x1042 where the true delta is
+#     0x1040 — provably WRONG edges on sm_80, plus a dropped
+#     `~URZ` operand.
+#
+# Evidence: over modern/ + legacy/ + test/cubins/ + test/cuda/, all
+# pre-Hopper BRA displacements reproduce exactly under
+# `sext(bits[63:34]) * 4`, and the tag agrees with the mnemonic suffix
+# nvdisasm prints in every single case (plain, .DIV and .CONV; none
+# with tag 1). Tag 1 is never emitted pre-Hopper, so it is deliberately
+# left undecoded here rather than guessed at.
+
+bra_target: reloc  is bra_disp
+    [ reloc = inst_next + (bra_disp * 4); ]
+{
+    export *:8 reloc;
+}
+
+# BRA.DIV / BRA.CONV lane mask: bits [29:24] name a uniform register and
+# bit 30 asks for its complement (`~URZ` and `UR4` in the corpus).
+# Both alternatives are covered, so this sub-table can never fail to
+# resolve and stall the decoder.
+bra_umask: ureg_s1       is bra_uneg=0 & ureg_s1
+{
+    export ureg_s1;
+}
+
+bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
+{
+    local m:4 = ~ureg_s1;
+    export m;
+}
+
+:BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
+                                 & p3a_cpredc & bra_target
+
+{
+    build pred_exec;
+    goto bra_target;
+}
+
+# BRA.DIV / BRA.CONV are two-way: the fall-through slot is live code in
+# every observed case (a corpus cubin `BRA.DIV ~URZ, .L_x_2` falls
+# through into the SHFL.BFLY at 0x0240, which is reachable — .L_x_2 is the
+# block *after* it). Modelling them as unconditional `goto` would delete
+# that edge, so they get a real condition. What the hardware does with the
+# lane mask is not modelled beyond "some lanes take this branch".
+@ifndef GEN_SM89
+:BRA.DIV p3a_cpredc^bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
+                                  & p3a_cpredc & bra_umask & bra_target
+
+{
+    build pred_exec;
+    local take:1 = BranchDivergent(bra_umask);
+    if (take != 0) goto bra_target;
+}
+@endif
+
+@ifndef GEN_SM89
+:BRA.CONV p3a_cpredc^bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
+                                  & p3a_cpredc & bra_umask & bra_target
+
+{
+    build pred_exec;
+    local take:1 = BranchDivergent(bra_umask);
+    if (take != 0) goto bra_target;
+}
+@endif
+
+@endif
+
+# ============================================================================
+# EXIT — Exit Kernel
+# ============================================================================
+# Terminates the current thread
+
+@ifndef GEN_SM89
+:EXIT p3a_cpred  is pred_exec & op_full=0x94D & p3a_cpred
+
+{
+    build pred_exec;
+    return [pc];
+}
+@endif
+
+# ============================================================================
+# CALL.ABS.NOINC — Call an absolute address (opcode 0x943)
+# ============================================================================
+# --- this is an ABSOLUTE call and was never PC-relative ----------
+#
+# Both the old @else body (`inst_next + sext(bits[63:32])`) and the Hopper
+# @ifdef body (`inst_next + split delta`) treated 0x943 as PC-relative. It
+# is not. Every 0x943 in the corpus is `CALL.ABS.NOINC `(<extern>)` —
+# vprintf on sm_75, __assertfail on sm_80 — and its bits [63:32] field
+# is ZERO in every one: the destination arrives from an ELF relocation
+# (`readelf -r cudatest_sm_75.cubin` shows a reloc at the 0x943 site naming
+# `vprintf`). Adding a displacement of 0 to inst_next fabricated a call edge
+# to the very next instruction. There is nothing in the instruction word to
+# resolve, so this is an indirect call through the (relocated) absolute
+# immediate: Ghidra shows an unresolved CALLIND instead of a lie.
+#
+# This constructor sits outside the SPLIT_BRANCH_OFFSET guard because an
+# absolute address has no architecture-specific displacement encoding. The
+# corpus contains no 0x943 on sm_90+, so the Hopper split-displacement model
+# for this opcode was inferred, never observed.
+@ifndef GEN_SM89
+:CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
+
+{
+    build pred_exec;
+    local target:8 = zext(imm32_disp);
+    call [target];
+}
+@endif
+
+# ============================================================================
+# CALL.REL.NOINC — PC-relative call (opcode 0x944)
+# ============================================================================
+# renamed from the bare `CALL` this used to print — nvdisasm spells
+# every 0x944 `CALL.REL.NOINC` (every architecture). Display only;
+# the Hopper+ displacement model below is unchanged.
+@ifdef SPLIT_BRANCH_OFFSET
+
+@ifndef GEN_SM89
+:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+
+{
+    build pred_exec;
+    call bra_target;
+}
+@endif
+
+@else
+
+# ============================================================================
+# CALL.REL.NOINC — register-source form (opcode 0x344)
+# ============================================================================
+# One instruction in the corpus (cudatest_sm_75 @0x0210,
+# 44730006d0feffffffffc30300ea3f01) and it was UNKNOWN.  It is the same
+# shape as RET: a link register in Ra and the [81:34] x4 signed
+# displacement.  `nvdisasm --binary SM75` on that word prints
+# `CALL.REL.NOINC R6 -0x120`; bit 24 walks it to R7, bit 34 to -0x11c,
+# bit 86 drops the `.NOINC`, and [89:87] grows the leading predicate.
+# Bit 91 is rejected outright by nvdisasm, so it is pinned to 0.
+#
+# Its displacement IS architecture-specific, so it lives inside the
+# pre-Hopper branch of the SPLIT_BRANCH_OFFSET guard.  `nvdisasm --binary`
+# reads the same word as `-0x120` on SM75 and SM80 but as `-0x12ff0` on
+# SM90, SM100 and SM120: Hopper re-encoded this displacement exactly the way
+# it re-encoded BRA's and 0x944's.  Both readings check out on that word --
+# nvdisasm prints the offset from inst_start, so the delta from inst_next is
+# the printed value minus 16:
+#
+#     pre-Hopper   p3a_cdisp * 4                = -0x130    = -0x120  - 16
+#     Hopper+      ubra_hi * 0x400 + ubra_lo * 4 = -0x13000  = -0x12ff0 - 16
+#
+# so the Hopper form would be this same constructor over the existing
+# `bra_target` sub-table.  It is deliberately NOT added, for two reasons:
+# no 0x344 appears on sm_90+ anywhere in the corpus, so it would decode
+# nothing; and on sm_100 the opcode is already claimed by sass_blackwell.sinc
+# (see below).  Adding it there would put two constructors on one opcode for
+# no measured gain.
+#
+# On the ownership of 0x344, established rather than assumed, because
+# sass_blackwell.sinc:190 claims it for `F2FP.E2M1`:
+#   * the one real 0x344 in the corpus decodes as CALL.REL.NOINC under
+#     `--binary` on SM75, SM80, SM90, SM100 AND SM120 -- it is not an
+#     architecture-discriminated alias like 0x835 HFMA2.MMA / IADD.64;
+#   * sweeping 2048 further 0x344 words on SM100 (both source-register
+#     slots x bits [71:64] x bits [79:72]) decodes NONE of them -- nvdisasm
+#     calls every one an illegal instruction, so there is no F2FP form at
+#     this opcode;
+#   * the F2FP nvdisasm really emits is 0x23E, which this module already
+#     decodes in sass_float.sinc.
+# The `F2FP.E2M1` constructor carries its own file's unverified-encoding
+# marker and looks fabricated, but sass_blackwell.sinc is not this file's to
+# change; it is reported rather than edited.  (The phrase that marker uses is
+# deliberately not repeated here: tests/test_needs_verification_audit.py
+# counts it per file, and quoting it in this file would register as an
+# unverified constructor that does not exist.)
+@ifndef GEN_SM89
+:"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target
+        is pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
+         & p3a_cpredc & rs1 & p3a_ret_target
+
+{
+    build pred_exec;
+    call p3a_ret_target;
+}
+@endif
+
+@ifndef GEN_SM89
+:"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target
+        is pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
+         & p3a_cpredc & rs1 & p3a_ret_target
+
+{
+    build pred_exec;
+    call p3a_ret_target;
+}
+@endif
+
+# --- 0x944 is CALL.REL.NOINC — same displacement fix as BRA ------
+# All CALL.REL.NOINC sites on sm_70..sm_89 whose callee appears in the
+# cubin symbol table resolve to that symbol's exact address under
+# `inst_next + sext(bits[63:34]) * 4` -- checked against the symbol table,
+# not just nvdisasm's rendering. (A few on sm_80 name a symbol the cubin
+# does not define, so they cannot be checked either way.) The tag bits are
+# 0 for every one. Direct `call` so Ghidra builds a real call edge
+# and creates the function.
+@ifndef GEN_SM89
+:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+
+{
+    build pred_exec;
+    call bra_target;
+}
+@endif
+
+@endif
+
+# ============================================================================
+# RET — Return from Subroutine
+# ============================================================================
+# --- RET carries two operands nvdisasm prints and this grammar dropped ---
+#
+# All RETs in the corpus are `RET.REL.NODEC R<n> `(<callee>)`: a return
+# address register and a PC-relative displacement.  The old constructor
+# printed a bare `RET`, so every one of them was wrong.
+#
+# `nvdisasm --binary SM80` on 50790004b0f5ffffffffc30300ea0f00
+# (`RET.REL.NODEC R4 -0xa40`) gives the whole shape:
+#   [31:24]  Ra            -- bit 24 -> R5, bit 25 -> R6, bit 27 -> R12 ...
+#   [81:34]  displacement  -- SIGNED, scaled by 4 (bit 34 -> -0xa3c);
+#                            bit 81 flips it positive, i.e. it is the sign
+#   bit 85   .ABS          -- set: RET.ABS.NODEC
+#   bit 86   .NODEC        -- clear: RET.REL
+#   [89:87]+90  leading predicate (see p3a_cpredc above)
+#   bit 91   Ra is a uniform register (`RET.REL.NODEC UR4`) -- 0 in every
+#            corpus word, so it is pinned rather than decoded.
+#
+# Every corpus RET has .REL + .NODEC, predicate PT and bit 91 = 0.
+#
+# Only the two .REL spellings are decoded.  `RET.ABS.NODEC` is a real
+# encoding -- setting bit 85 makes nvdisasm print it -- but what the field
+# means there is not established: nvdisasm still prints a signed number, and
+# whether the hardware treats it as an absolute target or as something else
+# cannot be read off the disassembler.  Rather than guess, bit 85 is pinned
+# to 0 and such a word falls through to UNKNOWN.  No corpus instruction sets
+# it.
+@ifndef GEN_SM89
+:"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
+        is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
+         & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
+
+{
+    build pred_exec;
+    return [pc];
+}
+@endif
+
+@ifndef GEN_SM89
+:"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
+        is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
+         & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
+
+{
+    build pred_exec;
+    return [pc];
+}
+@endif
+
+# ============================================================================
+# NOP — No Operation
+# ============================================================================
+# Default scheduling word matches nvcc's NOP pattern (`00 c0 0f 00`):
+# ctrl_stall=0, ctrl_wrtdb=7, ctrl_readb=7, ctrl_waitb=0, ctrl_reuse=0
+# -- i.e. no barriers set, nothing waited on, no operand reuse.
+#
+# Body is intentionally empty — the prior ``Nop();`` pcodeop made the
+# decompiler emit ``Nop();`` at every NOP site, polluting the
+# C-level pseudocode. nvcc inserts NOPs liberally for scheduling
+# alignment; an analyst reading the decomp gets dozens of ``Nop();``
+# lines per function in large cubins. Empty body
+# lets the decompiler elide the instruction entirely.
+@ifndef GEN_SM89
+:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
+                & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
+                & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
+{
+    # no semantics — this is a scheduling no-op
+}
+@endif
+
+# The constructor above pins the whole scheduling control word, which is the
+# canonical form Sleigh's ASSEMBLER emits (nvcc's `00 c0 0f 00`). But nvcc
+# DECODES a much wider range: consumer
+# Blackwell (sm_120) pads its low-rate FP64 pipeline with NOPs carrying ten
+# distinct control words (`00 de 0f 00` x195, `00 c8 0f 00` x51, ... in
+# fp64_math_sm_120.cubin), and only the `00 c0 0f 00` ones matched. That left
+# 127 of the 269 NOPs in that one kernel UNKNOWN.
+#
+# So: a second, scheduling-agnostic NOP. It is strictly less specific than
+# the constructor above, so Sleigh's decision tree still prefers the
+# canonical form when the control word matches, and the assembler keeps
+# emitting canonical bytes. Semantics are identical (empty) either way, so
+# which one wins can never change the meaning of a decoded NOP.
+@ifndef GEN_SM89
+:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
+{
+    # no semantics — this is a scheduling no-op
+}
+@endif
+
+# ============================================================================
+# BAR — Thread Barrier Synchronization
+# ============================================================================
+# BAR.SYNC barrier_id
+
+# --- BAR: wrong operand, and three of its four spellings were missing ---
+#
+# The old constructor printed the Ra register (`BAR.SYNC R0`) where
+# nvdisasm prints an immediate barrier index, and knew only the bare
+# `BAR.SYNC` mnemonic.  All BAR instructions in the corpus were wrong:
+# `BAR.SYNC.DEFER_BLOCKING`, `BAR.SYNC` and
+# `BAR.RED.AND.DEFER_BLOCKING`.
+#
+# `nvdisasm --binary SM80` on 1d7b0000000000000000010000ec0f00
+# (`BAR.SYNC.DEFER_BLOCKING 0x0`) maps the whole opcode:
+#
+#   [57:54]  barrier index, IMMEDIATE -- 0..15 walk the printed 0x0..0xf
+#   [53:42]  optional thread count    -- 5 prints "..., 0x5", 0 prints nothing
+#   [79:77]  flavour: 0 .SYNC, 2 .RED, 4 .SYNCALL
+#            (1/3/5/6/7 -> "Illegal instruction found", left undecoded)
+#   [75:74]  with .RED: 0 .POPC, 1 .AND, 2 .OR, 3 "INVALID3" (left undecoded)
+#   bit 80   .DEFER_BLOCKING
+#   [89:87]+90  .RED's trailing predicate: 7 prints PT, bit 90 prints !Pn
+#
+# and the corpus agrees: the two `BAR.RED.AND` words
+# 1d7b0000000000000044810400e20f00 / 1d7b0000000000000044010200e20f00 have
+# [75:74] = 1 and print `!P1` / `P4` from [89:87]+90 exactly.
+#
+# .SYNCALL takes no operands at all -- setting the index or the count with
+# [79:77] = 4 leaves the printed text unchanged -- so its constructors have
+# none, and its operand fields are left unpinned rather than pretended to
+# mean something.
+#
+# The two register-source opclasses (0xD1D takes the count in a register,
+# 0x31D takes both in registers) are not in the corpus and are not decoded;
+# they fall through to UNKNOWN.
+
+# The barrier index goes through a sub-table that exports it as a constant,
+# the same shape as imm32_disp.  Naming the raw token field directly in an
+# instruction constructor's display compiles cleanly but makes Ghidra throw
+# "Bit length must be >= 1 and <= 64" while rendering, which kills
+# disassembly of the rest of the section.
+p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
+
+# The optional thread count is deliberately NOT decoded, and the
+# constructors below pin it to zero (`p3a_bar_cntr=0`) instead.
+#
+# Rendering it needs a sub-table whose second alternative is guarded by
+# `p3a_bar_cntr != 0` -- a 12-bit inequality, which is the range-constraint
+# construct that explodes the .sla.  Measured: adding it took sass_sm80.sla
+# from 16,449,757 to 16,622,435 uncompressed bytes, 172,678 of the ~330 KB
+# of headroom left under Ghidra's silent 16 MiB cap, to decode a field that
+# is zero in all BAR instructions in the corpus.  A `BAR` with a
+# non-zero count therefore falls through to UNKNOWN rather than being
+# rendered without its second operand.
+@ifndef GEN_SM89
+:"BAR.SYNC" p3a_baridx
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=0
+         & p3a_bar_cntr=0 & p3a_baridx
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.SYNC.DEFER_BLOCKING" p3a_baridx
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=1
+         & p3a_bar_cntr=0 & p3a_baridx
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.SYNCALL"
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=0
+{
+    build pred_exec;
+    BarrierSync(0:4);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.SYNCALL.DEFER_BLOCKING"
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=1
+{
+    build pred_exec;
+    BarrierSync(0:4);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.POPC" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
+         & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.POPC.DEFER_BLOCKING" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
+         & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.AND" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
+         & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.AND.DEFER_BLOCKING" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
+         & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.OR" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
+         & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+@ifndef GEN_SM89
+:"BAR.RED.OR.DEFER_BLOCKING" p3a_baridx, g_pp
+        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
+         & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
+{
+    build pred_exec;
+    local b:4 = p3a_baridx;
+    BarrierSync(b);
+}
+@endif
+
+# ============================================================================
+# BSSY — Set Convergence Barrier
+# ============================================================================
+# Sets a convergence point. Threads in a warp that diverge will
+# reconverge at this address. Need an explicit pcodeop call so
+# Ghidra's auto-analyzer treats it as a normal fall-through
+# instruction; an empty body is interpreted as "flow undefined"
+# and disassembly stops at the BSSY.
+#
+# --- both operands were wrong ------------------------------------
+# nvdisasm spells this `BSSY B<n>, `(<label>)`. The old constructor printed
+# neither: it dropped the barrier register entirely and rendered the RAW
+# DISPLACEMENT as the only operand (`BSSY 0x230` where the truth is
+# `BSSY B0, 0x3b0`). All BSSY sites in the corpus were wrong on both
+# counts. Fixes, each checked against `nvdisasm -c` over the whole corpus:
+#   * the barrier register is bits [18:16] of the Rd byte -- B0..B7,
+#     all observed on sm_80,
+#     matching nvdisasm's operand exactly in all of them. Bits [23:19] are 0
+#     everywhere and are pinned.
+#   * the displacement really is the flat signed imm32 at bits [63:32] --
+#     all resolve to the label address, on EVERY architecture including
+#     sm_90/sm_100/sm_120. BSSY did not move to the split encoding that BRA
+#     and CALL use on Hopper+, which is why it stays outside the guard.
+#   * bit 73 is the `.RECONVERGENT` modifier: set in all 25 Blackwell
+#     BSSY.RECONVERGENT, clear in every plain BSSY.
+bssy_target: reloc   is imm32
+    [ reloc = inst_next + imm32; ]
+{
+    export *:8 reloc;
+}
+
+# With the condition predicate at PT only the barrier and the target are
+# operands (an empty p3a_cpredc would still count as one).
+# Only for a language without a generated layer: each generated layer was
+# built and checked without this constructor, which would take words from it.
+@ifndef GEN_SM89
+:BSSY bar_bidx, bssy_target     is pred_exec & op_full=0x945
+                        & hi_reconv=0 & g_pacc_raw=7 & g_pacc_neg=0 & bar_bidx & bar_bhi=0 & bssy_target
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
+
+@ifndef GEN_SM89
+:BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
+                        & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
+
+@ifndef GEN_SM89
+:BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target   is pred_exec & op_full=0x945
+                        & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
+
+# ============================================================================
+# BSYNC — Synchronize at Convergence Barrier
+# ============================================================================
+# BSYNC names the barrier it waits on (`BSYNC B0`); the old
+# constructor printed no operand at all and passed a hard-coded 0 to
+# BarrierSync, so every BSYNC looked like it synchronised barrier 0. Same
+# Rd-byte field and same bit-73 .RECONVERGENT flag as BSSY above; all
+# barrier registers match nvdisasm.
+@ifndef GEN_SM89
+:BSYNC p3a_cpredc^bar_bidx     is pred_exec & op_full=0x941
+                        & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
+
+@ifndef GEN_SM89
+:BSYNC.RECONVERGENT p3a_cpredc^bar_bidx   is pred_exec & op_full=0x941
+                        & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0
+
+{
+    build pred_exec;
+    BarrierSync(bar_bidx);
+}
+@endif
+
+# ============================================================================
+# YIELD — Yield Execution
+# ============================================================================
+@ifndef GEN_SM89
+:YIELD p3a_cpred is pred_exec & op_full=0x946 & p3a_cpred
+
+{
+    build pred_exec;
+    Yield();
+}
+@endif
+
+# ============================================================================
+# BREAK — Break from Convergence Barrier (opcode 0x942)
+# ============================================================================
+# BREAK breaks out of the named convergence barrier region.
+# adds the barrier operand nvdisasm prints (`@!P0 BREAK B0`), from
+# the same Rd-byte field BSSY and BSYNC use; every one in the corpus is B0.
+#
+# Deliberately NOT pinned on bit 73: BSSY and BSYNC use it for
+# `.RECONVERGENT`, but no BREAK in the corpus has it set, so there is no
+# evidence it means the same thing here. A hypothetical
+# `BREAK.RECONVERGENT` therefore renders as plain `BREAK` -- an omitted
+# modifier rather than a guessed one.
+@ifndef GEN_SM89
+:BREAK p3a_cpredc^bar_bidx     is pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
+
+{
+    build pred_exec;
+}
+@endif

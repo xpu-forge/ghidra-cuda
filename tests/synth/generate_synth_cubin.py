@@ -595,6 +595,16 @@ def synth_volta(c: Constructor) -> bytes:
 
     # Stamp every other constraint the parser captured.
     for key, val in c.constraints.items():
+        # Generated fields name their own bit range: pf_<lo>_<hi> covers
+        # instruction bits lo..hi of the 128-bit word.
+        m = re.fullmatch(r"pf_(\d+)_(\d+)", key)
+        if m:
+            b0, b1 = int(m.group(1)), int(m.group(2))
+            word = (hi << 64) | lo
+            mask = ((1 << (b1 - b0 + 1)) - 1) << b0
+            word = (word & ~mask) | ((int(val) << b0) & mask)
+            lo, hi = word & 0xFFFFFFFFFFFFFFFF, word >> 64
+            continue
         if key in _VOLTA_FIELD_BITS:
             half, off, width = _VOLTA_FIELD_BITS[key]
             mask = (1 << width) - 1

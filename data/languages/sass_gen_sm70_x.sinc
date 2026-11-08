@@ -1,7 +1,5 @@
-define pcodeop sass_ATOMS;
 define pcodeop sass_FLO;
 define pcodeop sass_IADD3;
-define pcodeop sass_STS;
 # ============================================================================
 # Constructors for instruction forms the generated layer above does not
 # render exactly.  Each one was checked word by word against nvdisasm.
@@ -30,7 +28,7 @@ lx_8: lx_32_39_r is lx_32_39_r { }
 lx_9: is lx_32_39=255 & lx_8 { }
 lx_9: ","^lx_8 is lx_8 { }
 lx_10: lx_7^lx_9 is lx_7 & lx_9 { }
-:"ALD"^lx_1^lx_2^lx_3 lx_4,lx_10 is pred_exec & lx_77_77=1 & lx_74_75=0 & lx_24_31!=255 & lx_125_127=0 & lx_80_104=0 & lx_78_78=0 & lx_76_76=0 & lx_40_73=0 & lx_0_11=801 & lx_1 & lx_10 & lx_2 & lx_3 & lx_4 { build pred_exec; sass_ALD(); }
+:"ALD"^lx_1^lx_2^lx_3 lx_4,lx_10 is pred_exec & lx_77_77=1 & lx_74_75=0 & lx_125_127=0 & lx_80_104=0 & lx_78_78=0 & lx_76_76=0 & lx_40_73=0 & lx_0_11=801 & lx_1 & lx_10 & lx_2 & lx_3 & lx_4 { build pred_exec; sass_ALD(); }
 lx_11: is lx_79_79=0 { }
 lx_11: ".O" is lx_79_79=1 { }
 lx_12: is lx_74_75=0 { }
@@ -89,7 +87,6 @@ lx_34: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_35: "["^lx_33^"+"^lx_34^"]" is lx_33 & lx_34 { }
 lx_35: "["^lx_33^"]" is lx_40_63=0 & lx_33 & lx_34 { }
 lx_36: lx_32_39_r is lx_32_39_r { }
-:"ATOMS"^lx_30^lx_31 lx_32,lx_35,lx_36 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_91_104=0 & lx_75_86=0 & lx_72_72=0 & lx_0_11=908 & lx_64_71=255 & lx_30 & lx_31 & lx_32 & lx_35 & lx_36 { build pred_exec; sass_ATOMS(); }
 lx_37: ".ADD" is lx_87_90=0 { }
 lx_37: ".MIN" is lx_87_90=1 { }
 lx_37: ".MAX" is lx_87_90=2 { }
@@ -118,7 +115,6 @@ lx_42: "["^lx_41^"]" is lx_24_31=255 & lx_40 & lx_41 { }
 lx_42: "["^lx_40^"]" is lx_40_63=0 & lx_40 & lx_41 { }
 lx_42: "["^lx_40^"]" is lx_24_31=255 & lx_40_63=0 & lx_40 & lx_41 { }
 lx_43: lx_32_39_r is lx_32_39_r { }
-:"ATOMS"^lx_37^lx_38 lx_39,lx_42,lx_43 is pred_exec & lx_24_31=255 & lx_125_127=0 & lx_91_104=0 & lx_75_86=0 & lx_72_72=0 & lx_0_11=908 & lx_64_71=255 & lx_37 & lx_38 & lx_39 & lx_42 & lx_43 { build pred_exec; sass_ATOMS(); }
 lx_44: ".RESULT" is lx_78_79=1 { }
 lx_45: lx_16_23_r is lx_16_23_r { }
 lx_46: lx_81_83_p is lx_81_83_p { }
@@ -207,7 +203,7 @@ lx_94: lx_24_31_r is lx_24_31_r { }
 lx_95: val is lx_32_63_s [ val = lx_32_63_s + 0; ] { export *[const]:8 val; }
 lx_96: "["^lx_94^"+"^lx_95^"]" is lx_94 & lx_95 { }
 lx_96: "["^lx_94^"]" is lx_32_63=0 & lx_94 & lx_95 { }
-:"CCTL"^lx_91^lx_92^lx_93 lx_96 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_91_104=0 & lx_81_86=0 & lx_73_77=0 & lx_64_71=0 & lx_16_23=0 & lx_0_11=2447 & lx_110_112=7 & lx_91 & lx_92 & lx_93 & lx_96 { build pred_exec; sass_CCTL(); }
+:"CCTL"^lx_91^lx_92^lx_93 lx_96 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_81_86=0 & lx_73_77=0 & lx_64_71=0 & lx_16_23=0 & lx_0_11=2447 & lx_110_112=7 & lx_91 & lx_92 & lx_93 & lx_96 { build pred_exec; sass_CCTL(); }
 lx_97: is lx_72_72=0 { }
 lx_97: ".E" is lx_72_72=1 { }
 lx_98: is lx_78_80=0 { }
@@ -235,7 +231,7 @@ lx_104: lx_24_31_r is lx_24_31_r { }
 lx_105: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_106: "["^lx_104^"+"^lx_105^"]" is lx_104 & lx_105 { }
 lx_106: "["^lx_104^"]" is lx_40_63=0 & lx_104 & lx_105 { }
-:"CCTLL"^lx_103 lx_106 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_91_104=0 & lx_64_86=0 & lx_32_39=0 & lx_16_23=0 & lx_0_11=2448 & lx_110_112=7 & lx_103 & lx_106 { build pred_exec; sass_CCTLL(); }
+:"CCTLL"^lx_103 lx_106 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_64_86=0 & lx_32_39=0 & lx_16_23=0 & lx_0_11=2448 & lx_110_112=7 & lx_103 & lx_106 { build pred_exec; sass_CCTLL(); }
 lx_107: ".PF1" is lx_87_90=0 { }
 lx_107: ".PF2" is lx_87_90=1 { }
 lx_107: ".WB" is lx_87_90=2 { }
@@ -1739,7 +1735,6 @@ lx_175: lx_165^lx_174 is lx_165 & lx_174 { }
 lx_176: lx_167^lx_168 is lx_167 & lx_168 { }
 lx_177: lx_169^lx_170 is lx_169 & lx_170 { }
 lx_178: lx_171^lx_172 is lx_171 & lx_172 { }
-:"IMAD"^".WIDE"^lx_163^lx_164 lx_175,lx_176,lx_177,lx_178,lx_173 is pred_exec & lx_74_74=1 & lx_0_11=549 & lx_113_115=7 & lx_110_112=7 & lx_163 & lx_164 & lx_173 & lx_175 & lx_176 & lx_177 & lx_178 { build pred_exec; sass_IMAD(); }
 lx_179: ".U32" is lx_73_73=0 { }
 lx_179: is lx_73_73=1 { }
 lx_180: ".X" is lx_74_74=1 { }
@@ -2072,7 +2067,6 @@ lx_189: ","^lx_182 is lx_182 { }
 lx_190: lx_181^lx_189 is lx_181 & lx_189 { }
 lx_191: lx_183^lx_184 is lx_183 & lx_184 { }
 lx_192: lx_186^lx_187 is lx_186 & lx_187 { }
-:"IMAD"^".WIDE"^lx_179^lx_180 lx_190,lx_191,lx_185,lx_192,lx_188 is pred_exec & lx_74_74=1 & lx_0_11=2085 & lx_113_115=7 & lx_110_112=7 & lx_179 & lx_180 & lx_185 & lx_188 & lx_190 & lx_191 & lx_192 { build pred_exec; sass_IMAD(); }
 lx_223: ".PASS" is lx_78_79=0 { }
 lx_223: ".CONSTANT" is lx_78_79=1 { }
 lx_223: ".STATE" is lx_78_79=2 { }
@@ -3107,7 +3101,7 @@ lx_310: lx_24_31_r is lx_24_31_r { }
 lx_311: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_312: "["^lx_310^"+"^lx_311^"]" is lx_310 & lx_311 { }
 lx_312: "["^lx_310^"]" is lx_40_63=0 & lx_310 & lx_311 { }
-:"LDL"^lx_307^lx_308 lx_309,lx_312 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_87_104=0 & lx_76_83=0 & lx_64_72=0 & lx_32_39=0 & lx_0_11=2435 & lx_307 & lx_308 & lx_309 & lx_312 { build pred_exec; sass_LDL(); }
+:"LDL"^lx_307^lx_308 lx_309,lx_312 is pred_exec & lx_125_127=0 & lx_87_104=0 & lx_76_83=0 & lx_64_72=0 & lx_32_39=0 & lx_0_11=2435 & lx_307 & lx_308 & lx_309 & lx_312 { build pred_exec; sass_LDL(); }
 lx_313: ".EF" is lx_84_86=0 { }
 lx_313: is lx_84_86=1 { }
 lx_313: ".EL" is lx_84_86=2 { }
@@ -3151,7 +3145,6 @@ lx_321: lx_24_31_r is lx_24_31_r { }
 lx_322: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_323: "["^lx_321^"+"^lx_322^"]" is lx_321 & lx_322 { }
 lx_323: "["^lx_321^"]" is lx_40_63=0 & lx_321 & lx_322 { }
-:"LDS"^lx_319 lx_320,lx_323 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_88_104=0 & lx_77_86=0 & lx_64_72=0 & lx_32_39=0 & lx_0_11=2436 & lx_87_87=0 & lx_319 & lx_320 & lx_323 { build pred_exec; sass_LDS(); }
 lx_324: ".U8" is lx_73_76=0 { }
 lx_324: ".S8" is lx_73_76=1 { }
 lx_324: ".U16" is lx_73_76=2 { }
@@ -3173,7 +3166,6 @@ lx_328: "["^lx_326^"+"^lx_327^"]" is lx_326 & lx_327 { }
 lx_328: "["^lx_327^"]" is lx_24_31=255 & lx_326 & lx_327 { }
 lx_328: "["^lx_326^"]" is lx_40_63=0 & lx_326 & lx_327 { }
 lx_328: "["^lx_326^"]" is lx_24_31=255 & lx_40_63=0 & lx_326 & lx_327 { }
-:"LDS"^lx_324 lx_325,lx_328 is pred_exec & lx_24_31=255 & lx_125_127=0 & lx_88_104=0 & lx_77_86=0 & lx_64_72=0 & lx_32_39=0 & lx_0_11=2436 & lx_87_87=0 & lx_324 & lx_325 & lx_328 { build pred_exec; sass_LDS(); }
 lx_329: ".HI" is lx_80_80=1 { }
 lx_330: lx_16_23_r is lx_16_23_r { }
 lx_331: lx_81_83_p is lx_81_83_p { }
@@ -7767,7 +7759,6 @@ lx_552: "["^lx_551^"]" is lx_24_31=255 & lx_550 & lx_551 { }
 lx_552: "["^lx_550^"]" is lx_40_63=0 & lx_550 & lx_551 { }
 lx_552: "["^lx_550^"]" is lx_24_31=255 & lx_40_63=0 & lx_550 & lx_551 { }
 lx_553: lx_32_39_r is lx_32_39_r { }
-:"STL"^lx_548^lx_549 lx_552,lx_553 is pred_exec & lx_24_31=255 & lx_125_127=0 & lx_87_104=0 & lx_76_83=0 & lx_64_72=0 & lx_16_23=0 & lx_0_11=903 & lx_110_112=7 & lx_548 & lx_549 & lx_552 & lx_553 { build pred_exec; sass_STL(); }
 lx_554: ".U8" is lx_73_75=0 { }
 lx_554: ".S8" is lx_73_75=1 { }
 lx_554: ".U16" is lx_73_75=2 { }
@@ -7781,7 +7772,6 @@ lx_556: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_557: "["^lx_555^"+"^lx_556^"]" is lx_555 & lx_556 { }
 lx_557: "["^lx_555^"]" is lx_40_63=0 & lx_555 & lx_556 { }
 lx_558: lx_32_39_r is lx_32_39_r { }
-:"STS"^lx_554 lx_557,lx_558 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_76_104=0 & lx_64_72=0 & lx_16_23=0 & lx_0_11=904 & lx_110_112=7 & lx_554 & lx_557 & lx_558 { build pred_exec; sass_STS(); }
 lx_559: ".U8" is lx_73_75=0 { }
 lx_559: ".S8" is lx_73_75=1 { }
 lx_559: ".U16" is lx_73_75=2 { }
@@ -7797,7 +7787,6 @@ lx_562: "["^lx_561^"]" is lx_24_31=255 & lx_560 & lx_561 { }
 lx_562: "["^lx_560^"]" is lx_40_63=0 & lx_560 & lx_561 { }
 lx_562: "["^lx_560^"]" is lx_24_31=255 & lx_40_63=0 & lx_560 & lx_561 { }
 lx_563: lx_32_39_r is lx_32_39_r { }
-:"STS"^lx_559 lx_562,lx_563 is pred_exec & lx_24_31=255 & lx_125_127=0 & lx_76_104=0 & lx_64_72=0 & lx_16_23=0 & lx_0_11=904 & lx_110_112=7 & lx_559 & lx_562 & lx_563 { build pred_exec; sass_STS(); }
 lx_564: ".U8" is lx_73_73=0 { }
 lx_564: is lx_73_73=1 { }
 lx_565: is lx_75_75=0 { }

@@ -1,0 +1,1088 @@
+# ============================================================================
+# NVIDIA SASS Miscellaneous Instructions
+# ============================================================================
+
+# ============================================================================
+# CS2R — Move Special Register to Register (opcode 0x805)
+# ============================================================================
+# The selector is bits [79:72], the SAME field S2R uses, not the Ra byte the
+# old constructors read.  With the selector taken from [31:24] every CS2R in
+# the corpus -- all `CS2R Rd, SRZ` -- rendered as `CS2R Rd, R0`,
+# naming a general-purpose register the instruction does not touch.
+# Driving [79:72] on
+#   example      05 78 06 00 00 00 00 00 00 ff 01 00 00 e4 0f 00
+# through `nvdisasm --binary SM80` walks the same 256-name space as S2R:
+#   0x00 SR_LANEID   0x21 SR_TID.X   0x25 SR_CTAID.X
+#   0x50 SR_CLOCKLO  0x51 SR_CLOCKHI 0x52 SR_GLOBALTIMERLO   0xff SRZ
+# so this reuses sr_src, the total 256-entry sub-table sass_memory.sinc
+# already builds for S2R (that file is included ahead of this one in every
+# slaspec).  Bit 80 is the width: set = the 64-bit default, printed with no
+# suffix, clear = ".32".  All in the corpus are the 64-bit form.
+@ifndef GEN_SM80
+:CS2R rd64, sr_src         is pred_exec & op_full=0x805 & p3m_cs2r_w=1
+                            & rd64 & sr_src
+{
+    build pred_exec;
+    rd64 = zext(sr_src);
+}
+@endif
+
+@ifndef GEN_SM80
+:"CS2R.32" rd, sr_src      is pred_exec & op_full=0x805 & p3m_cs2r_w=0
+                            & rd & sr_src
+{
+    build pred_exec;
+    rd = sr_src;
+}
+@endif
+
+# ============================================================================
+# DEPBAR — Dependency Barrier (opcode 0x91A)
+# ============================================================================
+# The old constructor printed a bare `DEPBAR` for every 0x91A word, dropping
+# the comparison and BOTH operands.  What nvdisasm prints is
+#
+#     DEPBAR.LE SB<n>, <count>
+#
+# i.e. "block until scoreboard n has at most <count> outstanding operations".
+# Losing the scoreboard makes every dependency barrier look like every other
+# one, which is exactly the information a divergence/ordering pass needs.
+#
+# Field derivation — each bit of a real corpus word was flipped and the result
+# read back from `nvdisasm --binary SM80` (base word from
+# atomic_histogram_sm_90 @0x0340, `1a79000000a000000000000000c80f00`,
+# "DEPBAR.LE SB2, 0x0"):
+#
+#     bit  47      1 = operand form (SB + count), 0 = bare `DEPBAR`
+#     bits 46:44   scoreboard index; 0..5 print SB0..SB5, 6/7 print
+#                  "INVALID6"/"INVALID7" (nvdisasm's own spelling)
+#     bits 43:38   count, printed in hex
+#     bits 37:32   an optional trailing scoreboard set, rendered ", {n}"
+#
+# Cross-check, cudatest_sm_75 @0x07d0 `1a79000040d000000000000000c80f00`:
+# it differs from the base in bits 38, 44, 45 and 46 -> count 1, scoreboard
+# 2 xor 7 = 5, and nvdisasm prints "DEPBAR.LE SB5, 0x1".
+#
+# NOT DECODED: the ", {n}" scoreboard-set form (bits 37:32 non-zero).  It does
+# not occur in the corpus, so those bits are pinned to zero here and any word
+# carrying a set falls to UNKNOWN rather than being printed without it.
+
+define pcodeop DepBarrierLE;
+
+attach names r2x_depbar_sb
+    [ "SB0" "SB1" "SB2" "SB3" "SB4" "SB5" "INVALID6" "INVALID7" ];
+
+depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
+{
+    export *[const]:4 r2x_depbar_cnt;
+}
+
+@ifndef GEN_SM80
+:"DEPBAR.LE" r2x_depbar_sb, depbar_cnt
+                          is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
+                           & r2x_depbar_form=1 & r2x_depbar_set=0
+                           & r2x_depbar_sb & r2x_depbar_sbn & depbar_cnt
+
+{
+    DepBarrierLE(r2x_depbar_sbn:1, depbar_cnt);
+}
+@endif
+
+@ifndef GEN_SM80
+:DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
+                           & r2x_depbar_form=0
+
+{
+    DepBarrier();
+}
+@endif
+
+# ============================================================================
+# WARPSYNC — Synchronize Threads in Warp (0x348 register, 0x948 immediate)
+# ============================================================================
+# Two defects, one in each form:
+#   * 0x948 is the IMMEDIATE form.  Its operand is imm32, bits [63:32], not a
+#     register; the old constructor printed the Ra byte, which is always zero
+#     here, so every `WARPSYNC 0xffffffff` rendered as `WARPSYNC R0`.
+#   * 0x348 is the register form, and its source is Rb, bits [39:32], not Ra.
+#     Same symptom.
+# Both read off `nvdisasm --binary SM80`:
+#   example      48 79 00 00 ff ff ff ff 00 00 80 03 00 e6 0f 00
+#       -> WARPSYNC 0xffffffff ; driving [63:32] walks the mask
+#   example      48 73 00 00 0c 00 00 00 00 00 80 03 00 e2 0f 00
+#       -> WARPSYNC R12        ; driving [39:32] walks the register
+# The opcode's [11:9] field is the usual source selector -- 1 = register,
+# 4 = immediate, 5 = constant bank (0xB48, `WARPSYNC c[0x1f][-0x4]`, which no
+# corpus kernel emits and which is left undecoded).
+#
+# Both forms also take an OPTIONAL leading predicate operand, bits [89:87]
+# with bit 90 negating: `WARPSYNC P6, R10` / `WARPSYNC !PT, R10`.  PT with no
+# negation is the elided default, and is what every corpus instruction
+# carries.  p3m_wpred is total over those four bits, so it can never fail to
+# resolve and halt the disassembler.
+p3m_wpred:                  is g_pacc_raw=7 & g_pacc_neg=0             { }
+p3m_wpred: g_pacc^","       is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0   { }
+p3m_wpred: "!"^g_pacc^","   is g_pacc & g_pacc_neg=1                   { }
+
+@ifndef GEN_SM80
+:WARPSYNC p3m_wpred^imm32u_disp  is pred_exec & op_full=0x948 & p3m_wpred
+                                  & imm32u & imm32u_disp
+{
+    build pred_exec;
+    WarpSync(imm32u_disp);
+}
+@endif
+
+# ============================================================================
+# USHF -- Uniform Funnel Shift (0x899)
+# ============================================================================
+# Decoded in sass_int.sinc alongside the rest of the shift family. The pair
+# that used to live here keyed the direction off bit 48 and printed the shift
+# amount as a uniform register; the direction is really g_shf_dir and the
+# amount is an immediate. Since neither pattern subsumed the other, SLEIGH
+# could not order them and the stale pair -- which matches every real USHF,
+# all of which have bit 48 clear -- shadowed the correct constructors and
+# rendered every USHF.L as USHF.R with two invented operands.
+
+# ============================================================================
+# SHFL — Warp Shuffle (mode + operand forms, empirically derived)
+# ============================================================================
+#
+# nvdisasm renders the Volta+ shuffle as
+#
+#     SHFL.<MODE> Pd, Rd, Ra, <b>, <c>
+#
+# where <MODE> is IDX / UP / DOWN / BFLY, Pd says whether the source lane was
+# in range, <b> is the lane index or delta and <c> the clamp/segment mask.
+# What this grammar used to do instead:
+#
+#   * 0xF89 printed a bare `SHFL` with no mode at all and read its 3rd source
+#     from `rs3` (bits [47:40]), covering all four modes.
+#   * 0x389 was hard-labelled `SHFL.BFLY`; nvdisasm says the instances at
+#     that opcode are IDX, UP and BFLY. e.g. the example
+#     `89730a141300000013000e0000e20f00` is `SHFL.IDX PT, R10, R20, R19, R19`
+#     and decoded as `SHFL.BFLY R10,R20,R19,R0` -- wrong mode, and a
+#     fabricated R0 because the 3rd source was read from rs3 (always 0 here)
+#     instead of hi_rs (bits [71:64]).
+#   * 0x589 was hard-labelled `SHFL.IDX` for the same reason.
+#
+# The mode is a 2-bit field at bits [59:58]: 0=IDX 1=UP 2=DOWN 3=BFLY -- the
+# same ordering the Pascal encoding (0xEF17) uses. The destination predicate
+# is `hi_pd`, bits [83:81], shared with ISETP. The two source operands are
+# selected by op_full[11:9]:
+#
+#     0x389   b = Rb  (bits [39:32])     c = Rc  (hi_rs, bits [71:64])
+#     0x589   b = Rb  (bits [39:32])     c = imm (bits [47:40])
+#     0x989   b = imm (bits [57:53])     c = Rc  (hi_rs)     <- sass_memory.sinc
+#     0xF89   b = imm (bits [57:53])     c = imm (bits [47:40])
+#
+# Re-rendering every SHFL in the corpus straight from the raw bytes with this
+# model reproduces nvdisasm's text exactly for all of them (0x389,
+# 0x989, 0xF89). With the constructors below in place Ghidra now
+# matches nvdisasm on all of the 0x389 + 0xF89 sites; the remaining ones
+# are the 0x989 form noted below, which this change does not touch. The two
+# 0x589 forms come from a purpose-built probe kernel (variable lane +
+# compile-time width) since the corpus contains none.
+#
+# NOT FIXED HERE: 0x989 (`SHFL.UP`) lives in
+# sass_memory.sinc, which this change does not touch. Its mnemonic happens to be
+# right -- every 0x989 in the corpus really is .UP -- but it reads its 3rd and
+# 4th operands from rs2/rs3, both of which are always 0 there, so it prints
+# `SHFL.UP Rd, Ra, R0, R0` where the truth is `SHFL.UP Pd, Rd, Ra, <imm>, Rc`.
+# It needs the same treatment.
+
+# Print-only wrappers for the two immediate operand slots (same trick
+# imm32_disp uses: clamp the handle so the 128-bit parent token does not
+# leak into Scalar.<init>).
+shfl_b_imm: shfl_bimm   is shfl_bimm  { export *[const]:1 shfl_bimm; }
+shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
+
+# 0xF89 — immediate lane + immediate clamp
+@ifndef GEN_SM80
+:"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm
+                        is pred_exec & op_full=0xF89 & shfl_mode
+                         & hi_pd & rd & rs1 & shfl_b_imm & shfl_c_imm
+
+{
+    build pred_exec;
+    rd = ShflSync(rs1, shfl_b_imm, shfl_c_imm);
+    hi_pd = ShflPred(shfl_b_imm);
+}
+@endif
+
+# ============================================================================
+# VOTE / VOTEU — Warp Vote  (mode + both predicate operands)
+# ============================================================================
+#
+# nvdisasm renders these as
+#
+#     VOTE.<MODE>  Rd, Pd, Ps          (Rd omitted when it is RZ)
+#     VOTEU.<MODE> URd, UPd, Ps
+#
+# The old constructors printed `VOTE.ANY rd, rs1` / `VOTEU.ANY ureg_d, rs1`.
+# `rs1` (bits [31:24]) is ZERO in all votes in the corpus, so the second
+# operand was always a fabricated `R0`, BOTH real predicate operands were
+# lost, and .ALL was mislabelled as .ANY. Concretely:
+#   warp_reduce_sm_80 @0x01b0 `0678ff00000000000001000000e20f00`
+#       nvdisasm: VOTE.ANY P0, P0        old decode: VOTE.ANY RZ,R0
+#   example                  `0678ff00000000000000000400e20f00`
+#       nvdisasm: VOTE.ALL P0, !P0       old decode: VOTE.ANY RZ,R0
+# Losing Ps is what makes this matter: the whole point of a VOTE is which
+# predicate the warp is voting on, and divergence analysis reads that operand.
+#
+# Fields, from correlating every bit of all votes against nvdisasm's text:
+#     bits [79:72]  mode      0 = .ALL, 1 = .ANY. No other value
+#                             occurs, so no other value is decoded -- .EQ and
+#                             friends stay UNKNOWN rather than being guessed.
+#     bits [83:81]  Pd        the predicate destination (hi_pd; UPd for VOTEU)
+#     bits [89:87]  Ps        the predicate being voted on
+#     bit  [90]     negate Ps ("!P0")
+# Bits [63:32] and [31:24] are zero in every sample and stay undecoded.
+
+vote_src: hi_vpred        is hi_vpred_neg=0 & hi_vpred
+{
+    export hi_vpred;
+}
+
+vote_src: "!"^hi_vpred    is hi_vpred_neg=1 & hi_vpred
+{
+    local n:1 = hi_vpred == 0;
+    export n;
+}
+
+# Rd is renamed through a sub-table so the RZ-elided form below can exist
+# without the synth-grammar operand-count check tripping over it.
+vote_rd: rd               is rd
+{
+    export rd;
+}
+
+# --- VOTE (0x806) ---------------------------------------------------------
+# nvdisasm omits the ballot destination when it is RZ, so
+# there are two constructors. rd_raw is pinned in the PARENT pattern of each,
+# never only inside a sub-table -- a sub-table that can fail to resolve stops
+# the decoder dead at that address.
+@ifndef GEN_SM80
+:"VOTE.ALL" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+                         & hi_vote_mode=0 & rd_raw!=0xff
+                         & vote_rd & hi_pd & vote_src
+{
+    build pred_exec;
+    vote_rd = VoteBallot(vote_src);
+    hi_pd = VoteAll(vote_src);
+}
+@endif
+
+@ifndef GEN_SM80
+:"VOTE.ALL" hi_pd, vote_src           is pred_exec & op_full=0x806
+                         & hi_vote_mode=0 & rd_raw=0xff
+                         & hi_pd & vote_src
+{
+    build pred_exec;
+    hi_pd = VoteAll(vote_src);
+}
+@endif
+
+@ifndef GEN_SM80
+:"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+                         & hi_vote_mode=1 & rd_raw!=0xff
+                         & vote_rd & hi_pd & vote_src
+{
+    build pred_exec;
+    vote_rd = VoteBallot(vote_src);
+    hi_pd = VoteAny(vote_src);
+}
+@endif
+
+@ifndef GEN_SM80
+:"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
+                         & hi_vote_mode=1 & rd_raw=0xff
+                         & hi_pd & vote_src
+{
+    build pred_exec;
+    hi_pd = VoteAny(vote_src);
+}
+@endif
+
+# --- VOTEU (0x886) — uniform destination pair -----------------------------
+# All in the corpus are `VOTEU.ANY URd, UPT, PT`; the .ALL encoding is
+# assumed to mirror VOTE's (mode field = 0) but is NOT observed, so it is
+# not decoded.
+@ifndef GEN_SM80
+:"VOTEU.ANY" ureg_d, hi_upd, vote_src  is pred_exec & op_full=0x886
+                         & hi_vote_mode=1 & ureg_d & hi_upd & vote_src
+{
+    build pred_exec;
+    ureg_d = VoteBallot(vote_src);
+    hi_upd = VoteAny(vote_src);
+}
+@endif
+
+# ============================================================================
+# UFLO / FLO — find leading one (0x2BD uniform, 0xD00 uniform-source)
+# ============================================================================
+# Two defects, both measured against the corpus:
+#
+#   * UFLO (0x2BD) read its source from `ureg_s1` (bits 29:24).  That byte is
+#     ZERO in every UFLO in the corpus, so every one of them decoded as
+#     `UFLO.U32 URd, UR0` -- a fabricated operand.  The source is really
+#     `ureg_s2`, bits 37:32.  Driving bits 37:32 through
+#     `nvdisasm --binary SM80` on atomic_histogram_sm_90 @0x0100
+#     (`bd7204000400000000000e0800ce0f00` = "UFLO.U32 UR4, UR4") moves the
+#     printed source register; driving bits 29:24 does not move anything.
+#
+#   * The body was `ureg_d = ureg_s1`, a plain 32-bit register copy.  Find-
+#     leading-one returns a bit index in [0,31] (or 0xFFFFFFFF for a zero
+#     input), so modelling it as a copy tells every downstream range analysis
+#     that a provably 5-bit value is an arbitrary 32-bit one.  It is now a
+#     pcodeop, the same treatment sass_float.sinc gives the real FLO (0x300).
+#
+# Modifier bits, from the same sweep (they are the ones sass_float.sinc
+# already names for FLO, and they mean the same thing here):
+#     bit 63   "~" -- invert the source before searching
+#     bit 73   0 => ".U32"; 1 => signed, and the suffix is elided
+#     bit 74   ".SH"
+#     bits 83:81  an optional uniform-predicate destination.  It is UPT
+#                 (= 7, elided) in all corpus UFLO, and is pinned to that
+#                 here; a word that writes a real UPd falls to UNKNOWN rather
+#                 than printing without it.
+#
+# 0xD00 is the same operation with a general-register destination and a
+# uniform-register source (op_full[11:9] = 6 is the uniform-source form; see
+# sass_base.sinc).  It used to be declared `FLO.U32 rd, rs1`, reading bits
+# 31:24 -- the wrong slot -- and lifting as a register copy.  It does not
+# occur in the corpus; `nvdisasm --binary SM80` decodes the pattern as
+# "FLO.U32 R4, UR4", which is what is modelled below.
+
+define pcodeop UniformFindLeadingOne;
+define pcodeop FindLeadingOne;
+
+uflo_src: ureg_s2         is hf_negb=0 & ureg_s2  { export ureg_s2; }
+uflo_src: "~"^ureg_s2     is hf_negb=1 & ureg_s2  { local v:4 = ~ureg_s2; export v; }
+
+uflo_t:   ".U32"          is g_signed=0 { }
+uflo_t:                   is g_signed=1 { }
+uflo_sh:                  is hf_flosh=0 { }
+uflo_sh:  ".SH"           is hf_flosh=1 { }
+
+@ifndef GEN_SM80
+:"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src
+                             is pred_exec & op_full=0x2BD & g_pd_raw=7
+                              & uflo_t & uflo_sh & ureg_d & uflo_src
+
+{
+    build pred_exec;
+    build uflo_src;
+    ureg_d = UniformFindLeadingOne(uflo_src);
+}
+@endif
+
+@ifndef GEN_SM80
+:"FLO"^uflo_t^uflo_sh rd, uflo_src
+                             is pred_exec & op_full=0xD00 & g_pd_raw=7
+                              & uflo_t & uflo_sh & rd & uflo_src
+
+{
+    build pred_exec;
+    build uflo_src;
+    rd = FindLeadingOne(uflo_src);
+}
+@endif
+
+# ============================================================================
+# REDUX — Warp Reduction (opcode 0x3C4)
+# ============================================================================
+# The old constructor printed `REDUX Rd, Ra` for every 0x3C4 word.  Three
+# things were wrong with that, and all three matter:
+#
+#   * the operation (.MAX / .MIN / .AND / .OR / .XOR / .SUM) was dropped, so
+#     a max-reduction and a min-reduction were literally the same instruction
+#     in both the text and the p-code;
+#   * the type suffix (.S32 / unsigned) was dropped with it;
+#   * the destination is a UNIFORM register.  Writing general R5 left UR5 --
+#     which the very next instruction reads -- undefined.
+#
+# All REDUX in the corpus are REDUX.MAX.S32 / REDUX.MIN.S32 writing a UR.
+# The two fields were derived by driving them over their full range on a real
+# corpus word (atomic_histogram_sm80 @0x01d0,
+# `c4730504000000000002010000620e00`, "REDUX.MIN.S32 UR5, R4") through
+# `nvdisasm --binary SM80`:
+#
+#     bits 80:78 = operation
+#         0 -> "REDUX"        (no suffix)      3 -> "REDUX.SUM"
+#         1 -> "REDUX.OR"                      4 -> "REDUX.MIN"
+#         2 -> "REDUX.XOR"                     5 -> "REDUX.MAX"
+#         6 -> "REDUX.INVALID6"   7 -> "REDUX.INVALID7"
+#     bit 73     = 1 -> ".S32", 0 -> no type suffix   (the shared `g_signed`)
+#
+# Codes 6 and 7 are the ones nvdisasm itself calls INVALID; they are left
+# undecoded rather than aliased onto a real reduction.  Bits 72 and 74 have
+# no effect on the printed text and are not constrained.
+#
+# Each operation gets its own pcodeop so MIN and MAX stay distinguishable
+# after lifting; MIN/MAX additionally take the signedness as an operand,
+# since a signed and an unsigned minimum are different functions.
+
+define pcodeop ReduxAnd;
+define pcodeop ReduxOr;
+define pcodeop ReduxXor;
+define pcodeop ReduxSum;
+define pcodeop ReduxMin;
+define pcodeop ReduxMax;
+
+redux_ty: ".S32"          is g_signed=1 { }
+redux_ty:                 is g_signed=0 { }
+
+@ifndef GEN_SM80
+:"REDUX"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=0
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    ureg_d = ReduxAnd(rs1);
+}
+@endif
+
+@ifndef GEN_SM80
+:"REDUX.OR"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=1
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    ureg_d = ReduxOr(rs1);
+}
+@endif
+
+@ifndef GEN_SM80
+:"REDUX.XOR"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=2
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    ureg_d = ReduxXor(rs1);
+}
+@endif
+
+@ifndef GEN_SM80
+:"REDUX.SUM"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=3
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    ureg_d = ReduxSum(rs1);
+}
+@endif
+
+@ifndef GEN_SM80
+:"REDUX.MIN"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=4
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    local sgn:1 = g_signed;
+    ureg_d = ReduxMin(rs1, sgn);
+}
+@endif
+
+@ifndef GEN_SM80
+:"REDUX.MAX"^redux_ty ureg_d, rs1
+                          is pred_exec & op_full=0x3C4 & r2x_redux_op=5
+                           & g_signed & redux_ty & ureg_d & rs1
+{
+    build pred_exec;
+    local sgn:1 = g_signed;
+    ureg_d = ReduxMax(rs1, sgn);
+}
+@endif
+
+# ============================================================================
+# ATOMG — global atomics (0x3A9 CAS, 0x3A8 / 0x9A8 EXCH)
+# ============================================================================
+# The old constructors printed `ATOMG.E.CAS Rd, Ra, Rb, Rc` with Rc read from
+# the wrong slot, no brackets around the address, no predicate result and no
+# scope, against nvdisasm's
+#     ATOMG.E.CAS.STRONG.GPU PT, RZ, [R8], R2, R3
+# -- one in every kernel in the corpus that does an atomic.
+# Every field below was driven on
+#   atomic_histogram_sm_100 @  a9 73 ff 08 02 00 00 00 03 e1 1e 00 00 64 03 00
+#   atomic_histogram_sm_80  @  a8 79 ff 04 03 00 00 00 c6 e1 1e 0c 00 e2 0f 00
+# through `nvdisasm --binary`:
+#   bit  72       .E
+#   bits [76:73]  data type: 0 = (none) 1 = .S32 2 = .64 3 = .F32.FTZ.RN
+#                 4 = .F16x2.RN 5 = .S64 6 = .F64.RN, 7-15 print "INVALIDn".
+#                 Only type 0 occurs in the corpus; the rest are left
+#                 undecoded rather than guessed at operand width.
+#   bits [80:77]  scope + strength, from the architecture's table (the same
+#                 r2m_sems the reductions use -- ATOMG is a store spelling,
+#                 entry 4 is .STRONG.SM.PRIVATE on Ampere).  This is why the
+#                 sm_70/72/75 atomics, which carry field value 10, printed
+#                 nothing at all before: the suffix was simply absent.
+#   bits [83:81]  the predicate RESULT operand, printed first (PT when unused)
+#   bit  84       0 = .EF     bit 85 = .LU     bit 86 = .NA
+#   bits [39:32]  Rb -- the swap/exchange value
+#   bits [71:64]  Rc -- CAS's compare value (`[71:64]=3` prints R3, `=0xff`
+#                 prints RZ); on 0x9A8 the same bits are the uniform-register
+#                 / descriptor slot instead, which is why EXCH takes a
+#                 different address form from CAS.
+#
+# Addressing splits three ways, and all three are in the corpus:
+#   0x3A9 CAS   -- `[R8]`, no `.64` suffix, 24-bit displacement.  Every
+#                  architecture from sm_70 to sm_120 emits this opcode.
+#   0x3A8 EXCH  -- same shape, sm_70/72/75 only.
+#   0x9A8 EXCH  -- `[R4.64]`, and `desc[UR6][R4.64]` from Hopper on, sm_80+.
+p3m_aoff23_d: p3m_atom_off23  is p3m_atom_off23
+{
+    export *[const]:4 p3m_atom_off23;
+}
+
+@ifdef p3m_BLACKWELL
+p3m_adisp:                        is p3m_atom_off23=0                     { export 0:8; }
+p3m_adisp: "+"^p3m_aoff23_d       is p3m_atom_off23 & p3m_aoff23_d
+{
+    local d:8 = p3m_atom_off23;
+    export d;
+}
+@else
+p3m_adisp:                        is mem_off24=0                          { export 0:8; }
+p3m_adisp: "+"^mem_off24_d        is mem_off24 & mem_off24_d
+{
+    local d:8 = mem_off24;
+    export d;
+}
+@endif
+
+# The descriptor prefix on 0x9A8. Unlike the loads and stores this is not
+# gated on a bit: the same word prints `[R4.64]` under SM80 and
+# `desc[UR6][R4.64]` under SM90/SM100, so it follows the same
+# MEM_DESC_ADDRESSING seam sass_memory.sinc derives from the slaspec.
+@ifdef MEM_DESC_ADDRESSING
+p3m_adesc: "desc["^ureg_hi^"]"    is ureg_hi   { }
+@else
+p3m_adesc:                        is epsilon   { }
+@endif
+
+p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
+{
+    local a:8 = addr64 + p3m_adisp;
+    export a;
+}
+
+@ifndef GEN_SM80
+:"ATOMG.E.CAS"^r2m_sems hi_pd, rd, p3m_taddr, rs2, hi_rs
+                          is pred_exec & op_full=0x3A9 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_taddr & rs2 & hi_rs & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicCAS(p3m_taddr, rs2, hi_rs);
+}
+@endif
+
+# Volta/Turing spelling of the exchange. nvcc emits 0x3A8 on sm_70/72/75,
+# where sm_80+ uses 0x9A8 below.
+@ifndef GEN_SM80
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_taddr, rs2
+                          is pred_exec & op_full=0x3A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_taddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_taddr, rs2);
+}
+@endif
+
+# Blackwell rebuilt this opclass's upper half. Bit 76, which sm_80..sm_90
+# read as the top bit of a 4-bit type selector, is the descriptor switch
+# there, and bit 63 -- the displacement's sign bit everywhere else -- is a
+# mode selector nvdisasm rejects the word without:
+#   $ nvdisasm -b SM100 a8 79 ff 08 03 04 00 80 06 f1 1e 0c ...
+#       ATOMG.E.EXCH.STRONG.GPU PT, RZ, desc[UR6][R8.64+0x4], R3
+#     bit 76 -> 0 gives [R8.64+UR6+0x4]; bit 63 -> 0 is rejected outright;
+#     bit 71 -> 1 gives desc[UR134], so the handle is the full byte [71:64].
+#   $ nvdisasm -b SM90  <same bytes>
+#       ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R8.U32+UR6+-0x7ffffc], R3
+# Only the descriptor form (bit 76 set) occurs; the addend form it would take
+# with bit 76 clear is left undecoded rather than guessed.
+@ifdef p3m_BLACKWELL
+@ifndef GEN_SM80
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=1 & hi_pd2=1
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@endif
+@else
+@ifdef GEN_SM80
+@define ATOMG_EXCH_ONLY ""
+@endif
+@ifdef GEN_SM86
+@define ATOMG_EXCH_ONLY ""
+@endif
+@ifdef GEN_SM89
+@define ATOMG_EXCH_ONLY ""
+@endif
+@ifdef ATOMG_EXCH_ONLY
+# The address printed here has no uniform register: only the exchange
+# operation (bits 87-90 = 8) is taken, with URZ in bits 64-69 or, with a
+# memory descriptor (bit 71), the descriptor not shown (bit 101 clear); the
+# generated constructors decode the other operations and forms.
+@ifndef GEN_SM80
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & atoms_op=8 & p3m_mem_ur_off=0 & g_ureg_hi_raw=63
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@endif
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & atoms_op=8 & p3m_mem_ur_off=1 & lx_101_101=0
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@else
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
+                          is pred_exec & op_full=0x9A8 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & hi_pd2=1
+                           & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
+{
+    build pred_exec;
+    rd = AtomicExch(p3m_aaddr, rs2);
+}
+@endif
+@endif
+
+# ============================================================================
+# CREDUX — Cross-lane reduction into a uniform register (opcode 0x2CC)
+# ============================================================================
+# Blackwell (sm_100/sm_120). The MAX and MIN forms differ only in bits 72-79:
+#   CREDUX.MAX.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 02 ...
+#   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
+:CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
+                              & hi_redux_mode=0x02
+
+{
+    build pred_exec;
+    ureg_d = Redux(rs1);
+}
+
+:CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
+                              & hi_redux_mode=0x82
+
+{
+    build pred_exec;
+    ureg_d = Redux(rs1);
+}
+
+# ============================================================================
+# RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
+# ============================================================================
+
+# ============================================================================
+# POPC — Population Count (opcode 0x309)
+# ============================================================================
+# The source is Rb, bits [39:32], not the Ra byte: driving [39:32] on
+#   warp_reduce_sm_80  09 73 00 00 08 00 00 00 00 00 00 00 00 62 0e 00
+#     -> POPC R0, R8   (0x08 -> R8, 0x09 -> R9, 0xff -> RZ)
+# walks the printed source, while driving [31:24] changes nothing.  Every
+# POPC in the corpus, on every architecture from sm_70 to sm_120, named R0
+# before this.  (The uniform-source form at 0xD09 already reads ureg_s2, which
+# is the same slot.)
+@ifndef GEN_SM80
+:POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
+
+{
+    build pred_exec;
+    rd = popcount(rs2);
+}
+@endif
+
+# ============================================================================
+# SHF — funnel shift, register-shift / immediate-Rc form (opcode 0x419)
+# ============================================================================
+# The pair that used to live here keyed the direction off bit 48 and read the
+# two sources from rs2 (39:32) and rs3 (47:40).  Every bit of that is wrong:
+#
+#   * the direction is `g_shf_dir`, bit 76 (1 = .R, 0 = .L) -- exactly the
+#     defect sass_int.sinc records for the other four SHF opcodes;
+#   * bits 63:32 are a 32-bit immediate, not two register bytes;
+#   * the type (.U32/.S32/.U64/.S64) and .HI were dropped entirely.
+#
+# The 0x419 words in the corpus have this form, e.g.
+#     `1974161dffffffff1202010000e20f00` -> SHF.L.U64.HI R22, R29, R18, 0xffffffff
+# and they decoded as `SHF.R R22, R29, R255, R255`: wrong direction, wrong
+# type, two fabricated operands.
+#
+# 0x419 is the one operand form the SHF family sub-table in sass_int.sinc does
+# not cover, and it is not the "immediate source-B" form its opcode bits
+# suggest: driving the word through `nvdisasm --binary SM80` shows that
+# changing bits 71:64 moves the THIRD printed operand (the shift amount) and
+# changing bits 63:32 moves the FOURTH (Rc):
+#     000fe20000010207ffffffff1d167419 -> SHF.L.U64.HI R22, R29, R7,  0xffffffff
+#     000fe20000010212112233441d167419 -> SHF.L.U64.HI R22, R29, R18, 0x11223344
+# So for 0x419 the shift amount is hi_rs and Rc is the 32-bit immediate --
+# the reverse of the 0x819 form.
+#
+# LIMIT OF THE EVIDENCE: only the .L / .U64 / .HI combination is observed, and
+# only that combination is decoded.  The modifier bits are pinned, so the
+# other fifteen combinations fall to UNKNOWN instead of being printed with a
+# modifier set nothing supports.  (The four operand forms that sass_int.sinc
+# already models -- 0x219 / 0x819 / 0xA19 / 0xC19 -- are untouched here.)
+@ifndef GEN_SM80
+:"SHF.L.U64.HI" rd, rs1, hi_rs, imm32u_disp
+                           is pred_exec & op_full=0x419
+                            & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
+                            & rd & rs1 & hi_rs & imm32u_disp
+
+{
+    build pred_exec;
+    local n:4 = hi_rs & 0x3f;
+    local v:8 = (zext(imm32u_disp) << 32) | zext(rs1);
+    local sres:8 = v << zext(n);
+    rd = sres(4);
+}
+@endif
+
+# ============================================================================
+# MEMBAR — Memory Barrier (opcode 0x992)
+# ============================================================================
+@ifndef GEN_SM80
+:MEMBAR                    is pred_exec & op_full=0x992
+
+{
+    build pred_exec;
+    MemBar();
+}
+@endif
+
+# ============================================================================
+# ERRBAR — Error Barrier (opcode 0x9AB)
+# ============================================================================
+@ifndef GEN_SM80
+:ERRBAR                    is pred_exec & op_full=0x9AB
+
+{
+    build pred_exec;
+    ErrBar();
+}
+@endif
+
+# ============================================================================
+# CCTL — Cache Control (opcode 0x98F)
+# ============================================================================
+@ifndef GEN_SM80
+:CCTL                      is pred_exec & op_full=0x98F
+
+{
+    build pred_exec;
+    CacheCtl();
+}
+@endif
+
+# ============================================================================
+# 0x3C2 — WITHDRAWN (it is not LDGSTS)
+# ============================================================================
+# This opcode carried a `LDGSTS rd, rs1, rs2` constructor.  0x3C2 does not
+# occur anywhere in the corpus, and `nvdisasm --binary SM80` decodes the
+# pattern as
+#
+#     R2UR P0, UR4, R5
+#
+# -- a register-to-uniform-register move with a predicate destination, not an
+# async global-to-shared copy.  Since the mnemonic, the operand shape and the
+# semantics were all wrong and there is no corpus evidence to model the real
+# instruction against, the constructor is withdrawn rather than replaced:
+# 0x3C2 now falls to UNKNOWN.
+
+# ============================================================================
+# POPC — Population Count, uniform-register source (opcode 0xD09)
+# ============================================================================
+# 0xD09 is the uniform-source form of POPC (op_full[11:9] = 6).  The old
+# constructor read `rs1` (bits 31:24), the general-register A slot, which is
+# not where this form keeps its operand.  `nvdisasm --binary SM80` decodes
+# the pattern as "POPC R4, UR4", i.e. the source is `ureg_s2` (bits 37:32).
+# 0xD09 does not occur in the corpus, so this is an encoding fix, not a
+# measured one.  (The register-source POPC at 0x309, seen in the corpus,
+# does read rs1, and is correct as written further up this file.)
+@ifndef GEN_SM80
+:POPC rd, ureg_s2         is pred_exec & op_full=0xD09 & rd & ureg_s2
+
+{
+    build pred_exec;
+    rd = popcount(ureg_s2);
+}
+@endif
+
+# ============================================================================
+# SHFL — register-lane operand forms (see the block at the top of this file)
+# ============================================================================
+
+# 0x589 — register lane + immediate clamp. Not present anywhere in the
+# corpus; both operand slots were pinned with a probe kernel compiled for
+# sm_80 (`__shfl_sync(mask, v, lane, 32)` with a runtime `lane`):
+#   897504000d1f000000000e0000e84f00  ->  SHFL.IDX  PT, R4, R0, R13, 0x1f
+#   897506000d1f000800000e0000280e00  ->  SHFL.DOWN PT, R6, R0, R13, 0x1f
+#   897507000d1f000c00000e0000e80f00  ->  SHFL.BFLY PT, R7, R0, R13, 0x1f
+@ifndef GEN_SM80
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm
+                        is pred_exec & op_full=0x589 & shfl_mode
+                         & hi_pd & rd & rs1 & rs2 & shfl_c_imm
+
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, shfl_c_imm);
+    hi_pd = ShflPred(rs2);
+}
+@endif
+
+# 0x389 — register lane + register clamp.
+@ifndef GEN_SM80
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
+                        is pred_exec & op_full=0x389 & shfl_mode
+                         & hi_pd & rd & rs1 & rs2 & hi_rs
+
+{
+    build pred_exec;
+    rd = ShflSync(rs1, rs2, hi_rs);
+    hi_pd = ShflPred(rs2);
+}
+@endif
+
+# ============================================================================
+# B2R.RESULT — Barrier to Register (opcode 0x31C)
+# ============================================================================
+# The old constructor printed `B2R Rd, Ra`, reading a second *register*
+# operand out of bits 31:24.  The 0x31C words in the corpus are
+#
+#     B2R.RESULT RZ, P0
+#
+# -- the second operand is a PREDICATE destination, not a source register,
+# and the `.RESULT` modifier was missing.  Sweeping every bit of
+# `1c73ff00000000000040000000220e00` through `nvdisasm --binary SM80`:
+#
+#     bits 79:78   form.  1 = ".RESULT" (predicate destination at 83:81);
+#                  0 prints "B2R Rd, 0x0", an immediate form.
+#     bits 83:81   the destination predicate
+#     bits 31:24   have no effect on the printed text at all
+#
+# Only the .RESULT form occurs, so only it is decoded; the immediate form is
+# left to UNKNOWN rather than guessed at.
+define pcodeop B2rResult;
+
+@ifndef GEN_SM80
+:"B2R.RESULT" rd, hi_pd   is pred_exec & op_full=0x31C & r2x_b2r_mode=1
+                           & rd & hi_pd
+
+{
+    build pred_exec;
+    rd = B2r(0:4);
+    hi_pd = B2rResult(0:4);
+}
+@endif
+
+# ============================================================================
+# WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
+# ============================================================================
+@ifndef GEN_SM80
+:WARPSYNC p3m_wpred^rs2   is pred_exec & op_full=0x348 & p3m_wpred & rs2
+
+{
+    build pred_exec;
+    WarpSync(rs2:4);
+}
+@endif
+
+
+# ============================================================================
+# TEX — texture fetch (opcode 0xB60)
+# ============================================================================
+# Undecoded before this: the two TEX in cudatest_sm_75 were the last Volta+
+# instructions in the corpus that came back UNKNOWN.  The layout is in the
+# p3m_tex_* block of sass_base.sinc; the name lists below are verbatim
+# `nvdisasm --binary SM75` output for every value of each field, taken on
+#   cudatest_sm_75  60 7b 06 04 0b 5e 00 30 ff 01 9e 01 00 48 01 04
+#   -> TEX.SCR.LL RZ, R6, R4, R11, 0x0, 0x5e, 2D, 0x1
+#
+#   [90:87] swept 0..15:
+#     0 (none)  1 .LZ  2 .LB  3 .LL  4 .LC  5 .LB.LC  6 .LC.FDV  7 INVALID7
+#     and the same eight again with .NODEP appended for 8..15
+#   [80:76] swept 0..31: the low three bits are .AOFFI / .NDV / .DC, printed
+#     .AOFFI.DC.NDV, and the top two are "" / .F16.RN / .F16.RZ / .INVALID3
+#   [86:84] swept 0..7: .EF (none) .EL .LU .EU .NA INVALID6 INVALID7
+#   [63:59] swept 0..31: [60:59] is "" / .B / .SCR / .SCR.B and [63:61] is
+#     the dimensionality
+#
+# The printed order is TEX <[60:59]> <[80:79]> <[90:87]> <[78:76]> <[86:84]>.
+# No sampled word carries two of those groups at once except the .F16/.AOFFI
+# pair quoted above, so the relative position of .NODEP and the [86:84]
+# suffix is the one thing here taken on the pattern rather than on a
+# transcript.
+define pcodeop TextureFetch;
+
+attach names p3m_tex_sb  [ ""  ".B"  ".SCR"  ".SCR.B" ];
+attach names p3m_tex_fmt [ ""  ".F16.RN"  ".F16.RZ"  ".INVALID3" ];
+attach names p3m_tex_off [
+    ""              ".AOFFI"        ".NDV"          ".AOFFI.NDV"
+    ".DC"           ".AOFFI.DC"     ".DC.NDV"       ".AOFFI.DC.NDV"
+];
+attach names p3m_tex_ex  [
+    ".EF"           ""              ".EL"           ".LU"
+    ".EU"           ".NA"           ".INVALID6"     ".INVALID7"
+];
+attach names p3m_tex_lod [
+    ""              ".LZ"           ".LB"           ".LL"
+    ".LC"           ".LB.LC"        ".LC.FDV"       ".INVALID7"
+    ".NODEP"        ".LZ.NODEP"     ".LB.NODEP"     ".LL.NODEP"
+    ".LC.NODEP"     ".LB.LC.NODEP"  ".LC.FDV.NODEP" ".INVALID7.NODEP"
+];
+attach names p3m_tex_dim [
+    "1D"            "2D"            "3D"            "CUBE"
+    "ARRAY_1D"      "ARRAY_2D"      "INVALID6"      "ARRAY_CUBE"
+];
+
+# Print-only wrappers: a bare token field in a display list makes Sleigh hand
+# addHandleObject the parent instr128 token's width -- see the imm32_disp
+# note in sass_base.sinc.
+p3m_tex_hnd_d: p3m_tex_hnd  is p3m_tex_hnd  { export *[const]:4 p3m_tex_hnd; }
+p3m_tex_smp_d: p3m_tex_smp  is p3m_tex_smp  { export *[const]:4 p3m_tex_smp; }
+p3m_tex_cm_d:  p3m_tex_cm   is p3m_tex_cm   { export *[const]:4 p3m_tex_cm;  }
+
+# Three operands are conditionally absent. Each sub-table is total over its
+# field, so none of them can fail to resolve and halt the disassembler.
+p3m_tex_pd:                 is g_pd_raw=7            { }
+p3m_tex_pd: hi_pd^","       is hi_pd & g_pd_raw!=7   { }
+
+p3m_tex_rb:                 is rs2_raw=0xff           { }
+p3m_tex_rb: rs2^","         is rs2 & rs2_raw!=0xff    { }
+
+p3m_tex_cmo:                is p3m_tex_cm=15          { }
+p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
+
+@ifndef GEN_SM80
+:"TEX"^p3m_tex_sb^p3m_tex_fmt^p3m_tex_lod^p3m_tex_off^p3m_tex_ex
+    p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo
+                          is pred_exec & op_full=0xB60 & p3m_tex_r91=0
+                           & p3m_tex_sb & p3m_tex_fmt & p3m_tex_lod
+                           & p3m_tex_off & p3m_tex_ex & p3m_tex_dim
+                           & p3m_tex_pd & p3m_tex_rb & p3m_tex_cmo
+                           & hi_rs & rd & rs1 & p3m_tex_smp_d & p3m_tex_hnd_d
+{
+    build pred_exec;
+    local h:4 = p3m_tex_hnd_d;
+    hi_rs = TextureFetch(rs1, h);
+    rd = TextureFetch(rs1, h);
+}
+@endif
+
+# ============================================================================
+# SGXT — sign/zero extract (opcode 0x81A)
+# ============================================================================
+# 0x81A was declared "SHF.L, the left-shift form of SHF=0x819" and lifted as a
+# 64-bit funnel shift over two fabricated register operands.  It is not a
+# shift at all.  The single 0x81A in the corpus (cudatest_sm_75,
+# `1a780202080000000000000000e20f00`) is
+#
+#     SGXT.U32 R2, R2, 0x8
+#
+# and `nvdisasm --binary SM80` confirms the shape: Rd at 23:16, Ra at 31:24,
+# a 32-bit immediate at 63:32 (setting bit 63 printed 0x80000008).  Modifier
+# bits from the same sweep:
+#     bit 73   0 -> ".U32", 1 -> signed (suffix elided)   -- the usual g_signed
+#     bit 75   ".W"
+#
+# The p-code is a pcodeop rather than a shift pair: SGXT extracts a bit field
+# whose width the immediate encodes, and nothing in the corpus pins down
+# whether the immediate is a width or a position, so inventing a shift
+# sequence here would be a guess dressed up as semantics.
+define pcodeop SignExtractBits;
+
+sgxt_t:  ".U32"           is g_signed=0 { }
+sgxt_t:                   is g_signed=1 { }
+sgxt_w:                   is r2x_sgxt_w=0 { }
+sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
+
+@ifndef GEN_SM80
+:"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp
+                           is pred_exec & op_full=0x81A
+                            & sgxt_w & sgxt_t & rd & rs1 & imm32u_disp
+
+{
+    build pred_exec;
+    rd = SignExtractBits(rs1, imm32u_disp);
+}
+@endif
+
+# ============================================================================
+# Memory family fillers observed in real Turing cubins
+# ============================================================================
+# 0xB99 / 0xB9D appear in cudatest_sm_75.cubin as part of memory-related
+# encoding bursts. Best-guess: LDS/STS variants. Modeled identically to
+# the closest known LDS/STS forms.
+
+
+# ============================================================================
+# BMOV.32.CLEAR — read-and-clear a convergence-barrier register (0x355)
+# ============================================================================
+# this opcode used to be a `CONVERT rd, rs1` guessed to be "close to
+# the F2I/I2F family". It is not a conversion at all. Every one of the 52
+# instances of 0x355 in the corpus (sm_70/72/75 only) is
+#
+#     BMOV.32.CLEAR RZ, B<n>
+#
+# e.g. `5573ff00000000000000100000e20f00` -> `BMOV.32.CLEAR RZ, B0` and
+# `5573ff01000000000000100000e20f00` -> `BMOV.32.CLEAR RZ, B1`, i.e. the
+# barrier index sits in the Ra byte (bits [26:24]; the top five bits of that
+# byte are 0 in every sample and are pinned so an unseen wider index falls to
+# UNKNOWN instead of aliasing onto B0-B7). It always appears immediately
+# before a BSSY that reuses the same barrier -- it drops whatever convergence
+# state B<n> was holding.
+#
+# LIMIT OF THE EVIDENCE: only this one modifier combination is observed, so
+# the `.32.CLEAR` suffix is pinned, not decoded -- bit 84 is 1 in all 52 and
+# is required here. Any other BMOV form decodes as UNKNOWN rather than being
+# labelled with a modifier set nothing in the corpus supports.
+@ifndef GEN_SM80
+:BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
+                               & bmov_bhi=0 & hi_stg_flag_bit84=1
+
+{
+    build pred_exec;
+    rd = Bmov(bmov_bidx);
+}
+@endif
+
+# ============================================================================
+# Catch-all for unrecognized instructions
+# ============================================================================
+# Ensures Ghidra can still parse the binary even if specific instruction
+# decoding is missing. The grammar can't recognize every opcode nvcc
+# emits, especially the long tail of sm_80+ arithmetic / tensor-core /
+# warp-async instructions.
+#
+# Body is intentionally empty — the prior ``Nop();`` pcodeop made the
+# decompiler emit ``Nop();`` at every unrecognized-instruction site,
+# polluting the C-level pseudocode. On dense linear-algebra cubins
+# (large cubins) the unrecognized-opcode rate is high enough that the
+# decomp output became unreadable ``Nop(); Plop3(...); Nop(); ...``.
+# Empty body lets the decompiler elide the unknown instruction — the
+# downside is the analyst loses any chance of inferring its semantics
+# from neighboring context, but ``Nop();`` was no help either.
+#
+# Long-term fix: extend the grammar to recognize more opcodes; this
+# catch-all should fire rarely if at all.
+
+@ifndef GEN_SM80
+:UNKNOWN                  is lo64 & hi_bits
+{
+    # no semantics — opcode wasn't recognized; decompiler may elide
+}
+@endif

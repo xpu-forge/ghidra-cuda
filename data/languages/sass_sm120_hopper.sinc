@@ -1,0 +1,320 @@
+# ============================================================================
+# NVIDIA SASS — Hopper-Specific Instructions (sm_90 / sm_90a)
+# ============================================================================
+#
+# Hopper introduces several major new instruction families on top of the
+# Ampere baseline:
+#
+#   - TMA (Tensor Memory Accelerator):
+#       cp.async.bulk*           — bulk async copy gmem ↔ smem with mbarrier
+#       cp.async.bulk.tensor.*   — multi-dim tensor copies via TMA descriptor
+#       cp.async.bulk.prefetch   — TMA prefetch hint
+#
+#   - Warpgroup MMA (wgmma):
+#       wgmma.mma_async.*        — 128-thread cooperative MMA (replaces HMMA)
+#       wgmma.fence              — wgmma RAW/WAR ordering
+#       wgmma.commit_group       — close current wgmma group
+#       wgmma.wait_group         — wait for N wgmma groups to retire
+#
+#   - Async memory barriers (mbarrier):
+#       mbarrier.init            — initialize an mbarrier in shared memory
+#       mbarrier.arrive          — arrive on mbarrier (with optional tx-count)
+#       mbarrier.test_wait       — non-blocking wait
+#       mbarrier.try_wait        — bounded blocking wait
+#
+#   - Thread-block cluster control:
+#       barrier.cluster.arrive   — cluster-wide barrier arrive
+#       barrier.cluster.wait     — cluster-wide barrier wait
+#       clusterlaunchcontrol.*   — query cluster launch state
+#
+#   - Register count tuning:
+#       setmaxnreg.inc / dec     — adjust warpgroup max register allocation
+#
+#   - Single-thread election:
+#       elect.sync               — pick a leader thread out of an mask
+#
+#   - Bit-field move and address space queries:
+#       bmov                     — copy between special / regular registers
+#       qspc                     — query SMEM/PMEM pointer space
+#
+# Opcode source: NVIDIA PTX ISA 8.x docs (semantics) + public SASS RE work
+# (CuAssembler Hopper notes, kuterd/asfermi-hopper, FastestNN's GTC slides).
+# Several bit-level encodings are best-effort and marked "needs verification";
+# they should be diffed against nvdisasm output on sm_90 cubins.
+#
+# Opcode space: Hopper reuses many sm_80 opcodes for shared instructions and
+# introduces new opcodes in the 0x9D0–0x9FF and 0xCC0–0xCFF ranges (largely
+# unclaimed by the sm_80 grammar).
+
+# ============================================================================
+# TMA — Tensor Memory Accelerator
+# ============================================================================
+#
+# cp.async.bulk variants asynchronously copy chunks of data between global
+# and shared memory under TMA control. The destination/source addresses and
+# size descriptor live in registers; an mbarrier register tracks completion.
+
+# cp.async.bulk.shared.global Rd, [Ra.64], Rb, [Rc]
+# Async copy: global → shared with byte-count, completion tracked via mbarrier.
+# Opcode 0x9D0 — needs verification.
+:"CP.ASYNC.BULK.SHARED.GLOBAL" rd, [addr64], rs2, "[" rs3 "]"
+                                          is pred_exec & op_full=0x9D0
+                                            & rd & addr64 & rs2 & rs3
+
+{
+    build pred_exec;
+    TmaLoad(rd, addr64, rs2, rs3);
+}
+
+# cp.async.bulk.global.shared [Ra.64], Rb, Rc
+# Async copy: shared → global, byte-count in Rc.
+# Opcode 0x9D1 — needs verification.
+:"CP.ASYNC.BULK.GLOBAL.SHARED" [addr64], rs2, rs3
+                                          is pred_exec & op_full=0x9D1
+                                            & addr64 & rs2 & rs3
+
+{
+    build pred_exec;
+    TmaStore(addr64, rs2, rs3);
+}
+
+# cp.async.bulk.tensor.<dim>D — tensor copy via TMA descriptor
+# Rd: smem dest, Ra: tensor descriptor (gmem), Rb: coordinates, Rc: mbarrier.
+# Opcode 0x9D2 — needs verification.
+:"CP.ASYNC.BULK.TENSOR" rd, [addr64], rs2, "[" rs3 "]"
+                                          is pred_exec & op_full=0x9D2
+                                            & rd & addr64 & rs2 & rs3
+
+{
+    build pred_exec;
+    TmaCopy(rd, addr64, rs2, rs3);
+}
+
+# cp.async.bulk.tensor.reduce — TMA copy with in-place reduction (add/min/max)
+# Opcode 0x9D3 — needs verification.
+:"CP.ASYNC.BULK.TENSOR.REDUCE" [addr64], rs2, rs3
+                                          is pred_exec & op_full=0x9D3
+                                            & addr64 & rs2 & rs3
+
+{
+    build pred_exec;
+    TmaReduce(addr64, rs2, rs3);
+}
+
+# cp.async.bulk.prefetch — prefetch hint for TMA
+# Opcode 0x9D4 — needs verification.
+:"CP.ASYNC.BULK.PREFETCH" [addr64], rs2  is pred_exec & op_full=0x9D4
+                                            & addr64 & rs2
+
+{
+    build pred_exec;
+    TmaPrefetch(addr64, rs2);
+}
+
+# cp.async.bulk.commit_group — closes current bulk async group
+# Opcode 0x9D5 — needs verification.
+:"CP.ASYNC.BULK.COMMIT_GROUP"            is pred_exec & op_full=0x9D5
+
+{
+    build pred_exec;
+}
+
+# cp.async.bulk.wait_group N — wait for N groups outstanding
+# Opcode 0x9D6 — needs verification.
+:"CP.ASYNC.BULK.WAIT_GROUP" rs1          is pred_exec & op_full=0x9D6 & rs1
+
+{
+    build pred_exec;
+}
+
+# ============================================================================
+# wgmma — Warpgroup Matrix Multiply-Accumulate
+# ============================================================================
+#
+# wgmma is a 128-thread (warpgroup-scope) tensor operation that supersedes
+# HMMA at the warp-group level. The accumulator is an array of registers;
+# operands can come from shared memory via descriptors.
+#
+# Encoding family (from public RE): opcodes in the 0xCC0–0xCCF range carry
+# data-type and shape info in modifier bits. We expose them as a generic
+# Wgmma() pcodeop because the precise sub-decode requires verifier cubin
+# coverage we don't yet have.
+
+# wgmma.mma_async.<shape>.<atype>.<btype> Rd, Ra, Rb, Rc
+# Opcode 0xCC8 — needs verification (multiple variants compress into this).
+:"WGMMA.MMA_ASYNC" rd, rs1, rs2, rs3     is pred_exec & op_full=0xCC8
+                                            & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Wgmma(rs1, rs2, rs3);
+}
+
+# wgmma.fence — RAW/WAR ordering for wgmma operands
+# Opcode 0xCC9 — needs verification.
+:"WGMMA.FENCE"                            is pred_exec & op_full=0xCC9
+
+{
+    build pred_exec;
+    WgmmaFence();
+}
+
+# wgmma.commit_group — close current wgmma group
+# Opcode 0xCCA — needs verification.
+:"WGMMA.COMMIT_GROUP"                    is pred_exec & op_full=0xCCA
+
+{
+    build pred_exec;
+    WgmmaCommit();
+}
+
+# wgmma.wait_group N — wait for N wgmma groups outstanding
+# Opcode 0xCCB — needs verification.
+:"WGMMA.WAIT_GROUP" rs1                  is pred_exec & op_full=0xCCB & rs1
+
+{
+    build pred_exec;
+    WgmmaWait(rs1:4);
+}
+
+# ============================================================================
+# mbarrier — Async Memory Barrier (in shared memory)
+# ============================================================================
+#
+# mbarriers are 64-bit counters in shared memory used by TMA and async copies
+# to signal completion. They support an arrive-count and a transaction-count.
+
+# mbarrier.init Ra, Rb — initialize mbarrier in smem (Ra is smem ptr, Rb is
+# expected arrive count).
+# Opcode 0xCC4 — needs verification.
+:"MBARRIER.INIT" rs1, rs2                is pred_exec & op_full=0xCC4 & rs1 & rs2
+
+{
+    build pred_exec;
+    Mbarrier(rs1, rs2);
+}
+
+# mbarrier.arrive Rd, [Ra]
+# Opcode 0xCC5 — needs verification.
+:"MBARRIER.ARRIVE" rd, "[" rs1 "]"      is pred_exec & op_full=0xCC5 & rd & rs1
+
+{
+    build pred_exec;
+    rd = MbarrierArrive(rs1);
+}
+
+# mbarrier.arrive.expect_tx Rd, [Ra], Rb — arrive with tx-count update
+# Opcode 0xCC6 — needs verification.
+:"MBARRIER.ARRIVE.EXPECT_TX" rd, "[" rs1 "]", rs2
+                                          is pred_exec & op_full=0xCC6
+                                            & rd & rs1 & rs2
+
+{
+    build pred_exec;
+    rd = MbarrierArrive(rs1, rs2);
+}
+
+# mbarrier.try_wait Pd, [Ra], Rb — bounded wait, sets predicate on success
+# Opcode 0xCC7 — needs verification.
+:"MBARRIER.TRY_WAIT" hi_pd, "[" rs1 "]", rs2
+                                          is pred_exec & op_full=0xCC7
+                                            & rs1 & rs2
+                                          & hi_pd
+{
+    build pred_exec;
+    hi_pd = MbarrierWait(rs1, rs2);
+}
+
+# ============================================================================
+# Thread-block cluster control (Hopper distributed shared memory)
+# ============================================================================
+
+# barrier.cluster.arrive
+# Opcode 0xCD0 — needs verification.
+:"BARRIER.CLUSTER.ARRIVE"                is pred_exec & op_full=0xCD0
+
+{
+    build pred_exec;
+    ClusterArrive();
+}
+
+# barrier.cluster.wait
+# Opcode 0xCD1 — needs verification.
+:"BARRIER.CLUSTER.WAIT"                  is pred_exec & op_full=0xCD1
+
+{
+    build pred_exec;
+    ClusterWait();
+}
+
+# clusterlaunchcontrol.try_cancel — query whether the cluster launch was cancelled
+# Opcode 0xCD2 — needs verification.
+:"CLUSTERLAUNCHCONTROL.TRY_CANCEL" rd    is pred_exec & op_full=0xCD2 & rd
+
+{
+    build pred_exec;
+    rd = ClusterLaunchCtl();
+}
+
+# clusterlaunchcontrol.query_cancel — query cancel state
+# Opcode 0xCD3 — needs verification.
+:"CLUSTERLAUNCHCONTROL.QUERY_CANCEL" rd  is pred_exec & op_full=0xCD3 & rd
+
+{
+    build pred_exec;
+    rd = ClusterLaunchCtl();
+}
+
+# ============================================================================
+# Register-budget tuning and thread election
+# ============================================================================
+
+# setmaxnreg.inc — increase warpgroup max-register allocation by N
+# Opcode 0xCFE — needs verification (this matches public traces).
+:"SETMAXNREG.INC" rs1                    is pred_exec & op_full=0xCFE & rs1
+
+{
+    build pred_exec;
+    SetMaxNreg(rs1:4);
+}
+
+# setmaxnreg.dec — decrease warpgroup max-register allocation by N
+# Opcode 0xCFF — needs verification.
+:"SETMAXNREG.DEC" rs1                    is pred_exec & op_full=0xCFF & rs1
+
+{
+    build pred_exec;
+    SetMaxNreg(rs1:4);
+}
+
+# elect.sync Pd, Rd — pick one thread from a mask; Pd set on the elected thread
+# Opcode 0xCC0 — needs verification.
+:"ELECT.SYNC" hi_pd, rd                  is pred_exec & op_full=0xCC0 & rd
+                                          & hi_pd
+{
+    build pred_exec;
+    rd = ElectSync();
+    hi_pd = (rd != 0);
+}
+
+# ============================================================================
+# Misc Hopper plumbing
+# ============================================================================
+
+# bmov — bit-field move (used to construct/extract TMA descriptors)
+# Opcode 0xC72 — needs verification.
+:"BMOV" rd, rs1                           is pred_exec & op_full=0xC72 & rd & rs1
+
+{
+    build pred_exec;
+    rd = Bmov(rs1);
+}
+
+# qspc Rd, Rs1 — query whether Rs1 is a generic / shared / param pointer
+# Opcode 0xC73 — needs verification.
+:"QSPC" rd, rs1                           is pred_exec & op_full=0xC73 & rd & rs1
+
+{
+    build pred_exec;
+    rd = Qspc(rs1);
+}

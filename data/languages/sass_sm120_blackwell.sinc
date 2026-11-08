@@ -1,0 +1,403 @@
+# ============================================================================
+# NVIDIA SASS — Blackwell-Specific Instructions (sm_100 / sm_120)
+# ============================================================================
+#
+# Blackwell adds a generation of new instruction families on top of Hopper:
+#
+#   - 5th-generation tensor cores via Tensor Memory (TMEM):
+#       tcgen05.alloc / dealloc      — manage the new on-chip Tensor Memory
+#       tcgen05.mma                  — MMA where the accumulator lives in TMEM
+#       tcgen05.cp                   — copy between regs/smem and TMEM
+#       tcgen05.ld / st              — direct TMEM access from threads
+#       tcgen05.fence / wait         — ordering for tcgen05 ops
+#
+#   - UMMA (uniform MMA, paired with tcgen05) — alternative spelling for
+#     the warp-group MMA path that targets TMEM.
+#
+#   - Narrow floating point conversions:
+#       F2FP8.E4M3 / F2FP8.E5M2     — float → 8-bit float
+#       F2FP6.E2M3 / F2FP6.E3M2     — float → 6-bit float
+#       F2FP4.E2M1                  — float → 4-bit float
+#       FP82F.*                     — 8-bit float → float
+#
+#   - LDCU (load constant uniform) — repurposes opcode 0x7AC (already defined
+#     in sass_memory.sinc, so kept in shared scope).
+#
+#   - Cluster launch control extensions and TMA gen2 modifiers (most reuse
+#     the Hopper opcodes with new modifier bits — modeled at the family
+#     level).
+#
+# Public RE coverage of Blackwell is still emerging; opcodes below are
+# best-effort from NVIDIA's PTX 8.7+ ISA documents and early Blackwell SASS
+# dumps. Bit-level encodings should be confirmed against ground-truth
+# sm_100 cubins (test/cubins/*_sm_100.cubin) once the compile pipeline runs.
+
+# ============================================================================
+# tcgen05 — 5th-generation tensor core operations on Tensor Memory
+# ============================================================================
+
+# tcgen05.alloc Rd, Rs1 — allocate Rs1 columns of TMEM, returns base in Rd
+# Opcode 0xD20 — needs verification.
+:"TCGEN05.ALLOC" rd, rs1                 is pred_exec & op_full=0xD20 & rd & rs1
+
+{
+    build pred_exec;
+    rd = Tcgen05Alloc(rs1);
+}
+
+# tcgen05.dealloc Rs1, Rs2 — release TMEM allocation
+# Opcode 0xD21 — needs verification.
+:"TCGEN05.DEALLOC" rs1, rs2              is pred_exec & op_full=0xD21 & rs1 & rs2
+
+{
+    build pred_exec;
+    Tcgen05Dealloc(rs1, rs2);
+}
+
+# tcgen05.mma.<shape>.<types> Rd, Ra, Rb, Rc
+# Tensor-memory MMA — accumulator lives in TMEM, operands typically in smem.
+# Opcode 0xD22 — needs verification (multiple sub-variants compress to this).
+:"TCGEN05.MMA" rd, rs1, rs2, rs3         is pred_exec & op_full=0xD22
+                                            & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Tcgen05Mma(rs1, rs2, rs3);
+}
+
+# tcgen05.ld Rd, [TMEM_addr]
+# Opcode 0xD23 — needs verification.
+:"TCGEN05.LD" rd, "[" rs1 "]"           is pred_exec & op_full=0xD23 & rd & rs1
+
+{
+    build pred_exec;
+    rd = Tcgen05Ld(rs1);
+}
+
+# tcgen05.st [TMEM_addr], Rs2
+# Opcode 0xD24 — needs verification.
+#GEN# :"TCGEN05.ST" "[" rs1 "]", rs2          is pred_exec & op_full=0xD24 & rs1 & rs2
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     Tcgen05St(rs1, rs2);
+#GEN# }
+
+# tcgen05.cp [TMEM_addr], [smem_addr], size
+# Opcode 0xD25 — needs verification.
+:"TCGEN05.CP" "[" rs1 "]", "[" rs2 "]", rs3
+                                          is pred_exec & op_full=0xD25
+                                            & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    Tcgen05Cp(rs1, rs2, rs3);
+}
+
+# tcgen05.fence — RAW/WAR ordering for tcgen05 ops
+# Opcode 0xD26 — needs verification.
+:"TCGEN05.FENCE"                         is pred_exec & op_full=0xD26
+
+{
+    build pred_exec;
+    Tcgen05Fence();
+}
+
+# tcgen05.wait — wait for outstanding tcgen05 ops
+# Opcode 0xD27 — needs verification.
+:"TCGEN05.WAIT"                          is pred_exec & op_full=0xD27
+
+{
+    build pred_exec;
+    Tcgen05Wait();
+}
+
+# tcgen05.commit_group — group ordering
+# Opcode 0xD28 — needs verification.
+:"TCGEN05.COMMIT_GROUP"                  is pred_exec & op_full=0xD28
+
+{
+    build pred_exec;
+}
+
+# tcgen05.wait_group N
+# Opcode 0xD29 — needs verification.
+:"TCGEN05.WAIT_GROUP" rs1                is pred_exec & op_full=0xD29 & rs1
+
+{
+    build pred_exec;
+    Tcgen05Wait();
+}
+
+# ============================================================================
+# UMMA — Uniform MMA targeting TMEM (Blackwell)
+# ============================================================================
+# Conceptually equivalent to wgmma but routed through Tensor Memory.
+
+# Opcode 0xD2A — needs verification.
+:"UMMA" rd, rs1, rs2, rs3                is pred_exec & op_full=0xD2A
+                                            & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Umma(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# Narrow floating-point conversions (FP8 / FP6 / FP4)
+# ============================================================================
+# Blackwell introduces hardware-accelerated quantization conversions used
+# for low-precision training and inference workloads.
+
+# F2FP8.E4M3 — float → 8-bit float, E4M3 format
+# Opcode 0x340 — needs verification.
+:"F2FP.E4M3" rd, rs1                     is pred_exec & op_full=0x340 & rd & rs1
+
+{
+    build pred_exec;
+    rd = F2Fp8(rs1);
+}
+
+# F2FP8.E5M2 — float → 8-bit float, E5M2 format
+# Opcode 0x341 — needs verification.
+:"F2FP.E5M2" rd, rs1                     is pred_exec & op_full=0x341 & rd & rs1
+
+{
+    build pred_exec;
+    rd = F2Fp8(rs1);
+}
+
+# F2FP6.E2M3 — float → 6-bit float, E2M3 format
+# Opcode 0x342 — needs verification.
+:"F2FP.E2M3" rd, rs1                     is pred_exec & op_full=0x342 & rd & rs1
+
+{
+    build pred_exec;
+    rd = F2Fp6(rs1);
+}
+
+# F2FP6.E3M2 — float → 6-bit float, E3M2 format
+# Opcode 0x343 — needs verification.
+#GEN# :"F2FP.E3M2" rd, rs1                     is pred_exec & op_full=0x343 & rd & rs1
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd = F2Fp6(rs1);
+#GEN# }
+
+# F2FP4.E2M1 — WITHDRAWN. There is no F2FP form at 0x344 on any architecture.
+#
+# This constructor claimed op_full=0x344 and was marked unverified. It does
+# not survive checking against the oracle:
+#
+#   * the one real 0x344 word in the corpus decodes as CALL.REL.NOINC under
+#     nvdisasm --binary on SM75, SM80, SM90, SM100 and SM120 alike;
+#   * 2048 further 0x344 words, swept over both source slots and bits [79:64],
+#     are rejected as illegal instructions on SM100 -- there is no F2FP-shaped
+#     0x344 at all;
+#   * F2FP really lives at 0x23E, decoded in sass_float.sinc, where all of
+#     the corpus's F2FP instructions are. nvdisasm spells it F2FP.PACK_AB on
+#     SM80 and F2FP.F16.F32.PACK_AB on SM100/SM120.
+#
+# So this is not an architecture-discriminated alias like 0x835
+# (HFMA2.MMA / IADD.64), where two real decodings share an opcode. It is one
+# real decoding and one invention, and the invention is removed on the same
+# basis as the 37 fabricated constructors this module withdrew before it.
+#
+# 0x344 is CALL.REL.NOINC. The pre-Hopper form is decoded in sass_control.sinc.
+# The Hopper+ form uses the same split displacement as BRA/CALL 0x944
+# (ubra_hi * 0x400 + ubra_lo * 4, printed from inst_start, so 16 less than the
+# delta from inst_next); it is derived but not added here, because no corpus
+# object has a 0x344 on sm_90 or later and an unexercised constructor is what
+# this file is being cleaned of.
+
+# FP82F — 8-bit float → 32-bit float (reverse conversion)
+# Opcode 0x345 — needs verification.
+:"FP82F" rd, rs1                          is pred_exec & op_full=0x345 & rd & rs1
+
+{
+    build pred_exec;
+    rd = Fp82F(rs1);
+}
+
+# ============================================================================
+# Empirically-derived Blackwell encodings
+# ============================================================================
+#
+# Everything below this line was reverse-engineered by diffing nvcc-emitted
+# cubins against `nvdisasm -c` ground truth, not guessed from PTX docs. Each
+# constructor carries the sample count its bit fields were confirmed against.
+#
+# Corpus: modern/{fp64_math,matmul,tiled_matmul,...}_sm_{100,120}.cubin plus
+# purpose-built kernels compiled with CUDA 13.0 nvcc for sm_100 and sm_120.
+#
+# NOTE on sm_120 vs sm_100: sm_120 shares this grammar (see sass.ldefs). The
+# opcodes added here (0x402 / 0x482 / 0x235 / 0xC35) do not appear in ANY
+# sm_100 cubin in the corpus, and none of them is claimed by another
+# constructor in the shared sm_70..sm_100 grammar, so there is no collision —
+# consumer Blackwell simply has instructions datacenter Blackwell lacks
+# (nvcc lowers the same C to IADD3/IADD3.X carry chains and 32-bit MOV pairs
+# on sm_100). Sharing one grammar is therefore safe.
+
+# ----------------------------------------------------------------------------
+# Operand sub-tables
+# ----------------------------------------------------------------------------
+
+# 64-bit immediate, print-only wrapper. Same rationale as imm32_disp in
+# sass_base.sinc: exporting `*[const]:8` clamps the operand handle to 8 bytes
+# so the parent instr128 token's 16-byte size never reaches
+# SleighInstructionPrototype.addHandleObject (which asserts bitLength <= 64).
+imm64_disp: imm64  is imm64 { export *[const]:8 imm64; }
+
+# Register-pair view of the Ra slot ({Rs1+1, Rs1}), mirroring addr64/rs2_64
+# in sass_base.sinc but named for arithmetic rather than addressing use.
+rs1_64: rs1".64"  is rs1 & rs1_raw {
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# Uniform register-pair views. UR0 lives at register-space offset 0x400
+# (sass_base.sinc), 4 bytes apart, so URn.64 = 8 bytes at 0x400 + n*4.
+ureg_d64: ureg_d".64"  is ureg_d & ureg_d_raw {
+    local raw:1 = ureg_d_raw;
+    local regoff:4 = 0x400 + zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+ureg_s2_64: ureg_s2".64"  is ureg_s2 & ureg_s2_raw {
+    local raw:1 = ureg_s2_raw;
+    local regoff:4 = 0x400 + zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# ============================================================================
+# MOV.64 / UMOV.64 — 64-bit immediate into a register pair (opcode 0x402/0x482)
+# ============================================================================
+# nvcc emits these on sm_120 wherever it materializes a double constant or a
+# 64-bit integer literal; sm_100 uses two 32-bit MOV/UMOVs instead.
+#
+# Encoding (confirmed against 54 samples, 0 mismatches):
+#   [11:0]  opcode          0x402 = MOV.64, 0x482 = UMOV.64
+#   [23:16] destination     Rd (0x402) / URd, 6 bits (0x482)
+#   [87:24] imm64           the full 64-bit literal, bytes 3..10 LE
+#   [95:88] mov64_mod       0x00 for MOV.64, 0x08 for UMOV.64
+# e.g.  02 74 06 00 00 00 00 00 00 d8 3f 00 00 e4 0f 00
+#         -> MOV.64 R6, 0x3fd8000000000000   (bytes 3..10 = 00*6 d8 3f)
+# and   82 74 06 18 2d 44 54 fb 21 09 40 08 00 e2 0f 00
+#         -> UMOV.64 UR6, 0x400921fb54442d18 (bytes 3..10 = 18 2d 44 54 fb 21 09 40)
+#
+# mov64_mod is pinned so a future third form at either opcode decodes as
+# UNKNOWN rather than silently rendering with the wrong destination file.
+
+#GEN# :"MOV.64" rd64, imm64_disp    is pred_exec & op_full=0x402 & mov64_mod=0x00
+#GEN#                                  & rd64 & imm64_disp
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd64 = imm64_disp;
+#GEN# }
+
+#GEN# :"UMOV.64" ureg_d64, imm64_disp  is pred_exec & op_full=0x482 & mov64_mod=0x08
+#GEN#                                     & ureg_d64 & imm64_disp
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     ureg_d64 = imm64_disp;
+#GEN# }
+
+# ============================================================================
+# IADD.64 — native 64-bit integer add (opcode 0x?35)
+# ============================================================================
+# sm_120 has a single-instruction 64-bit add; sm_100 (and every earlier arch)
+# lowers the same source to an IADD3 / IADD3.X carry pair. Operand class is
+# selected by op_full[11:9], the same convention IMAD 0xC24 uses (see
+# sass_base.sinc): 1 = register, 6 = uniform register.
+#
+#   0x235  IADD.64 Rd, Ra, Rb     — [23:16] Rd, [31:24] Ra, [39:32] Rb
+#   0xC35  IADD.64 Rd, Ra, URb    — [23:16] Rd, [31:24] Ra, [37:32] URb
+#
+# Confirmed against nvdisasm on sm_120 builds of a pointer-arithmetic and an
+# int64-arithmetic kernel, plus the two 0xC35 in matmul_sm_120.cubin. Semantics
+# checked against source: `r += 0x7fffffff00000001LL` compiles to
+# `UMOV.64 UR6, 0x7fffffff00000001` followed by `IADD.64 R4, R4, UR6`.
+#
+# The immediate form (0x835, `IADD.64 Rd, Ra, imm32`) is NOT modeled here: the
+# shared sass_float.sinc already claims 0x835 for a speculative "alternate"
+# HFMA2 encoding. HFMA2's real opcodes are 0x435 (sm_70..sm_90) and 0x431
+# (Blackwell), both already present, so that 0x835 entry is dead — but
+# removing it is a shared-grammar change outside this file's scope. Until
+# then 0x835 stays as-is rather than colliding.
+
+#GEN# :"IADD.64" rd64, rs1_64, rs2_64      is pred_exec & op_full=0x235
+#GEN#                                         & rd64 & rs1_64 & rs2_64
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd64 = rs1_64 + rs2_64;
+#GEN# }
+
+#GEN# :"IADD.64" rd64, rs1_64, ureg_s2_64  is pred_exec & op_full=0xC35
+#GEN#                                         & rd64 & rs1_64 & ureg_s2_64
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd64 = rs1_64 + ureg_s2_64;
+#GEN# }
+
+# ============================================================================
+# BRA.U — branch on a uniform predicate (opcode 0x547)
+# ============================================================================
+# `BRA.U UP0, (.L_x_1)` / `BRA.U !UP0, (.L_x_0)`. Present on both sm_100 and
+# sm_120; absent from every sm_75/sm_80/sm_90 cubin in the corpus.
+#
+# The branch offset is SPLIT — which is why searching for a contiguous field
+# (against inst_start or inst_next, scaled by 1 or 16) finds nothing:
+#
+#   delta[9:2]   = instruction bits [23:16]        (ubra_lo, unsigned)
+#   delta[55:10] = instruction bits [79:34]        (ubra_hi, SIGNED)
+#   delta[1:0]   = 0 (implicit — the encoded unit is 4 bytes)
+#   target       = inst_next + delta
+#
+#   bits [26:24] = uniform predicate index (UP0-UPT)
+#   bit  [27]    = negate (1 = "branch if the predicate is false")
+#   bits [31:28] = 0 in every sample
+#   bits [33:32] = constant 0b01 tag, sitting BETWEEN the two offset halves
+#
+# Worked example — matmul_sm_120.cubin @0x0510, target .L_x_2 = 0xa00:
+#   47 75 38 08 05 00 00 00 00 00 80 0b 00 ea 0f 00
+#   ubra_lo = 0x38 = 56, bits[39:32] = 0x05 = 0b00000101 -> tag = 0b01,
+#   ubra_hi = 1  =>  delta = (1 << 10) | (56 << 2) = 0x4e0
+#   inst_next 0x520 + 0x4e0 = 0xa00.
+#
+# Validated on ALL 34 BRA.U instructions across six cubins
+# (matmul/tiled_matmul sm_100+sm_120 and two purpose-built branch-heavy
+# kernels): 34/34 exact target matches against inst_next, 0/34 against
+# inst_start. Coverage includes UP0/UP1/UP2, both polarities, negative
+# offsets (ubra_hi = -1) and ubra_hi up to 10.
+#
+# ubra_tag is pinned to 1 deliberately: if NVIDIA ever ships a 0x547 form
+# with a different tag, it decodes as UNKNOWN instead of producing a bogus
+# branch target and a silently corrupted CFG.
+
+# The displacement sub-table `bra_target` lives in sass_control.sinc (under
+# the SPLIT_BRANCH_OFFSET guard) because plain BRA / CALL use the identical
+# split field on Hopper and Blackwell — only the [33:32] tag differs.
+
+#GEN# :"BRA.U" upred_idx, bra_target        is pred_exec & op_full=0x547 & ubra_tag=1
+#GEN#                                          & upred_neg=0 & upred_idx & bra_target
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     if (upred_idx != 0) goto bra_target;
+#GEN# }
+
+#GEN# :"BRA.U" "!"^upred_idx, bra_target    is pred_exec & op_full=0x547 & ubra_tag=1
+#GEN#                                          & upred_neg=1 & upred_idx & bra_target
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     if (upred_idx == 0) goto bra_target;
+#GEN# }
+
+# --- pass3-mem ---
+# Marker: this spec is Blackwell (sm_100 / sm_120).  sass_misc.sinc is
+# included after this file in every slaspec, so a constructor there can select
+# the Blackwell field layout for an opclass that moved -- see the ATOMG
+# address form, whose 64-bit-pair selector Blackwell relocated to bit 63.
+@define p3m_BLACKWELL "1"
+# --- end pass3-mem ---

@@ -1,0 +1,1392 @@
+# ============================================================================
+# NVIDIA SASS Base Definitions
+# Covers: address spaces, registers, tokens, operand tables
+# Target: sm_80 (Ampere) — 128-bit instruction encoding
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Endianness and Alignment
+# ----------------------------------------------------------------------------
+define endian=little;
+define alignment=16;
+
+# ----------------------------------------------------------------------------
+# Address Spaces
+# ----------------------------------------------------------------------------
+# GPU has multiple distinct memory regions
+
+define space global    type=ram_space      size=8  default;   # Global memory (DRAM)
+define space constmem  type=ram_space      size=4;            # Constant memory (read-only, cached)
+define space shared    type=ram_space      size=4;            # Shared memory (per-block scratchpad)
+define space local     type=ram_space      size=4;            # Local memory (per-thread, spills to DRAM)
+
+define space register  type=register_space size=4;
+
+# ----------------------------------------------------------------------------
+# Registers
+# ----------------------------------------------------------------------------
+
+# General Purpose Registers: R0 - R254 + RZ (32-bit each)
+# RZ is the zero register (reads as 0, writes are discarded)
+define register offset=0x0000 size=4 [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+# 64-bit Register Pairs: R0_64 through R254_64 (overlapping 32-bit registers)
+# R<n>_64 = {R<n+1>, R<n>} in little-endian (8 bytes at R<n>'s offset)
+# Used by IMAD.WIDE (output), LDG.E/STG.E (address), and other 64-bit ops.
+# Only even-numbered pairs are commonly used.
+define register offset=0x0000 size=8 [
+    R0_64  _r1_64  R2_64  _r3_64  R4_64  _r5_64  R6_64  _r7_64
+    R8_64  _r9_64  R10_64 _r11_64 R12_64 _r13_64 R14_64 _r15_64
+    R16_64 _r17_64 R18_64 _r19_64 R20_64 _r21_64 R22_64 _r23_64
+    R24_64 _r25_64 R26_64 _r27_64 R28_64 _r29_64 R30_64 _r31_64
+    R32_64 _r33_64 R34_64 _r35_64 R36_64 _r37_64 R38_64 _r39_64
+    R40_64 _r41_64 R42_64 _r43_64 R44_64 _r45_64 R46_64 _r47_64
+    R48_64 _r49_64 R50_64 _r51_64 R52_64 _r53_64 R54_64 _r55_64
+    R56_64 _r57_64 R58_64 _r59_64 R60_64 _r61_64 R62_64 _r63_64
+    R64_64 _r65_64 R66_64 _r67_64 R68_64 _r69_64 R70_64 _r71_64
+    R72_64 _r73_64 R74_64 _r75_64 R76_64 _r77_64 R78_64 _r79_64
+    R80_64 _r81_64 R82_64 _r83_64 R84_64 _r85_64 R86_64 _r87_64
+    R88_64 _r89_64 R90_64 _r91_64 R92_64 _r93_64 R94_64 _r95_64
+    R96_64 _r97_64 R98_64 _r99_64 R100_64 _r101_64 R102_64 _r103_64
+    R104_64 _r105_64 R106_64 _r107_64 R108_64 _r109_64 R110_64 _r111_64
+    R112_64 _r113_64 R114_64 _r115_64 R116_64 _r117_64 R118_64 _r119_64
+    R120_64 _r121_64 R122_64 _r123_64 R124_64 _r125_64 R126_64 _r127_64
+];
+
+# Uniform Registers: UR0 - UR63 (32-bit each, shared across warp)
+# UR63 is URZ (always zero) and is named URZ below: nvdisasm prints URZ,
+# never UR63.
+define register offset=0x0400 size=4 [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
+];
+
+# Predicate Registers: P0-P6 + PT (1-bit semantics, stored as 1 byte each)
+define register offset=0x0500 size=1 [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# Uniform Predicate Registers: UP0-UP6 + UPT
+define register offset=0x0510 size=1 [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+
+# Special Registers (read via S2R instruction)
+define register offset=0x0520 size=4 [
+    SR_LANEID          # Lane ID within warp (0-31)
+    SR_VIRTCFG         # Virtual config
+    SR_VIRTID          # Virtual ID
+    SR_PM0 SR_PM1 SR_PM2 SR_PM3 SR_PM4 SR_PM5 SR_PM6 SR_PM7
+    SR_ORDERING_TICKET
+    SR_PRIM_ALLOC_RSPNS
+    threadIdx_x           # Thread ID X (threadIdx.x)
+    threadIdx_y           # Thread ID Y (threadIdx.y)
+    threadIdx_z           # Thread ID Z (threadIdx.z)
+    blockIdx_x         # CTA/Block ID X (blockIdx.x)
+    blockIdx_y         # CTA/Block ID Y (blockIdx.y)
+    blockIdx_z         # CTA/Block ID Z (blockIdx.z)
+    blockDim_x          # Threads per block X (blockDim.x)
+    blockDim_y          # Threads per block Y (blockDim.y)
+    blockDim_z          # Threads per block Z (blockDim.z)
+    SR_GRIDID          # Grid ID
+    SR_NCTAID_X        # Blocks per grid X (gridDim.x)
+    SR_NCTAID_Y        # Blocks per grid Y (gridDim.y)
+    SR_NCTAID_Z        # Blocks per grid Z (gridDim.z)
+    SR_SWINLO SR_SWINSZ
+    SR_SMEMSZ SR_SMEMBANKS
+    SR_LWINLO SR_LWINSZ
+    SR_LMEMLOSZ SR_LMEMHIOFF
+    SR_EQMASK SR_LTMASK SR_LEMASK SR_GTMASK SR_GEMASK
+    SR_GLOBALTIMERLO SR_GLOBALTIMRHI
+    SR_CLOCKLO SR_CLOCKHI
+    SR_WARPERR
+];
+
+# Program counter
+define register offset=0x0600 size=8 [ pc ];
+
+# Stack pointer (mostly formal — GPU uses hardware call stack)
+define register offset=0x0608 size=8 [ SP ];
+
+# Carry flag (for IADD3.X / IMAD.X carrying)
+define register offset=0x0610 size=1 [ CC ];
+
+# B register (convergence barrier)
+define register offset=0x0611 size=1 [ B0 B1 B2 B3 B4 B5 ];
+
+# ----------------------------------------------------------------------------
+# Instruction Tokens
+# ----------------------------------------------------------------------------
+#
+# SASS instructions are 128 bits (16 bytes).
+# We split into two 64-bit tokens using Sleigh's concatenation (;).
+#
+# Lower 64 bits (instr_lo): opcode + operands
+# Upper 64 bits (instr_hi): control/scheduling information
+#
+# Bit layout of lower 64 bits (confirmed via CuAssembler / AmpItUp):
+#   [11:0]   = opcode (12 bits)
+#   [14:12]  = predicate guard register index (0-6 = P0-P6, 7 = PT)
+#   [15]     = predicate guard negate (0 = @Px, 1 = @!Px)
+#   [23:16]  = destination register Rd (8 bits, 256 registers)
+#   [31:24]  = source register Ra / Rs1 (8 bits)
+#   [39:32]  = source register Rb / Rs2 (8 bits) — or start of immediate
+#   [47:40]  = source register Rc / Rs3 (8 bits) — varies by instruction
+#   [63:48]  = modifier/immediate bits (instruction-specific)
+#
+# NOTE: Some instructions rearrange these fields. The layout above is the
+# common case for register-register instructions like IADD3, IMAD, FFMA.
+# The exact field positions must be validated per-opcode against nvdisasm output.
+
+# Single 128-bit token (was instr_lo(64) + instr_hi(64) — Sleigh's assembler
+# silently dropped pattern constraints on the second token, so we merge into
+# one). Hi-side bit positions are shifted by +64. Scheduling fields live at
+# bytes 12-15 of the instruction (bits 96-127), confirmed empirically against
+# nvcc's NOP scheduling word `00 c0 0f 00`.
+define token instr128(128)
+@include "sass_gen_fields_sm103.sinc"
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM75
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM72
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM70
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM90
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM89
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM86
+@endif
+    # fields of each language's generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM80
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM103
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM120
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM101
+@endif
+    # fields used by the generated constructors (sass_gen_sm*.sinc)
+@ifdef GEN_SM100
+@endif
+    # ---- Lower half (bits 0..63): opcode + operands ----
+    op_full     = (0,11)
+    op_lo6      = (0,5)
+    op_hi6      = (6,11)
+
+    pred_guard     = (12,14)    # Attached to P0-PT for display
+    pred_guard_raw = (12,14)    # Raw (unattached) copy for pattern matching
+    pred_guard_neg = (15,15)
+
+    rd          = (16,23)
+    rd_raw      = (16,23)
+    rs1         = (24,31)
+    rs1_raw     = (24,31)
+    rs2         = (32,39)
+    rs2_raw     = (32,39)
+    rs3         = (40,47)
+    rs3_raw     = (40,47)
+    pd          = (42,44)
+
+    # Uniform-register operand fields. Same bit positions as the general
+    # rd/rs1/rs2/rs3 slots, but 6 bits wide (UR0-UR63) and attached to the
+    # uniform register file. Used by the uniform datapath (ULDC / UIADD3 /
+    # ULEA / etc.) and by regular ALU ops whose form bits (op_full[11:9] in
+    # {6,7}) select a uniform-register source (e.g. IMAD op_full=0xC24:
+    # `IMAD Rd, Ra, URb, Rc`). Without these, uniform operands mis-decode to
+    # general registers (UR4 -> R4), erasing uniform-stride provenance.
+    ureg_d      = (16,21)
+    ureg_s1     = (24,29)
+    ureg_s2     = (32,37)
+    ureg_s3     = (40,45)
+
+    imm20       = (32,51) signed
+    imm20u      = (32,51)
+    imm32       = (32,63) signed
+    imm32u      = (32,63)
+
+    # (cbuf_bank / cbuf_offset used to be declared here with Pascal's bit
+    # positions. They were never referenced and were wrong for Volta+, where
+    # the correct ranges are hf_cbank = (54,58) and hf_coff_w = (40,53) signed,
+    # the latter scaled by four.
+    # Removed so they cannot be picked up by mistake.
+
+    mod_bit48   = (48,48)
+    mod_bit49   = (49,49)
+    mod_bit50   = (50,50)
+    mod_bit51   = (51,51)
+    mod_bit52   = (52,52)
+    mod_bit53   = (53,53)
+    mod_bit54   = (54,54)
+    mod_bit55   = (55,55)
+    mod_bit56   = (56,56)
+    mod_bit57   = (57,57)
+    mod_bit58   = (58,58)
+    mod_bit59   = (59,59)
+    mod_bit60   = (60,60)
+    mod_bit61   = (61,61)
+    mod_bit62   = (62,62)
+    mod_bit63   = (63,63)
+
+    # Memory-instruction offset (LDG/STG/LDS/STS) — 16-bit signed,
+    # bits 40-55. nvcc plain `STG.E.SYS [Rn+0x4], Rd` has byte 5 = 0x04
+    # (low byte of offset) and byte 6 = 0x00, confirming the field
+    # spans bits 40-55. (Earlier (48,63) declaration was wrong; STGs
+    # written through Sleigh's assembler had the offset shifted left
+    # by 8 bits, which the GPU then read as 0x400 instead of 0x4.)
+    mem_offset  = (40,55) signed
+
+    lo64        = (0,63)
+
+    # ---- Upper half (bits 64..127): instruction-specific + scheduling ----
+    hi_rs       = (64,71)        # Register operand (addend / 3rd source for cbuf + reg-reg instructions)
+    # Predicate-accumulator input — used by ISETP boolean chains and IADD3.X
+    # carry-in. nvcc plain ISETP sets bits 68-70=7 (PT), bit 71=0 (no neg).
+    # Verified against `ISETP.GE.AND P0, PT, R0, R7, PT` (byte 8 = 0x70).
+    hi_pacc     = (68,70)        # Predicate accumulator input (3 bits, PT=7)
+    hi_pacc_neg = (71,71)        # Negate the accumulator predicate
+    hi_sr_idx   = (72,79)        # Special register index (used by S2R)
+    # STG modifier flags — nvcc plain STG.E.SYS has byte 9 = 0xe9 and bit 84
+    # = 1. Without these, our Sleigh-emitted STG decodes as
+    # `.EF.U8.INVALID0.CTA` and traps at execution. Empirically derived
+    # from `STG.E.SYS [R4], R7` (op=0x386, byte 9 = 0xe9, byte 10 = 0x10).
+    hi_stg_flags_lo  = (72,79)
+    hi_redux_mode    = (72,79)   # CREDUX MAX/MIN selector (0x02 / 0x82)
+    hi_stg_flag_bit84 = (84,84)
+    # MOV-family lane mask. nvcc unconditionally sets bits 72-75 to 0xF
+    # (select all 4 bytes from Rs/imm). Lane mask 0 → "select no bytes",
+    # which is what Sleigh emits when unconstrained — and what makes
+    # MOV-imm execute as a no-op on hardware.
+    mov_lanemask = (72,75)
+    hi_signbit  = (73,73)        # ISETP signed-mode flag (1 = signed, 0 = .U32)
+    hi_cmp      = (76,78)        # Comparison type for ISETP/FSETP (raw, for constraints)
+    hi_cmp_disp = (76,78)        # Same bits, for display via attach names
+    hi_pd       = (81,83)        # Predicate destination Pd1 (ISETP / IADD3 carry-out)
+    hi_pd2      = (84,86)        # Secondary predicate destination (overflow)
+    # bit 87 — instruction-format selector that nvcc always sets to 1 for
+    # plain (non-.EX) ISETP and plain IADD3. Empirically derived from
+    # IADD3 byte 10 = 0xf3 and ISETP byte 10 = 0xf0 (both have bit 87 = 1).
+    hi_bit87    = (87,87)
+    # Bits 88-90: the meaning depends on the surface mnemonic.
+    # - Plain IADD3 (no .X): bits 88-90 = 7 (matches nvcc byte 11 = 0x07).
+    # - Plain ISETP boolean op (.AND/.OR/.XOR): bits 88-89 = 3 (.AND),
+    #   bit 90 = 0 (matches nvcc byte 11 = 0x03).
+    # We model both as a single 3-bit field; constructors pin it to the
+    # right value per opcode family.
+    hi_xtra_lo  = (88,90)
+
+    # Scheduling control word. It lives in the top of bytes 12-15, starting at
+    # bit 105 -- not bit 96. The old ranges were nine bits low, which put
+    # ctrl_wrtdb over bit 101, the descriptor-addressing selector that turns
+    # `STG.E [R2.64], R5` into `STG.E desc[UR4][R2.64], R5`, and left
+    # ctrl_reuse over bits with no effect at all (the real .reuse flags are
+    # bits 122-124). Verified by perturbation: bits 113-116 change no operand,
+    # while bits 122/123/124 map one-to-one onto the Ra/Rb/Rc reuse flags.
+    #
+    # Under these ranges nvcc's canonical idle word `00 c0 0f 00` reads
+    # stall=0, yield=0, wrtdb=7, readb=7, waitb=0, reuse=0 -- "no barriers, no
+    # dependencies". Under the old ranges it read as waitb=56 with reuse=7 on
+    # an instruction with no reused operands, which is physically meaningless.
+    ctrl_stall  = (105,108)
+    ctrl_yield  = (109,109)
+    ctrl_wrtdb  = (110,112)
+    ctrl_readb  = (113,115)
+    ctrl_waitb  = (116,121)
+    ctrl_reuse  = (122,125)
+    # Bits 122/123/124 are the Ra/Rb/Rc operand-reuse hints; nvdisasm renders
+    # them as a `.reuse` suffix on the operand (`IADD3 R7, R9.reuse, 0x1, RZ`).
+    # This grammar deliberately does not render them. They tell the operand
+    # collector it may reuse a register across issue slots: they change neither
+    # which register is read nor any semantics, so they carry nothing for an
+    # analysis. Rendering them would mean wrapping rd/rs1/rs2/hi_rs -- which are
+    # attached fields, not sub-tables -- in display sub-tables and rewriting the
+    # display list of 311 constructors, which is a large regression surface for
+    # a scheduling hint. Roughly a quarter of the remaining text differences
+    # against nvdisasm are this and nothing else.
+
+    hi_bits     = (117,127)
+
+    # ------------------------------------------------------------------
+    # --- uniform-pipe and split-branch fields ---
+    # Added for the Blackwell (sm_100 / sm_120) constructors in
+    # sass_blackwell.sinc. All bit positions below were derived
+    # empirically by diffing nvcc-emitted cubins against `nvdisasm -c`
+    # (see the provenance notes on each constructor).
+    #
+    # MOV.64 (0x402) / UMOV.64 (0x482) carry a full 64-bit immediate that
+    # starts at the Ra byte slot and runs into the hi word: instruction
+    # bits [87:24], i.e. bytes 3..10 read little-endian. Verified against
+    # 54 samples (every MOV.64/UMOV.64 in fp64_math_sm_120,
+    # matmul_sm_120 and a purpose-built fp64/int64 kernel).
+    imm64        = (24,87)
+    # Byte at bits [95:88] separates the two: 0x00 = MOV.64 (general
+    # register pair), 0x08 = UMOV.64 (uniform register pair). Constant
+    # across every sample.
+    mov64_mod    = (88,95)
+
+    # BRA.U (0x547) — branch on a UNIFORM predicate. The branch offset is
+    # SPLIT, which is why a contiguous-field search never finds it:
+    #     delta[9:2]   = instruction bits [23:16]   (ubra_lo)
+    #     delta[55:10] = instruction bits [79:34]   (ubra_hi, signed)
+    #     delta[1:0]   = 0 (implicit)
+    #     target       = inst_next + delta
+    # Bits [33:32] are a constant 0b01 tag (ubra_tag) sitting between the
+    # two halves. Verified against all 34 BRA.U instructions in six
+    # sm_100/sm_120 cubins — 34/34 exact target matches.
+    upred_idx    = (24,26)   # uniform predicate register UP0-UPT
+    upred_neg    = (27,27)   # 1 = branch when the predicate is FALSE
+    ubra_lo      = (16,23)
+    ubra_tag     = (32,33)
+    ubra_hi      = (34,79) signed
+
+    # Raw (unattached) copies of the uniform-register operand slots, so the
+    # 64-bit uniform pair sub-tables can compute a register-space offset the
+    # same way addr64 does for the general register file.
+    ureg_d_raw   = (16,21)
+    ureg_s2_raw  = (32,37)
+
+    # VIMNMX / VIADDMNMX modifier bits (Hopper sm_90 and Blackwell). Derived
+    # by diffing nvcc output for min()/max() over signed and unsigned ints
+    # against `nvdisasm -c` (12 VIMNMX + 7 VIADDMNMX samples, sm_90/100/120):
+    #   bit 72 : 1 = .S32 (signed), 0 = .U32
+    #   bit 75 : negate the hi_rs operand (the "-Rb" in VIADDMNMX 0x446)
+    #   bit 90 : the trailing PT/!PT operand -- 0 = PT = MIN, 1 = !PT = MAX.
+    #            Confirmed against C source: min(x,k) always emits PT and
+    #            max(x,k) always emits !PT, for both signednesses.
+    vi_signed    = (72,72)
+    vi_negb      = (75,75)
+    vi_minmax    = (90,90)
+    # --- end uniform-pipe and split-branch fields ---
+
+    # ------------------------------------------------------------------
+    # --- float-pipe operand and modifier fields ---
+    # Float-pipe operand and modifier fields for Volta+ (sm_70..sm_120),
+    # consumed by sass_float.sinc.  Every position below was derived
+    # empirically: candidate fields were fitted against
+    # nvdisasm-decoded instructions from the corpus cubins, then confirmed by
+    # single-bit / single-field perturbation of real instruction words fed
+    # back through `nvdisasm --binary SM80` (raw-word decode), which shows
+    # exactly which printed operand each bit range drives.
+    #
+    # Operand-slot modifiers (A = Ra bits[31:24], B = Rb bits[39:32],
+    # C = Rc bits[71:64] -- the slot the old grammar mistook for rs3):
+    hf_nega     = (72,72)    # negate the A operand
+    hf_absa     = (73,73)    # |A|
+    hf_negb     = (63,63)    # negate B (this bit IS the sign bit of a 32-bit
+                             # float immediate, which is why the two agree)
+    hf_absb     = (62,62)    # |B|
+    hf_negc     = (75,75)    # negate C
+    hf_absc     = (74,74)    # |C|
+    hf_negc2    = (84,84)    # negate C -- HFMA2 only (verified on 0x431/0x435)
+    hf_c_raw    = (64,71)    # unattached copy of hi_rs, for FP64 register pairs
+
+    hf_round    = (78,79)    # 0 RN (unprinted), 1 RM, 2 RP, 3 RZ
+                             # (FRND/F2I spell these FLOOR / CEIL / TRUNC)
+    hf_ftz      = (80,80)    # .FTZ (FP32 pipe)
+
+    # FSETP / DSETP.  cmp is FOUR bits, not three: an (LT,EQ,GT,unordered)
+    # bitmask.  The old 3-bit hi_cmp lost the unordered bit, which is why
+    # NEU/GEU/GTU/NAN all decoded as their ordered counterparts and why
+    # DSETP.NAN came out as DSETP.F.
+    hf_cmp      = (76,79)
+    hf_cmpf     = (76,79)    # display names, FSETP spelling
+    hf_cmpd     = (76,79)    # display names, DSETP spelling (0=MIN, 15=MAX)
+    hf_bop      = (74,75)    # 0 AND, 1 OR, 2 XOR
+    hf_pd0r     = (81,83)    # unattached copy of hi_pd  (Pd0)
+    hf_pd1r     = (84,86)    # unattached copy of hi_pd2 (Pd1)
+    hf_psrc     = (87,89)    # source predicate (SETP accumulator, FSEL/FMNMX sel)
+    hf_pneg     = (90,90)    # negate that source predicate
+
+    # MUFU transcendental selector: 0 COS 1 SIN 2 EX2 3 LG2 4 RCP 5 RSQ
+    # 6 RCP64H 7 RSQ64H 8 SQRT 9 TANH.  Confirmed against ptxas-generated
+    # probes covering all ten.
+    hf_mufu     = (74,77)
+    hf_mufud    = (74,77)    # display names
+
+    # Constant-bank operand as the float pipe encodes it: 16-bit SIGNED byte
+    # offset at [53:38] and 5-bit bank at [58:54].  (The shared cbuf_src
+    # sub-table renders bits[47:40] = offset/4 truncated to 8 bits with the
+    # bank hard-wired to 0, so c[0x2][0x10] printed as c[0x0][0x4].)
+    hf_cbank    = (54,58)
+    # The offset is bits [53:40] TIMES FOUR, not bits [53:38].  Driving
+    # [39:38] through all four values under `nvdisasm --binary` on
+    # FADD/DMUL/ISETP/IADD3 words leaves the printed offset unchanged, and
+    # walking [53:40] steps it 0x0, 0x4, 0x8, 0xc: the ALU-pipe constant
+    # operand is a 14-bit WORD index, always rendered 4-byte aligned.  (The
+    # LDC/ULDC operand is a different field and IS byte-granular -- the same
+    # probe walks c[0x0][0x3fc] .. c[0x0][0x3ff] there -- which is why
+    # `ldc_off` below keeps bits [39:38].)
+    hf_coff_w   = (40,53) signed
+
+    # Packed FP16x2 immediate halves (HFMA2 immediate forms).  nvdisasm
+    # prints h1 first, then h0.
+    hf_himm0    = (32,47)
+    hf_himm1    = (48,63)
+
+    # Conversion-op signedness.  F2I carries it at bit 72, I2F at bit 74
+    # (both verified by flipping the bit through the raw decoder: the .U32
+    # suffix appears/disappears and nothing else changes).
+    hf_f2is     = (72,72)
+    hf_i2fs     = (74,74)
+    hf_flosh    = (74,74)    # FLO .SH modifier
+
+    # .SAT on the FP32 pipe (bit 77) and .F16 on MUFU (bit 73), both
+    # established by driving the single bit through `nvdisasm --binary`:
+    # FADD.SAT / FFMA.SAT and MUFU.COS.F16 appear and disappear with it.
+    hf_sat      = (77,77)
+    hf_mufu16   = (73,73)
+
+    # FP16x2 half-lane selectors (HADD2 / HFMA2): A-operand lane at bits
+    # [75:74], B-operand lane at bits [61:60].  0 = no suffix, 1 = .F32,
+    # 2 = .H0_H0, 3 = .H1_H1.
+    hf_lanea    = (74,75)
+    hf_laneb    = (60,61)
+    hf_h2f32    = (78,78)    # HADD2 .F32 accumulate
+
+    hf_ntz      = (77,77)    # F2I .NTZ
+    hf_bf16     = (76,76)    # F2FP .BF16 source type
+    hf_f2fp_merge = (78,78)  # F2FP .MERGE_C (vs .PACK_AB)
+    # --- end float-pipe operand and modifier fields ---
+    # --- branch, shuffle and vote fields ---
+    # Every bit position below was derived by diffing raw cubin bytes
+    # against `nvdisasm -c`, over the whole corpus (modern/, legacy/,
+    # test/cubins/, test/cuda/).
+    #
+    # BRA / CALL.REL.NOINC PC-relative displacement, sm_70..sm_89 ONLY
+    # (Hopper+ uses the split ubra_lo/ubra_hi form above). The field is
+    # bits [63:34], SIGNED, scaled by 4 -- bits [33:32] are the branch-class
+    # tag `ubra_tag`, NOT displacement bits:
+    #     target = inst_next + sext(bra_disp) * 4
+    # All pre-Hopper BRA label targets and CALL.REL.NOINC
+    # symbol targets reproduce exactly. See sass_control.sinc.
+    bra_disp     = (34,63) signed
+    # BRA.DIV / BRA.CONV carry a uniform-register lane mask in the Ra byte:
+    # bits [29:24] are the UR index (reuses `ureg_s1`) and bit 30 asks for
+    # its complement -- `~URZ` (0x7f) and `UR4` (0x04).
+    bra_uneg     = (30,30)
+
+    # SHFL (warp shuffle), Volta+ 128-bit form. The mode is a 2-bit field
+    # at bits [59:58] -- 0=IDX 1=UP 2=DOWN 3=BFLY, the same ordering the
+    # Pascal encoding uses. All shuffles in the corpus render exactly
+    # with this decode (see sass_misc.sinc for the operand forms).
+    shfl_mode    = (58,59)
+    shfl_bimm    = (53,57)       # immediate lane delta / index (5 bits)
+    shfl_cimm    = (40,47)       # immediate clamp/segment mask (0x1f, 0x20)
+
+    # VOTE (0x806) / VOTEU (0x886). All in the corpus match.
+    hi_vote_mode = (72,79)       # 0 = .ALL, 1 = .ANY (only these observed)
+    hi_vpred     = (87,89)       # source (warp-mask) predicate Ps
+    hi_vpred_neg = (90,90)       # 1 = !Ps
+    hi_upd       = (81,83)       # uniform predicate destination (VOTEU)
+
+    # BMOV (0x355) -- convergence-barrier state move. The B register lives
+    # in the Ra byte: B0 (x43) / B1 (x9) observed, high bits always 0.
+    bmov_bidx    = (24,26)
+    bmov_bhi     = (27,31)
+
+    # Blackwell/Hopper .RECONVERGENT flag on BSSY / BSYNC: bit 73 is 1 for
+    # all 25 BSSY.RECONVERGENT and all 25 BSYNC.RECONVERGENT in the corpus
+    # and 0 for every plain BSSY / BSYNC.
+    hi_reconv    = (73,73)
+
+    # BSSY / BSYNC / BREAK convergence-barrier register, in the Rd byte.
+    # B0..B7 all observed across the corpus (B6/B7 only on sm_80).
+    bar_bidx     = (16,18)
+    bar_bhi      = (19,23)
+    # --- end branch, shuffle and vote fields ---
+    # --- memory-pipe fields ---
+    # Memory-instruction encoding (Volta+ 0x38x / 0x98x families, plus
+    # LDC/ULDC/LDCU/RED/ATOMS/SULD/SUST). Every position below was derived
+    # by single-bit differential probing of real instruction words against
+    # `nvdisasm -b SM80/SM75/SM90/SM100` (see the provenance block at the
+    # top of sass_memory.sinc for the byte evidence).
+
+    # Access width — THE field the module used to drop, which is why
+    # LDG.E.64 decoded as a 4-byte load. Identical position and encoding on
+    # every load/store/atomic/const-load opcode:
+    #   0=U8 1=S8 2=U16 3=S16 4=32-bit 5=64-bit 6=128-bit 7=invalid
+    # Verified against the corpus instructions with zero exceptions.
+    mem_width   = (73,75)
+    # `.E` extended (64-bit) addressing flag. 1 on LDG/STG/LD/ST/RED/ATOMG,
+    # 0 on LDS/STS/LDL/STL. Clearing it makes nvdisasm print `.???0`.
+    mem_e       = (72,72)
+
+    # Global-load modifiers this grammar used to drop on the floor.  All
+    # three were read off `nvdisasm --binary` by driving the field through
+    # every one of its values on an LDG word:
+    #   [69:68] L2 cache-line policy   0 -, 1 .LTC64B, 2 .LTC128B, 3 .LTC256B
+    #   [86:84] eviction priority      0 .EF, 1 -, 2 .EL, 3 .LU, 4 .EU,
+    #                                  5 .NA, 6/7 nvdisasm prints INVALID6/7
+    #   [67:64] trailing source predicate; 0 is PT and prints as nothing
+    mem_ltc     = (68,69)
+    mem_evict   = (84,86)
+    mem_psrc    = (64,67)
+    # Byte displacement. 24-bit SIGNED, bits [63:40] — not the 16-bit
+    # (40,55) `mem_offset` the older constructors use.
+    mem_off24   = (40,63) signed
+    # Shared/local address scale: 0=none 1=.X4 2=.X8 3=.X16. Confirmed
+    # semantically: shared_reduce sm_75 emits `STS [R7.X4], R0` with R7 =
+    # SR_TID.X and, three instructions later, `SHF.L.U32 R0, R7, 0x2` for
+    # the same index — i.e. .X4 means "multiply the base register by 4".
+    mem_scale   = (78,79)
+    # Uniform base-register enable for shared/local. 1 = add the uniform
+    # register to the effective address (load slot bits [37:32], store slot
+    # bits [69:64]).
+    mem_ur      = (91,91)
+    # Same bit read as "the address base is a 64-bit register pair" for the
+    # global/reduction family (RED/ATOMG use the 32-bit form on sm_70..75).
+    mem_ra64    = (91,91)
+    # Global-family uniform addend, ACTIVE LOW: 0 = add UR to the address.
+    mem_gur     = (76,76)
+    # Bits [91:90] both set marks the sm_80+ Ra64 global-addressing opclass.
+    mem_a64     = (90,91)
+    # Uniform-register operand in the hi_rs byte slot — where the stores
+    # keep it, because bits [39:32] hold the store's data register.
+    ureg_hi     = (64,69)
+    # Guard for the two bits above the 6-bit uniform destination field, so
+    # a Blackwell UR64+ encoding falls through to UNKNOWN rather than
+    # aliasing onto UR0-63.
+    ureg_d_hi2  = (22,23)
+
+    # RED / ATOMG reduction operation and operand type.
+    #   red_op  bits [89:87]: 0=ADD 1=MIN 2=MAX 3=INC 4=DEC 5=AND 6=OR 7=XOR
+    #   red_type bits [76:73]: 0=U32 1=S32 2=U64 3=F32.FTZ.RN 4=F16x2.RN
+    #                          5=S64 6=F64.RN
+    #   The uniform slot at [69:64] is not decoded as an address term -- see the
+    #   note on r_addr in sass_memory.sinc for why (its role is arch-dependent).
+    red_op      = (87,89)
+    red_type    = (73,76)
+    # ATOMS (shared-memory atomic) uses a 4-bit operation field that also
+    # spells EXCH, and a 2-bit type field.
+    atoms_op    = (87,90)
+    atoms_type  = (73,74)
+
+    # LDC / ULDC constant-bank operand: 16-bit signed BYTE offset at
+    # [53:38] and a 5-bit bank at [58:54]. LDCU (Blackwell) widens the
+    # offset to 17 bits at [53:37].
+    ldc_off     = (38,53) signed
+    ldcu_off    = (37,53) signed
+    ldc_bank    = (54,58)
+    ldc_mode    = (78,79)
+
+    # SULD / SUST surface operands.
+    suld_imm    = (40,53)
+    suld_bank   = (54,58)
+    suld_trap   = (59,60)
+    suld_dim    = (61,63)
+    suld_ba     = (72,72)
+
+    # S2R / S2UR special-register selector, as a display-only alias of
+    # hi_sr_idx so the full 256-entry name table can be attached to it.
+    hi_sr_name  = (72,79)
+
+    # SHFL warp-shuffle mode, bits [59:58]: 0=IDX 1=UP 2=DOWN 3=BFLY, and
+    # the 5-bit lane operand at [57:53].
+    # shfl_mode is defined above; two derivations found bits (58,59)
+    # independently and agreed, so the duplicate declaration is dropped.
+    shfl_imm    = (53,57)
+    shfl_immc   = (40,52)
+    # --- end memory-pipe fields ---
+    # --- integer-pipe operand and modifier fields ---
+    # Integer-ALU operand/modifier bits for the Volta+ (sm_70..sm_120)
+    # 128-bit encoding.  Every position below was derived by diffing the
+    # raw instruction words of ~31k nvdisasm-decoded instructions against
+    # the printed operand text (modern/ + legacy/ + test/cubins corpora);
+    # the per-field sample counts are recorded in sass_int.sinc.
+    #
+    # Operand-negate flags (IADD3 / IMAD register forms).  `-Ra` sets
+    # bit 72, `-Rb` sets bit 63 (register / cbuf / uniform source forms
+    # only -- in the immediate forms bit 63 is the immediate's sign bit),
+    # `-Rc` sets bit 75.  No mismatches over the IADD3 and IMAD samples.
+    g_neg_ra      = (72,72)
+    g_neg_rb      = (63,63)
+    g_neg_rc      = (75,75)
+    # 1 = signed (.S32 / default), 0 = .U32.  IMAD / IMAD.WIDE / IMAD.HI /
+    # IMNMX / ISETP all share it; no mismatches over the samples.
+    g_signed      = (73,73)
+
+    # ISETP / UISETP.  hi_cmp (76,78) and hi_pd/hi_pd2 already exist above.
+    g_isetp_ex    = (72,72)   # .EX  -- high half of a 64-bit compare
+    g_isetp_bop   = (74,75)   # 0 = .AND, 1 = .OR, 2 = .XOR
+
+    # The trailing predicate operand shared by ISETP (accumulator), SEL,
+    # IMNMX (PT = MIN / !PT = MAX), LOP3, IADD3.X and IMAD.X carry-in.
+    # NOTE: the pre-existing hi_pacc (68,70) is NOT this field -- (68,70)
+    # is the .EX / second carry input.  Confirmed on the ISETP samples.
+    g_pacc        = (87,89)
+    g_pacc_raw    = (87,89)
+    g_pacc_neg    = (90,90)
+    g_pacc2       = (68,70)   # second carry-in (ISETP.EX, IADD3.X)
+    g_pacc2_neg   = (71,71)
+    g_upacc       = (87,89)   # same bits, uniform-predicate rendering
+    g_upacc2      = (68,70)
+    g_pd_raw      = (81,83)   # unattached twin of hi_pd (for != tests)
+    # The ALU-pipe constant operand can take its bank from a uniform
+    # register instead of an immediate bank number, which nvdisasm spells
+    # cx[URn][off].  Bit 91 selects it: flipping that one bit on an ISETP,
+    # SHF, IADD3 or DMUL word under `nvdisasm --binary` turns c[0x0][x]
+    # into cx[URZ][x] and back, with the offset unchanged.
+    g_cbuf_ur     = (91,91)   # 1 = cx[URn][off], 0 = c[bank][off]
+    g_upd         = (81,83)   # uniform predicate destination
+    g_upd2        = (84,86)
+
+    # LOP3 / ULOP3 truth table (8 bits) and PLOP3's split form.
+    g_lut         = (72,79)
+    g_plop_lut5   = (72,76)   # PLOP3 LUT >> 3 (low 3 bits are 0 in corpus)
+    g_plop_lut2   = (64,67)
+    g_plop_pp2    = (77,79)
+    g_plop_pp3    = (68,70)
+    g_plop_pp3u   = (68,70)
+
+    # SHF / USHF funnel shift.
+    g_shf_dir     = (76,76)   # 1 = .R, 0 = .L
+    g_shf_uns     = (73,73)   # 1 = .U32/.U64, 0 = .S32/.S64
+    g_shf_w32     = (74,74)   # 1 = 32-bit type, 0 = 64-bit type
+    # SHF .W (wrap the shift amount, bit 75) and LOP3 .PAND (bit 80), both
+    # established by driving the single bit through `nvdisasm --binary`.
+    g_shf_wrap    = (75,75)   # .W -- shift amount is taken modulo the width
+    g_lop3_pand   = (80,80)   # .PAND -- fold the predicate input with AND
+    g_shf_hi      = (80,80)   # .HI -- result is the high word of the shift
+
+    # LEA / ULEA.
+    g_lea_sh      = (75,79)   # shift amount, 0..31
+    g_lea_hi      = (80,80)
+    g_lea_sx      = (73,73)   # .SX32
+    g_lea_x       = (74,74)   # .X (carry-in)
+
+    # STG (descriptor-addressed global store, opcode 0x986).
+    g_stg_e       = (72,72)   # .E (64-bit address)
+    g_stg_sz      = (73,75)   # 0=U8 1=S8 2=U16 3=S16 4=32 5=64 6=128
+
+    # Uniform-register operand in the hi_rs byte slot (bits 71:64) --
+    # ULOP3/USHF/UIADD3/UIMAD third source and STG's descriptor.
+    g_ureg_hi     = (64,69)
+    g_ureg_hi_raw = (64,69)
+    g_hi_rs_raw   = (64,71)   # unattached twin of hi_rs
+    # --- end integer-pipe operand and modifier fields ---
+    # --- round2-float fields ---
+    # Split views of the B-slot 32-bit immediate, so the float pipe can print
+    # a literal the way nvdisasm does.  Sleigh has no float formatter, so the
+    # decimal text comes from an `attach names` table over the value's high
+    # bits; the table entries were produced by feeding every one of the 4096
+    # patterns through `nvdisasm --binary SM80` and copying what it printed.
+    #   r2f_f32se  sign : exponent : mantissa[22:20] of an FP32 immediate
+    #   r2f_f64se  sign : exponent of an FP64 immediate (its 20 stored
+    #              mantissa bits and its implicit low 32 bits are then zero)
+    #   r2f_immlo  the remaining 20 low bits; the table applies only when
+    #              they are zero, otherwise the immediate prints as hex.
+    r2f_f32se   = (52,63)
+    r2f_f64se   = (52,63)
+    r2f_immlo   = (32,51)
+
+    # The same split for the two packed FP16 halves of an HFMA2 immediate:
+    # sign : exponent : mantissa[9:7] and the low 7 mantissa bits.
+    r2f_h0se    = (39,47)
+    r2f_h0lo    = (32,38)
+    r2f_h1se    = (55,63)
+    r2f_h1lo    = (48,54)
+
+    # F2F source and destination types, 1 = F16, 2 = F32, 3 = F64.  Derived
+    # by driving both fields through `nvdisasm --binary SM80` on a real
+    # F2F.F32.F64 word: of the 256 combinations of bits[87:84] x bits[77:74]
+    # exactly the four that pair F64 with F16 or F32 decode, and they print
+    # F2F.<dst>.<src> under this mapping.  Bits 74, 77, 86 and 87 are
+    # don't-care.  F16 <-> F32 does not decode at this opcode.
+    r2f_f2f_dst = (75,76)
+    r2f_f2f_src = (84,85)
+
+    # I2F source integer width, bits[85:84]: 0 = 8-bit, 1 = 16-bit,
+    # 2 = 32-bit, 3 = 64-bit.  Signedness stays at bit 74.  All eight
+    # combinations decode through `nvdisasm --binary SM80` on a real
+    # I2F.F64.S64 word and print .U8/.S8/.U16/.S16/.U32/<none>/.U64/.S64 --
+    # 32-bit signed is the default and carries no suffix, which is why the
+    # width went unnoticed.
+    r2f_i2f_w   = (84,85)
+    # --- end round2-float fields ---
+
+    # --- round2-mem fields ---
+    # Memory scope + strength selector, bits [80:77]. One 4-bit field, but
+    # nvdisasm names its 16 values from THREE different tables depending on
+    # the opclass, so it needs three `attach names` lists over the same bits
+    # rather than one:
+    #   * the Volta/Turing opcodes (0x381 LDG, 0x386 STG, 0xB99 SULD,
+    #     0xB9D SUST) read it as two clean 2-bit fields -- scope at [78:77]
+    #     (CTA/SM/GPU/SYS) and strength at [80:79]
+    #     (CONSTANT / <default, elided> / STRONG / MMIO);
+    #   * the Ampere-and-later opcodes (0x980 LD, 0x981 LDG, 0x985 ST,
+    #     0x986 STG, 0x98E RED) read it as a packed 16-entry table that is
+    #     NOT a product of two bitfields, and whose entry 4 differs between
+    #     the load spelling (.CONSTANT) and the store/reduction spelling
+    #     (.STRONG.SM.PRIVATE).
+    # Both tables were enumerated exhaustively with
+    #   nvdisasm --binary SM75/SM80/SM90/SM100
+    # over all 16 values of the field on one real word per opcode; the
+    # transcripts are quoted in sass_memory.sinc, next to the `attach names`
+    # lists themselves.
+    r2m_seml    = (77,80)   # Ampere+ load spelling      (0x980 / 0x981)
+    r2m_sems    = (77,80)   # Ampere+ store / reduction  (0x985 / 0x986 / 0x98E)
+    r2m_semt    = (77,80)   # Volta/Turing surface       (0xB99 / 0xB9D)
+    # --- end round2-mem fields ---
+    # --- round2-int fields ---
+    # The integer pipe's carry-in (".X") selector.  IADD3 and IMAD spell
+    # .X from bit 74, NOT from the trailing predicate operand: nvdisasm
+    # prints `IADD3.X ..., !PT, !PT` for a word whose two carry-in
+    # predicates are both !PT, and prints a plain `IADD3` for a word whose
+    # trailing predicate is P0 while bit 74 is clear.  Bit 74 agrees with
+    # the printed mnemonic on all IADD3 and IMAD samples in
+    # the corpus; the trailing-predicate test does not.  (LEA already had
+    # this right -- g_lea_x is the same bit.)
+    r2i_carry_x     = (74,74)
+
+    # IADD3.X's SECOND carry-in predicate: bits 79:77, negated by bit 80.
+    # NOT bits 70:68 -- those are part of the Rc register number (hi_rs),
+    # so the old reading printed a slice of Rc as a predicate.  It came out
+    # right whenever Rc was RZ (0xff -> bits 70:68 = 7 = PT, bit 71 = 1 =
+    # negated = !PT), which is why only a few corpus instructions showed it.
+    # ISETP.EX's second predicate really is at 70:68 -- ISETP has no Rc
+    # operand, so those bits are free there.  Both were established by
+    # driving the fields through `nvdisasm --binary SM80`.
+    r2i_pacc2b      = (77,79)
+    r2i_pacc2b_raw  = (77,79)   # unattached twin, so PT (7) can be tested
+    r2i_upacc2b     = (77,79)   # same bits, uniform-predicate rendering (UIADD3.X)
+    r2i_pacc2b_neg  = (80,80)
+
+    # Unattached twin of hi_pd2, for `!=` tests on IADD3's second
+    # carry-out predicate (7 = PT = "not written", and is not printed).
+    r2i_pd2_raw     = (84,86)
+    # --- end round2-int fields ---
+    # --- round2-misc fields ---
+    # REDUX (0x3C4) -- warp-wide reduction.  The operation is a 3-bit field at
+    # [80:78]; every value was read off `nvdisasm --binary SM80` by driving the
+    # field over all eight codes on a real corpus word:
+    #   0 = (no suffix)  1 = .OR  2 = .XOR  3 = .SUM  4 = .MIN  5 = .MAX
+    #   6 / 7 = "INVALID6" / "INVALID7" -- nvdisasm's own text, so they are
+    #   left undecoded rather than aliased onto a real operation.
+    # The type suffix is bit 73, which is the existing `g_signed`.
+    r2x_redux_op    = (78,80)
+
+    # DEPBAR (0x91A).  Bit 47 selects the operand form: set = the
+    # "DEPBAR.LE SBn, count" shape, clear = a bare DEPBAR with no operands.
+    # The scoreboard index is [46:44] (SB0..SB5; 6 and 7 print as
+    # "INVALID6"/"INVALID7") and the count is the 6-bit field [43:38].
+    # [37:32] is an optional trailing scoreboard set, printed as ", {n}";
+    # it is zero in every DEPBAR in the corpus.
+    r2x_depbar_form = (47,47)
+    r2x_depbar_sb   = (44,46)   # attached to SB names for display
+    r2x_depbar_sbn  = (44,46)   # unattached twin, usable in semantics
+    r2x_depbar_cnt  = (38,43)
+    r2x_depbar_set  = (32,37)
+
+    # B2R (0x31C).  [79:78] selects the form: 1 = ".RESULT", which writes a
+    # predicate (hi_pd) instead of taking an immediate operand.  Only that
+    # form occurs in the corpus.
+    r2x_b2r_mode    = (78,79)
+
+    # SGXT (0x81A) ".W" modifier.  The signedness suffix is bit 73 again
+    # (g_signed = 0 prints ".U32"), matching FLO / UFLO.
+    r2x_sgxt_w      = (75,75)
+    # --- end round2-misc fields ---
+    # --- pass3-mem ---
+    # CS2R (0x805) width selector.  1 = the 64-bit default, printed with no
+    # suffix; 0 = ".32".  Read off `nvdisasm --binary SM80` on
+    #   example      05 78 06 00 00 00 00 00 00 ff 01 00 00 e4 0f 00
+    #   -> CS2R R2, SRZ          (bit 80 set)
+    #   -> CS2R.32 R2, SRZ       (bit 80 clear)
+    p3m_cs2r_w      = (80,80)
+
+    # ATOMG on Blackwell (0x9A8).  sm_100/sm_120 moved the 64-bit-pair
+    # selector for this opclass into bit 63 and left the displacement in
+    # [62:40]; sm_70..sm_90 read the displacement as the full 24 bits [63:40]
+    # with no separate selector.  Same word, both readings:
+    #   $ nvdisasm -b SM90  a8 79 ff 04 03 00 00 80 c6 e1 1e 0c ...
+    #       ATOMG.E.EXCH.STRONG.GPU PT, RZ, desc[UR6][R4.64+-0x800000], R3
+    #   $ nvdisasm -b SM100 <same bytes>
+    #       ATOMG.E.EXCH.STRONG.GPU PT, RZ, [R4.64+UR198], R3
+    p3m_atom_off23  = (40,62) signed
+
+    # The uniform-register addend switch on the reduction opclass (0x98E),
+    # active low: 0 = "add the uniform register named by [69:64]".  Turing
+    # emits it clear for a reduction whose base is RZ, which nvdisasm prints
+    # as a bare `[UR4]`; Ampere emits it set and prints no addend at all.
+    #   atomic_histogram_sm_75  8e 99 00 ff 09 00 00 00 04 43 11 0d ...
+    #     bit 71 = 0, Ra = RZ   -> RED.E.MAX.S32.STRONG.GPU [UR4], R9
+    #     driving Ra to R4      -> RED.E.MAX.S32.STRONG.GPU [R4.64+UR4], R9
+    #   atomic_histogram_sm_80  8e 19 00 08 05 00 00 00 86 e3 10 0d ...
+    #     bit 71 = 1            -> RED.E.MAX.S32.STRONG.GPU [R8.64], R5
+    p3m_mem_ur_off  = (71,71)
+
+    # TEX -- texture fetch (0xB60).  Every field below came off a whole-field
+    # sweep of the only shape in the corpus, cudatest_sm_75 @0x0740
+    #   60 7b 06 04 0b 5e 00 30 ff 01 9e 01 00 48 01 04
+    #   -> TEX.SCR.LL RZ, R6, R4, R11, 0x0, 0x5e, 2D, 0x1
+    # under `nvdisasm --binary SM75`; the sixteen- and thirty-two-value
+    # transcripts are quoted next to the attach lists in sass_misc.sinc.
+    #   [39:32]  Rb, dropped from the operand list entirely when it is RZ
+    #   [53:40]  texture handle, printed in hex
+    #   [58:54]  sampler index, printed in hex
+    #   [60:59]  "" / .B / .SCR / .SCR.B
+    #   [63:61]  1D 2D 3D CUBE ARRAY_1D ARRAY_2D INVALID6 ARRAY_CUBE
+    #   [71:64]  Rd0   [23:16] Rd1   [31:24] Ra
+    #   [75:72]  component mask, printed in hex; 15 means "all", and is
+    #            dropped from the operand list
+    #   [78:76]  .AOFFI / .DC / .NDV, in that printed order
+    #   [80:79]  "" / .F16.RN / .F16.RZ / .INVALID3
+    #   [83:81]  predicate destination, elided at PT
+    #   [86:84]  .EF / "" / .EL / .LU / .EU / .NA / INVALID6 / INVALID7
+    #   [90:87]  LOD mode crossed with .NODEP
+    #   bit 91   must be 0; nvdisasm rejects every word that sets it
+    p3m_tex_hnd     = (40,53)
+    p3m_tex_smp     = (54,58)
+    p3m_tex_sb      = (59,60)
+    p3m_tex_dim     = (61,63)
+    p3m_tex_cm      = (72,75)
+    p3m_tex_off     = (76,78)
+    p3m_tex_fmt     = (79,80)
+    p3m_tex_ex      = (84,86)
+    p3m_tex_lod     = (87,90)
+    p3m_tex_r91     = (91,91)
+    # --- end pass3-mem ---
+    # --- pass3-alu ---
+    # Every position below was established by whole-field perturbation of a
+    # real corpus word through `nvdisasm --binary`, which prints what
+    # it makes of the modified word.  The transcripts are
+    # quoted next to the constructors that use them.
+
+    # BAR (0xB1D).  The barrier index is a 4-bit IMMEDIATE at [57:54] -- not
+    # the Ra register the old constructor printed -- and [53:42] is an
+    # optional thread count that nvdisasm prints as a second operand only
+    # when it is non-zero.  Driving [57:54] over 0..15 on
+    # 1d7b0000000000000000010000ec0f00 walks the printed operand 0x0..0xf;
+    # setting [53:42] to 5 turns `BAR.SYNC.DEFER_BLOCKING 0x0` into
+    # `BAR.SYNC.DEFER_BLOCKING 0x0, 0x5`.
+    p3a_bar_idx   = (54,57)
+    p3a_bar_cnt   = (42,53)
+    p3a_bar_cntr  = (42,53)   # unattached twin, for the `!= 0` test
+    # [79:77] picks the barrier flavour: 0 = .SYNC, 2 = .RED, 4 = .SYNCALL.
+    # 1/3/5/6/7 are rejected by nvdisasm ("Illegal instruction found") and
+    # are deliberately left undecoded.
+    p3a_bar_mode  = (77,79)
+    # With mode = .RED, [75:74] names the reduction: 0 = .POPC, 1 = .AND,
+    # 2 = .OR, 3 = nvdisasm's own "INVALID3" (left undecoded).
+    p3a_bar_red   = (74,75)
+    # Bit 80 is `.DEFER_BLOCKING`; clearing it on the word above prints a
+    # plain `BAR.SYNC`.
+    p3a_bar_defer = (80,80)
+
+    # RET (0x950) and the register-source CALL.REL.NOINC (0x344) share one
+    # shape: Ra at [31:24], then a SIGNED 48-bit PC-relative displacement at
+    # [81:34] scaled by 4.  Flipping bit 34 of
+    # 50790004b0f5ffffffffc30300ea0f00 moves the printed target from -0xa40
+    # to -0xa3c (+4); bit 81 flips it to a large positive, i.e. it is the
+    # sign bit.  (0x944's displacement occupies the same field; the existing
+    # 30-bit `bra_disp` reading agrees with it on every corpus word because
+    # bits [81:64] are pure sign extension there.)
+    p3a_cdisp     = (34,81) signed
+    # Bit 85 = .ABS (0 = .REL), bit 86 = .NODEC.  Both read off the same
+    # word: setting 85 prints RET.ABS.NODEC, clearing 86 prints RET.REL.
+    p3a_ret_abs   = (85,85)
+    p3a_nodec     = (86,86)
+    # Bit 91 re-reads Ra as a uniform register (`RET.REL.NODEC UR4`).  No
+    # corpus instruction sets it, so it is pinned to 0 rather than decoded.
+    p3a_call_ur   = (91,91)
+
+    # PRMT byte-permute mode, [74:72].  Sweeping all eight values on
+    # 16780303030000000302000000e20f00 prints, in order:
+    #   0 <none>  1 .F4E  2 .B4E  3 .RC8  4 .ECL  5 .ECR  6 .RC16
+    #   7 "INVALID7" -- nvdisasm's own text, so 7 is left undecoded.
+    p3a_prmt_mode = (72,74)
+
+    # P2R byte-lane selector, [77:76].  Sweeping it on
+    # 03780fff400000000000000000e20f00 prints <none> / .B1 / .B2 / .B3.
+    p3a_p2r_lane  = (76,77)
+
+    # MOV / UMOV `.64` selector, bit 80.  Set on all 7 sm_120 `MOV.64` /
+    # `UMOV.64` register forms in the corpus and clear on all other
+    # MOV / UMOV instructions on every architecture.  nvdisasm's sm_100
+    # tables ignore the bit and print a plain `MOV` for the same word, so
+    # the constructors that read it are gated on the Blackwell define.
+    p3a_mov64     = (80,80)
+    # --- end pass3-alu ---
+;
+
+# ----------------------------------------------------------------------------
+# Register Attach Variables
+# ----------------------------------------------------------------------------
+
+attach variables [ rd rs1 rs2 rs3 hi_rs ] [
+    R0   R1   R2   R3   R4   R5   R6   R7
+    R8   R9   R10  R11  R12  R13  R14  R15
+    R16  R17  R18  R19  R20  R21  R22  R23
+    R24  R25  R26  R27  R28  R29  R30  R31
+    R32  R33  R34  R35  R36  R37  R38  R39
+    R40  R41  R42  R43  R44  R45  R46  R47
+    R48  R49  R50  R51  R52  R53  R54  R55
+    R56  R57  R58  R59  R60  R61  R62  R63
+    R64  R65  R66  R67  R68  R69  R70  R71
+    R72  R73  R74  R75  R76  R77  R78  R79
+    R80  R81  R82  R83  R84  R85  R86  R87
+    R88  R89  R90  R91  R92  R93  R94  R95
+    R96  R97  R98  R99  R100 R101 R102 R103
+    R104 R105 R106 R107 R108 R109 R110 R111
+    R112 R113 R114 R115 R116 R117 R118 R119
+    R120 R121 R122 R123 R124 R125 R126 R127
+    R128 R129 R130 R131 R132 R133 R134 R135
+    R136 R137 R138 R139 R140 R141 R142 R143
+    R144 R145 R146 R147 R148 R149 R150 R151
+    R152 R153 R154 R155 R156 R157 R158 R159
+    R160 R161 R162 R163 R164 R165 R166 R167
+    R168 R169 R170 R171 R172 R173 R174 R175
+    R176 R177 R178 R179 R180 R181 R182 R183
+    R184 R185 R186 R187 R188 R189 R190 R191
+    R192 R193 R194 R195 R196 R197 R198 R199
+    R200 R201 R202 R203 R204 R205 R206 R207
+    R208 R209 R210 R211 R212 R213 R214 R215
+    R216 R217 R218 R219 R220 R221 R222 R223
+    R224 R225 R226 R227 R228 R229 R230 R231
+    R232 R233 R234 R235 R236 R237 R238 R239
+    R240 R241 R242 R243 R244 R245 R246 R247
+    R248 R249 R250 R251 R252 R253 R254 RZ
+];
+
+attach variables [ pd pred_guard hi_pd hi_pd2 hi_pacc ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# --- uniform-pipe and split-branch fields --- (attach)
+# BRA.U's uniform-predicate operand renders as UP0-UP6 / UPT.
+attach variables [ upred_idx ] [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+# --- end uniform-pipe and split-branch fields ---
+
+# --- float-pipe operand and modifier fields --- (attach)
+attach variables [ hf_psrc ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+
+# FSETP comparison spelling (bits[79:76]); DSETP uses the same field but
+# nvdisasm renames code 0 to MIN and code 15 to MAX.  Those two are NOT the
+# constant-false / constant-true compares: nvcc emits DSETP.MIN/.MAX ahead of
+# an FSEL that consumes the resulting predicate, so sass_float.sinc models them
+# with an opaque pcodeop instead of fabricating a comparison.
+attach names hf_cmpf [
+    "F" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
+];
+attach names hf_cmpd [
+    "MIN" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "MAX"
+];
+
+# MUFU sub-op (bits[77:74]).  Codes 10-15 are unallocated on every SM this
+# grammar targets; sass_float.sinc deliberately declares no constructor for
+# them so they fall through to UNKNOWN rather than decoding as a guess.
+attach names hf_mufud [
+    "COS" "SIN" "EX2" "LG2" "RCP" "RSQ" "RCP64H" "RSQ64H"
+    "SQRT" "TANH" "OP10" "OP11" "OP12" "OP13" "OP14" "OP15"
+];
+# --- end float-pipe operand and modifier fields ---
+# --- memory-pipe fields --- (attach)
+# The uniform-register operand slot the STORE forms use (hi_rs byte). Same
+# 64-entry file as ureg_d/ureg_s1/ureg_s2/ureg_s3.
+attach variables [ ureg_hi ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
+];
+# --- end memory-pipe fields ---
+
+# Uniform register file (UR0-UR63; UR63 is URZ, the constant-zero uniform
+# register). 6-bit fields => exactly 64 entries, no padding.
+attach variables [ ureg_d ureg_s1 ureg_s2 ureg_s3 ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
+];
+# --- integer-pipe operand and modifier attaches ---
+# The trailing predicate operand (bits 89:87) and PLOP3's Pp2/Pp3 slots.
+attach variables [ g_pacc g_pacc2 g_plop_pp2 g_plop_pp3 ] [
+    P0 P1 P2 P3 P4 P5 P6 PT
+];
+# Same bit positions rendered as uniform predicates (UISETP / UIADD3 / ULOP3).
+attach variables [ g_upd g_upd2 g_upacc g_upacc2 g_plop_pp3u ] [
+    UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT
+];
+# Uniform register in the hi-word byte slot.
+attach variables [ g_ureg_hi ] [
+    UR0  UR1  UR2  UR3  UR4  UR5  UR6  UR7
+    UR8  UR9  UR10 UR11 UR12 UR13 UR14 UR15
+    UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23
+    UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31
+    UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39
+    UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47
+    UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55
+    UR56 UR57 UR58 UR59 UR60 UR61 UR62 URZ
+];
+# --- end integer-pipe operand and modifier attaches ---
+
+# hi_xtra_lo is a raw 3-bit field that ISETP and IADD3 use with different
+# meanings; do not attach to register names so the constraint values stay
+# numeric.
+
+# Comparison type names for ISETP/FSETP (hi64 bits [14:12])
+# 0=F(false) 1=LT 2=EQ 3=LE 4=GT 5=NE 6=GE 7=T(true)
+attach names hi_cmp_disp [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "T" ];
+
+# --- branch, shuffle and vote fields --- (registers / attaches / pcodeops)
+# Convergence barriers B6 and B7. The base file defines B0-B5; sm_80 kernels
+# in the corpus reach B7 (`BSSY B7, ...` in a corpus cubin), and the
+# 3-bit barrier fields need a full 8-entry attach list anyway.
+define register offset=0x0617 size=1 [ B6 B7 ];
+
+attach variables [ bar_bidx bmov_bidx ] [
+    B0 B1 B2 B3 B4 B5 B6 B7
+];
+
+# VOTE's source predicate and VOTEU's uniform predicate destination.
+attach variables [ hi_vpred ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+attach variables [ hi_upd ]  [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
+
+# SHFL mode suffix, bits [59:58].
+attach names shfl_mode [ "IDX" "UP" "DOWN" "BFLY" ];
+# --- end branch, shuffle and vote fields ---
+
+# ----------------------------------------------------------------------------
+# User-defined P-code Operations
+# ----------------------------------------------------------------------------
+# These represent GPU-specific operations that have no P-code equivalent
+
+define pcodeop BarrierSync;        # BAR.SYNC — thread barrier synchronization
+define pcodeop DepBarrier;         # DEPBAR — dependency barrier
+define pcodeop ShflSync;           # SHFL — warp shuffle
+define pcodeop Vote;               # VOTE — warp vote
+define pcodeop Match;              # MATCH — warp match
+define pcodeop Redux;              # REDUX — warp reduction
+define pcodeop Nanosleep;          # NANOSLEEP
+define pcodeop TexFetch;           # TEX — texture fetch
+define pcodeop SurfLoad;           # SULD — surface load
+define pcodeop SurfStore;          # SUST — surface store
+define pcodeop AtomicCAS;          # ATOM.CAS — atomic compare-and-swap
+define pcodeop AtomicExch;         # ATOM.EXCH — atomic exchange
+define pcodeop MemBar;             # MEMBAR — memory barrier/fence
+define pcodeop ReadSpecialReg;     # S2R — read special register
+define pcodeop WarpSync;           # WARPSYNC — warp synchronize
+define pcodeop Yield;              # GPU yield hint
+define pcodeop Bpt;                # BPT — breakpoint
+define pcodeop Kill;               # KILL — kill thread
+define pcodeop Nop;                # NOP
+define pcodeop TensorOp;           # HMMA/IMMA — tensor core operations
+define pcodeop GetPred;            # Helper: read predicate register by index
+define pcodeop Hfma2;              # HFMA2 — FP16x2 fused multiply-add
+define pcodeop Plop3;              # PLOP3 — predicate 3-input logic operation
+define pcodeop VoteAny;            # VOTE.ANY / VOTEU.ANY — warp vote any
+define pcodeop RedAdd;             # RED.E.ADD — reduction add to global memory
+define pcodeop Hadd2;              # HADD2 — FP16x2 add
+define pcodeop F2fp;               # F2FP — float-to-float-packed conversion
+define pcodeop ErrBar;             # ERRBAR — error barrier
+define pcodeop CacheCtl;           # CCTL — cache control
+define pcodeop LdgSts;             # LDGSTS — async global-to-shared load
+define pcodeop B2r;                # B2R — barrier to register
+define pcodeop AtomShared;         # ATOMS — shared memory atomic operation
+define pcodeop Fchk;               # FCHK — float check (denormal/infinity/NaN)
+
+# --- integer-pipe operand and modifier pcodeops ---
+# Opaque operations for integer instructions whose exact bit-level
+# behaviour is not established from the corpus. Preferred over a
+# concrete-but-wrong body (the pre-rewrite grammar decoded all of these
+# as `rd = rs1`, i.e. a plain copy of a register that is not even the
+# instruction's source operand).
+define pcodeop Prmt;               # PRMT  -- byte permute / select
+define pcodeop BitRev;             # BREV  -- bit reverse
+define pcodeop BitMask;            # BMSK  -- generate a bit-field mask
+define pcodeop SignExtract;        # SGXT  -- sign/zero extract bit field
+define pcodeop Pred2Reg;           # P2R   -- predicate register to GPR
+# --- end integer-pipe operand and modifier pcodeops ---
+
+# Volta/Turing tensor core operations
+define pcodeop Hmma;               # HMMA — half-precision matrix multiply-accumulate (Volta+)
+define pcodeop Imma;               # IMMA — integer matrix multiply-accumulate (Turing+)
+define pcodeop Bmma;               # BMMA — binary matrix multiply (Turing INT1)
+
+# Hopper (sm_90) — Tensor Memory Accelerator (TMA) and warpgroup MMA
+define pcodeop TmaLoad;            # cp.async.bulk.*.global.shared — TMA load (gmem → smem)
+define pcodeop TmaStore;           # cp.async.bulk.*.shared.global — TMA store (smem → gmem)
+define pcodeop TmaPrefetch;        # cp.async.bulk.prefetch — TMA prefetch hint
+define pcodeop TmaCopy;            # cp.async.bulk.tensor.* — TMA tensor copy with descriptor
+define pcodeop TmaReduce;          # cp.async.bulk.tensor.reduce — TMA reduction
+define pcodeop Wgmma;              # wgmma.mma_async — warpgroup matrix multiply (replaces HMMA)
+define pcodeop WgmmaWait;          # wgmma.wait_group — wait for wgmma to complete
+define pcodeop WgmmaCommit;        # wgmma.commit_group — commit wgmma group
+define pcodeop WgmmaFence;         # wgmma.fence
+define pcodeop SetMaxNreg;         # setmaxnreg — adjust max register count for warpgroup
+define pcodeop ElectSync;          # elect.sync — elect a single thread from a warp
+define pcodeop ClusterArrive;      # barrier.cluster.arrive — thread block cluster barrier arrive
+define pcodeop ClusterWait;        # barrier.cluster.wait — thread block cluster barrier wait
+define pcodeop Bmov;               # bmov — move bit field, used for TMA descriptors
+define pcodeop Qspc;               # qspc — query SMEM/PMEM pointer space
+define pcodeop Mbarrier;           # mbarrier.* — async memory barrier
+define pcodeop MbarrierArrive;     # mbarrier.arrive
+define pcodeop MbarrierWait;       # mbarrier.try_wait / test_wait
+
+# Blackwell (sm_100/120) — 5th-gen tensor cores and Tensor Memory
+define pcodeop Umma;               # UMMA — uniform matrix multiply (Blackwell)
+define pcodeop Tcgen05Mma;         # tcgen05.mma — tensor memory MMA
+define pcodeop Tcgen05Alloc;       # tcgen05.alloc — allocate tensor memory
+define pcodeop Tcgen05Dealloc;     # tcgen05.dealloc
+define pcodeop Tcgen05Cp;          # tcgen05.cp — tensor memory copy
+define pcodeop Tcgen05Ld;          # tcgen05.ld — load from tensor memory
+define pcodeop Tcgen05St;          # tcgen05.st — store to tensor memory
+define pcodeop Tcgen05Wait;        # tcgen05.wait
+define pcodeop Tcgen05Fence;       # tcgen05.fence
+define pcodeop F2Fp8;              # F2FP8 — convert float to FP8 (E4M3/E5M2)
+define pcodeop F2Fp6;              # F2FP6 — convert float to FP6
+define pcodeop F2Fp4;              # F2FP4 — convert float to FP4
+define pcodeop Fp82F;              # FP82F — convert FP8 to float
+define pcodeop ClusterLaunchCtl;   # clusterlaunchcontrol — cluster launch query (Hopper+/Blackwell)
+
+# --- branch, shuffle and vote fields --- (pcodeops)
+define pcodeop BranchDivergent;    # BRA.DIV / BRA.CONV — per-lane branch predicate
+define pcodeop ShflPred;           # SHFL — "source lane was in range" predicate out
+define pcodeop VoteAll;            # VOTE.ALL — true iff every active lane votes true
+define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit register
+# --- end branch, shuffle and vote fields ---
+
+# ----------------------------------------------------------------------------
+# Predication
+# ----------------------------------------------------------------------------
+#
+# SASS instructions can be predicated: @P0 IADD3 ... or @!P2 MOV ...
+# The predicate guard is in bits [14:12] (register) and bit [15] (negate).
+# pred_guard=7 means PT (always true) = unconditional execution.
+#
+# Implementation: pred_exec is a sub-table that conditionally skips to
+# inst_next if the predicate guard evaluates to false. Since pred_guard
+# is attached to predicate register variables (P0-PT), we can read
+# the register value directly in the semantic section.
+#
+# @Px:  execute if Px != 0 (predicate is true)
+# @!Px: execute if Px == 0 (predicate is false / negated)
+# PT:   always execute (unconditional, no skip)
+
+pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 {
+    if (pred_guard == 0) goto inst_next;
+}
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 {
+    if (pred_guard != 0) goto inst_next;
+}
+# Unconditional — pred_guard=PT (=7), pred_neg=0. The neg=1/PT-raw pairing
+# (which encodes "@!PT" = "execute if false" = never) used to be modelled
+# here too, but Sleigh's assembler would silently pick it for empty input
+# and emit pred_guard=0+neg=1 → @!P0, which made every "unconditional"
+# probe MOV depend on whatever P0 held at kernel entry. Single rule means
+# the assembler must pin pred_guard_raw=7 & pred_guard_neg=0.
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
+
+# "@!PT" -- guard PT with the negate bit set, i.e. "execute if false" = never.
+# nvcc emits it as a scheduling/padding idiom, and it appears as the SECOND
+# instruction of every sm_70/sm_72 kernel. Leaving it unmodelled did not just
+# lose that one instruction: no constructor matched, so disassembly halted at
+# that address and the rest of the section was never decoded at all. That is
+# why sm_70/sm_72 cubins reported "1 instruction, 0 UNKNOWN".
+#
+# It was removed previously because Sleigh's assembler could pick it for input
+# with no predicate prefix. That is avoided here by giving it non-empty display
+# text ("@!PT") while the unconditional variant above stays empty, so the two
+# are distinguishable when assembling.
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg=1 {
+    goto inst_next;
+}
+
+# ----------------------------------------------------------------------------
+# Constant Buffer Operand Sub-Table
+# ----------------------------------------------------------------------------
+# Displays "c[0x0][<offset_hex>]" and exports the loaded value from constmem.
+# The byte offset into the constant bank is rs3_raw * 4, where rs3_raw is
+# the unattached token field at bits [47:40] of the lower 64-bit word.
+
+# Display-only wrapper. ``export *[const]:4 rs3_raw`` references the operand
+# symbol DIRECTLY (not a local unique), so HandleTpl.fixPrintPiece clamps the
+# parent handle's size to 4 bytes. Without this wrapper the instr128 token's
+# 16-byte offset_size leaks into ``new Scalar(size*8, ...)`` in
+# SleighInstructionPrototype.addHandleObject and trips the bitLength<=64
+# invariant. AARCH64 uses the same pattern for every immediate sub-table.
+# Constant-bank operand for the integer pipe. bank = bits[58:54] (5 bits,
+# unsigned, 0-31); offset = bits[53:38], 16-bit signed, and it is the BYTE
+# offset directly -- there is no word-index scaling.
+#
+# This previously rendered bits[47:40] as a word index and hard-coded bank 0,
+# so c[0x2][0x10] printed as c[0x0][0x4]. The float pipe (hfcb, sass_float.sinc)
+# and the LDC/ULDC path (sass_memory.sinc) already used the correct fields under
+# different names; only the integer pipe was still wrong.
+#
+# Deliberately a single unconstrained rule, exactly like hfcb. An earlier
+# attempt at this fix collapsed a 305-instruction decode to 4 because it split
+# the sub-table on bank/sign without an exhaustive fallback: SLEIGH does not
+# backtrack, so an operand that fails to resolve halts disassembly at that
+# address with the UNKNOWN count still reading zero. Keep this total.
+cbuf_bnk_d: hf_cbank  is hf_cbank { export *[const]:4 hf_cbank; }
+cbuf_off_d: val      is hf_coff_w  [ val = hf_coff_w * 4; ]
+                                  { export *[const]:4 val; }
+
+cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is g_cbuf_ur=0 & cbuf_bnk_d & cbuf_off_d {
+    # Banks are modelled 64 KiB apart in constmem. The offset is signed, so a
+    # negative offset would borrow into the bank; no corpus instruction has
+    # one (offsets observed run 0..0x3a0).
+    local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
+    export *[constmem]:4 ca;
+}
+
+# Uniform-indexed form.  The bank comes from a uniform register (the operand
+# slot at bits[37:32]) rather than the immediate bank field, and nvdisasm
+# spells it cx[URn][off].  No cubin in the corpus uses it, which is why it was
+# missing; both alternatives together are total over bit 91, so the sub-table
+# still resolves for every word.
+cbuf_src: "cx["^ureg_s2^"]["^cbuf_off_d^"]"  is g_cbuf_ur=1 & ureg_s2 & cbuf_off_d {
+    local ca:4 = (zext(ureg_s2) << 16) + cbuf_off_d;
+    export *[constmem]:4 ca;
+}
+
+# Trailing carry-out / result predicate.  nvdisasm suppresses it when the
+# field holds PT, and prints it as an extra operand otherwise -- verified by
+# driving bits[83:81] through `nvdisasm --binary` on FLO and IMAD.WIDE words.
+g_pdout:                is g_pd_raw=7 { }
+g_pdout: hi_pd^","      is g_pd_raw!=7 & hi_pd { }
+
+# ----------------------------------------------------------------------------
+# Immediate / Memory-Offset Display Wrappers
+# ----------------------------------------------------------------------------
+# Same root cause as the cbuf_off wrapper above: a 32-bit `imm32` token field
+# referenced DIRECTLY in a constructor's display position (e.g.
+# `:MOV rd, imm32 is ... & imm32`) makes Sleigh's `getOpRepresentationList`
+# clamp the operand handle to the parent instr128 token's 16-byte size,
+# tripping `new Scalar(size*8, ...)`'s `bit length <= 64` invariant.
+#
+# Wrapping the token field in a print-only sub-table that exports
+# `*[const]:4` clamps the handle size to 4 bytes. Constructors below
+# reference these wrappers (`imm32_disp`, `mem_offset_disp`) instead of
+# the raw token when they want the value to appear in the disassembled
+# operand list; the bare `imm32` / `mem_offset` token still works inside
+# constructor bodies (sext/local/etc) where Sleigh's body path is well-
+# behaved and doesn't go through addHandleObject.
+# The display piece is the bare token-field reference; same pattern as
+# cbuf_off above. The crucial part is `export *[const]:N <field>` which
+# clamps the operand handle's size to N bytes so SleighInstructionPrototype.
+# addHandleObject doesn't propagate the parent instr128's 128-bit size
+# into `new Scalar(size*8, ...)` (which trips the bitLength<=64 invariant).
+imm32_disp:      imm32  is imm32  { export *[const]:4 imm32; }
+imm32u_disp:     imm32u is imm32u { export *[const]:4 imm32u; }
+
+# ----------------------------------------------------------------------------
+# 64-bit Address Sub-Table (for LDG.E / STG.E)
+# ----------------------------------------------------------------------------
+# SASS LDG.E uses a register pair for 64-bit addressing: R2.64 = {R3, R2}.
+# The register number from rs1 gives us the base register; we read 8 bytes
+# starting at that register's offset in the register space to get the pair.
+# This avoids the (ulong)(uint) cast noise in the decompiler.
+
+# We use rs1 (attached to register variables) in the pattern for display,
+# but read the 64-bit value using the raw register number to compute the
+# register space offset.
+
+# addr64 constructs a 64-bit address from a register pair.
+# Uses computed register space access to read 8 bytes (the pair {Rs1+1,Rs1}).
+# The decompiler sees this as a native 64-bit value from the register file.
+addr64: rs1".64"  is rs1 & rs1_raw {
+    local raw:1 = rs1_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# Register-pair views of rd / rs2, for the .64 memory forms. nvcc emits
+# LDG.E.64 / STG.E.64 whenever it moves a double or a 64-bit integer, so
+# without these any fp64 kernel decodes with UNKNOWN opcodes.
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rd64: rd  is rd & rd_raw {
+    local raw:1 = rd_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rs2_64: rs2  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:8 regoff;
+}
+
+# Register-quad views, for the .128 memory forms (four consecutive registers).
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rd128: rd  is rd & rd_raw {
+    local raw:1 = rd_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:16 regoff;
+}
+
+# nvdisasm suffixes only the address base, never the data operand:
+# "LDG.E.64 R16, [R26.64]". The width is already in the mnemonic.
+rs2_128: rs2  is rs2 & rs2_raw {
+    local raw:1 = rs2_raw;
+    local regoff:4 = zext(raw) * 4;
+    export *[register]:16 regoff;
+}

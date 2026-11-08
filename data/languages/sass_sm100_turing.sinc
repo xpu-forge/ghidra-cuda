@@ -1,0 +1,75 @@
+# ============================================================================
+# NVIDIA SASS — Turing-Specific Instructions (sm_75)
+# ============================================================================
+#
+# Turing builds on Volta with:
+#   - IMMA (integer tensor cores): INT8 / INT4 / INT1 (binary) MMA
+#   - HMMA shape variants (16x8x8 introduced)
+#   - Some new MUFU operations
+#   - Independent thread scheduling (carried over from Volta)
+#
+# All non-tensor opcodes are inherited from the shared sincs and from
+# sass_volta.sinc. This file adds Turing-specific tensor and conversion ops.
+#
+# Opcode source: CuAssembler Turing tables + nvdisasm inspection. Opcodes
+# marked "needs verification" should be confirmed against ground-truth
+# cubins (test/cubins/*_sm_75.cubin once the compile_all.sh sm_75 pass runs).
+
+# ============================================================================
+# IMMA — Integer Matrix Multiply-Accumulate (Turing / sm_75 introduction)
+# ============================================================================
+# IMMA.shape.dtype Rd, Ra, Rb, Rc
+# Performs warp-cooperative integer MMA. Shapes: 8x8x16 (S8), 8x8x32 (S4),
+# 8x8x128 (B1). Accumulator is INT32.
+#
+# Opcode 0x237 area — needs verification against sm_75 cubin
+
+# IMMA.S8.S8 — 8-bit integer MMA, INT32 accumulator
+#GEN# :IMMA.8816.S8.S8 rd, rs1, rs2, rs3    is pred_exec & op_full=0x238 & rd & rs1 & rs2 & rs3
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd = Imma(rs1, rs2, rs3);
+#GEN# }
+
+# IMMA.U8.U8 — unsigned 8-bit integer MMA
+#GEN# :IMMA.8816.U8.U8 rd, rs1, rs2, rs3    is pred_exec & op_full=0x239 & rd & rs1 & rs2 & rs3
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd = Imma(rs1, rs2, rs3);
+#GEN# }
+
+# IMMA.S4.S4 — 4-bit integer MMA (Turing, deprecated in Hopper)
+#GEN# :IMMA.8832.S4.S4 rd, rs1, rs2, rs3    is pred_exec & op_full=0x23A & rd & rs1 & rs2 & rs3
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd = Imma(rs1, rs2, rs3);
+#GEN# }
+
+# BMMA — binary (1-bit) matrix multiply (Turing)
+:BMMA.88128.B1.B1 rd, rs1, rs2, rs3   is pred_exec & op_full=0x23B & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Bmma(rs1, rs2, rs3);
+}
+
+# ============================================================================
+# HMMA.16816 — Turing larger HMMA shape (16x8x16 FP16)
+# ============================================================================
+# Turing added wider tensor shapes than Volta's 8x8x4.
+#GEN# :HMMA.16816.F16.F16 rd, rs1, rs2, rs3 is pred_exec & op_full=0x23C & rd & rs1 & rs2 & rs3
+#GEN# 
+#GEN# {
+#GEN#     build pred_exec;
+#GEN#     rd = Hmma(rs1, rs2, rs3);
+#GEN# }
+
+:HMMA.16816.F32.F16 rd, rs1, rs2, rs3 is pred_exec & op_full=0x23D & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Hmma(rs1, rs2, rs3);
+}

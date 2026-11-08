@@ -1017,15 +1017,6 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # operation (bits 87-90 = 8) is taken, with URZ in bits 64-69 or, with a
 # memory descriptor (bit 71), the descriptor not shown (bit 101 clear); the
 # generated constructors decode the other operations and forms.
-@ifndef GEN_SM75
-@ifndef GEN_SM80
-@ifndef GEN_SM86
-@ifndef GEN_SM89
-@ifndef GEN_SM90
-@ifndef GEN_SM100
-@ifndef GEN_SM101
-@ifndef GEN_SM103
-@ifndef GEN_SM120
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
@@ -1035,15 +1026,6 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_aaddr, rs2);
 }
-@endif
-@endif
-@endif
-@endif
-@endif
-@endif
-@endif
-@endif
-@endif
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1

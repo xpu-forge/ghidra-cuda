@@ -1,0 +1,60 @@
+# ============================================================================
+# NVIDIA SASS — Volta-Specific Instructions (sm_70 / sm_72)
+# ============================================================================
+#
+# Volta introduced the 128-bit instruction encoding format that all
+# subsequent architectures (Turing, Ampere, Hopper, Blackwell) extend.
+# Almost every non-tensor SASS opcode is shared with sm_80 and is already
+# defined in the common .sinc files (sass_int, sass_float, sass_memory,
+# sass_control, sass_misc). This file holds the small set of Volta-specific
+# encodings that differ from sm_80 or that introduce instructions only
+# present from Volta onward.
+#
+# Volta-specific characteristics:
+#   - First-generation tensor cores: HMMA with 8x8x4 FP16 shape
+#   - Independent thread scheduling (per-thread PC, sub-warp divergence)
+#   - No async global-to-shared copy (LDGSTS — added in Ampere)
+#   - No BF16 / TF32 tensor variants (added in Ampere)
+#
+# Opcode source: CuAssembler Volta encoding tables, plus inspection of
+# nvdisasm output on cubins compiled with --gpu-architecture=sm_70.
+# Opcodes marked "needs verification" should be confirmed against ground-
+# truth cubins before relying on the bit-level decode.
+
+# ============================================================================
+# HMMA.884 — Volta tensor core matrix multiply (8x8x4 FP16)
+# ============================================================================
+# HMMA.884.F16.F16 Rd, Ra, Rb, Rc
+# Volta's original HMMA shape (8x8x4) — superseded by larger shapes in
+# Turing (16x8x8) and Ampere (16x8x16). Opcode varies per shape and accumulator
+# type; we model the family with the Hmma() pcodeop and consume a generic
+# 4-register form.
+#
+# Opcode 0x236 — needs verification against sm_70 cubin
+@ifndef GEN_SM75
+:HMMA.884.F16.F16 rd, rs1, rs2, rs3   is pred_exec & op_full=0x236 & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Hmma(rs1, rs2, rs3);
+}
+@endif
+
+# HMMA.884.F32.F16 Rd, Ra, Rb, Rc — FP16 inputs, FP32 accumulator
+# Opcode 0x237 — needs verification
+@ifndef GEN_SM75
+:HMMA.884.F32.F16 rd, rs1, rs2, rs3   is pred_exec & op_full=0x237 & rd & rs1 & rs2 & rs3
+
+{
+    build pred_exec;
+    rd = Hmma(rs1, rs2, rs3);
+}
+@endif
+
+# ============================================================================
+# Volta scheduling differences are captured by ctrl_* fields in instr_hi
+# ============================================================================
+# The control-code field layout is the same as Ampere (stall/yield/wrtdb/
+# readb/waitb/reuse), so no separate handling is required here. If a future
+# verification pass identifies field shifts, override hi-side patterns in
+# this file rather than the shared sass_base.sinc.

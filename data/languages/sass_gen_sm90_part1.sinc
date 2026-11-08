@@ -54,6 +54,7 @@ define pcodeop sass_FMUL;
 define pcodeop sass_FOOTPRINT;
 define pcodeop sass_FRND;
 define pcodeop sass_FSEL;
+define pcodeop sass_FSETP;
 define pcodeop sass_FSWZADD;
 define pcodeop sass_GETLMEMBASE;
 define pcodeop sass_HADD2;
@@ -182,6 +183,8 @@ define pcodeop sass_VIADD;
 define pcodeop sass_VIADDMNMX;
 define pcodeop sass_VIMNMX;
 define pcodeop sass_VIMNMX3;
+define pcodeop sass_VOTE;
+define pcodeop sass_VOTEU;
 define pcodeop sass_WARPGROUP;
 define pcodeop sass_WARPGROUPSET;
 define pcodeop sass_WARPSYNC;
@@ -1003,7 +1006,7 @@ pt_b9ee2743f1: "["^"RZ"^"."^"U32"^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_c6bb
 pt_bf11e139ef: "desc"^"["^pt_c6bbe28ed0^"]"^"["^"RZ"^"."^"64"^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
 pt_4290e303b9: "["^pt_e44cdccd26^"."^"U32"^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
 pt_9f6abd5bf7: "["^pt_e44cdccd26^"."^pt_38d6871384^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_38d6871384 & pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
-pt_f03d2068ac: "desc"^"["^pt_c6bbe28ed0^"]"^"["^pt_e44cdccd26^"."^"64"^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_e44cdccd26 & pt_d80e97f0c0 {  }
+pt_eaebbe37bc: "desc"^"["^pt_c6bbe28ed0^"]"^"["^pt_e44cdccd26^"."^"64"^pt_d80e97f0c0^"]" is pt_c6bbe28ed0 & pt_e44cdccd26 & pt_d80e97f0c0 & pf_24_31 { local rr:1 = pf_24_31; local ro:4 = zext(rr) * 4; local ea:8 = *[register]:8 ro; ea = ea + sext(pt_d80e97f0c0); export ea; }
 pt_7c5a995aed: "["^pt_e44cdccd26^"."^pt_8b80d4de56^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_e44cdccd26 & pt_8b80d4de56 & pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
 pt_224918617c: "???255.64" is pf_70_70=1 { }
 pt_25fceb5cc3: "["^pt_224918617c^"+"^pt_c6bbe28ed0^pt_d80e97f0c0^"]" is pt_224918617c & pt_c6bbe28ed0 & pt_d80e97f0c0 {  }
@@ -6560,6 +6563,3 @@ pt_55bc740444: "32THREAD_STATE_ENUM.1" is pf_0_0=0 & pf_24_27=1 & pf_29_29=0 & p
 pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=1 & pf_29_29=0 & pf_84_84=0 { }
 pt_55bc740444: "32THREAD_STATE_ENUM.2" is pf_0_0=0 & pf_24_27=2 & pf_29_29=0 & pf_84_84=0 { }
 pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=2 & pf_29_29=0 & pf_84_84=0 { }
-pt_55bc740444: "32THREAD_STATE_ENUM.3" is pf_0_0=0 & pf_24_27=3 & pf_29_29=0 & pf_84_84=0 { }
-pt_55bc740444: "64ATEXIT_PC" is pf_0_0=1 & pf_24_27=3 & pf_29_29=0 & pf_84_84=0 { }
-pt_55bc740444: "32THREAD_STATE_ENUM.4" is pf_0_0=0 & pf_24_27=4 & pf_29_29=0 & pf_84_84=0 { }
