@@ -431,9 +431,13 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         ]
     words = sorted(set(words))
     ref = nv.decode_raw(arch, words)
-    own = CT.ctors(lang, arch, words)
-    gp = PC.pcode(lang, arch, words)
-    hp = PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(3) as ex:
+        f_own = ex.submit(CT.ctors, lang, arch, words, 6000)
+        f_gp = ex.submit(PC.pcode, lang, arch, words)
+        f_hp = ex.submit(PC.pcode, f"SASS:LE:64:sm_{arch}", arch, words)
+        own, gp, hp = f_own.result(), f_gp.result(), f_hp.result()
     special = PC.special_offsets([o for _, o in gp] + [o for _, o in hp])
     checked = collections.defaultdict(list)  # tag -> [(word, same)]
     bad = collections.defaultdict(list)

@@ -614,6 +614,10 @@ def main(arch: int):
         keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
     if "--transplant" in sys.argv:
         if arch >= 100:
+            # the sample and random words first: a float form wrong only in
+            # some rounding modes is split there, not made generic whole
+            # (sm_100's FFMA and FADD on .RM); then every field value
+            E, ov = last_differences(arch, lid, ov, settle, E)
             E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
         else:
             gen0 = set(BA.GENERIC)
@@ -681,19 +685,58 @@ SPLIT_BY_MODE = {"MUFU", "VOTE", "VOTEU"}
 MODE_SPLITS: set = set()  # forms split by split_by_mode
 
 
-def split_by_mode(E, t, checked, bare_only=False) -> bool:
+ROUNDING = {"", ".RN", ".RM", ".RP", ".RZ"}
+
+
+def _rounding_values(g) -> set:
+    return {x for segs in g.values.values() for x in segs}
+
+
+def _is_rounding(m, bits) -> bool:
+    g = next((g for g in m.groups if tuple(g.bits) == tuple(bits)), None)
+    return g is not None and bool(g.values) and _rounding_values(g) <= ROUNDING
+
+
+def _rounding_group(m, ws, oks):
+    """The rounding-mode group of a float form whose body is right on every
+    word of some mode and wrong on some word of another (DMUL: right for
+    round-to-nearest, the hand-written body ignoring .RP): splitting it keeps
+    the right modes' body, where _splitting_group asks every mode to be
+    uniform."""
+    for g in m.groups:
+        if g.numeric is not None or not g.bits or not g.values:
+            continue
+        if not _rounding_values(g) <= ROUNDING or len(_rounding_values(g)) < 2:
+            continue
+        by: dict = {}
+        for w, ok in zip(ws, oks):
+            by.setdefault(model.group_value(w, g.bits), []).append(ok)
+        if any(all(x) for x in by.values()) and any(not all(x) for x in by.values()):
+            return tuple(g.bits)
+    return None
+
+
+def split_by_mode(E, t, checked, bare_only=False, rounding_only=False) -> bool:
     """Split form t by the mode group whose value decides whether its body is
     right, and with it every descendant form that has the same group (each
     piece of t fixes the group, and a child must stay a special case of the
-    piece it falls in).  True when split."""
+    piece it falls in).  rounding_only: only by a float form's rounding mode,
+    before the form gives up its body for the next one.  True when split."""
     m = E.models.get(t) if E is not None else None
     if m is None or t in BA.SPLIT or t not in checked:
         return False
     ws_, oks = zip(*checked[t])
-    bits = BA._splitting_group(m, list(ws_), list(oks))
+    if rounding_only:
+        bits = _rounding_group(m, ws_, oks)
+    else:
+        bits = BA._splitting_group(m, list(ws_), list(oks)) or _rounding_group(
+            m, ws_, oks
+        )
     if bits is None:
         return False
-    if bare_only:
+    if bare_only and _is_rounding(m, bits):
+        pass  # a float form's rounding mode: four pieces, cheap in the .sla
+    elif bare_only:
         # only the function of MUFU and the mode of VOTE, whose hand-written
         # bodies are one user operation per value (MufuCos, VoteAll):
         # splitting every form out of bodies costs too much .sla and moves
@@ -1004,6 +1047,7 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
     hand-written grammar on the observed or random check words falls back to
     generic semantics."""
     sinc = L / f"sass_gen_sm{arch}.sinc"
+    last: set = set()
     for _ in range(4):
         words = list(BA.INTERCEPT_WORDS[arch]) + [
             w for t in E.tags for w in E.samples.get(t, [])
@@ -1012,12 +1056,17 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
         _c, bad = BA.verify_semantics(arch, lid, sinc, words)
         if not bad:
             break
-        print(f"{len(bad)} forms still act differently: generic")
+        if set(bad) == last:
+            # making them generic changed nothing: another round (an hour
+            # on Blackwell) would only find them again
+            print(f"the same {len(bad)} forms act differently again: {sorted(bad)[:20]}")
+            break
+        last = set(bad)
+        print(f"{len(bad)} forms still act differently: generic: {sorted(bad)}")
         for t in bad:
             if "@" in t:
                 # a copy of a hand-written root's body: withdraw the copy
-                b, k = t.rsplit("@", 1)
-                b = b.split("~")[-1]
+                b, k = _copy_of(t)
                 if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
                     BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
                     BA.HWCOPY[b][int(k)] = None
@@ -1695,8 +1744,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
         print(f"{len(lost)} words lost: {len(culprits)} copies withdrawn")
         for t in culprits:
             if "@" in t:
-                b, k = t.rsplit("@", 1)
-                b = b.split("~")[-1]
+                b, k = _copy_of(t)
                 if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
                     BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
                     BA.HWCOPY[b][int(k)] = None
@@ -1728,7 +1776,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
     return E, ov
 
 
-REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
+REG_NAME = re.compile(r"^-?\|?!?(U?R\d+|U?RZ|U?P\d|U?PT|CC|B\d+)\|?(\.reuse)?$")
 
 
 def _word_variants(
@@ -1738,25 +1786,26 @@ def _word_variants(
     among the compiled-code words of rows [(word, exact)] the root renders
     exactly, leaving out any combination a word it renders wrongly shares.
 
-    mods_only (sm_5x/6x, where compiled code is scarce): only the modifier
-    groups count, not the register fields, and every word of rows does."""
+    Only the modifier groups count, not the register fields: a copy pinned
+    to one word's registers covers that word alone (ISETP's 107 copies of
+    one form on sm_80, none of them taking compiled code's other words).
+    mods_only (sm_5x/6x, where compiled code is scarce): every word of rows
+    counts, not only compiled code's."""
     groups = [
         g
         for g in m.groups
-        if g.numeric is None and not getattr(g, "literal", False) and g.bits
+        if g.numeric is None
+        and not getattr(g, "literal", False)
+        and g.bits
+        and g.values
+        and not all(
+            REG_NAME.match(seg.strip())
+            for segs in g.values.values()
+            for seg in segs
+            if seg.strip()
+        )
     ]
     if mods_only:
-        groups = [
-            g
-            for g in groups
-            if g.values
-            and not all(
-                REG_NAME.match(seg.strip())
-                for segs in g.values.values()
-                for seg in segs
-                if seg.strip()
-            )
-        ]
         # compiled code's combinations first
         rows = sorted(rows, key=lambda r: r[0] not in cw)
         cw = {w for w, _ in rows}
@@ -1826,6 +1875,10 @@ def _uniform_group(m, rows):
         by: dict = {}
         for w, hx in rows:
             by.setdefault(model.group_value(w, g.bits), set()).add(hx)
+        if len(by) > 16:
+            # a register number: each value seen on a word or two is trivially
+            # uniform, and a copy per value costs the .sla more than it fixes
+            continue
         if len(by) > 1 and all(len(x) == 1 for x in by.values()):
             good = sorted(v for v, x in by.items() if True in x)
             if good and (best is None or len(by) < best[2]):
@@ -1909,7 +1962,11 @@ def check_semantics(arch: int, lid: str, E, ov: dict, settle):
                     BA.SPLIT[t] = bits
                     nsplit += 1
                     continue
-            if t in ov and BA.CHOICE.get(t, 0) + 1 < BA.MAX_CHOICES:
+            if it < rounds - 2 and split_by_mode(E, t, checked, rounding_only=True):
+                # right in some rounding modes (a template that rounds .RP
+                # where the hand-written body does not): those modes keep it
+                nsplit += 1
+            elif t in ov and BA.CHOICE.get(t, 0) + 1 < BA.MAX_CHOICES:
                 BA.CHOICE[t] = BA.CHOICE.get(t, 0) + 1
             elif it < rounds - 2 and split_by_mode(E, t, checked, bare_only=True):
                 # out of bodies: a mode group (MUFU's function, VOTE's mode)
@@ -2069,4 +2126,17 @@ if __name__ == "__main__":
         # hash salt; fix it so two builds from the same inputs agree
         os.environ["PYTHONHASHSEED"] = "0"
         os.execv(sys.executable, [sys.executable] + sys.argv)
+    if os.environ.get("PROBE_TIMES"):
+        # the clock at the end of each line: where a long build spends its time
+        import builtins
+        import time
+
+        _print = builtins.print
+
+        def _timed(*a, **k):
+            if k.get("file") not in (None, sys.stdout):
+                return _print(*a, **k)
+            _print(*a, f"[{time.strftime('%H:%M:%S')}]", **k)
+
+        builtins.print = _timed
     main(int(sys.argv[1]))

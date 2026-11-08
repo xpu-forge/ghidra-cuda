@@ -357,10 +357,11 @@ def equivalent_many(pairs: list, special) -> list:
 
 
 def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
-    """(rendering, [operation, ...]) per word."""
-    res = []
-    for i in range(0, len(words), chunk):
-        ws = words[i : i + chunk]
+    """(rendering, [operation, ...]) per word.  The chunks run as concurrent
+    Ghidra processes, PROBE_GHIDRA_JOBS at a time (default 4)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(ws):
         b, addrs = nv._layout(arch, ws)
         with tempfile.TemporaryDirectory(dir=nv.TMP) as d:
             p = Path(d) / "w.bin"
@@ -389,10 +390,16 @@ def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
             r = ghd.headless(cmd, d, out)
             if not out.exists():
                 raise RuntimeError((r.stdout + r.stderr)[-6000:])
+            res = []
             for ln in out.read_text().splitlines():
                 parts = ln.split("\t", 1)[1].split("\u0001")
                 res.append((parts[0], parts[1:]))
-    return res
+            return res
+
+    chunks = [words[i : i + chunk] for i in range(0, len(words), chunk)]
+    jobs = int(os.environ.get("PROBE_GHIDRA_JOBS", "4"))
+    with ThreadPoolExecutor(max(1, min(jobs, len(chunks)))) as ex:
+        return [r for part in ex.map(one, chunks) for r in part]
 
 
 def is_generic(ops) -> bool:
