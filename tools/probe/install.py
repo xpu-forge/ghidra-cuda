@@ -209,6 +209,129 @@ def guard(original: Path, drops: dict[int, list[int]], redo: set[int]) -> str:
     return "\n".join(out) + "\n"
 
 
+def _fixed(pattern: str, field: str) -> dict[int, int]:
+    """The bits a pattern fixes with <field>_<lo>_<hi>=<v> constraints."""
+    bits = {}
+    for lo, hi, v in re.findall(rf"\b{field}_(\d+)_(\d+)=(\d+)\b", pattern):
+        for k in range(int(lo), int(hi) + 1):
+            bits[k] = (int(v) >> (k - int(lo))) & 1
+    return bits
+
+
+def _drop_generic_copies(dst: Path, arch: int) -> None:
+    """Drop the copies of generated forms on hand-written roots that ended
+    with a generic body where a constructor with real p-code shows the same
+    text: the copy only narrows the pattern there, and shadows that
+    constructor (a real copy on the same root)."""
+    generic = re.compile(r"\s*build pred_exec;(\s*\w+ = )?\s*sass_\w+\([^;]*\);\s*\}\s*")
+    parts = list(dst.glob(f"sass_gen_sm{arch}_part*.sinc"))
+    # the displays some constructor with real p-code shows: a copy whose
+    # display none shows renders words the others render differently
+    real = {
+        ln.split(" is ", 1)[0]
+        for p in parts
+        for ln in p.read_text().split("\n")
+        if ln.startswith(":") and " is " in ln and not generic.fullmatch(ln.partition("{")[2])
+    }
+    for p in parts:
+        lines = p.read_text().split("\n")
+        out = []
+        for ln in lines:
+            head, _, body = ln.partition("{")
+            if (
+                ln.startswith(":")
+                and "(" in head
+                and generic.fullmatch(body)
+                and head.split(" is ", 1)[0] in real
+            ):
+                if out and out[-1].startswith("#"):
+                    out.pop()
+                continue
+            out.append(ln)
+        p.write_text("\n".join(out))
+
+
+def _ctors(lines: list[str]) -> list[tuple[str, str]]:
+    """The (pattern, body) of each constructor in a .sinc's lines."""
+    out = []
+    i = 0
+    while i < len(lines):
+        if not lines[i].startswith(":"):
+            i += 1
+            continue
+        j, depth = i, 0
+        while j < len(lines):
+            depth += lines[j].count("{") - lines[j].count("}")
+            j += 1
+            if depth <= 0:
+                break
+        head = lines[i].split("{", 1)[0]
+        out.append((head, "\n".join(lines[i:j])[len(head):]))
+        i = j
+    return out
+
+
+def _unshadow(xt: list[str], dst: Path, arch: int) -> list[str]:
+    """Drop the extra constructors (all generic) that a generated constructor
+    with real p-code covers: one whose fixed fields the extra fixes to the
+    same values.  The extra is the more specific pattern, so SLEIGH would
+    pick it and its generic body over the generated one."""
+    real = [
+        _fixed(head, "pf")
+        for p in dst.glob(f"sass_gen_sm{arch}_part*.sinc")
+        for head, body in _ctors(p.read_text().splitlines())
+        # only plain field constraints: a hand-written root's operands
+        # or an inequality restrict the pattern in ways not read here
+        if not re.search(r"\bsass_\w+\(", body) and "(" not in head and "!=" not in head
+    ]
+    out = []
+    for ln in xt:
+        if ln.startswith(":") and re.search(r"\bsass_\w+\(", ln):
+            x = _fixed(ln.split("{", 1)[0], "lx")
+            if any(g and all(x.get(k) == v for k, v in g.items()) for g in real):
+                continue
+        out.append(ln)
+    return out
+
+
+def _relax_ne(xt: list[str], dst: Path, arch: int) -> list[str]:
+    """Drop an inequality F!=V from an extra constructor when another extra
+    fixes the same fields to the same values and has F=V (that one is the
+    more specific pattern and still wins the F=V words), or when no
+    constructor of its mnemonic has real p-code (the F=V words it now takes
+    had a generic body anyway; the text gate checks what it shows).  SLEIGH
+    expands an inequality over the decision tree: CCTL's and TMML's Ra!=RZ
+    cost sm_86 and sm_89 0.6-0.9 MiB."""
+    mn = re.compile(r':"?([A-Z][A-Z0-9_]*)')
+    real = {
+        m.group(1)
+        for p in dst.glob("sass_*.sinc")
+        if p.name.startswith(f"sass_gen_sm{arch}_part") or not p.name.startswith("sass_gen")
+        for head, body in _ctors(p.read_text().splitlines())
+        if not re.search(r"\bsass_\w+\(", body) and (m := mn.match(head))
+    }
+
+    def rest(ln: str, tok: str) -> frozenset[str]:
+        cs = ln.split("{", 1)[0].split(" is ", 1)[1].split("&")
+        return frozenset(c.strip() for c in cs if re.search("[=<>]", c) and c.strip() != tok)
+
+    eq = {
+        (m.group(0), rest(ln, m.group(0)))
+        for ln in xt
+        if ln.startswith(":") and " is " in ln
+        for m in re.finditer(r"\blx_\d+_\d+=\d+\b", ln.split("{", 1)[0])
+    }
+    out = []
+    for ln in xt:
+        if ln.startswith(":") and " is " in ln:
+            for f, v in re.findall(r"\b(lx_\d+_\d+)!=(\d+)\b", ln.split("{", 1)[0]):
+                m = mn.match(ln)
+                if (f"{f}={v}", rest(ln, f"{f}!={v}")) in eq or (m and m.group(1) not in real):
+                    ln = re.sub(rf" {f}!={v} &", "", ln, count=1)
+        out.append(ln)
+    return out
+
+
 def main(repo: Path, archs: list[int]) -> None:
     dst = repo / "data" / "languages"
     per_file: dict[str, dict[int, list[int]]] = {}
@@ -231,6 +354,7 @@ def main(repo: Path, archs: list[int]) -> None:
             dst, f"sass_gen_sm{a}", neutral((L / f"sass_gen_sm{a}.sinc").read_text())
         )
         WC.apply(dst, a)
+        _drop_generic_copies(dst, a)
         if xs.exists():
             g = dst / f"sass_gen_sm{a}.sinc"
             g.write_text(g.read_text() + f'@include "{xs.name}"\n')
@@ -242,7 +366,7 @@ def main(repo: Path, archs: list[int]) -> None:
                 for ln in p.read_text().splitlines()
                 if ln.startswith("define pcodeop ")
             }
-            xt = xs.read_text().splitlines()
+            xt = _relax_ne(_unshadow(xs.read_text().splitlines(), dst, a), dst, a)
             if any(ln in ops for ln in xt):
                 xt = [ln for ln in xt if ln not in ops]
             # and one the extras use that the generated layer no longer

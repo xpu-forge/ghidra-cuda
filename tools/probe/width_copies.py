@@ -110,8 +110,8 @@ def _apply(s: str, rule: dict) -> str:
             if rule["pin"]
             else f"{form} & {root}"
         )
-        if head + " {" in s:
-            continue  # the build already made this exact copy
+        if head + " {" in s or f"{form} & {root} {{" in s:
+            continue  # the build already made this copy, pinned or not
         blocks.append(_block(rule["comment"], head, body))
         if rule.get("zero"):
             # the offset-0 alias child gets its own copy where the build made
