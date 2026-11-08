@@ -1048,7 +1048,7 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
     generic semantics."""
     sinc = L / f"sass_gen_sm{arch}.sinc"
     last: set = set()
-    for _ in range(4):
+    for it in range(4):
         words = list(BA.INTERCEPT_WORDS[arch]) + [
             w for t in E.tags for w in E.samples.get(t, [])
         ]
@@ -1062,8 +1062,19 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
             print(f"the same {len(bad)} forms act differently again: {sorted(bad)[:20]}")
             break
         last = set(bad)
-        print(f"{len(bad)} forms still act differently: generic: {sorted(bad)}")
+        # a float form wrong only in some rounding modes (FFMA, FADD on .RM)
+        # is split by its mode once, while a later round still checks the
+        # pieces; the modes it is right in keep the body
+        split = {
+            t for t in bad if it < 2 and "@" not in t and split_by_mode(E, t, _c, rounding_only=True)
+        }
+        print(
+            f"{len(bad)} forms still act differently: {len(split)} split by rounding mode, "
+            f"the rest generic: {sorted(set(bad) - split)}"
+        )
         for t in bad:
+            if t in split:
+                continue
             if "@" in t:
                 # a copy of a hand-written root's body: withdraw the copy
                 b, k = _copy_of(t)
