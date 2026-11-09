@@ -4869,7 +4869,7 @@ lx_370: ","^lx_369 is lx_369 { }
 lx_371: lx_364^lx_365 is lx_364 & lx_365 { }
 lx_372: lx_366^lx_367 is lx_366 & lx_367 { }
 lx_373: lx_368^lx_370 is lx_368 & lx_370 { }
-:"ISETP"^lx_358^lx_359^lx_360^lx_361 lx_362,lx_363,lx_371,lx_372,lx_373 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_79_80=0 & lx_40_67=0 & lx_16_23=0 & lx_0_11=524 & lx_113_115=7 & lx_110_112=7 & lx_358 & lx_359 & lx_360 & lx_361 & lx_362 & lx_363 & lx_371 & lx_372 & lx_373 { build pred_exec; sass_ISETP(); }
+:"ISETP"^lx_358^lx_359^lx_360^lx_361 lx_362,lx_363,lx_371,lx_372,lx_373 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_79_80=0 & lx_40_67=0 & lx_16_23=0 & lx_0_11=524 & lx_113_115=7 & lx_110_112=7 & lx_358 & lx_359 & lx_360 & lx_361 & lx_362 & lx_363 & lx_371 & lx_372 & lx_373 & pf_81_83 & pf_84_86 & pf_24_31 & pf_32_39 & pf_87_89 & pf_90_90 & pf_68_70 & pf_71_71 { build pred_exec; local vx1o:4 = pf_81_83 + 0x500; local vx1:1 = *[register]:1 vx1o; local vx2o:4 = pf_84_86 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_24_31 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4o:4 = pf_32_39 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5o:4 = pf_87_89 + 0x500; local vx5:1 = *[register]:1 vx5o; vx5 = vx5 ^ (pf_90_90:1 & 1); local vx6o:4 = pf_68_70 + 0x500; local vx6:1 = *[register]:1 vx6o; vx6 = vx6 ^ (pf_71_71:1 & 1); local fr:8 = int_isetp(vx3, vx4, (vx5 != 0), (vx6 != 0)); vx1 = ((fr >> 32) & 1) != 0; vx2 = ((fr >> 33) & 1) != 0; if (pf_81_83:1 == 7) goto <vx1n>; *[register]:1 vx1o = vx1; <vx1n> if (pf_84_86:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 lx_374: lx_358 is lx_358 { }
 
 
@@ -5012,7 +5012,7 @@ lx_385: is lx_68_70=7 & lx_384 { }
 lx_385: ","^lx_384 is lx_384 { }
 lx_386: lx_380^lx_381 is lx_380 & lx_381 { }
 lx_387: lx_383^lx_385 is lx_383 & lx_385 { }
-:"ISETP"^lx_374^lx_375^lx_376^lx_377 lx_378,lx_379,lx_386,lx_382,lx_387 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_79_80=0 & lx_64_67=0 & lx_16_23=0 & lx_0_11=2060 & lx_113_115=7 & lx_110_112=7 & lx_374 & lx_375 & lx_376 & lx_377 & lx_378 & lx_379 & lx_382 & lx_386 & lx_387 { build pred_exec; sass_ISETP(); }
+:"ISETP"^lx_374^lx_375^lx_376^lx_377 lx_378,lx_379,lx_386,lx_382,lx_387 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_79_80=0 & lx_64_67=0 & lx_16_23=0 & lx_0_11=2060 & lx_113_115=7 & lx_110_112=7 & lx_374 & lx_375 & lx_376 & lx_377 & lx_378 & lx_379 & lx_382 & lx_386 & lx_387 & pf_81_83 & pf_84_86 & pf_24_31 & pf_32_63 & pf_87_89 & pf_90_90 & pf_68_70 & pf_71_71 { build pred_exec; local vx1o:4 = pf_81_83 + 0x500; local vx1:1 = *[register]:1 vx1o; local vx2o:4 = pf_84_86 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_24_31 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4:4 = ((pf_32_63 ^ 0x80000000) - 0x80000000) + 0; local vx5o:4 = pf_87_89 + 0x500; local vx5:1 = *[register]:1 vx5o; vx5 = vx5 ^ (pf_90_90:1 & 1); local vx6o:4 = pf_68_70 + 0x500; local vx6:1 = *[register]:1 vx6o; vx6 = vx6 ^ (pf_71_71:1 & 1); local fr:8 = int_isetp(vx3, vx4, (vx5 != 0), (vx6 != 0)); vx1 = ((fr >> 32) & 1) != 0; vx2 = ((fr >> 33) & 1) != 0; if (pf_81_83:1 == 7) goto <vx1n>; *[register]:1 vx1o = vx1; <vx1n> if (pf_84_86:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 lx_388: lx_358 is lx_358 { }
 
 
@@ -5306,7 +5306,7 @@ lx_397: is lx_68_70=7 & lx_396 { }
 lx_397: ","^lx_396 is lx_396 { }
 lx_398: lx_392^lx_393 is lx_392 & lx_393 { }
 lx_399: lx_394^lx_395^lx_397 is lx_394 & lx_395 & lx_397 { }
-:"ISETP"^lx_388^lx_389^lx_390 lx_391,lx_398,lx_399 is pred_exec & lx_0_11=524 & lx_74_75=0 & lx_84_86=7 & lx_87_89=7 & lx_90_90=0 & lx_113_115=7 & lx_110_112=7 & lx_388 & lx_389 & lx_390 & lx_391 & lx_398 & lx_399 { build pred_exec; sass_ISETP(); }
+:"ISETP"^lx_388^lx_389^lx_390 lx_391,lx_398,lx_399 is pred_exec & lx_0_11=524 & lx_74_75=0 & lx_84_86=7 & lx_87_89=7 & lx_90_90=0 & lx_113_115=7 & lx_110_112=7 & lx_388 & lx_389 & lx_390 & lx_391 & lx_398 & lx_399 & pf_81_83 & pf_24_31 & pf_32_39 & pf_68_70 & pf_71_71 { build pred_exec; local vx1o:4 = pf_81_83 + 0x500; local vx1:1 = *[register]:1 vx1o; local vx2o:4 = pf_24_31 * 4; local vx2:4 = *[register]:4 vx2o; vx2 = vx2 * zext(vx2o != 0x3fc); local vx3o:4 = pf_32_39 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4o:4 = pf_68_70 + 0x500; local vx4:1 = *[register]:1 vx4o; vx4 = vx4 ^ (pf_71_71:1 & 1); local fr:8 = int_isetp(vx2, vx3, (vx4 != 0)); vx1 = ((fr >> 32) & 1) != 0; if (pf_81_83:1 == 7) goto <vx1n>; *[register]:1 vx1o = vx1; <vx1n> }
 lx_400: lx_358 is lx_358 { }
 
 
@@ -5442,7 +5442,7 @@ lx_408: is lx_68_70=7 & lx_407 { }
 lx_408: ","^lx_407 is lx_407 { }
 lx_409: lx_404^lx_405 is lx_404 & lx_405 { }
 lx_410: lx_406^lx_408 is lx_406 & lx_408 { }
-:"ISETP"^lx_400^lx_401^lx_402 lx_403,lx_409,lx_410 is pred_exec & lx_0_11=2060 & lx_74_75=0 & lx_84_86=7 & lx_87_89=7 & lx_90_90=0 & lx_113_115=7 & lx_110_112=7 & lx_400 & lx_401 & lx_402 & lx_403 & lx_409 & lx_410 { build pred_exec; sass_ISETP(); }
+:"ISETP"^lx_400^lx_401^lx_402 lx_403,lx_409,lx_410 is pred_exec & lx_0_11=2060 & lx_74_75=0 & lx_84_86=7 & lx_87_89=7 & lx_90_90=0 & lx_113_115=7 & lx_110_112=7 & lx_400 & lx_401 & lx_402 & lx_403 & lx_409 & lx_410 & pf_81_83 & pf_24_31 & pf_32_63 & pf_68_70 & pf_71_71 { build pred_exec; local vx1o:4 = pf_81_83 + 0x500; local vx1:1 = *[register]:1 vx1o; local vx2o:4 = pf_24_31 * 4; local vx2:4 = *[register]:4 vx2o; vx2 = vx2 * zext(vx2o != 0x3fc); local vx3:4 = ((pf_32_63 ^ 0x80000000) - 0x80000000) + 0; local vx4o:4 = pf_68_70 + 0x500; local vx4:1 = *[register]:1 vx4o; vx4 = vx4 ^ (pf_71_71:1 & 1); local fr:8 = int_isetp(vx2, vx3, (vx4 != 0)); vx1 = ((fr >> 32) & 1) != 0; if (pf_81_83:1 == 7) goto <vx1n>; *[register]:1 vx1o = vx1; <vx1n> }
 lx_411: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_411: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_412: is lx_87_89=7 & lx_411 { }
@@ -9680,7 +9680,7 @@ lx_631: val is lx_32_63 [ val = lx_32_63 + 0; ] { export *[const]:8 val; }
 lx_632: is lx_32_63=255 & lx_631 { }
 lx_632: ","^lx_631 is lx_631 { }
 lx_633: lx_628^lx_629^lx_630^lx_632 is lx_628 & lx_629 & lx_630 & lx_632 { }
-:"R2P" lx_627,lx_633 is pred_exec & lx_125_127=0 & lx_78_104=0 & lx_64_75=0 & lx_16_23=0 & lx_0_11=2052 & lx_113_115=7 & lx_110_112=7 & lx_627 & lx_633 { build pred_exec; sass_R2P(); }
+:"R2P" lx_627,lx_633 is pred_exec & lx_125_127=0 & lx_78_104=0 & lx_64_75=0 & lx_16_23=0 & lx_0_11=2052 & lx_113_115=7 & lx_110_112=7 & lx_627 & lx_633 & pf_24_31 { build pred_exec; local fs0o:4 = pf_24_31 * 4; local fs0:4 = *[register]:4 fs0o; fs0 = fs0 * zext(fs0o != 0x3fc); local fr:8 = int_r2p(fs0); P0 = ((fr >> 0) & 1) != 0; P1 = ((fr >> 1) & 1) != 0; P2 = ((fr >> 2) & 1) != 0; P3 = ((fr >> 3) & 1) != 0; P4 = ((fr >> 4) & 1) != 0; P5 = ((fr >> 5) & 1) != 0; P6 = ((fr >> 6) & 1) != 0; }
 lx_634: "Rpc" is epsilon { }
 lx_635: val is lx_34_80 [ val = lx_34_80 * 4; ] { export *[const]:8 val; }
 :"RPCMOV"^".64" lx_634,lx_635 is pred_exec & lx_0_11=2388 & lx_113_115=7 & lx_110_112=7 & lx_634 & lx_635 { build pred_exec; return_pc_write(lx_635); }
@@ -9705,7 +9705,7 @@ lx_639: val is lx_40_63_s [ val = lx_40_63_s + 0; ] { export *[const]:8 val; }
 lx_640: "["^lx_638^"+"^lx_639^"]" is lx_638 & lx_639 { }
 lx_640: "["^lx_638^"]" is lx_40_63=0 & lx_638 & lx_639 { }
 lx_641: lx_32_39_r is lx_32_39_r { }
-:"STL"^lx_636^lx_637 lx_640,lx_641 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_87_104=0 & lx_76_83=0 & lx_64_72=0 & lx_16_23=0 & lx_0_11=903 & lx_110_112=7 & lx_636 & lx_637 & lx_640 & lx_641 { build pred_exec; sass_STL(); }
+:"STL"^lx_636^lx_637 lx_640,lx_641 is pred_exec & lx_24_31!=255 & lx_125_127=0 & lx_87_104=0 & lx_76_83=0 & lx_64_72=0 & lx_16_23=0 & lx_0_11=903 & lx_110_112=7 & lx_636 & lx_637 & lx_640 & lx_641 & pf_24_31 & pf_40_63 & pf_32_39 { build pred_exec; mem_u_stl(*[register]:4 (pf_24_31:4 << 2), pf_40_63:4, *[register]:4 (pf_32_39:4 << 2)); }
 lx_642: ".EF" is lx_84_86=0 { }
 lx_642: is lx_84_86=1 { }
 lx_642: ".EL" is lx_84_86=2 { }
