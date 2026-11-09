@@ -2999,19 +2999,19 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 #GEN#     hfrd = one f/ sq;
 #GEN# }
 
-#GEN# :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     build hfb;
-#GEN#     hfrd = MufuRcp64H(hfb);
-#GEN# }
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = MufuRcp64H(hfb);
+}
 
-#GEN# :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     build hfb;
-#GEN#     hfrd = MufuRsq64H(hfb);
-#GEN# }
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hfrd = MufuRsq64H(hfb);
+}
 
 #GEN# :"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=8 & hf_mufud & hfrd & hfb
 #GEN# {

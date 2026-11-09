@@ -756,41 +756,41 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 #GEN#     rd = zext(*[global]:1 p3m_taddr);
 #GEN# }
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=1 & mem_gur=0 & rd & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd = sext(*[global]:1 p3m_taddr);
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=1 & mem_gur=0 & rd & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd = sext(*[global]:1 p3m_taddr);
+}
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=2 & mem_gur=0 & rd & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd = zext(*[global]:2 p3m_taddr);
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=2 & mem_gur=0 & rd & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd = zext(*[global]:2 p3m_taddr);
+}
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=3 & mem_gur=0 & rd & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd = sext(*[global]:2 p3m_taddr);
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=3 & mem_gur=0 & rd & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd = sext(*[global]:2 p3m_taddr);
+}
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=4 & mem_gur=0 & rd & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd = *[global]:4 p3m_taddr;
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=4 & mem_gur=0 & rd & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd = *[global]:4 p3m_taddr;
+}
 
 #GEN# :"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, p3m_taddr mem_psd
 #GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &

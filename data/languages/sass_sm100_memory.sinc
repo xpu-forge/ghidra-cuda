@@ -747,14 +747,14 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     export a;
 }
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=0 & mem_gur=0 & rd & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd = zext(*[global]:1 p3m_taddr);
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=0 & mem_gur=0 & rd & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd = zext(*[global]:1 p3m_taddr);
+}
 
 #GEN# :"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, p3m_taddr mem_psd
 #GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
@@ -792,14 +792,14 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 #GEN#     rd = *[global]:4 p3m_taddr;
 #GEN# }
 
-#GEN# :"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, p3m_taddr mem_psd
-#GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
-#GEN#                               pred_exec & op_full=0x381 & mem_e=1
-#GEN#                            & mem_width=5 & mem_gur=0 & rd64 & p3m_taddr & r2m_seml
-#GEN# {
-#GEN#     build pred_exec;
-#GEN#     rd64 = *[global]:8 p3m_taddr;
-#GEN# }
+:"LDG.E"^mem_evd^mem_ltcd^".64"^r2m_seml g_pdout rd64, p3m_taddr mem_psd
+        is mem_evd & mem_ltcd & mem_psd & g_pdout &
+                              pred_exec & op_full=0x381 & mem_e=1
+                           & mem_width=5 & mem_gur=0 & rd64 & p3m_taddr & r2m_seml
+{
+    build pred_exec;
+    rd64 = *[global]:8 p3m_taddr;
+}
 
 #GEN# :"LDG.E"^mem_evd^mem_ltcd^".128"^r2m_seml g_pdout rd128, p3m_taddr mem_psd
 #GEN#         is mem_evd & mem_ltcd & mem_psd & g_pdout &
