@@ -1690,20 +1690,20 @@ hfc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs { local v:4 =
 hfc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs { local v:4 = f- hi_rs; export v; }
 hfc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs { local v:4 = f- abs(hi_rs); export v; }
 
-hda:     rs1                      is hf_nega=0 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
-hda:     "|"^rs1^"|"              is hf_nega=0 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
-hda:     "-"^rs1                  is hf_nega=1 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
-hda:     "-|"^rs1^"|"             is hf_nega=1 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+hda:     rs1                      is hf_nega=0 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; } hda:     rs1                      is hf_nega=0 & hf_absa=0 & rs1 & rs1_raw=255 { local v:8 = 0; export v; }
+hda:     "|"^rs1^"|"              is hf_nega=0 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; } hda:     "|"^rs1^"|"              is hf_nega=0 & hf_absa=1 & rs1 & rs1_raw=255 { local v:8 = 0; v = abs(v); export v; }
+hda:     "-"^rs1                  is hf_nega=1 & hf_absa=0 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; } hda:     "-"^rs1                  is hf_nega=1 & hf_absa=0 & rs1 & rs1_raw=255 { local v:8 = 0; v = f- v; export v; }
+hda:     "-|"^rs1^"|"             is hf_nega=1 & hf_absa=1 & rs1 & rs1_raw { local rn:1 = rs1_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; } hda:     "-|"^rs1^"|"             is hf_nega=1 & hf_absa=1 & rs1 & rs1_raw=255 { local v:8 = 0; v = f- abs(v); export v; }
 
-hdb:     rs2                      is hf_negb=0 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
-hdb:     "|"^rs2^"|"              is hf_negb=0 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
-hdb:     "-"^rs2                  is hf_negb=1 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
-hdb:     "-|"^rs2^"|"             is hf_negb=1 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+hdb:     rs2                      is hf_negb=0 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; } hdb:     rs2                      is hf_negb=0 & hf_absb=0 & rs2 & rs2_raw=255 { local v:8 = 0; export v; }
+hdb:     "|"^rs2^"|"              is hf_negb=0 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; } hdb:     "|"^rs2^"|"              is hf_negb=0 & hf_absb=1 & rs2 & rs2_raw=255 { local v:8 = 0; v = abs(v); export v; }
+hdb:     "-"^rs2                  is hf_negb=1 & hf_absb=0 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; } hdb:     "-"^rs2                  is hf_negb=1 & hf_absb=0 & rs2 & rs2_raw=255 { local v:8 = 0; v = f- v; export v; }
+hdb:     "-|"^rs2^"|"             is hf_negb=1 & hf_absb=1 & rs2 & rs2_raw { local rn:1 = rs2_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; } hdb:     "-|"^rs2^"|"             is hf_negb=1 & hf_absb=1 & rs2 & rs2_raw=255 { local v:8 = 0; v = f- abs(v); export v; }
 
-hdc:     hi_rs                    is hf_negc=0 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; }
-hdc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; }
-hdc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; }
-hdc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; }
+hdc:     hi_rs                    is hf_negc=0 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; export v; } hdc:     hi_rs                    is hf_negc=0 & hf_absc=0 & hi_rs & hf_c_raw=255 { local v:8 = 0; export v; }
+hdc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = abs(v); export v; } hdc:     "|"^hi_rs^"|"            is hf_negc=0 & hf_absc=1 & hi_rs & hf_c_raw=255 { local v:8 = 0; v = abs(v); export v; }
+hdc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- v; export v; } hdc:     "-"^hi_rs                is hf_negc=1 & hf_absc=0 & hi_rs & hf_c_raw=255 { local v:8 = 0; v = f- v; export v; }
+hdc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs & hf_c_raw { local rn:1 = hf_c_raw; local ro:4 = zext(rn) * 4; local v:8 = *[register]:8 ro; v = f- abs(v); export v; } hdc:     "-|"^hi_rs^"|"           is hf_negc=1 & hf_absc=1 & hi_rs & hf_c_raw=255 { local v:8 = 0; v = f- abs(v); export v; }
 
 # Plain (unmodified) C-slot register, for HFMA2 whose C-operand negate lives
 # at bit 84 instead of bit 75 (verified by perturbing HFMA2 0x431/0x435).

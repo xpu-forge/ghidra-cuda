@@ -27,11 +27,11 @@
 :"F2I"^"."^pt_c889e11012^pt_e4d56e906a^pt_91b663099c^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_91_91=0 & pt_5be6811683 & pt_91b663099c & pt_c889e11012 & pt_d5984f1ddc & pt_e4d56e906a & pt_e9bb3ef1c3 { build pred_exec; pt_5be6811683 = sass_F2I(pt_e9bb3ef1c3); }
 
 # F2I.F64 R8, R16
-:"F2I"^"."^pt_c889e11012^"F64"^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_72_72=1 & pf_75_76=2 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c889e11012 & pt_d5984f1ddc & pt_e9bb3ef1c3 { build pred_exec;
+:"F2I"^"."^pt_c889e11012^"F64"^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_72_72=1 & pf_75_76=2 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c889e11012 & pt_d5984f1ddc & pt_e9bb3ef1c3 & pf_77_79 & pf_80_80 & pf_32_39 & pf_62_63 { build pred_exec; local tFLOOR:1 = ((pf_77_79:4 == 2)) || ((pf_77_79:4 == 3)); local tCEIL:1 = ((pf_77_79:4 == 4)) || ((pf_77_79:4 == 5)); local tTRUNC:1 = ((pf_77_79:4 == 6)) || ((pf_77_79:4 == 7)); local tFTZ:1 = ((pf_80_80:4 == 1)); local tNTZ:1 = ((pf_77_79:4 == 1)) || ((pf_77_79:4 == 3)) || ((pf_77_79:4 == 5)) || ((pf_77_79:4 == 7)); local ro:4 = zext(pf_32_39:1) * 4; local xd:8 = *[register]:8 ro; xd = zext(pf_32_39:1 != 255) * xd; local abd:1 = ((pf_62_63:4 == 1)) || ((pf_62_63:4 == 3)) || ((pf_62_63:4 == 1)); xd = zext(!abd) * xd + zext(abd) * (xd & 0x7fffffffffffffff); local ngd:1 = ((pf_62_63:4 == 2)) || ((pf_62_63:4 == 3)); xd = xd ^ (zext(ngd) << 63); local zd:1 = (xd & 0x7ff0000000000000) == 0; local dv:8 = xd; local dn:1 = zd; local nn:1 = nan(dv); local fz:1 = (tFTZ) && dn; local sg:1 = (dv >> 63) == 1; local ad:8 = zext(!fz) * (dv & 0x7fffffffffffffff); local big:1 = ad f>= 0x43f0000000000000; ad = zext(!big) * ad; local hb:1 = ad f>= 0x43e0000000000000; ad = ad f- (zext(hb) * 0x43e0000000000000); local tq:8 = trunc(ad); local ft:8 = int2float(tq); local fr:8 = ad f- ft; local fl:1 = tFLOOR; local ce:1 = tCEIL; local tr:1 = tTRUNC; local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((fr f> 0x3fe0000000000000) || ((fr f== 0x3fe0000000000000) && ((tq & 1) == 1)))) || ((fr f!= 0) && ((fl && sg) || (ce && !sg))); local mg:16 = zext(tq) + zext(up) + (zext(hb) << 63) + (zext(big) << 64); local v:16 = zext(!sg) * mg + zext(sg) * (0 - mg); local lo:16 = zext(!(0:1)) * sext(0xffffffff80000000:8); local hi:16 = zext(!(0:1)) * 0x7fffffff; local bl:1 = v s< lo; local bh:1 = hi s< v; v = zext(!(bl || bh)) * v + zext(bl) * lo + zext(bh) * hi; local nz:1 = tNTZ; local nb:16 = zext(!(0:1)) * 0x80000000; v = zext(!nn) * v + zext(nn && !nz) * nb; pt_5be6811683 = v:4; }
 
-    build pt_e9bb3ef1c3;
-    pt_5be6811683 = trunc(pt_e9bb3ef1c3);
- }
+
+
+
 
 # F2I.U64.F16 R8, UR8
 :"F2I"^"."^pt_c889e11012^pt_7473057b74^"."^pt_1962ca3873^pt_d5984f1ddc pt_5be6811683,pt_4830ac6272 is pred_exec & pf_0_11=3345 & pf_75_76=3 & pf_84_84=1 & pf_91_91=1 & pt_1962ca3873 & pt_4830ac6272 & pt_5be6811683 & pt_7473057b74 & pt_c889e11012 & pt_d5984f1ddc { build pred_exec; pt_5be6811683 = sass_F2I(); }
@@ -85,11 +85,11 @@
 :"F2I"^"."^pt_e1213cb6f8^"F64"^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_d5984f1ddc & pt_e1213cb6f8 & pt_e9bb3ef1c3 { build pred_exec; pt_5be6811683 = sass_F2I(pt_e9bb3ef1c3); }
 
 # F2I.F64 R8, R16
-:"F2I"^"."^pt_e1213cb6f8^"F64"^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_d5984f1ddc & pt_e1213cb6f8 & pt_e9bb3ef1c3 & pf_72_72=0 & pf_75_76=2 & pf_80_80=1 & (op_full=0x311 & hf_f2is=0 & hf2ftz & hrnd & hf2ntz & hfrd & hdb) { build pred_exec;
+:"F2I"^"."^pt_e1213cb6f8^"F64"^pt_d5984f1ddc pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=785 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_d5984f1ddc & pt_e1213cb6f8 & pt_e9bb3ef1c3 & pf_72_72=0 & pf_75_76=2 & pf_80_80=1 & (op_full=0x311 & hf_f2is=0 & hf2ftz & hrnd & hf2ntz & hfrd & hdb) & pf_77_79 & pf_32_39 & pf_62_63 & pf_16_23 { build pred_exec; local tU8:1 = ((0:4 == 0) && (2:4 == 0) && (1:4 == 0)) || ((0:4 == 0) && (2:4 == 0) && (1:4 == 1)); local tS8:1 = ((0:4 == 1) && (2:4 == 0) && (1:4 == 0)) || ((0:4 == 1) && (2:4 == 0) && (1:4 == 1)); local tU16:1 = ((0:4 == 0) && (2:4 == 1) && (1:4 == 0)) || ((0:4 == 0) && (2:4 == 1) && (1:4 == 1)); local tS16:1 = ((0:4 == 1) && (2:4 == 1) && (1:4 == 0)) || ((0:4 == 1) && (2:4 == 1) && (1:4 == 1)); local tU32:1 = ((0:4 == 0) && (2:4 == 2) && (1:4 == 0)) || ((0:4 == 0) && (2:4 == 2) && (1:4 == 1)); local tU64:1 = ((0:4 == 0) && (2:4 == 3) && (1:4 == 0)) || ((0:4 == 0) && (2:4 == 3) && (1:4 == 1)); local tS64:1 = ((0:4 == 1) && (2:4 == 3) && (1:4 == 0)) || ((0:4 == 1) && (2:4 == 3) && (1:4 == 1)); local tFLOOR:1 = ((pf_77_79:4 == 2)) || ((pf_77_79:4 == 3)); local tCEIL:1 = ((pf_77_79:4 == 4)) || ((pf_77_79:4 == 5)); local tTRUNC:1 = ((pf_77_79:4 == 6)) || ((pf_77_79:4 == 7)); local tFTZ:1 = ((0:4 == 0) && (2:4 == 0) && (1:4 == 1)) || ((0:4 == 1) && (2:4 == 0) && (1:4 == 1)) || ((0:4 == 0) && (2:4 == 1) && (1:4 == 1)) || ((0:4 == 1) && (2:4 == 1) && (1:4 == 1)) || ((0:4 == 0) && (2:4 == 2) && (1:4 == 1)) || ((0:4 == 1) && (2:4 == 2) && (1:4 == 1)) || ((0:4 == 0) && (2:4 == 3) && (1:4 == 1)) || ((0:4 == 1) && (2:4 == 3) && (1:4 == 1)); local tNTZ:1 = ((pf_77_79:4 == 1)) || ((pf_77_79:4 == 3)) || ((pf_77_79:4 == 5)) || ((pf_77_79:4 == 7)); local ro:4 = zext(pf_32_39:1) * 4; local xd:8 = *[register]:8 ro; xd = zext(pf_32_39:1 != 255) * xd; local abd:1 = ((pf_62_63:4 == 1)) || ((pf_62_63:4 == 3)) || ((pf_62_63:4 == 1)); xd = zext(!abd) * xd + zext(abd) * (xd & 0x7fffffffffffffff); local ngd:1 = ((pf_62_63:4 == 2)) || ((pf_62_63:4 == 3)); xd = xd ^ (zext(ngd) << 63); local zd:1 = (xd & 0x7ff0000000000000) == 0; local dv:8 = xd; local dn:1 = zd; local nn:1 = nan(dv); local fz:1 = (tFTZ) && dn; local sg:1 = (dv >> 63) == 1; local ad:8 = zext(!fz) * (dv & 0x7fffffffffffffff); local big:1 = ad f>= 0x43f0000000000000; ad = zext(!big) * ad; local hb:1 = ad f>= 0x43e0000000000000; ad = ad f- (zext(hb) * 0x43e0000000000000); local tq:8 = trunc(ad); local ft:8 = int2float(tq); local fr:8 = ad f- ft; local fl:1 = tFLOOR; local ce:1 = tCEIL; local tr:1 = tTRUNC; local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((fr f> 0x3fe0000000000000) || ((fr f== 0x3fe0000000000000) && ((tq & 1) == 1)))) || ((fr f!= 0) && ((fl && sg) || (ce && !sg))); local mg:16 = zext(tq) + zext(up) + (zext(hb) << 63) + (zext(big) << 64); local v:16 = zext(!sg) * mg + zext(sg) * (0 - mg); local lo:16 = zext(tU8) * 0x0 + zext(tS8) * sext(0xffffffffffffff80:8) + zext(tU16) * 0x0 + zext(tS16) * sext(0xffffffffffff8000:8) + zext(tU32) * 0x0 + zext(tU64) * 0x0 + zext(tS64) * sext(0x8000000000000000:8) + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32) || (tU64) || (tS64))) * sext(0xffffffff80000000:8); local hi:16 = zext(tU8) * 0xff + zext(tS8) * 0x7f + zext(tU16) * 0xffff + zext(tS16) * 0x7fff + zext(tU32) * 0xffffffff + zext(tU64) * 0xffffffffffffffff + zext(tS64) * 0x7fffffffffffffff + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32) || (tU64) || (tS64))) * 0x7fffffff; local bl:1 = v s< lo; local bh:1 = hi s< v; v = zext(!(bl || bh)) * v + zext(bl) * lo + zext(bh) * hi; local nz:1 = tNTZ; local nb:16 = zext((tU8) || (tS8)) * 0x80 + zext((tU16) || (tS16)) * 0x8000 + zext((tS64) || (tU64)) * 0x8000000000000000 + zext((tU32)) * 0x80000000 + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32) || (tU64) || (tS64))) * 0x80000000; v = zext(!nn) * v + zext(nn && !nz) * nb; local w64:1 = (tS64) || (tU64); if (!w64) goto <narrow>; local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = v:8; goto <done>; <narrow> pt_5be6811683 = v:4; <done> }
 
-    build hdb;
-    hfrd = trunc(hdb);
- }
+
+
+
 
 # F2I.F16 R8, UR8
 :"F2I"^"."^pt_d6c9c1c86c^"F16"^pt_d5984f1ddc pt_5be6811683,pt_4830ac6272 is pred_exec & pf_0_11=3333 & pf_75_75=0 & pf_84_85=1 & pf_91_91=1 & pt_4830ac6272 & pt_5be6811683 & pt_d5984f1ddc & pt_d6c9c1c86c { build pred_exec; pt_5be6811683 = sass_F2I(); }
@@ -215,12 +215,12 @@
 :"FMUL"^pt_404608a9a8^pt_93d2008606^pt_19330a36f4^pt_c589fa88e9^pt_ce3431fca5 pt_5be6811683,pt_1c98b97a6c,pt_7ee34a9720 is pred_exec & pf_0_11=2080 & pf_91_91=0 & pf_123_124=0 & pt_19330a36f4 & pt_1c98b97a6c & pt_404608a9a8 & pt_5be6811683 & pt_7ee34a9720 & pt_93d2008606 & pt_c589fa88e9 & pt_ce3431fca5 & pf_80_80 & pf_76_76 & pf_84_86 & pf_78_79 & pf_77_77 { build pred_exec; pt_5be6811683 = sass_FMUL(pt_1c98b97a6c, pt_7ee34a9720); }
 
 # FMUL R8, R16, 0
-:"FMUL"^pt_404608a9a8^pt_93d2008606^pt_19330a36f4^pt_c589fa88e9^pt_ce3431fca5 pt_5be6811683,pt_1c98b97a6c,pt_7ee34a9720 is pred_exec & pf_0_11=2080 & pf_91_91=0 & pf_123_124=0 & pt_19330a36f4 & pt_1c98b97a6c & pt_404608a9a8 & pt_5be6811683 & pt_7ee34a9720 & pt_93d2008606 & pt_c589fa88e9 & pt_ce3431fca5 & pf_80_80 & pf_76_76 & pf_78_79 & pf_77_77 & pf_84_86=4 & (op_full=0x820 & hfmods & hfrd & hfa & hfimm) { build pred_exec;
+:"FMUL"^pt_404608a9a8^pt_93d2008606^pt_19330a36f4^pt_c589fa88e9^pt_ce3431fca5 pt_5be6811683,pt_1c98b97a6c,pt_7ee34a9720 is pred_exec & pf_0_11=2080 & pf_91_91=0 & pf_123_124=0 & pt_19330a36f4 & pt_1c98b97a6c & pt_404608a9a8 & pt_5be6811683 & pt_7ee34a9720 & pt_93d2008606 & pt_c589fa88e9 & pt_ce3431fca5 & pf_80_80 & pf_76_76 & pf_78_79 & pf_77_77 & pf_84_86=4 & (op_full=0x820 & hfmods & hfrd & hfa & hfimm) { build pred_exec; local va:4 = pt_1c98b97a6c:4; local vb:4 = pt_7ee34a9720:4; local fdva:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && ((va & 0x7f800000) == 0); va = zext(!fdva) * va + zext(fdva) * (va & 0x80000000); local fdvb:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && ((vb & 0x7f800000) == 0); vb = zext(!fdvb) * vb + zext(fdvb) * (vb & 0x80000000); local wa:8 = float2float(va); local wb:8 = float2float(vb); local px:8 = wa f* wb; local fm:1 = (((pf_76_76:4 == 1))) && ((va & 0x7fffffff) == 0 || (vb & 0x7fffffff) == 0); px = zext(!fm) * px; local sc:8 = zext(((4:4 == 1))) * 0x3fc0000000000000 + zext(((4:4 == 2))) * 0x3fd0000000000000 + zext(((4:4 == 3))) * 0x3fe0000000000000 + zext(((4:4 == 5))) * 0x4000000000000000 + zext(((4:4 == 6))) * 0x4010000000000000 + zext(((4:4 == 7))) * 0x4020000000000000 + zext(!(((4:4 == 1)) || ((4:4 == 2)) || ((4:4 == 3)) || ((4:4 == 5)) || ((4:4 == 6)) || ((4:4 == 7)))) * 0x3ff0000000000000; px = px f* sc; local sm:8 = px; local er:8 = 0; local ad:1 = !nan(er) && (er f!= 0) && ((sm & 1) == 0); local su:1 = ((sm ^ er) >> 63) == 0; local so:8 = sm + zext(ad && su) - zext(ad && !su); local rn:4 = float2float(so); local r0:4 = float2float(sm); local w0:8 = float2float(r0); local gt:1 = (w0 f> sm) || ((w0 f== sm) && (er f< 0)); local lt:1 = (w0 f< sm) || ((w0 f== sm) && (er f> 0)); local ng:1 = (r0 >> 31) == 1; local mz:1 = ((pf_78_79:4 == 3)); local mm:1 = ((pf_78_79:4 == 1)); local mp:1 = ((pf_78_79:4 == 2)); local dn:1 = (mz && ((!ng && gt) || (ng && lt))) || (mm && !ng && gt) || (mp && ng && lt); local uq:1 = (mm && ng && gt) || (mp && !ng && lt); local nr:1 = !(mz || mm || mp); local r:4 = zext(nr) * rn + zext(!nr) * (r0 + zext(uq) - zext(dn)); local ts:8 = sm f* 0x43f0000000000000; local smt:8 = ts; local ert:8 = 0; local adt:1 = !nan(ert) && (ert f!= 0) && ((smt & 1) == 0); local sut:1 = ((smt ^ ert) >> 63) == 0; local sot:8 = smt + zext(adt && sut) - zext(adt && !sut); local rnt:4 = float2float(sot); local r0t:4 = float2float(smt); local w0t:8 = float2float(r0t); local gtt:1 = (w0t f> smt) || ((w0t f== smt) && (ert f< 0)); local ltt:1 = (w0t f< smt) || ((w0t f== smt) && (ert f> 0)); local ngt:1 = (r0t >> 31) == 1; local mzt:1 = ((pf_78_79:4 == 3)); local mmt:1 = ((pf_78_79:4 == 1)); local mpt:1 = ((pf_78_79:4 == 2)); local dnt:1 = (mzt && ((!ngt && gtt) || (ngt && ltt))) || (mmt && !ngt && gtt) || (mpt && ngt && ltt); local uqt:1 = (mmt && ngt && gtt) || (mpt && !ngt && ltt); local nrt:1 = !(mzt || mmt || mpt); local rt:4 = zext(nrt) * rnt + zext(!nrt) * (r0t + zext(uqt) - zext(dnt)); local tn:1 = (sm f!= 0) && ((rt & 0x7fffffff) f< 0x20800000); local fr:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && tn; local sb:8 = sm >> 63; local sg:4 = sb:4; r = zext(!fr) * r + zext(fr) * (sg << 31); local sa:1 = ((pf_77_77:4 == 1)); local sl:1 = nan(r) || ((r >> 31) == 1); local sh:1 = !sl && (r f> 0x3f800000); r = zext(!(sa && (sl || sh))) * r + zext(sa && sh) * 0x3f800000; local cn:1 = nan(r); r = zext(!cn) * r + zext(cn) * 0x7fffffff; pt_5be6811683 = r; }
 
-    build hfa;
-    build hfimm;
-    hfrd = hfa f* hfimm;
- }
+
+
+
+
 
 # FMUL R8, R8, c[0x0][0x0]
 :"FMUL"^pt_404608a9a8^pt_93d2008606^pt_19330a36f4^pt_c589fa88e9^pt_ce3431fca5 pt_5be6811683,pt_1c98b97a6c,pt_09aaba6c2f is pred_exec & pf_0_11=2592 & pf_91_91=0 & pf_123_124=0 & pt_09aaba6c2f & pt_19330a36f4 & pt_1c98b97a6c & pt_404608a9a8 & pt_5be6811683 & pt_93d2008606 & pt_c589fa88e9 & pt_ce3431fca5 & pf_80_80 & pf_76_76 & pf_84_86 & pf_78_79 & pf_77_77 { build pred_exec;  local va:4 = pt_1c98b97a6c:4; local vb:4 = pt_09aaba6c2f:4; local fdva:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && ((va & 0x7f800000) == 0); va = zext(!fdva) * va + zext(fdva) * (va & 0x80000000); local fdvb:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && ((vb & 0x7f800000) == 0); vb = zext(!fdvb) * vb + zext(fdvb) * (vb & 0x80000000); local wa:8 = float2float(va); local wb:8 = float2float(vb); local px:8 = wa f* wb; local fm:1 = (((pf_76_76:4 == 1))) && ((va & 0x7fffffff) == 0 || (vb & 0x7fffffff) == 0); px = zext(!fm) * px; local sc:8 = zext(((pf_84_86:4 == 1))) * 0x3fc0000000000000 + zext(((pf_84_86:4 == 2))) * 0x3fd0000000000000 + zext(((pf_84_86:4 == 3))) * 0x3fe0000000000000 + zext(((pf_84_86:4 == 5))) * 0x4000000000000000 + zext(((pf_84_86:4 == 6))) * 0x4010000000000000 + zext(((pf_84_86:4 == 7))) * 0x4020000000000000 + zext(!(((pf_84_86:4 == 1)) || ((pf_84_86:4 == 2)) || ((pf_84_86:4 == 3)) || ((pf_84_86:4 == 5)) || ((pf_84_86:4 == 6)) || ((pf_84_86:4 == 7)))) * 0x3ff0000000000000; px = px f* sc; local sm:8 = px; local er:8 = 0; local ad:1 = !nan(er) && (er f!= 0) && ((sm & 1) == 0); local su:1 = ((sm ^ er) >> 63) == 0; local so:8 = sm + zext(ad && su) - zext(ad && !su); local rn:4 = float2float(so); local r0:4 = float2float(sm); local w0:8 = float2float(r0); local gt:1 = (w0 f> sm) || ((w0 f== sm) && (er f< 0)); local lt:1 = (w0 f< sm) || ((w0 f== sm) && (er f> 0)); local ng:1 = (r0 >> 31) == 1; local mz:1 = ((pf_78_79:4 == 3)); local mm:1 = ((pf_78_79:4 == 1)); local mp:1 = ((pf_78_79:4 == 2)); local dn:1 = (mz && ((!ng && gt) || (ng && lt))) || (mm && !ng && gt) || (mp && ng && lt); local uq:1 = (mm && ng && gt) || (mp && !ng && lt); local nr:1 = !(mz || mm || mp); local r:4 = zext(nr) * rn + zext(!nr) * (r0 + zext(uq) - zext(dn)); local ts:8 = sm f* 0x43f0000000000000; local smt:8 = ts; local ert:8 = 0; local adt:1 = !nan(ert) && (ert f!= 0) && ((smt & 1) == 0); local sut:1 = ((smt ^ ert) >> 63) == 0; local sot:8 = smt + zext(adt && sut) - zext(adt && !sut); local rnt:4 = float2float(sot); local r0t:4 = float2float(smt); local w0t:8 = float2float(r0t); local gtt:1 = (w0t f> smt) || ((w0t f== smt) && (ert f< 0)); local ltt:1 = (w0t f< smt) || ((w0t f== smt) && (ert f> 0)); local ngt:1 = (r0t >> 31) == 1; local mzt:1 = ((pf_78_79:4 == 3)); local mmt:1 = ((pf_78_79:4 == 1)); local mpt:1 = ((pf_78_79:4 == 2)); local dnt:1 = (mzt && ((!ngt && gtt) || (ngt && ltt))) || (mmt && !ngt && gtt) || (mpt && ngt && ltt); local uqt:1 = (mmt && ngt && gtt) || (mpt && !ngt && ltt); local nrt:1 = !(mzt || mmt || mpt); local rt:4 = zext(nrt) * rnt + zext(!nrt) * (r0t + zext(uqt) - zext(dnt)); local tn:1 = (sm f!= 0) && ((rt & 0x7fffffff) f< 0x20800000); local fr:1 = ((((pf_80_80:4 == 1))) || (((pf_76_76:4 == 1)))) && tn; local sb:8 = sm >> 63; local sg:4 = sb:4; r = zext(!fr) * r + zext(fr) * (sg << 31); local sa:1 = ((pf_77_77:4 == 1)); local sl:1 = nan(r) || ((r >> 31) == 1); local sh:1 = !sl && (r f> 0x3f800000); r = zext(!(sa && (sl || sh))) * r + zext(sa && sh) * 0x3f800000; local cn:1 = nan(r); r = zext(!cn) * r + zext(cn) * 0x7fffffff; pt_5be6811683 = r; }
@@ -331,47 +331,47 @@
 :"FRND"^"."^pt_c889e11012^"F16"^pt_c2977e0cb4 pt_5be6811683,pt_4830ac6272 is pred_exec & pf_0_11=3335 & pf_75_76=1 & pf_84_85=1 & pf_91_91=1 & pt_4830ac6272 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 { build pred_exec; pt_5be6811683 = sass_FRND(); }
 
 # FRND R8, c[0x0][0x0]
-:"FRND"^pt_364b649104 pt_5be6811683,pt_09aaba6c2f is pred_exec & pf_0_11=2823 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_09aaba6c2f & pt_364b649104 & pt_5be6811683 { build pred_exec; pt_5be6811683 = sass_FRND(pt_09aaba6c2f); }
+:"FRND"^pt_364b649104 pt_5be6811683,pt_09aaba6c2f is pred_exec & pf_0_11=2823 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_09aaba6c2f & pt_364b649104 & pt_5be6811683 & pf_78_80 { build pred_exec; local x:4 = pt_09aaba6c2f:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((pf_78_80:4 == 4)) || ((pf_78_80:4 == 5)) || ((pf_78_80:4 == 6)) || ((pf_78_80:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_80:4 == 1)) || ((pf_78_80:4 == 5)); local ce:1 = ((pf_78_80:4 == 2)) || ((pf_78_80:4 == 6)); local tr:1 = ((pf_78_80:4 == 3)) || ((pf_78_80:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
 # FRND R96, cx[UR8][0x10]
-:"FRND"^pt_364b649104 pt_5be6811683,pt_a1a6ee04a9 is pred_exec & pf_0_11=2823 & pf_75_76=2 & pf_84_85=2 & pf_91_91=1 & pt_364b649104 & pt_5be6811683 & pt_a1a6ee04a9 { build pred_exec; pt_5be6811683 = sass_FRND(pt_a1a6ee04a9); }
+:"FRND"^pt_364b649104 pt_5be6811683,pt_a1a6ee04a9 is pred_exec & pf_0_11=2823 & pf_75_76=2 & pf_84_85=2 & pf_91_91=1 & pt_364b649104 & pt_5be6811683 & pt_a1a6ee04a9 & pf_78_80 { build pred_exec; local x:4 = pt_a1a6ee04a9:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((pf_78_80:4 == 4)) || ((pf_78_80:4 == 5)) || ((pf_78_80:4 == 6)) || ((pf_78_80:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_80:4 == 1)) || ((pf_78_80:4 == 5)); local ce:1 = ((pf_78_80:4 == 2)) || ((pf_78_80:4 == 6)); local tr:1 = ((pf_78_80:4 == 3)) || ((pf_78_80:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
 # FRND R8, 0
-:"FRND"^pt_364b649104 pt_5be6811683,pt_7ee34a9720 is pred_exec & pf_0_11=2311 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_7ee34a9720 { build pred_exec; pt_5be6811683 = sass_FRND(pt_7ee34a9720); }
+:"FRND"^pt_364b649104 pt_5be6811683,pt_7ee34a9720 is pred_exec & pf_0_11=2311 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_7ee34a9720 & pf_78_80 { build pred_exec; local x:4 = pt_7ee34a9720:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((pf_78_80:4 == 4)) || ((pf_78_80:4 == 5)) || ((pf_78_80:4 == 6)) || ((pf_78_80:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_80:4 == 1)) || ((pf_78_80:4 == 5)); local ce:1 = ((pf_78_80:4 == 2)) || ((pf_78_80:4 == 6)); local tr:1 = ((pf_78_80:4 == 3)) || ((pf_78_80:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
 # FRND R8, R16
-:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 { build pred_exec; pt_5be6811683 = sass_FRND(pt_e9bb3ef1c3); }
+:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80 { build pred_exec; local x:4 = pt_e9bb3ef1c3:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((pf_78_80:4 == 4)) || ((pf_78_80:4 == 5)) || ((pf_78_80:4 == 6)) || ((pf_78_80:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_80:4 == 1)) || ((pf_78_80:4 == 5)); local ce:1 = ((pf_78_80:4 == 2)) || ((pf_78_80:4 == 6)); local tr:1 = ((pf_78_80:4 == 3)) || ((pf_78_80:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
 # FRND R8, R16
-:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=0 & (op_full=0x307 & hf_round=0 & hrnd & hfrd & hfb) { build pred_exec;
+:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=0 & (op_full=0x307 & hf_round=0 & hrnd & hfrd & hfb) { build pred_exec; local x:4 = pt_e9bb3ef1c3:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((0:4 == 4)) || ((0:4 == 5)) || ((0:4 == 6)) || ((0:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((0:4 == 1)) || ((0:4 == 5)); local ce:1 = ((0:4 == 2)) || ((0:4 == 6)); local tr:1 = ((0:4 == 3)) || ((0:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
-    build hfb;
-    hfrd = round(hfb);
- }
 
-# FRND R8, R16
-:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=2 & (op_full=0x307 & hf_round=2 & hrnd & hfrd & hfb) { build pred_exec;
 
-    build hfb;
-    hfrd = ceil(hfb);
- }
+
 
 # FRND R8, R16
-:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=1 & (op_full=0x307 & hf_round=1 & hrnd & hfrd & hfb) { build pred_exec;
+:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=2 & (op_full=0x307 & hf_round=2 & hrnd & hfrd & hfb) { build pred_exec; local x:4 = pt_e9bb3ef1c3:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((2:4 == 4)) || ((2:4 == 5)) || ((2:4 == 6)) || ((2:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((2:4 == 1)) || ((2:4 == 5)); local ce:1 = ((2:4 == 2)) || ((2:4 == 6)); local tr:1 = ((2:4 == 3)) || ((2:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
-    build hfb;
-    hfrd = floor(hfb);
- }
+
+
+
 
 # FRND R8, R16
-:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=3 & (op_full=0x307 & hf_round=3 & hrnd & hfrd & hfb) { build pred_exec;
+:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=1 & (op_full=0x307 & hf_round=1 & hrnd & hfrd & hfb) { build pred_exec; local x:4 = pt_e9bb3ef1c3:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((1:4 == 4)) || ((1:4 == 5)) || ((1:4 == 6)) || ((1:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((1:4 == 1)) || ((1:4 == 5)); local ce:1 = ((1:4 == 2)) || ((1:4 == 6)); local tr:1 = ((1:4 == 3)) || ((1:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
-    build hfb;
-    hfrd = FloatRoundTowardZero(hfb);
- }
+
+
+
+
+# FRND R8, R16
+:"FRND"^pt_364b649104 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=775 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_364b649104 & pt_5be6811683 & pt_e9bb3ef1c3 & pf_78_80=3 & (op_full=0x307 & hf_round=3 & hrnd & hfrd & hfb) { build pred_exec; local x:4 = pt_e9bb3ef1c3:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((3:4 == 4)) || ((3:4 == 5)) || ((3:4 == 6)) || ((3:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((3:4 == 1)) || ((3:4 == 5)); local ce:1 = ((3:4 == 2)) || ((3:4 == 6)); local tr:1 = ((3:4 == 3)) || ((3:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
+
+
+
+
 
 # FRND R8, UR8
-:"FRND"^pt_364b649104 pt_5be6811683,pt_8d50e4f41f is pred_exec & pf_0_11=3335 & pf_75_76=2 & pf_84_85=2 & pf_91_91=1 & pt_364b649104 & pt_5be6811683 & pt_8d50e4f41f { build pred_exec; pt_5be6811683 = sass_FRND(pt_8d50e4f41f); }
+:"FRND"^pt_364b649104 pt_5be6811683,pt_8d50e4f41f is pred_exec & pf_0_11=3335 & pf_75_76=2 & pf_84_85=2 & pf_91_91=1 & pt_364b649104 & pt_5be6811683 & pt_8d50e4f41f & pf_78_80 { build pred_exec; local x:4 = pt_8d50e4f41f:4; local e:4 = (x >> 23) & 255; local sg:1 = (x >> 31) == 1; local m:4 = (x & 8388607) | (zext(e != 0) << 23); local fz:1 = (((pf_78_80:4 == 4)) || ((pf_78_80:4 == 5)) || ((pf_78_80:4 == 6)) || ((pf_78_80:4 == 7))) && (e == 0); m = zext(!fz) * m; local ee:4 = e + zext(e == 0); local big:1 = ee >= 150; local sh:4 = zext(!big) * (150 - ee); local cl:1 = sh > 25; local s1:4 = zext(!cl) * sh + zext(cl) * 25; local iv:4 = m >> s1; local rm:4 = m - (iv << s1); local hf:4 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_80:4 == 1)) || ((pf_78_80:4 == 5)); local ce:1 = ((pf_78_80:4 == 2)) || ((pf_78_80:4 == 6)); local tr:1 = ((pf_78_80:4 == 3)) || ((pf_78_80:4 == 7)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:4 = int2float(iv); local r:4 = fv | (zext(sg) << 31); local nn:1 = (e == 255) && ((x & 8388607) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * 0x7fffffff; pt_5be6811683 = r; }
 
 # FRND.F64 R8, c[0x0][0x0]
 :"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_09aaba6c2f is pred_exec & pf_0_11=2835 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_09aaba6c2f & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 { build pred_exec; pt_5be6811683 = sass_FRND(pt_09aaba6c2f); }
@@ -386,32 +386,32 @@
 :"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 { build pred_exec; pt_5be6811683 = sass_FRND(pt_e9bb3ef1c3); }
 
 # FRND.F64 R8, R16
-:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_80_80=0 & (op_full=0x313 & hf_round=0 & hrnd & hdrd & hdb) { build pred_exec;
+:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_80_80=0 & (op_full=0x313 & hf_round=0 & hrnd & hdrd & hdb) & pf_32_39 & pf_62_63 & pf_78_79 & pf_16_23 { build pred_exec; local ro1:4 = zext(pf_32_39:1) * 4; local d1:8 = *[register]:8 ro1; d1 = zext(pf_32_39:1 != 255) * d1; local r1:8 = d1; local ab1:1 = ((pf_62_63:4 == 1)) || ((pf_62_63:4 == 3)) || ((pf_62_63:4 == 1)); d1 = zext(!ab1) * d1 + zext(ab1) * (d1 & 0x7fffffffffffffff); local ng1:1 = ((pf_62_63:4 == 2)) || ((pf_62_63:4 == 3)); d1 = d1 ^ (zext(ng1) << 63); local x:8 = d1; local e:8 = (x >> 52) & 2047; local sg:1 = (x >> 63) == 1; local m:8 = (x & 4503599627370495) | (zext(e != 0) << 52); local fz:1 = (((0:4 == 1))) && (e == 0); m = zext(!fz) * m; local ee:8 = e + zext(e == 0); local big:1 = ee >= 1075; local sh:8 = zext(!big) * (1075 - ee); local cl:1 = sh > 54; local s1:8 = zext(!cl) * sh + zext(cl) * 54; local iv:8 = m >> s1; local rm:8 = m - (iv << s1); local hf:8 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_79:4 == 1)); local ce:1 = ((pf_78_79:4 == 2)); local tr:1 = ((pf_78_79:4 == 3)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:8 = int2float(iv); local r:8 = fv | (zext(sg) << 63); local nn:1 = (e == 2047) && ((x & 4503599627370495) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * (x | 2251799813685248); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = r; <done> }
 
-    build hdb;
-    hdrd = round(hdb);
- }
 
-# FRND.F64 R8, R16
-:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_80_80=0 & (op_full=0x313 & hf_round=1 & hrnd & hdrd & hdb) { build pred_exec;
 
-    build hdb;
-    hdrd = floor(hdb);
- }
+
 
 # FRND.F64 R8, R16
-:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_62_63=0 & (op_full=0x313 & hf_round=2 & hrnd & hdrd & hdb) { build pred_exec;
+:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_80_80=0 & (op_full=0x313 & hf_round=1 & hrnd & hdrd & hdb) & pf_32_39 & pf_62_63 & pf_78_79 & pf_16_23 { build pred_exec; local ro1:4 = zext(pf_32_39:1) * 4; local d1:8 = *[register]:8 ro1; d1 = zext(pf_32_39:1 != 255) * d1; local r1:8 = d1; local ab1:1 = ((pf_62_63:4 == 1)) || ((pf_62_63:4 == 3)) || ((pf_62_63:4 == 1)); d1 = zext(!ab1) * d1 + zext(ab1) * (d1 & 0x7fffffffffffffff); local ng1:1 = ((pf_62_63:4 == 2)) || ((pf_62_63:4 == 3)); d1 = d1 ^ (zext(ng1) << 63); local x:8 = d1; local e:8 = (x >> 52) & 2047; local sg:1 = (x >> 63) == 1; local m:8 = (x & 4503599627370495) | (zext(e != 0) << 52); local fz:1 = (((0:4 == 1))) && (e == 0); m = zext(!fz) * m; local ee:8 = e + zext(e == 0); local big:1 = ee >= 1075; local sh:8 = zext(!big) * (1075 - ee); local cl:1 = sh > 54; local s1:8 = zext(!cl) * sh + zext(cl) * 54; local iv:8 = m >> s1; local rm:8 = m - (iv << s1); local hf:8 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_79:4 == 1)); local ce:1 = ((pf_78_79:4 == 2)); local tr:1 = ((pf_78_79:4 == 3)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:8 = int2float(iv); local r:8 = fv | (zext(sg) << 63); local nn:1 = (e == 2047) && ((x & 4503599627370495) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * (x | 2251799813685248); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = r; <done> }
 
-    build hdb;
-    hdrd = ceil(hdb);
- }
+
+
+
 
 # FRND.F64 R8, R16
-:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_62_63=0 & (op_full=0x313 & hf_round=3 & hrnd & hdrd & hdb) { build pred_exec;
+:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_62_63=0 & (op_full=0x313 & hf_round=2 & hrnd & hdrd & hdb) & pf_32_39 & pf_80_80 & pf_78_79 & pf_16_23 { build pred_exec; local ro1:4 = zext(pf_32_39:1) * 4; local d1:8 = *[register]:8 ro1; d1 = zext(pf_32_39:1 != 255) * d1; local r1:8 = d1; local ab1:1 = ((0:4 == 1)) || ((0:4 == 3)) || ((0:4 == 1)); d1 = zext(!ab1) * d1 + zext(ab1) * (d1 & 0x7fffffffffffffff); local ng1:1 = ((0:4 == 2)) || ((0:4 == 3)); d1 = d1 ^ (zext(ng1) << 63); local x:8 = d1; local e:8 = (x >> 52) & 2047; local sg:1 = (x >> 63) == 1; local m:8 = (x & 4503599627370495) | (zext(e != 0) << 52); local fz:1 = (((pf_80_80:4 == 1))) && (e == 0); m = zext(!fz) * m; local ee:8 = e + zext(e == 0); local big:1 = ee >= 1075; local sh:8 = zext(!big) * (1075 - ee); local cl:1 = sh > 54; local s1:8 = zext(!cl) * sh + zext(cl) * 54; local iv:8 = m >> s1; local rm:8 = m - (iv << s1); local hf:8 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_79:4 == 1)); local ce:1 = ((pf_78_79:4 == 2)); local tr:1 = ((pf_78_79:4 == 3)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:8 = int2float(iv); local r:8 = fv | (zext(sg) << 63); local nn:1 = (e == 2047) && ((x & 4503599627370495) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * (x | 2251799813685248); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = r; <done> }
 
-    build hdb;
-    hdrd = FloatRoundTowardZero(hdb);
- }
+
+
+
+
+# FRND.F64 R8, R16
+:"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_e9bb3ef1c3 is pred_exec & pf_0_11=787 & pf_75_76=3 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_c2977e0cb4 & pt_c889e11012 & pt_e9bb3ef1c3 & pf_62_63=0 & (op_full=0x313 & hf_round=3 & hrnd & hdrd & hdb) & pf_32_39 & pf_80_80 & pf_78_79 & pf_16_23 { build pred_exec; local ro1:4 = zext(pf_32_39:1) * 4; local d1:8 = *[register]:8 ro1; d1 = zext(pf_32_39:1 != 255) * d1; local r1:8 = d1; local ab1:1 = ((0:4 == 1)) || ((0:4 == 3)) || ((0:4 == 1)); d1 = zext(!ab1) * d1 + zext(ab1) * (d1 & 0x7fffffffffffffff); local ng1:1 = ((0:4 == 2)) || ((0:4 == 3)); d1 = d1 ^ (zext(ng1) << 63); local x:8 = d1; local e:8 = (x >> 52) & 2047; local sg:1 = (x >> 63) == 1; local m:8 = (x & 4503599627370495) | (zext(e != 0) << 52); local fz:1 = (((pf_80_80:4 == 1))) && (e == 0); m = zext(!fz) * m; local ee:8 = e + zext(e == 0); local big:1 = ee >= 1075; local sh:8 = zext(!big) * (1075 - ee); local cl:1 = sh > 54; local s1:8 = zext(!cl) * sh + zext(cl) * 54; local iv:8 = m >> s1; local rm:8 = m - (iv << s1); local hf:8 = (zext(s1 != 0) << s1) >> 1; local fl:1 = ((pf_78_79:4 == 1)); local ce:1 = ((pf_78_79:4 == 2)); local tr:1 = ((pf_78_79:4 == 3)); local rn:1 = !(fl || ce || tr); local up:1 = (rn && ((rm > hf) || ((rm == hf) && (rm != 0) && ((iv & 1) == 1)))) || ((rm != 0) && ((fl && sg) || (ce && !sg))); iv = iv + zext(up); local fv:8 = int2float(iv); local r:8 = fv | (zext(sg) << 63); local nn:1 = (e == 2047) && ((x & 4503599627370495) != 0); r = zext(!big) * r + zext(big && !nn) * x; r = r + zext(nn) * (x | 2251799813685248); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = r; <done> }
+
+
+
+
 
 # FRND.F64 R8, UR8
 :"FRND"^"."^pt_c889e11012^"F64"^pt_c2977e0cb4 pt_5be6811683,pt_8d50e4f41f is pred_exec & pf_0_11=3347 & pf_75_76=3 & pf_84_85=3 & pf_91_91=1 & pt_5be6811683 & pt_8d50e4f41f & pt_c2977e0cb4 & pt_c889e11012 { build pred_exec; pt_5be6811683 = sass_FRND(pt_8d50e4f41f); }
@@ -964,42 +964,42 @@
 :"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_aabd7bb6d4 is pred_exec & pf_0_11=2834 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_aabd7bb6d4 & pt_c589fa88e9 & pt_e113ce6ee3 { build pred_exec; pt_5be6811683 = sass_I2F(pt_aabd7bb6d4); }
 
 # I2F.F64.U16 R8, c[0x0] [0x0]
-:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_aabd7bb6d4 is pred_exec & pf_0_11=2834 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_aabd7bb6d4 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=0 & pf_84_85=2 & (op_full=0xB12 & hf_i2fs=0 & hdmod & hdrd & hfcb) { build pred_exec;
+:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_aabd7bb6d4 is pred_exec & pf_0_11=2834 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_aabd7bb6d4 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=0 & pf_84_85=2 & (op_full=0xB12 & hf_i2fs=0 & hdmod & hdrd & hfcb) { build pred_exec; pt_5be6811683 = sass_I2F(pt_aabd7bb6d4); }
 
-    build hfcb;
-    local iu:8 = zext(hfcb);
-    hdrd = int2float(iu);
- }
 
-# I2F.F64 R8, c[0x0][0x0]
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec;
 
-    build hfcb;
-    hdrd = int2float(hfcb);
- }
 
-# I2F.F64.U16 R8, c[0x0] [0x0].H1
-:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_c0cdbb69dc is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_c0cdbb69dc & pt_c589fa88e9 & pt_e113ce6ee3 & hdrd & hfcb { build pred_exec;
 
-    build hfcb;
-    local iu:8 = zext(hfcb);
-    hdrd = int2float(iu);
- }
-
-# I2F.F64.U16 R8, c[0x0] [0x0].H1
-:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_c0cdbb69dc is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_c0cdbb69dc & pt_c589fa88e9 & pt_e113ce6ee3 & hdrd & hfcb & pf_74_74=0 & pf_84_85=2 & (op_full=0xB12 & hf_i2fs=0 & hdmod) { build pred_exec;
-
-    build hfcb;
-    local iu:8 = zext(hfcb);
-    hdrd = int2float(iu);
- }
 
 # I2F.F64 R8, c[0x0][0x0]
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec;
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
 
-    build hfcb;
-    hdrd = int2float(hfcb);
- }
+
+
+
+
+# I2F.F64.U16 R8, c[0x0] [0x0].H1
+:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_c0cdbb69dc is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_c0cdbb69dc & pt_c589fa88e9 & pt_e113ce6ee3 & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(); }
+
+
+
+
+
+
+# I2F.F64.U16 R8, c[0x0] [0x0].H1
+:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_c0cdbb69dc is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_c0cdbb69dc & pt_c589fa88e9 & pt_e113ce6ee3 & hdrd & hfcb & pf_74_74=0 & pf_84_85=2 & (op_full=0xB12 & hf_i2fs=0 & hdmod) { build pred_exec; pt_5be6811683 = sass_I2F(); }
+
+
+
+
+
+
+# I2F.F64 R8, c[0x0][0x0]
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
+
+
+
+
 
 # I2F.F64 R8, c[0x0][0x0]
 :"I2F"^"."^"F64"^pt_45a8ea0027^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_75_76=3 & pf_91_91=0 & pt_01676da1c8 & pt_45a8ea0027 & pt_5be6811683 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
@@ -1017,40 +1017,40 @@
 :"I2F"^"."^"F64"^"."^"U16"^pt_c589fa88e9 pt_5be6811683,pt_7ce2ed3496 is pred_exec & pf_0_11=2834 & pf_74_76=6 & pf_84_85=1 & pf_91_91=0 & pt_5be6811683 & pt_7ce2ed3496 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F.F64.U64 R8, c[0x0][0x0]
-:"I2F"^pt_e77e94d3fc^"."^pt_effe4c38a6^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & pt_e77e94d3fc & pt_effe4c38a6 { build pred_exec;
+:"I2F"^pt_e77e94d3fc^"."^pt_effe4c38a6^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & pt_e77e94d3fc & pt_effe4c38a6 { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
 
-    build pt_01676da1c8;
-    local iu:8 = zext(pt_01676da1c8);
-    pt_5be6811683 = int2float(iu);
- }
+
+
+
+
 
 # I2F.F64 R8, c[0x0][0x0]
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec;
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
 
-    build hfcb;
-    hdrd = int2float(hfcb);
- }
+
+
+
 
 # I2F.F64.U8 R8, c[0x0] [0x0].B2
-:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_cb6b5f4bac is pred_exec & pf_0_11=2834 & pf_60_61=2 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_c589fa88e9 & pt_cb6b5f4bac & hdrd & hfcb { build pred_exec;
+:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_cb6b5f4bac is pred_exec & pf_0_11=2834 & pf_60_61=2 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_c589fa88e9 & pt_cb6b5f4bac & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hfcb;
-    hdrd = int2float(hfcb);
- }
+
+
+
 
 # I2F.F64.U8 R8, c[0x0] [0x0].B3
-:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_311ca0f762 is pred_exec & pf_0_11=2834 & pf_60_61=3 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_311ca0f762 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec;
+:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_311ca0f762 is pred_exec & pf_0_11=2834 & pf_60_61=3 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_311ca0f762 & pt_5be6811683 & pt_c589fa88e9 & hdrd & hfcb { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hfcb;
-    local iu:8 = zext(hfcb);
-    hdrd = int2float(iu);
- }
+
+
+
+
 
 # I2F.F64 R8, 0x40
 :"I2F"^"."^"F64"^pt_5ec428b429^pt_c589fa88e9 pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2322 & pf_75_76=3 & pf_85_85=1 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_5ec428b429 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_0e60df361b); }
 
 # I2F.F64.U32 R8, 0x40
-:"I2F"^"."^"F64"^"."^"U32"^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2322 & pf_74_76=6 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
+:"I2F"^"."^"F64"^"."^"U32"^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2322 & pf_74_76=6 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 & pt_c589fa88e9 & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_99d81650b4:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(1:1) * zext(x) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
 # I2F.F64.U64 R8, 0x40
 :"I2F"^pt_8778d6a988^"."^"U64"^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2322 & pf_74_74=0 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_8778d6a988 & pt_99d81650b4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
@@ -1071,7 +1071,7 @@
 :"I2F"^"."^"F64"^pt_0dcca8e065^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2322 & pf_75_76=3 & pf_85_85=1 & pf_91_91=0 & pt_0dcca8e065 & pt_5be6811683 & pt_99d81650b4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
 
 # I2F.F64 R8, 0x40
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2322 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_0e60df361b); }
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2322 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_c589fa88e9 & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_0e60df361b:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
 # I2F.F64.S64 R8, 0x40
 :"I2F"^pt_8778d6a988^"."^"S64"^pt_c589fa88e9 pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2322 & pf_74_74=1 & pf_84_85=3 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_8778d6a988 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_0e60df361b); }
@@ -1086,104 +1086,104 @@
 :"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_7a465db367 is pred_exec & pf_0_11=786 & pf_75_76=3 & pf_91_91=0 & pt_5be6811683 & pt_7a465db367 & pt_c589fa88e9 & pt_e113ce6ee3 { build pred_exec; pt_5be6811683 = sass_I2F(pt_7a465db367); }
 
 # I2F.F64 R8, R16
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U16 R8, R16.H1
 :"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_0f1e6ed414 is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_0f1e6ed414 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F.F64.U16 R8, R16.H1
-:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_0f1e6ed414 is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_0f1e6ed414 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=0 & pf_84_85=2 & (op_full=0x312 & hi2fw & hdmod & hdrd & hi2fsr) { build pred_exec;
+:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_0f1e6ed414 is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_0f1e6ed414 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=0 & pf_84_85=2 & (op_full=0x312 & hi2fw & hdmod & hdrd & hi2fsr) { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U16 R8, R16.H1
-:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_0f1e6ed414 is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_0f1e6ed414 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=1 & pf_84_85=3 & (op_full=0x312 & hi2fw & hdmod & hdrd & hi2fsr) { build pred_exec;
+:"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_0f1e6ed414 is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_75_76=3 & pf_91_91=0 & pt_0f1e6ed414 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 & pf_74_74=1 & pf_84_85=3 & (op_full=0x312 & hi2fw & hdmod & hdrd & hi2fsr) { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64 R8, R16
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64 R8, R16
 :"I2F"^"."^"F64"^pt_45a8ea0027^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_75_76=3 & pf_91_91=0 & pt_45a8ea0027 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_I2F(pt_f4e050b64e); }
 
 # I2F.F64.S8 R8, R16
-:"I2F"^"."^"F64"^"."^"S8"^pt_c589fa88e9 pt_5be6811683,pt_8379a53888 is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=0 & pf_91_91=0 & pt_5be6811683 & pt_8379a53888 & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^"."^"S8"^pt_c589fa88e9 pt_5be6811683,pt_8379a53888 is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=0 & pf_91_91=0 & pt_5be6811683 & pt_8379a53888 & pt_c589fa88e9 & hdrd & hi2fsr & pf_32_39 & pf_60_61 & pf_78_79 & pf_16_23 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 1))) * 8 + zext(((pf_60_61:4 == 2))) * 16 + zext(((pf_60_61:4 == 3))) * 24; local byv:4 = ov1 >> byq; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(1:1) * sext(x:1) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U8 R8, R16
-:"I2F"^"."^"F64"^"."^"U8"^pt_c589fa88e9 pt_5be6811683,pt_8379a53888 is pred_exec & pf_0_11=786 & pf_74_76=6 & pf_84_85=0 & pf_91_91=0 & pt_5be6811683 & pt_8379a53888 & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^"."^"U8"^pt_c589fa88e9 pt_5be6811683,pt_8379a53888 is pred_exec & pf_0_11=786 & pf_74_76=6 & pf_84_85=0 & pf_91_91=0 & pt_5be6811683 & pt_8379a53888 & pt_c589fa88e9 & hdrd & hi2fsr & pf_32_39 & pf_60_61 & pf_78_79 & pf_16_23 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 1))) * 8 + zext(((pf_60_61:4 == 2))) * 16 + zext(((pf_60_61:4 == 3))) * 24; local byv:4 = ov1 >> byq; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(1:1) * zext(x & 0xff) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.S16 R8, R16
-:"I2F"^"."^"F64"^"."^"S16"^pt_c589fa88e9 pt_5be6811683,pt_c9611950a8 is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=1 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_c9611950a8 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^"."^"S16"^pt_c589fa88e9 pt_5be6811683,pt_c9611950a8 is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=1 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_c9611950a8 & hdrd & hi2fsr & pf_32_39 & pf_60_61 & pf_78_79 & pf_16_23 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 1))) * 16; local byv:4 = ov1 >> byq; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(1:1) * sext(x:2) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U16 R8, R16
-:"I2F"^"."^"F64"^"."^"U16"^pt_c589fa88e9 pt_5be6811683,pt_c9611950a8 is pred_exec & pf_0_11=786 & pf_74_76=6 & pf_84_85=1 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_c9611950a8 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^"."^"U16"^pt_c589fa88e9 pt_5be6811683,pt_c9611950a8 is pred_exec & pf_0_11=786 & pf_74_76=6 & pf_84_85=1 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_c9611950a8 & hdrd & hi2fsr & pf_32_39 & pf_60_61 & pf_78_79 & pf_16_23 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 1))) * 16; local byv:4 = ov1 >> byq; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(1:1) * zext(x & 0xffff) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U64 R8, R16
-:"I2F"^pt_e77e94d3fc^"."^pt_10f9ffaac0^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_91_91=0 & pt_10f9ffaac0 & pt_5be6811683 & pt_c589fa88e9 & pt_e77e94d3fc & pt_f4e050b64e { build pred_exec;
+:"I2F"^pt_e77e94d3fc^"."^pt_10f9ffaac0^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_91_91=0 & pt_10f9ffaac0 & pt_5be6811683 & pt_c589fa88e9 & pt_e77e94d3fc & pt_f4e050b64e & pf_74_74 & pf_84_85 & pf_75_76 & pf_78_79 & pf_32_39 & pf_16_23 { build pred_exec; local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 1)); local tU32:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 2)); local tS64:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 3)); local tU64:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 3)); local tF16:1 = ((pf_75_76:4 == 1)); local tF64:1 = ((pf_75_76:4 == 3)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local ro:4 = zext(pf_32_39:1) * 4; local xw:8 = *[register]:8 ro; xw = zext(pf_32_39:1 != 255) * xw; local iv:16 = zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(tU32) * zext(x) + zext(tS64) * sext(xw) + zext(tU64) * zext(xw) + zext(!((tU16) || (tS16) || (tU32) || (tS64) || (tU64))) * sext(x); local sg:1 = iv s< 0; local mg:16 = zext(!sg) * iv + zext(sg) * (0 - iv); local q0:4 = 0; local ns:4 = lzcount(mg); local eus:4 = 127 - ns + q0; local los:1 = eus s< 4294967170; local Ls:4 = zext(los) * 4294967147 + zext(!los) * (eus - 23); local shs:4 = Ls - q0; local sps:1 = 0 s< shs; local s1s:4 = zext(sps) * shs; local s2s:4 = zext(!sps) * (0 - shs); local mts:16 = (mg >> s1s) << s2s; local rms:16 = mg - ((mg >> s1s) << s1s); local hfs:16 = (zext(sps) << s1s) >> 1; local mzs:1 = mz; local mms:1 = mm; local mps:1 = mp; local nrs:1 = !(mzs || mms || mps); local bss:1 = 127 s< s1s; local ups:1 = (nrs && !bss && ((rms > hfs) || ((rms == hfs) && (rms != 0) && ((mts & 1) == 1)))) || (rms != 0 && ((mps && !sg) || (mms && sg))); mts = mts + zext(ups); local bes:4 = Ls + 149; local bigs:1 = (0 s< bes) && (255 s<= bes); local bzs:4 = zext(!bigs && (0 s< bes)) * bes; local ens:16 = (zext(bzs) << 23) + mts; local ovs:1 = bigs || (ens >= 2139095040); local tis:1 = nrs || (mps && !sg) || (mms && sg); ens = zext(!ovs) * ens + zext(ovs && tis) * 2139095040 + zext(ovs && !tis) * 2139095039; ens = zext(mg != 0) * ens; local fs:8 = ens:8 | (zext(sg) << 31); local nh:4 = lzcount(mg); local euh:4 = 127 - nh + q0; local loh:1 = euh s< 4294967282; local Lh:4 = zext(loh) * 4294967272 + zext(!loh) * (euh - 10); local shh:4 = Lh - q0; local sph:1 = 0 s< shh; local s1h:4 = zext(sph) * shh; local s2h:4 = zext(!sph) * (0 - shh); local mth:16 = (mg >> s1h) << s2h; local rmh:16 = mg - ((mg >> s1h) << s1h); local hfh:16 = (zext(sph) << s1h) >> 1; local mzh:1 = mz; local mmh:1 = mm; local mph:1 = mp; local nrh:1 = !(mzh || mmh || mph); local bsh:1 = 127 s< s1h; local uph:1 = (nrh && !bsh && ((rmh > hfh) || ((rmh == hfh) && (rmh != 0) && ((mth & 1) == 1)))) || (rmh != 0 && ((mph && !sg) || (mmh && sg))); mth = mth + zext(uph); local beh:4 = Lh + 24; local bigh:1 = (0 s< beh) && (31 s<= beh); local bzh:4 = zext(!bigh && (0 s< beh)) * beh; local enh:16 = (zext(bzh) << 10) + mth; local ovh:1 = bigh || (enh >= 31744); local tih:1 = nrh || (mph && !sg) || (mmh && sg); enh = zext(!ovh) * enh + zext(ovh && tih) * 31744 + zext(ovh && !tih) * 31743; enh = zext(mg != 0) * enh; local fh:8 = enh:8 | (zext(sg) << 15); local nd:4 = lzcount(mg); local eud:4 = 127 - nd + q0; local lod:1 = eud s< 4294966274; local Ld:4 = zext(lod) * 4294966222 + zext(!lod) * (eud - 52); local shd:4 = Ld - q0; local spd:1 = 0 s< shd; local s1d:4 = zext(spd) * shd; local s2d:4 = zext(!spd) * (0 - shd); local mtd:16 = (mg >> s1d) << s2d; local rmd:16 = mg - ((mg >> s1d) << s1d); local hfd:16 = (zext(spd) << s1d) >> 1; local mzd:1 = mz; local mmd:1 = mm; local mpd:1 = mp; local nrd:1 = !(mzd || mmd || mpd); local bsd:1 = 127 s< s1d; local upd:1 = (nrd && !bsd && ((rmd > hfd) || ((rmd == hfd) && (rmd != 0) && ((mtd & 1) == 1)))) || (rmd != 0 && ((mpd && !sg) || (mmd && sg))); mtd = mtd + zext(upd); local bed:4 = Ld + 1074; local bigd:1 = (0 s< bed) && (2047 s<= bed); local bzd:4 = zext(!bigd && (0 s< bed)) * bed; local enx:16 = (zext(bzd) << 52) + mtd; local ovd:1 = bigd || (enx >= 9218868437227405312); local tid:1 = nrd || (mpd && !sg) || (mmd && sg); enx = zext(!ovd) * enx + zext(ovd && tid) * 9218868437227405312 + zext(ovd && !tid) * 9218868437227405311; enx = zext(mg != 0) * enx; local fd:8 = enx:8 | (zext(sg) << 63); local wd:1 = tF64; if (!wd) goto <narrow>; local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = fd:8; goto <done>; <narrow> pt_5be6811683 = zext(tF16) * fh:4 + zext(!(tF16)) * fs:4; <done> }
 
-    build pt_f4e050b64e;
-    pt_5be6811683 = int2float(pt_f4e050b64e);
- }
+
+
+
 
 # I2F.F64 R8, R16
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_74_76=7 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_c589fa88e9 & pt_f4e050b64e & hdrd & hi2fsr & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U8 R8, R40.B2
-:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_5f83c10bbc is pred_exec & pf_0_11=786 & pf_60_61=2 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_5f83c10bbc & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_5f83c10bbc is pred_exec & pf_0_11=786 & pf_60_61=2 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_5f83c10bbc & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U8 R8, R40.B3
-:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_9c2d2ae6ba is pred_exec & pf_0_11=786 & pf_60_61=3 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_9c2d2ae6ba & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec;
+:"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_9c2d2ae6ba is pred_exec & pf_0_11=786 & pf_60_61=3 & pf_75_76=3 & pf_91_91=0 & pt_1186c61f2f & pt_5be6811683 & pt_9c2d2ae6ba & pt_c589fa88e9 & hdrd & hi2fsr { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hi2fsr;
-    hdrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.F64.U16 R8, UR8
 :"I2F"^"."^"F64"^"."^pt_e113ce6ee3^pt_c589fa88e9 pt_5be6811683,pt_45780a4636 is pred_exec & pf_0_11=3346 & pf_75_76=3 & pf_91_91=1 & pt_45780a4636 & pt_5be6811683 & pt_c589fa88e9 & pt_e113ce6ee3 { build pred_exec; pt_5be6811683 = sass_I2F(pt_45780a4636); }
 
 # I2F.F64 R8, UR8
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_60_61=0 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_64fd5219a6:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
 
 # I2F.F64 R8, UR8
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_60_61=1 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_64fd5219a6:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
 # I2F.F64 R8, UR8
 :"I2F"^"."^"F64"^pt_45a8ea0027^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_75_76=3 & pf_91_91=1 & pt_45a8ea0027 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
@@ -1204,7 +1204,7 @@
 :"I2F"^pt_e77e94d3fc^"."^pt_65cf8970c2^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_65cf8970c2 & pt_c589fa88e9 & pt_e77e94d3fc { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
 
 # I2F.F64 R8, UR8
-:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
+:"I2F"^"."^"F64"^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_74_76=7 & pf_84_85=2 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_c589fa88e9 & pf_78_79 & pf_16_23 { build pred_exec; local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_64fd5219a6:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = dv; <done> }
 
 # I2F.F64.U8 R8, UR8.B3
 :"I2F"^"."^"F64"^pt_1186c61f2f^pt_c589fa88e9 pt_5be6811683,pt_ac522ca1c0 is pred_exec & pf_0_11=3346 & pf_60_61=3 & pf_75_76=3 & pf_91_91=1 & pt_1186c61f2f & pt_5be6811683 & pt_ac522ca1c0 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(); }
@@ -1266,129 +1266,129 @@
 :"I2F"^"."^pt_cda8787b40^pt_aca4c98874^pt_c589fa88e9 pt_5be6811683,pt_01676da1c8 is pred_exec & pf_0_11=2834 & pf_76_76=1 & pf_84_85=3 & pf_91_91=0 & pt_01676da1c8 & pt_5be6811683 & pt_aca4c98874 & pt_c589fa88e9 & pt_cda8787b40 { build pred_exec; pt_5be6811683 = sass_I2F(pt_01676da1c8); }
 
 # I2F.U8 R8, c[0x0] [0x0]
-:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_aabd7bb6d4 is pred_exec & pf_0_11=2822 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_aabd7bb6d4 & pt_c589fa88e9 { build pred_exec;
+:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_aabd7bb6d4 is pred_exec & pf_0_11=2822 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_aabd7bb6d4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_aabd7bb6d4); }
 
-    build pt_aabd7bb6d4;
-    local iu:8 = zext(pt_aabd7bb6d4);
-    pt_5be6811683 = int2float(iu);
- }
+
+
+
+
 
 # I2F.U8 R8, c[0x0] [0x0].B1
-:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_adc9d97a62 is pred_exec & pf_0_11=2822 & pf_60_61=1 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_adc9d97a62 & pt_c589fa88e9 & hfcb & hfrd { build pred_exec;
+:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_adc9d97a62 is pred_exec & pf_0_11=2822 & pf_60_61=1 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_adc9d97a62 & pt_c589fa88e9 & hfcb & hfrd { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hfcb;
-    hfrd = int2float(hfcb);
- }
+
+
+
 
 # I2F.U8 R8, c[0x0] [0x0].B3
-:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_7d5251a7ff is pred_exec & pf_0_11=2822 & pf_60_61=3 & pf_75_76=2 & pf_91_91=0 & pt_233708859e & pt_5be6811683 & pt_7d5251a7ff & pt_c589fa88e9 & hfcb & hfrd { build pred_exec;
+:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_7d5251a7ff is pred_exec & pf_0_11=2822 & pf_60_61=3 & pf_75_76=2 & pf_91_91=0 & pt_233708859e & pt_5be6811683 & pt_7d5251a7ff & pt_c589fa88e9 & hfcb & hfrd { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hfcb;
-    hfrd = int2float(hfcb);
- }
+
+
+
 
 # I2F.U8 R8, c[0x0] [0x0].B2
-:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_de1307fbc4 is pred_exec & pf_0_11=2822 & pf_60_61=2 & pf_75_76=2 & pf_91_91=0 & pt_233708859e & pt_5be6811683 & pt_c589fa88e9 & pt_de1307fbc4 & hfcb & hfrd { build pred_exec;
+:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_de1307fbc4 is pred_exec & pf_0_11=2822 & pf_60_61=2 & pf_75_76=2 & pf_91_91=0 & pt_233708859e & pt_5be6811683 & pt_c589fa88e9 & pt_de1307fbc4 & hfcb & hfrd { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
-    build hfcb;
-    local iu:8 = zext(hfcb);
-    hfrd = int2float(iu);
- }
+
+
+
+
 
 # I2F R8, 0x40
-:"I2F"^pt_b7562216ec pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2310 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_b7562216ec { build pred_exec; pt_5be6811683 = sass_I2F(pt_0e60df361b); }
+:"I2F"^pt_b7562216ec pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2310 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_0e60df361b & pt_5be6811683 & pt_b7562216ec & pf_74_74 & pf_78_79 { build pred_exec; local tRZ:1 = ((pf_74_74:4 == 1) && (pf_78_79:4 == 3)); local tRM:1 = ((pf_74_74:4 == 1) && (pf_78_79:4 == 1)); local tRP:1 = ((pf_74_74:4 == 1) && (pf_78_79:4 == 2)); local x:4 = pt_0e60df361b:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(!(0:1)) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.U32.RZ R8, 0x40
 :"I2F"^"."^"U32"^"."^"RZ" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=3 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec;  local x:4 = pt_99d81650b4:4; local xw:8 = 0; local iv:16 = zext(0:1) * zext(x & 0xff) + zext(0:1) * sext(x:1) + zext(0:1) * zext(x & 0xffff) + zext(0:1) * sext(x:2) + zext(1:1) * zext(x) + zext(0:1) * sext(xw) + zext(0:1) * zext(xw) + zext(!((0:1) || (0:1) || (0:1) || (0:1) || (1:1) || (0:1) || (0:1))) * sext(x); local sg:1 = iv s< 0; local mg:16 = zext(!sg) * iv + zext(sg) * (0 - iv); local q0:4 = 0; local ns:4 = lzcount(mg); local eus:4 = 127 - ns + q0; local los:1 = eus s< 4294967170; local Ls:4 = zext(los) * 4294967147 + zext(!los) * (eus - 23); local shs:4 = Ls - q0; local sps:1 = 0 s< shs; local s1s:4 = zext(sps) * shs; local s2s:4 = zext(!sps) * (0 - shs); local mts:16 = (mg >> s1s) << s2s; local rms:16 = mg - ((mg >> s1s) << s1s); local hfs:16 = (zext(sps) << s1s) >> 1; local mzs:1 = 1:1; local mms:1 = 0:1; local mps:1 = 0:1; local nrs:1 = !(mzs || mms || mps); local bss:1 = 127 s< s1s; local ups:1 = (nrs && !bss && ((rms > hfs) || ((rms == hfs) && (rms != 0) && ((mts & 1) == 1)))) || (rms != 0 && ((mps && !sg) || (mms && sg))); mts = mts + zext(ups); local bes:4 = Ls + 149; local bigs:1 = (0 s< bes) && (255 s<= bes); local bzs:4 = zext(!bigs && (0 s< bes)) * bes; local ens:16 = (zext(bzs) << 23) + mts; local ovs:1 = bigs || (ens >= 2139095040); local tis:1 = nrs || (mps && !sg) || (mms && sg); ens = zext(!ovs) * ens + zext(ovs && tis) * 2139095040 + zext(ovs && !tis) * 2139095039; ens = zext(mg != 0) * ens; local fs:8 = ens:8 | (zext(sg) << 31); local nh:4 = lzcount(mg); local euh:4 = 127 - nh + q0; local loh:1 = euh s< 4294967282; local Lh:4 = zext(loh) * 4294967272 + zext(!loh) * (euh - 10); local shh:4 = Lh - q0; local sph:1 = 0 s< shh; local s1h:4 = zext(sph) * shh; local s2h:4 = zext(!sph) * (0 - shh); local mth:16 = (mg >> s1h) << s2h; local rmh:16 = mg - ((mg >> s1h) << s1h); local hfh:16 = (zext(sph) << s1h) >> 1; local mzh:1 = 1:1; local mmh:1 = 0:1; local mph:1 = 0:1; local nrh:1 = !(mzh || mmh || mph); local bsh:1 = 127 s< s1h; local uph:1 = (nrh && !bsh && ((rmh > hfh) || ((rmh == hfh) && (rmh != 0) && ((mth & 1) == 1)))) || (rmh != 0 && ((mph && !sg) || (mmh && sg))); mth = mth + zext(uph); local beh:4 = Lh + 24; local bigh:1 = (0 s< beh) && (31 s<= beh); local bzh:4 = zext(!bigh && (0 s< beh)) * beh; local enh:16 = (zext(bzh) << 10) + mth; local ovh:1 = bigh || (enh >= 31744); local tih:1 = nrh || (mph && !sg) || (mmh && sg); enh = zext(!ovh) * enh + zext(ovh && tih) * 31744 + zext(ovh && !tih) * 31743; enh = zext(mg != 0) * enh; local fh:8 = enh:8 | (zext(sg) << 15); local hh:1 = 0:1; pt_5be6811683 = zext(hh) * fh:4 + zext(!hh) * fs:4; }
 
 # I2F.U32.RP R8, 0x40
-:"I2F"^"."^"U32"^"."^"RP" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=2 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
+:"I2F"^"."^"U32"^"."^"RP" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=2 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec; local x:4 = pt_99d81650b4:4; local mz:1 = 0:1; local mm:1 = 0:1; local mp:1 = 1:1; local iv:8 = zext(1:1) * zext(x) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.U32 R8, 0x40
 :"I2F"^"."^"U32" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=0 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec;  local x:4 = pt_99d81650b4:4; local xw:8 = 0; local iv:16 = zext(0:1) * zext(x & 0xff) + zext(0:1) * sext(x:1) + zext(0:1) * zext(x & 0xffff) + zext(0:1) * sext(x:2) + zext(1:1) * zext(x) + zext(0:1) * sext(xw) + zext(0:1) * zext(xw) + zext(!((0:1) || (0:1) || (0:1) || (0:1) || (1:1) || (0:1) || (0:1))) * sext(x); local sg:1 = iv s< 0; local mg:16 = zext(!sg) * iv + zext(sg) * (0 - iv); local q0:4 = 0; local ns:4 = lzcount(mg); local eus:4 = 127 - ns + q0; local los:1 = eus s< 4294967170; local Ls:4 = zext(los) * 4294967147 + zext(!los) * (eus - 23); local shs:4 = Ls - q0; local sps:1 = 0 s< shs; local s1s:4 = zext(sps) * shs; local s2s:4 = zext(!sps) * (0 - shs); local mts:16 = (mg >> s1s) << s2s; local rms:16 = mg - ((mg >> s1s) << s1s); local hfs:16 = (zext(sps) << s1s) >> 1; local mzs:1 = 0:1; local mms:1 = 0:1; local mps:1 = 0:1; local nrs:1 = !(mzs || mms || mps); local bss:1 = 127 s< s1s; local ups:1 = (nrs && !bss && ((rms > hfs) || ((rms == hfs) && (rms != 0) && ((mts & 1) == 1)))) || (rms != 0 && ((mps && !sg) || (mms && sg))); mts = mts + zext(ups); local bes:4 = Ls + 149; local bigs:1 = (0 s< bes) && (255 s<= bes); local bzs:4 = zext(!bigs && (0 s< bes)) * bes; local ens:16 = (zext(bzs) << 23) + mts; local ovs:1 = bigs || (ens >= 2139095040); local tis:1 = nrs || (mps && !sg) || (mms && sg); ens = zext(!ovs) * ens + zext(ovs && tis) * 2139095040 + zext(ovs && !tis) * 2139095039; ens = zext(mg != 0) * ens; local fs:8 = ens:8 | (zext(sg) << 31); local nh:4 = lzcount(mg); local euh:4 = 127 - nh + q0; local loh:1 = euh s< 4294967282; local Lh:4 = zext(loh) * 4294967272 + zext(!loh) * (euh - 10); local shh:4 = Lh - q0; local sph:1 = 0 s< shh; local s1h:4 = zext(sph) * shh; local s2h:4 = zext(!sph) * (0 - shh); local mth:16 = (mg >> s1h) << s2h; local rmh:16 = mg - ((mg >> s1h) << s1h); local hfh:16 = (zext(sph) << s1h) >> 1; local mzh:1 = 0:1; local mmh:1 = 0:1; local mph:1 = 0:1; local nrh:1 = !(mzh || mmh || mph); local bsh:1 = 127 s< s1h; local uph:1 = (nrh && !bsh && ((rmh > hfh) || ((rmh == hfh) && (rmh != 0) && ((mth & 1) == 1)))) || (rmh != 0 && ((mph && !sg) || (mmh && sg))); mth = mth + zext(uph); local beh:4 = Lh + 24; local bigh:1 = (0 s< beh) && (31 s<= beh); local bzh:4 = zext(!bigh && (0 s< beh)) * beh; local enh:16 = (zext(bzh) << 10) + mth; local ovh:1 = bigh || (enh >= 31744); local tih:1 = nrh || (mph && !sg) || (mmh && sg); enh = zext(!ovh) * enh + zext(ovh && tih) * 31744 + zext(ovh && !tih) * 31743; enh = zext(mg != 0) * enh; local fh:8 = enh:8 | (zext(sg) << 15); local hh:1 = 0:1; pt_5be6811683 = zext(hh) * fh:4 + zext(!hh) * fs:4; }
 
 # I2F.U32.RM R8, 0x40
-:"I2F"^"."^"U32"^"."^"RM" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=1 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
+:"I2F"^"."^"U32"^"."^"RM" pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_74_76=4 & pf_78_79=1 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_99d81650b4 { build pred_exec; local x:4 = pt_99d81650b4:4; local mz:1 = 0:1; local mm:1 = 1:1; local mp:1 = 0:1; local iv:8 = zext(1:1) * zext(x) + zext(!((1:1))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.S64 R8, 0x40
 :"I2F"^"."^pt_cda8787b40^pt_251d49184a^pt_c589fa88e9 pt_5be6811683,pt_0e60df361b is pred_exec & pf_0_11=2322 & pf_76_76=1 & pf_84_85=3 & pf_91_91=0 & pt_0e60df361b & pt_251d49184a & pt_5be6811683 & pt_c589fa88e9 & pt_cda8787b40 { build pred_exec; pt_5be6811683 = sass_I2F(pt_0e60df361b); }
 
 # I2F.U32 R8, 0x40
-:"I2F"^pt_740e5bf570^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_740e5bf570 & pt_99d81650b4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
+:"I2F"^pt_740e5bf570^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2310 & pf_75_76=2 & pf_84_85=2 & pf_91_91=0 & pt_5be6811683 & pt_740e5bf570 & pt_99d81650b4 & pt_c589fa88e9 & pf_74_74 & pf_78_79 { build pred_exec; local tU32:1 = ((pf_74_74:4 == 0)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_99d81650b4:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU32) * zext(x) + zext(!((tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.U64 R24, 0x10
 :"I2F"^"."^pt_cda8787b40^pt_8de6edd3ee^pt_c589fa88e9 pt_5be6811683,pt_99d81650b4 is pred_exec & pf_0_11=2322 & pf_76_76=1 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_8de6edd3ee & pt_99d81650b4 & pt_c589fa88e9 & pt_cda8787b40 { build pred_exec; pt_5be6811683 = sass_I2F(pt_99d81650b4); }
 
 # I2F.U16 R8, R16
-:"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_7a465db367 is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_85_85=0 & pf_91_91=0 & pt_18d5d08f1e & pt_5be6811683 & pt_7a465db367 & pt_c589fa88e9 & hfrd & hi2fsr { build pred_exec;
+:"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_7a465db367 is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_85_85=0 & pf_91_91=0 & pt_18d5d08f1e & pt_5be6811683 & pt_7a465db367 & pt_c589fa88e9 & hfrd & hi2fsr & pf_74_74 & pf_84_84 & pf_78_79 { build pred_exec; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_84:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_84:4 == 0)); local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_84:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_84:4 == 1)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_7a465db367:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(!((tU8) || (tS8) || (tU16) || (tS16))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build hi2fsr;
-    hfrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.U16 R8, R16.H1
 :"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_09da159ef9 is pred_exec & pf_0_11=774 & pf_60_61=1 & pf_75_76=2 & pf_85_85=0 & pf_91_91=0 & pt_09da159ef9 & pt_18d5d08f1e & pt_5be6811683 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F R8, R16
-:"I2F"^pt_72b722e89b^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_84_84=0 & pf_91_91=0 & pt_5be6811683 & pt_72b722e89b & pt_c589fa88e9 & pt_f4e050b64e { build pred_exec; pt_5be6811683 = sass_I2F(pt_f4e050b64e); }
+:"I2F"^pt_72b722e89b^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_84_84=0 & pf_91_91=0 & pt_5be6811683 & pt_72b722e89b & pt_c589fa88e9 & pt_f4e050b64e & pf_74_74 & pf_85_85 & pf_78_79 { build pred_exec; local tU32:1 = ((pf_74_74:4 == 0) && (pf_85_85:4 == 1)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU32) * zext(x) + zext(!((tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.S8 R8, R16
-:"I2F"^"."^pt_cc26c6eff1^pt_c589fa88e9 pt_5be6811683,pt_1ac66b6378 is pred_exec & pf_0_11=774 & pf_74_76=5 & pf_85_85=0 & pf_91_91=0 & pt_1ac66b6378 & pt_5be6811683 & pt_c589fa88e9 & pt_cc26c6eff1 & hfrd & hi2fsr { build pred_exec;
+:"I2F"^"."^pt_cc26c6eff1^pt_c589fa88e9 pt_5be6811683,pt_1ac66b6378 is pred_exec & pf_0_11=774 & pf_74_76=5 & pf_85_85=0 & pf_91_91=0 & pt_1ac66b6378 & pt_5be6811683 & pt_c589fa88e9 & pt_cc26c6eff1 & hfrd & hi2fsr & pf_32_39 & pf_60_61 & pf_84_84 & pf_78_79 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 2))) * 16 + zext(((pf_60_61:4 == 3))) * 24; local byv:4 = ov1 >> byq; local tS8:1 = ((pf_84_84:4 == 0)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tS8) * sext(x:1) + zext(!((tS8))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build hi2fsr;
-    hfrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.S8 R8, R16.B1
 :"I2F"^"."^pt_cc26c6eff1^pt_c589fa88e9 pt_5be6811683,pt_45fc5ba955 is pred_exec & pf_0_11=774 & pf_60_61=1 & pf_74_76=5 & pf_85_85=0 & pf_91_91=0 & pt_45fc5ba955 & pt_5be6811683 & pt_c589fa88e9 & pt_cc26c6eff1 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F.U8 R8, R16
-:"I2F"^"."^pt_b0bb35d6a4^pt_c589fa88e9 pt_5be6811683,pt_1ac66b6378 is pred_exec & pf_0_11=774 & pf_74_76=4 & pf_85_85=0 & pf_91_91=0 & pt_1ac66b6378 & pt_5be6811683 & pt_b0bb35d6a4 & pt_c589fa88e9 & hfrd & hi2fsr { build pred_exec;
+:"I2F"^"."^pt_b0bb35d6a4^pt_c589fa88e9 pt_5be6811683,pt_1ac66b6378 is pred_exec & pf_0_11=774 & pf_74_76=4 & pf_85_85=0 & pf_91_91=0 & pt_1ac66b6378 & pt_5be6811683 & pt_b0bb35d6a4 & pt_c589fa88e9 & hfrd & hi2fsr & pf_32_39 & pf_60_61 & pf_84_84 & pf_78_79 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_60_61:4 == 2))) * 16 + zext(((pf_60_61:4 == 3))) * 24; local byv:4 = ov1 >> byq; local tU8:1 = ((pf_84_84:4 == 0)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(!((tU8))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build hi2fsr;
-    hfrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.U8 R8, R16.B1
 :"I2F"^"."^pt_b0bb35d6a4^pt_c589fa88e9 pt_5be6811683,pt_45fc5ba955 is pred_exec & pf_0_11=774 & pf_60_61=1 & pf_74_76=4 & pf_85_85=0 & pf_91_91=0 & pt_45fc5ba955 & pt_5be6811683 & pt_b0bb35d6a4 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F.U64 R8, R8
-:"I2F"^"."^pt_cda8787b40^pt_aca4c98874^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_76_76=1 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_aca4c98874 & pt_c589fa88e9 & pt_cda8787b40 & pt_f4e050b64e { build pred_exec;
+:"I2F"^"."^pt_cda8787b40^pt_aca4c98874^pt_c589fa88e9 pt_5be6811683,pt_f4e050b64e is pred_exec & pf_0_11=786 & pf_76_76=1 & pf_84_85=3 & pf_91_91=0 & pt_5be6811683 & pt_aca4c98874 & pt_c589fa88e9 & pt_cda8787b40 & pt_f4e050b64e & pf_74_74 & pf_75_75 & pf_78_79 & pf_32_39 & pf_16_23 { build pred_exec; local tS64:1 = ((pf_74_74:4 == 1)); local tU64:1 = ((pf_74_74:4 == 0)); local tF64:1 = ((pf_75_75:4 == 1)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_f4e050b64e:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local ro:4 = zext(pf_32_39:1) * 4; local xw:8 = *[register]:8 ro; xw = zext(pf_32_39:1 != 255) * xw; local iv:16 = zext(tS64) * sext(xw) + zext(tU64) * zext(xw) + zext(!((tS64) || (tU64))) * sext(x); local sg:1 = iv s< 0; local mg:16 = zext(!sg) * iv + zext(sg) * (0 - iv); local q0:4 = 0; local ns:4 = lzcount(mg); local eus:4 = 127 - ns + q0; local los:1 = eus s< 4294967170; local Ls:4 = zext(los) * 4294967147 + zext(!los) * (eus - 23); local shs:4 = Ls - q0; local sps:1 = 0 s< shs; local s1s:4 = zext(sps) * shs; local s2s:4 = zext(!sps) * (0 - shs); local mts:16 = (mg >> s1s) << s2s; local rms:16 = mg - ((mg >> s1s) << s1s); local hfs:16 = (zext(sps) << s1s) >> 1; local mzs:1 = mz; local mms:1 = mm; local mps:1 = mp; local nrs:1 = !(mzs || mms || mps); local bss:1 = 127 s< s1s; local ups:1 = (nrs && !bss && ((rms > hfs) || ((rms == hfs) && (rms != 0) && ((mts & 1) == 1)))) || (rms != 0 && ((mps && !sg) || (mms && sg))); mts = mts + zext(ups); local bes:4 = Ls + 149; local bigs:1 = (0 s< bes) && (255 s<= bes); local bzs:4 = zext(!bigs && (0 s< bes)) * bes; local ens:16 = (zext(bzs) << 23) + mts; local ovs:1 = bigs || (ens >= 2139095040); local tis:1 = nrs || (mps && !sg) || (mms && sg); ens = zext(!ovs) * ens + zext(ovs && tis) * 2139095040 + zext(ovs && !tis) * 2139095039; ens = zext(mg != 0) * ens; local fs:8 = ens:8 | (zext(sg) << 31); local nd:4 = lzcount(mg); local eud:4 = 127 - nd + q0; local lod:1 = eud s< 4294966274; local Ld:4 = zext(lod) * 4294966222 + zext(!lod) * (eud - 52); local shd:4 = Ld - q0; local spd:1 = 0 s< shd; local s1d:4 = zext(spd) * shd; local s2d:4 = zext(!spd) * (0 - shd); local mtd:16 = (mg >> s1d) << s2d; local rmd:16 = mg - ((mg >> s1d) << s1d); local hfd:16 = (zext(spd) << s1d) >> 1; local mzd:1 = mz; local mmd:1 = mm; local mpd:1 = mp; local nrd:1 = !(mzd || mmd || mpd); local bsd:1 = 127 s< s1d; local upd:1 = (nrd && !bsd && ((rmd > hfd) || ((rmd == hfd) && (rmd != 0) && ((mtd & 1) == 1)))) || (rmd != 0 && ((mpd && !sg) || (mmd && sg))); mtd = mtd + zext(upd); local bed:4 = Ld + 1074; local bigd:1 = (0 s< bed) && (2047 s<= bed); local bzd:4 = zext(!bigd && (0 s< bed)) * bed; local enx:16 = (zext(bzd) << 52) + mtd; local ovd:1 = bigd || (enx >= 9218868437227405312); local tid:1 = nrd || (mpd && !sg) || (mmd && sg); enx = zext(!ovd) * enx + zext(ovd && tid) * 9218868437227405312 + zext(ovd && !tid) * 9218868437227405311; enx = zext(mg != 0) * enx; local fd:8 = enx:8 | (zext(sg) << 63); local wd:1 = tF64; if (!wd) goto <narrow>; local dz:1 = pf_16_23:1 == 255; if (dz) goto <done>; local wro:4 = zext(pf_16_23:1) * 4; *[register]:8 wro = fd:8; goto <done>; <narrow> pt_5be6811683 = zext(!(0:1)) * fs:4; <done> }
 
-    build pt_f4e050b64e;
-    pt_5be6811683 = int2float(pt_f4e050b64e);
- }
+
+
+
 
 # I2F.U8 R8, R16
-:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_7a465db367 is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_7a465db367 & pt_c589fa88e9 { build pred_exec;
+:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_7a465db367 is pred_exec & pf_0_11=774 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_7a465db367 & pt_c589fa88e9 & pf_74_74 & pf_84_85 & pf_78_79 { build pred_exec; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 0)); local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 1)); local tU32:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 2)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_7a465db367:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(tU32) * zext(x) + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build pt_7a465db367;
-    pt_5be6811683 = int2float(pt_7a465db367);
- }
+
+
+
 
 # I2F.U8 R8, R16.B1
-:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_d8fea4b260 is pred_exec & pf_0_11=774 & pf_60_61=1 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_c589fa88e9 & pt_d8fea4b260 & hfrd & hi2fsr { build pred_exec;
+:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_d8fea4b260 is pred_exec & pf_0_11=774 & pf_60_61=1 & pf_75_76=2 & pf_91_91=0 & pt_4a2e5415b2 & pt_5be6811683 & pt_c589fa88e9 & pt_d8fea4b260 & hfrd & hi2fsr & pf_32_39 & pf_74_74 & pf_84_85 & pf_78_79 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_74_74:4 == 0) && (pf_84_85:4 == 0)) || ((pf_74_74:4 == 1) && (pf_84_85:4 == 0))) * 8 + zext(((pf_74_74:4 == 0) && (pf_84_85:4 == 1)) || ((pf_74_74:4 == 1) && (pf_84_85:4 == 1))) * 16; local byv:4 = ov1 >> byq; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 0)); local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 1)); local tU32:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 2)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(tU32) * zext(x) + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build hi2fsr;
-    hfrd = int2float(hi2fsr);
- }
+
+
+
 
 # I2F.U8 R8, R16.B3
-:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_0cb94684ce is pred_exec & pf_0_11=774 & pf_60_61=3 & pf_75_76=2 & pf_91_91=0 & pt_0cb94684ce & pt_233708859e & pt_5be6811683 & pt_c589fa88e9 & hfrd & hi2fsr { build pred_exec;
+:"I2F"^pt_233708859e^pt_c589fa88e9 pt_5be6811683,pt_0cb94684ce is pred_exec & pf_0_11=774 & pf_60_61=3 & pf_75_76=2 & pf_91_91=0 & pt_0cb94684ce & pt_233708859e & pt_5be6811683 & pt_c589fa88e9 & hfrd & hi2fsr & pf_32_39 & pf_74_74 & pf_84_85 & pf_78_79 { build pred_exec; local ov1o:4 = zext(pf_32_39:1) * 4; local ov1:4 = *[register]:4 ov1o; ov1 = zext(pf_32_39:1 != 255) * ov1; local byq:4 = zext(((pf_74_74:4 == 0) && (pf_84_85:4 == 0)) || ((pf_74_74:4 == 1) && (pf_84_85:4 == 0))) * 24; local byv:4 = ov1 >> byq; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 0)); local tU32:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 2)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = byv:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU32) * zext(x) + zext(!((tU8) || (tS8) || (tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    build hi2fsr;
-    hfrd = int2float(hi2fsr);
- }
+
+
+
 
 
 # I2F.U16 R8, UR8
-:"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_45780a4636 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_85_85=0 & pf_91_91=1 & pt_18d5d08f1e & pt_45780a4636 & pt_5be6811683 & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_45780a4636); }
+:"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_45780a4636 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_85_85=0 & pf_91_91=1 & pt_18d5d08f1e & pt_45780a4636 & pt_5be6811683 & pt_c589fa88e9 & pf_74_74 & pf_84_84 & pf_78_79 { build pred_exec; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_84:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_84:4 == 0)); local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_84:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_84:4 == 1)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_45780a4636:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(!((tU8) || (tS8) || (tU16) || (tS16))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.U16 R8, UR8.H1
 :"I2F"^"."^pt_18d5d08f1e^pt_c589fa88e9 pt_5be6811683,pt_8e76c0801d is pred_exec & pf_0_11=3334 & pf_60_61=1 & pf_75_76=2 & pf_85_85=0 & pf_91_91=1 & pt_18d5d08f1e & pt_5be6811683 & pt_8e76c0801d & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(); }
 
 # I2F R8, UR8
-:"I2F"^pt_72b722e89b^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_84_84=0 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_72b722e89b & pt_c589fa88e9 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
+:"I2F"^pt_72b722e89b^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_84_84=0 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_72b722e89b & pt_c589fa88e9 & pf_74_74 & pf_85_85 & pf_78_79 { build pred_exec; local tU32:1 = ((pf_74_74:4 == 0) && (pf_85_85:4 == 1)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_64fd5219a6:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU32) * zext(x) + zext(!((tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
 # I2F.S8 R8, UR8
 :"I2F"^"."^pt_cc26c6eff1^pt_c589fa88e9 pt_5be6811683,pt_73963e03fa is pred_exec & pf_0_11=3334 & pf_74_76=5 & pf_85_85=0 & pf_91_91=1 & pt_5be6811683 & pt_73963e03fa & pt_c589fa88e9 & pt_cc26c6eff1 { build pred_exec; pt_5be6811683 = sass_I2F(); }
@@ -1406,11 +1406,11 @@
 :"I2F"^"."^pt_cda8787b40^pt_aca4c98874^pt_c589fa88e9 pt_5be6811683,pt_64fd5219a6 is pred_exec & pf_0_11=3346 & pf_76_76=1 & pf_84_85=3 & pf_91_91=1 & pt_5be6811683 & pt_64fd5219a6 & pt_aca4c98874 & pt_c589fa88e9 & pt_cda8787b40 { build pred_exec; pt_5be6811683 = sass_I2F(pt_64fd5219a6); }
 
 # I2F.U8 R8, UR8
-:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_45780a4636 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_91_91=1 & pt_45780a4636 & pt_4a2e5415b2 & pt_5be6811683 & pt_c589fa88e9 { build pred_exec;
+:"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_45780a4636 is pred_exec & pf_0_11=3334 & pf_75_76=2 & pf_91_91=1 & pt_45780a4636 & pt_4a2e5415b2 & pt_5be6811683 & pt_c589fa88e9 & pf_74_74 & pf_84_85 & pf_78_79 { build pred_exec; local tU8:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 0)); local tS8:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 0)); local tU16:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 1)); local tS16:1 = ((pf_74_74:4 == 1) && (pf_84_85:4 == 1)); local tU32:1 = ((pf_74_74:4 == 0) && (pf_84_85:4 == 2)); local tRZ:1 = ((pf_78_79:4 == 3)); local tRM:1 = ((pf_78_79:4 == 1)); local tRP:1 = ((pf_78_79:4 == 2)); local x:4 = pt_45780a4636:4; local mz:1 = tRZ; local mm:1 = tRM; local mp:1 = tRP; local iv:8 = zext(tU8) * zext(x & 0xff) + zext(tS8) * sext(x:1) + zext(tU16) * zext(x & 0xffff) + zext(tS16) * sext(x:2) + zext(tU32) * zext(x) + zext(!((tU8) || (tS8) || (tU16) || (tS16) || (tU32))) * sext(x); local dv:8 = int2float(iv); local r0s:4 = float2float(dv); local w0s:8 = float2float(r0s); local gts:1 = w0s f> dv; local lts:1 = w0s f< dv; local ngs:1 = (r0s >> 31) == 1; local dns:1 = (mz && ((!ngs && gts) || (ngs && lts))) || (mm && !ngs && gts) || (mp && ngs && lts); local uqs:1 = (mm && ngs && gts) || (mp && !ngs && lts); local rs:4 = r0s + zext(uqs) - zext(dns); pt_5be6811683 = zext(!(0:1)) * rs; }
 
-    local iu:8 = zext(pt_45780a4636);
-    pt_5be6811683 = int2float(iu);
- }
+
+
+
 
 # I2F.U8 R8, UR8.B1
 :"I2F"^pt_4a2e5415b2^pt_c589fa88e9 pt_5be6811683,pt_f9fac40a13 is pred_exec & pf_0_11=3334 & pf_60_61=1 & pf_75_76=2 & pf_91_91=1 & pt_4a2e5415b2 & pt_5be6811683 & pt_c589fa88e9 & pt_f9fac40a13 { build pred_exec; pt_5be6811683 = sass_I2F(); }
