@@ -1810,10 +1810,10 @@
 :"UBREV" pt_cb79720b64,pt_99d81650b4 is pred_exec & pf_0_11=2238 & pf_91_91=1 & pf_122_124=0 & pt_99d81650b4 & pt_cb79720b64 { build pred_exec; local x:4 = pt_99d81650b4:4; x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1); x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2); x = ((x >> 4) & 0x0f0f0f0f) | ((x & 0x0f0f0f0f) << 4); x = ((x >> 8) & 0x00ff00ff) | ((x & 0x00ff00ff) << 8); pt_cb79720b64 = (x >> 16) | (x << 16); }
 
 # UCLEA UR8, UP6, UR32, 0x40, 0x0
-:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_5db8702001,pt_4d6e435942 is pred_exec & pf_0_11=2236 & pf_91_91=1 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_5db8702001 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = sass_UCLEA(pt_570cfc4d2e, pt_86aa69187d, pt_5db8702001, pt_4d6e435942); }
+:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_5db8702001,pt_4d6e435942 is pred_exec & pf_0_11=2236 & pf_91_91=1 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_5db8702001 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = uniform_clea(pt_86aa69187d, pt_5db8702001, pt_4d6e435942); local h0:1 = uniform_clea(pt_86aa69187d, pt_5db8702001, pt_4d6e435942); if (&:4 pt_570cfc4d2e == 0x517) goto <z0>; pt_570cfc4d2e = h0; <z0> }
 
 # UCLEA UR8, UP0, UR24, UR8, 0x0
-:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_64fd5219a6,pt_4d6e435942 is pred_exec & pf_0_11=3260 & pf_91_91=1 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_64fd5219a6 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = sass_UCLEA(pt_570cfc4d2e, pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); }
+:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_64fd5219a6,pt_4d6e435942 is pred_exec & pf_0_11=3260 & pf_91_91=1 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_64fd5219a6 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = uniform_clea(pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); local h0:1 = uniform_clea(pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); if (&:4 pt_570cfc4d2e == 0x517) goto <z0>; pt_570cfc4d2e = h0; <z0> }
 
 # UFLO UR8, UR8
 :"UFLO"^pt_a0e888a400 pt_cb79720b64,pt_47bd167d4c is pred_exec & pf_0_11=701 & pf_81_83=7 & pf_91_91=1 & pf_122_124=0 & pt_47bd167d4c & pt_a0e888a400 & pt_cb79720b64 { build pred_exec;

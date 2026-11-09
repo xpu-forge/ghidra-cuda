@@ -469,7 +469,7 @@
  }
 
 # RET.ABS R32 0x10
-:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pf_102_103=0 & pt_be3ae320a2 { build pred_exec; return [pc]; }
+:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pf_102_103=0 & pt_be3ae320a2 & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = *[register]:8 (pf_24_31 * 4:4) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; return [t]; }
 
 # RET.REL R32 §0x20
 :"RET"^"."^"REL" pt_a6b1fead16 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=0 & pf_102_103=0 & pt_a6b1fead16 { build pred_exec;
@@ -478,10 +478,10 @@
  }
 
 # RET.ABS UR8 0x40
-:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pf_102_103=0 & pt_7ecfbd0bd3 { build pred_exec; return [pc]; }
+:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pf_102_103=0 & pt_7ecfbd0bd3 & pf_24_29 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; return [t]; }
 
 # RET.REL UR8 §0x50
-:"RET"^"."^"REL" pt_93ab24cca2 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pf_102_103=0 & pt_93ab24cca2 { build pred_exec; return [pc]; }
+:"RET"^"."^"REL" pt_93ab24cca2 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pf_102_103=0 & pt_93ab24cca2 & pf_24_29 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400); return [t]; }
 
 # RPCMOV.64 Rpc, cx[UR8][0x10]
 :"RPCMOV"^"."^"64" pt_c06193281a,pt_f0d728bea3 is pred_exec & pf_0_11=2900 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_c06193281a & pt_f0d728bea3 { build pred_exec; return_pc_write(pt_f0d728bea3); }
@@ -2151,10 +2151,10 @@
 :"UBREV" pt_cb79720b64,pt_99d81650b4 is pred_exec & pf_0_11=2238 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_99d81650b4 & pt_cb79720b64 { build pred_exec; local x:4 = pt_99d81650b4:4; x = ((x >> 1) & 0x55555555) | ((x & 0x55555555) << 1); x = ((x >> 2) & 0x33333333) | ((x & 0x33333333) << 2); x = ((x >> 4) & 0x0f0f0f0f) | ((x & 0x0f0f0f0f) << 4); x = ((x >> 8) & 0x00ff00ff) | ((x & 0x00ff00ff) << 8); pt_cb79720b64 = (x >> 16) | (x << 16); }
 
 # UCLEA UR8, UP6, UR32, 0x40, 0x0
-:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_5db8702001,pt_4d6e435942 is pred_exec & pf_0_11=2236 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_5db8702001 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = sass_UCLEA(pt_570cfc4d2e, pt_86aa69187d, pt_5db8702001, pt_4d6e435942); }
+:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_5db8702001,pt_4d6e435942 is pred_exec & pf_0_11=2236 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_5db8702001 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = uniform_clea(pt_86aa69187d, pt_5db8702001, pt_4d6e435942); local h0:1 = uniform_clea(pt_86aa69187d, pt_5db8702001, pt_4d6e435942); if (&:4 pt_570cfc4d2e == 0x517) goto <z0>; pt_570cfc4d2e = h0; <z0> }
 
 # UCLEA UR8, UP0, UR24, UR8, 0x0
-:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_64fd5219a6,pt_4d6e435942 is pred_exec & pf_0_11=3260 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_64fd5219a6 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = sass_UCLEA(pt_570cfc4d2e, pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); }
+:"UCLEA" pt_cb79720b64,pt_570cfc4d2e,pt_86aa69187d,pt_64fd5219a6,pt_4d6e435942 is pred_exec & pf_0_11=3260 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_4d6e435942 & pt_570cfc4d2e & pt_64fd5219a6 & pt_86aa69187d & pt_cb79720b64 { build pred_exec; pt_cb79720b64 = uniform_clea(pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); local h0:1 = uniform_clea(pt_86aa69187d, pt_64fd5219a6, pt_4d6e435942); if (&:4 pt_570cfc4d2e == 0x517) goto <z0>; pt_570cfc4d2e = h0; <z0> }
 
 # UF2FP.???0.PACK_AB UR8, UR16, 0
 hr_pf_24_29_rur_63: is pf_24_29_rur & pf_24_29 { local v:4 = zext(pf_24_29:1 != 63) * pf_24_29_rur; export v; } hf86_746a4873b6: is hr_pf_24_29_rur_63 & hx86_ab615e0e26 { hA = hr_pf_24_29_rur_63; hB = hx86_ab615e0e26; } :"UF2FP"^"."^"?"^"?"^"?"^pt_99cd2414ae^"."^"PACK_AB"^pt_cad043b39d pt_cb79720b64,pt_86aa69187d,pt_7ee34a9720 is pred_exec & pf_0_11=2234 & pf_78_78=0 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_7ee34a9720 & pt_86aa69187d & pt_99cd2414ae & pt_cad043b39d & pt_cb79720b64 & hf86_746a4873b6 { build pred_exec; hM = 0x800000000; build hf86_746a4873b6; pt_cb79720b64 = f2fp_narrow(hA, hB, hC, hM); if ((hM & 0x800000000) == 0) goto <hpmok>; pt_cb79720b64 = half_unnamed_encoding(hA, hB, hC, hP, hM); <hpmok> }

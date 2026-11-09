@@ -1990,10 +1990,10 @@
  }
 
 # RET.ABS UR8 0x40
-:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pf_102_103=0 & pt_7ecfbd0bd3 { build pred_exec; return [pc]; }
+:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pf_102_103=0 & pt_7ecfbd0bd3 & pf_24_29 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; return [t]; }
 
 # RET.REL UR8 §0x50
-:"RET"^"."^"REL" pt_93ab24cca2 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pf_102_103=0 & pt_93ab24cca2 { build pred_exec; return [pc]; }
+:"RET"^"."^"REL" pt_93ab24cca2 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pf_102_103=0 & pt_93ab24cca2 & pf_24_29 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400); return [t]; }
 
 # RET.REL R8 §0x10
 :"RET"^"."^"REL" pt_a6b1fead16 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=0 & pf_102_103=0 & pt_a6b1fead16 { build pred_exec;
@@ -2002,7 +2002,7 @@
  }
 
 # RET.ABS R8 0x0
-:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pf_102_103=0 & pt_be3ae320a2 { build pred_exec; return [pc]; }
+:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pf_102_103=0 & pt_be3ae320a2 & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = *[register]:8 (pf_24_31 * 4:4) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; return [t]; }
 
 # RPCMOV.64 Rpc, cx[UR8][0x10]
 :"RPCMOV"^"."^"64" pt_c06193281a,pt_f0d728bea3 is pred_exec & pf_0_11=2900 & pf_91_91=1 & pf_102_103=0 & pf_122_124=0 & pt_c06193281a & pt_f0d728bea3 { build pred_exec; return_pc_write(pt_f0d728bea3); }

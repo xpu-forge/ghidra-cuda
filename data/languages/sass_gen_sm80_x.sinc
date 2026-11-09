@@ -307,9 +307,9 @@ attach names [ zn80_16_19_b0a2651e ] [ "B0" "B1" "B2" "B3" "B4" "B5" "B6" "B7" "
 lx_105: is lx_87_89=7 & lx_61 { }
 lx_105: lx_61^"," is lx_61 { }
 # break_inst_
-:"BREAK" lx_105^lx_104 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_20_86=0 & lx_91_91=0 & lx_0_11=2370 & lx_113_115=7 & lx_110_112=7 & lx_104 & lx_105 { build pred_exec; sass_BREAK(); }
+:"BREAK" lx_105^lx_104 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_20_86=0 & lx_91_91=0 & lx_0_11=2370 & lx_113_115=7 & lx_110_112=7 & lx_104 & lx_105 & pf_16_19 { build pred_exec; local h0:1 = convergence_barrier_break(*[register]:1 (pf_16_19 + 0x611:4)); if ((pf_16_19 + 0x611:4) > 0x618) goto <z0>; *[register]:1 (pf_16_19 + 0x611:4) = h0; <z0> }
 # bsync_
-:"BSYNC" lx_105^lx_104 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_20_86=0 & lx_91_91=0 & lx_0_11=2369 & lx_113_115=7 & lx_110_112=7 & lx_104 & lx_105 { build pred_exec; sass_BSYNC(); }
+:"BSYNC" lx_105^lx_104 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_20_86=0 & lx_91_91=0 & lx_0_11=2369 & lx_113_115=7 & lx_110_112=7 & lx_104 & lx_105 & pf_16_19 { build pred_exec; convergence_barrier_sync(*[register]:1 (pf_16_19 + 0x611:4)); }
 lx_109: is lx_86_86=0 { }
 lx_109: ".NOINC" is lx_86_86=1 { }
 lx_111: val is lx_54_58 [ val = lx_54_58 + 0; ] { export *[const]:8 val; }
@@ -319,19 +319,19 @@ lx_113: val is lx_40_53_s [ val = lx_40_53_s * 4; ] { export *[const]:8 val; }
 lx_114: "["^lx_113^"]" is lx_113 { }
 lx_115: "c"^lx_112^lx_114 is lx_112 & lx_114 { }
 # call_abs__RCR
-:"CALL"^".ABS"^lx_109 lx_105^lx_115 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_59_85=0 & lx_16_39=0 & lx_91_91=0 & lx_0_11=2883 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_115 & lx_105 { build pred_exec; sass_CALL(); }
+:"CALL"^".ABS"^lx_109 lx_105^lx_115 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_59_85=0 & lx_16_39=0 & lx_91_91=0 & lx_0_11=2883 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_115 & lx_105 & pf_54_58 & pf_40_53 { build pred_exec; local ca0:8 = (((zext(pf_54_58:1)) + 0) << 16) + ((((zext(pf_40_53:2)) << 50) s>> 50) * 4); local t:8 = zext(*[constmem]:4 ca0:4); call [t]; }
 # call_abs__RIR
-:"CALL"^".ABS"^lx_109 lx_105^lx_99 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_81_85=0 & lx_16_33=0 & lx_91_91=0 & lx_0_11=2371 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_99 & lx_105 { build pred_exec; sass_CALL(); }
+:"CALL"^".ABS"^lx_109 lx_105^lx_99 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_81_85=0 & lx_16_33=0 & lx_91_91=0 & lx_0_11=2371 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_99 & lx_105 & pf_34_80 { build pred_exec; local t:8 = (pf_34_80:8) * 4; call [t]; }
 lx_124: val is lx_34_81_s [ val = lx_34_81_s * 4; ] { export *[const]:8 val; }
 lx_125: is lx_34_81=0 & lx_124 { }
 lx_125: " "^lx_124 is lx_124 { }
 lx_126: lx_13^lx_125 is lx_13 & lx_125 { }
 # call_abs__RRR
-:"CALL"^".ABS"^lx_109 lx_105^lx_126 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_82_85=0 & lx_32_33=0 & lx_16_23=0 & lx_91_91=0 & lx_0_11=835 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_126 & lx_105 & pf_24_31 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)); call [t]; }
+:"CALL"^".ABS"^lx_109 lx_105^lx_126 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_82_85=0 & lx_32_33=0 & lx_16_23=0 & lx_91_91=0 & lx_0_11=835 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_126 & lx_105 & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + (((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) * 4; call [t]; }
 lx_130: lx_24_29_u is lx_24_29_u { }
 lx_133: lx_130^lx_125 is lx_130 & lx_125 { }
 # call_abs__URIR
-:"CALL"^".ABS"^lx_109 lx_105^lx_133 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_82_85=0 & lx_30_33=0 & lx_16_23=0 & lx_91_91=1 & lx_0_11=2371 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_133 & lx_105 { build pred_exec; sass_CALL(); }
+:"CALL"^".ABS"^lx_109 lx_105^lx_133 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_82_85=0 & lx_30_33=0 & lx_16_23=0 & lx_91_91=1 & lx_0_11=2371 & lx_113_115=7 & lx_110_112=7 & lx_109 & lx_133 & lx_105 & pf_24_29 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + (((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) * 4; call [t]; }
 lx_135: is lx_72_72=0 { }
 lx_135: ".E" is lx_72_72=1 { }
 attach names [ zn80_78_80_fa0a54d2 ] [ "" ".U" ".C" ".I" "" "" "" "" ]; lx_136: zn80_78_80_fa0a54d2 is lx_80_80=0 & zn80_78_80_fa0a54d2 { }
@@ -1210,7 +1210,7 @@ attach names [ zn80_32_33_dae52618 ] [ "" ".U" ".DIV" ".CONV" ]; lx_480: zn80_32
 
 
 # jmp_const_
-:"JMP"^lx_479^lx_480 lx_105^lx_115 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_59_84=0 & lx_34_39=0 & lx_16_31=0 & lx_91_91=0 & lx_0_11=2890 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_480 & lx_115 & lx_105 { build pred_exec; sass_JMP(); }
+:"JMP"^lx_479^lx_480 lx_105^lx_115 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_59_84=0 & lx_34_39=0 & lx_16_31=0 & lx_91_91=0 & lx_0_11=2890 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_480 & lx_115 & lx_105 & pf_54_58 & pf_40_53 & pf_32_33 { build pred_exec; local ca0:8 = (((zext(pf_54_58:1)) + 0) << 16) + ((((zext(pf_40_53:2)) << 50) s>> 50) * 4); local t:8 = zext(*[constmem]:4 ca0:4); local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 attach names [ zn80_32_33_d1ed88f8 ] [ ".???0" ".???1" ".DIV" ".CONV" ]; lx_489: zn80_32_33_d1ed88f8 is zn80_32_33_d1ed88f8 { }
 
 
@@ -1218,14 +1218,14 @@ attach names [ zn80_32_33_d1ed88f8 ] [ ".???0" ".???1" ".DIV" ".CONV" ]; lx_489:
 lx_491: lx_24_29_u is lx_30_30=0 & lx_24_29_u { }
 lx_491: "~"^lx_24_29_u is lx_30_30=1 & lx_24_29_u { }
 # jmp_const_uniform_
-:"JMP"^lx_479^lx_489 lx_105^lx_491,lx_115 is pred_exec & lx_91_91=1 & lx_0_11=2890 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_489 & lx_491 & lx_115 & lx_105 { build pred_exec; sass_JMP(); }
+:"JMP"^lx_479^lx_489 lx_105^lx_491,lx_115 is pred_exec & lx_91_91=1 & lx_0_11=2890 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_489 & lx_491 & lx_115 & lx_105 & pf_54_58 & pf_40_53 & pf_24_29 & pf_32_33 { build pred_exec; local ca0:8 = (((zext(pf_54_58:1)) + 0) << 16) + ((((zext(pf_40_53:2)) << 50) s>> 50) * 4); local t:8 = zext(*[constmem]:4 ca0:4); local bd:1 = branch_divergent(*[register]:4 (pf_24_29 * 4:4 + 0x400)); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 lx_499: ".U" is lx_32_33=1 { }
 lx_501: lx_24_26_up is lx_27_27=0 & lx_24_26_up { }
 lx_501: "!"^lx_24_26_up is lx_27_27=1 & lx_24_26_up { }
 # jmp_const_uniform_pred_
-:"JMP"^lx_479^lx_499 lx_105^lx_501,lx_115 is pred_exec & lx_32_33=1 & lx_91_91=1 & lx_0_11=1866 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_499 & lx_501 & lx_115 & lx_105 { build pred_exec; sass_JMP(); }
+:"JMP"^lx_479^lx_499 lx_105^lx_501,lx_115 is pred_exec & lx_32_33=1 & lx_91_91=1 & lx_0_11=1866 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_499 & lx_501 & lx_115 & lx_105 & pf_54_58 & pf_40_53 { build pred_exec; local ca0:8 = (((zext(pf_54_58:1)) + 0) << 16) + ((((zext(pf_40_53:2)) << 50) s>> 50) * 4); local t:8 = zext(*[constmem]:4 ca0:4); goto [t]; }
 # jmp_imm_uniform_
-:"JMP"^lx_479^lx_489 lx_105^lx_491,lx_99 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_81_84=0 & lx_31_31=0 & lx_16_23=0 & lx_91_91=1 & lx_0_11=2378 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_489 & lx_491 & lx_99 & lx_105 { build pred_exec; sass_JMP(); }
+:"JMP"^lx_479^lx_489 lx_105^lx_491,lx_99 is pred_exec & lx_125_127=0 & lx_92_104=0 & lx_81_84=0 & lx_31_31=0 & lx_16_23=0 & lx_91_91=1 & lx_0_11=2378 & lx_113_115=7 & lx_110_112=7 & lx_479 & lx_489 & lx_491 & lx_99 & lx_105 & pf_34_80 & pf_24_29 & pf_32_33 { build pred_exec; local t:8 = (pf_34_80:8) * 4; local bd:1 = branch_divergent(*[register]:4 (pf_24_29 * 4:4 + 0x400)); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 attach names [ zn80_68_69_fc0e05e9 ] [ "" ".LTC64B" ".LTC128B" ".LTC256B" ]; lx_516: zn80_68_69_fc0e05e9 is zn80_68_69_fc0e05e9 { }
 
 
