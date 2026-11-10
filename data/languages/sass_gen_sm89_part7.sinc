@@ -1579,10 +1579,10 @@ sfx30_obs_825_0_0_0: "" is epsilon { }
 :"CALL"^"."^"ABS"^pt_bf8479f151 pt_2257328626 is pred_exec & pf_0_11=2371 & pf_87_91=7 & pf_102_103=0 & pt_2257328626 & pt_bf8479f151 & pf_34_80 { build pred_exec; local t:8 = ((pf_34_80:8)) * 4; call [t]; }
 
 # CALL.ABS R8
-:"CALL"^"."^"ABS"^pt_bf8479f151 pt_d8308b8c3e is pred_exec & pf_0_11=835 & pf_87_91=7 & pf_102_103=0 & pt_bf8479f151 & pt_d8308b8c3e & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; call [t]; }
+:"CALL"^"."^"ABS"^pt_bf8479f151 pt_d8308b8c3e is pred_exec & pf_0_11=835 & pf_87_91=7 & pf_102_103=0 & pt_bf8479f151 & pt_d8308b8c3e & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local ci0:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = call_target(*[register]:4 (pf_24_31 * 4:4), ci0); call [t]; }
 
 # CALL.ABS UR8
-:"CALL"^"."^"ABS"^pt_bf8479f151 pt_54aab66d27 is pred_exec & pf_0_11=2371 & pf_87_91=23 & pf_102_103=0 & pt_54aab66d27 & pt_bf8479f151 & pf_34_80 & pf_81_81 & pf_24_29 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; call [t]; }
+:"CALL"^"."^"ABS"^pt_bf8479f151 pt_54aab66d27 is pred_exec & pf_0_11=2371 & pf_87_91=23 & pf_102_103=0 & pt_54aab66d27 & pt_bf8479f151 & pf_34_80 & pf_81_81 & pf_24_29 { build pred_exec; local ci0:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = call_target(*[register]:4 (pf_24_29 * 4:4 + 0x400), ci0); call [t]; }
 
 # CALL.REL §0x10
 :"CALL"^"."^"REL"^pt_bf8479f151 pt_c98d5fccc9 is pred_exec & pf_0_11=2372 & pf_87_91=7 & pf_102_103=0 & pt_bf8479f151 & pt_c98d5fccc9 { build pred_exec;
@@ -1886,13 +1886,13 @@ ff89_54ba5918d7: is pf_24_31 { local ovqa:4 = pf_24_31:4 * 4; local ovqw:8 = *[r
 
 
 # DADD R8, R24, cx[UR16][0x10]
-ff89_1c1db46e5c: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!((pf_32_37:4 == 63) || ((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flCw = ovqw; } :"DADD"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938 is pred_exec & pf_0_11=1577 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & fx89_3e2b2d2643 & ff89_54ba5918d7 & ff89_1c1db46e5c & fc_DFMA { build pred_exec; flM = fx89_3e2b2d2643; build ff89_54ba5918d7; build ff89_1c1db46e5c; flBw = 0x3ff0000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
+ff89_1c1db46e5c: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!((pf_32_37:4 == 63) || ((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flCw = ovqw; } ff89_390369a0ea: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!(((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flCw = ovqw; } :"DADD"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938 is pred_exec & pf_0_11=1577 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & fx89_3e2b2d2643 & ff89_54ba5918d7 & ff89_390369a0ea & fc_DFMA { build pred_exec; flM = fx89_3e2b2d2643; build ff89_54ba5918d7; build ff89_390369a0ea; flBw = 0x3ff0000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DADD R8, R16, R24
 ff89_ae6c12e9c3: is pf_64_71 { local ovqa:4 = pf_64_71:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_64_71:4 == 255) || ((pf_64_71:4 == 255)); ovqw = zext(!ovqz) * ovqw; flCw = ovqw; } :"DADD"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_8e5531387b is pred_exec & pf_0_11=553 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_5be6811683 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & fx89_46142bb850 & ff89_54ba5918d7 & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_46142bb850; build ff89_54ba5918d7; build ff89_ae6c12e9c3; flBw = 0x3ff0000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DADD R8, R16, UR8
-ff89_69fc037c8c: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_32_37:4 == 63) || ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flCw = ovqw; } :"DADD"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a is pred_exec & pf_0_11=3625 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & hda & hdrd & hdur & fx89_3e2b2d2643 & ff89_54ba5918d7 & ff89_69fc037c8c & fc_DFMA { build pred_exec; flM = fx89_3e2b2d2643; build ff89_54ba5918d7; build ff89_69fc037c8c; flBw = 0x3ff0000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
+ff89_69fc037c8c: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_32_37:4 == 63) || ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flCw = ovqw; } ff89_1713f843ac: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flCw = ovqw; } :"DADD"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a is pred_exec & pf_0_11=3625 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & hda & hdrd & hdur & fx89_3e2b2d2643 & ff89_54ba5918d7 & ff89_1713f843ac & fc_DFMA { build pred_exec; flM = fx89_3e2b2d2643; build ff89_54ba5918d7; build ff89_1713f843ac; flBw = 0x3ff0000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 
 
@@ -1925,7 +1925,7 @@ ff89_35f2005729: is pf_54_58 & pf_40_53 { local ovqa:4 = ((pf_54_58:4 + 0) << 16
 
 
 # DFMA R48, R48, cx[UR8][0x40], R48
-ff89_4265b14b50: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!((pf_32_37:4 == 63) || ((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938,pt_8e5531387b is pred_exec & pf_0_11=2603 & pf_91_91=1 & pf_102_103=0 & pf_123_123=0 & pt_5be6811683 & pt_6310f48938 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & fx89_24c8070a1b & ff89_54ba5918d7 & ff89_4265b14b50 & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_24c8070a1b; build ff89_54ba5918d7; build ff89_4265b14b50; build ff89_ae6c12e9c3; flDo = &pt_5be6811683; build fc_DFMA; }
+ff89_4265b14b50: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!((pf_32_37:4 == 63) || ((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flBw = ovqw; } ff89_23b5baac37: is pf_32_37 & pf_40_53 { local ovqa:4 = ((zext(!(((pf_32_37:4 == 63)))) * *[register]:4 (0x400 + pf_32_37:4 * 4)) << 16) + ((pf_40_53:4) * 4); local ovqw:8 = *[constmem]:8 ovqa; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938,pt_8e5531387b is pred_exec & pf_0_11=2603 & pf_91_91=1 & pf_102_103=0 & pf_123_123=0 & pt_5be6811683 & pt_6310f48938 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & fx89_24c8070a1b & ff89_54ba5918d7 & ff89_23b5baac37 & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_24c8070a1b; build ff89_54ba5918d7; build ff89_23b5baac37; build ff89_ae6c12e9c3; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DFMA R8, R16, R24, c[0x0][0x0]
 ff89_8237162744: is pf_64_71 { local ovqa:4 = pf_64_71:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_64_71:4 == 255) || ((pf_64_71:4 == 255)); ovqw = zext(!ovqz) * ovqw; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_0734834cd4 is pred_exec & pf_0_11=1579 & pf_91_91=0 & pf_102_103=0 & pf_124_124=0 & pt_0734834cd4 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f3445bffd5 & hda & hdc & hdcb & hdrd & fx89_35d9a7c706 & ff89_54ba5918d7 & ff89_8237162744 & ff89_6841622a22 & fc_DFMA { build pred_exec; flM = fx89_35d9a7c706; build ff89_54ba5918d7; build ff89_8237162744; build ff89_6841622a22; flDo = &pt_5be6811683; build fc_DFMA; }
@@ -1942,7 +1942,7 @@ ff89_8237162744: is pf_64_71 { local ovqa:4 = pf_64_71:4 * 4; local ovqw:8 = *[r
 
 
 # DFMA R8, R32, R40, cx[UR40][0x100]
-:"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_6310f48938 is pred_exec & pf_0_11=1579 & pf_91_91=1 & pf_102_103=0 & pf_124_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & pt_f3445bffd5 & fx89_35d9a7c706 & ff89_54ba5918d7 & ff89_8237162744 & ff89_1c1db46e5c & fc_DFMA { build pred_exec; flM = fx89_35d9a7c706; build ff89_54ba5918d7; build ff89_8237162744; build ff89_1c1db46e5c; flDo = &pt_5be6811683; build fc_DFMA; }
+:"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_6310f48938 is pred_exec & pf_0_11=1579 & pf_91_91=1 & pf_102_103=0 & pf_124_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & pt_f3445bffd5 & fx89_35d9a7c706 & ff89_54ba5918d7 & ff89_8237162744 & ff89_390369a0ea & fc_DFMA { build pred_exec; flM = fx89_35d9a7c706; build ff89_54ba5918d7; build ff89_8237162744; build ff89_390369a0ea; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DFMA R48, R8, R8, R24
 ff89_fa4a7a337e: is pf_32_39 { local ovqa:4 = pf_32_39:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_32_39:4 == 255) || ((pf_32_39:4 == 255)); ovqw = zext(!ovqz) * ovqw; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_2155bc3a26,pt_8e5531387b is pred_exec & pf_0_11=555 & pf_91_91=0 & pf_102_103=0 & pt_2155bc3a26 & pt_5be6811683 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & hda & hdb & hdc & hdrd & fx89_24c8070a1b & ff89_54ba5918d7 & ff89_fa4a7a337e & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_24c8070a1b; build ff89_54ba5918d7; build ff89_fa4a7a337e; build ff89_ae6c12e9c3; flDo = &pt_5be6811683; build fc_DFMA; }
@@ -1955,7 +1955,7 @@ ff89_fa4a7a337e: is pf_32_39 { local ovqa:4 = pf_32_39:4 * 4; local ovqw:8 = *[r
 
 
 # DFMA R8, R16, R24, UR8
-:"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_f0f198f79a is pred_exec & pf_0_11=3627 & pf_91_91=1 & pf_102_103=0 & pf_124_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & pt_f3445bffd5 & fx89_35d9a7c706 & ff89_54ba5918d7 & ff89_8237162744 & ff89_69fc037c8c & fc_DFMA { build pred_exec; flM = fx89_35d9a7c706; build ff89_54ba5918d7; build ff89_8237162744; build ff89_69fc037c8c; flDo = &pt_5be6811683; build fc_DFMA; }
+:"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_f0f198f79a is pred_exec & pf_0_11=3627 & pf_91_91=1 & pf_102_103=0 & pf_124_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & pt_f3445bffd5 & fx89_35d9a7c706 & ff89_54ba5918d7 & ff89_8237162744 & ff89_1713f843ac & fc_DFMA { build pred_exec; flM = fx89_35d9a7c706; build ff89_54ba5918d7; build ff89_8237162744; build ff89_1713f843ac; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DFMA R8, R16, R24, 0
 :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f3445bffd5,pt_1aec1c1e9b is pred_exec & pf_0_11=1067 & pf_91_91=0 & pf_102_103=0 & pf_124_124=0 & pt_1aec1c1e9b & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f3445bffd5 & hda & hdc & hdimm & hdrd & fx89_e544f0f3a0 & ff89_54ba5918d7 & ff89_8237162744 & fc_DFMA { build pred_exec; flM = fx89_e544f0f3a0; build ff89_54ba5918d7; build ff89_8237162744; flCw = pt_1aec1c1e9b:8; flDo = &pt_5be6811683; build fc_DFMA; }
@@ -1972,7 +1972,7 @@ ff89_fa4a7a337e: is pf_32_39 { local ovqa:4 = pf_32_39:4 * 4; local ovqw:8 = *[r
 
 
 # DFMA R16, R8, UR8, R8
-ff89_8b79c70ae4: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_32_37:4 == 63) || ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a,pt_8e5531387b is pred_exec & pf_0_11=3115 & pf_91_91=1 & pf_102_103=0 & pf_123_123=0 & pt_5be6811683 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & hda & hdc & hdrd & hdur & fx89_24c8070a1b & ff89_54ba5918d7 & ff89_8b79c70ae4 & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_24c8070a1b; build ff89_54ba5918d7; build ff89_8b79c70ae4; build ff89_ae6c12e9c3; flDo = &pt_5be6811683; build fc_DFMA; }
+ff89_8b79c70ae4: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = (pf_32_37:4 == 63) || ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flBw = ovqw; } ff89_c936f7d557: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw:8 = *[register]:8 ovqa; local ovqz:1 = ((pf_32_37:4 == 63)); ovqw = zext(!ovqz) * ovqw; flBw = ovqw; } :"DFMA"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a,pt_8e5531387b is pred_exec & pf_0_11=3115 & pf_91_91=1 & pf_102_103=0 & pf_123_123=0 & pt_5be6811683 & pt_8e5531387b & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & hda & hdc & hdrd & hdur & fx89_24c8070a1b & ff89_54ba5918d7 & ff89_c936f7d557 & ff89_ae6c12e9c3 & fc_DFMA { build pred_exec; flM = fx89_24c8070a1b; build ff89_54ba5918d7; build ff89_c936f7d557; build ff89_ae6c12e9c3; flDo = &pt_5be6811683; build fc_DFMA; }
 
 
 
@@ -2004,13 +2004,13 @@ ff89_8b79c70ae4: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw
 
 
 # DMUL R8, R48, cx[UR8][0x10]
-:"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938 is pred_exec & pf_0_11=2600 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & fx89_228d0b41ff & ff89_54ba5918d7 & ff89_4265b14b50 & fc_DFMA { build pred_exec; flM = fx89_228d0b41ff; build ff89_54ba5918d7; build ff89_4265b14b50; flCw = 0x8000000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
+:"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_6310f48938 is pred_exec & pf_0_11=2600 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_6310f48938 & pt_c589fa88e9 & pt_e34e033797 & fx89_228d0b41ff & ff89_54ba5918d7 & ff89_23b5baac37 & fc_DFMA { build pred_exec; flM = fx89_228d0b41ff; build ff89_54ba5918d7; build ff89_23b5baac37; flCw = 0x8000000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DMUL R8, R16, R24
 :"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_2155bc3a26 is pred_exec & pf_0_11=552 & pf_91_91=0 & pf_102_103=0 & pf_124_124=0 & pt_2155bc3a26 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & fx89_228d0b41ff & ff89_54ba5918d7 & ff89_fa4a7a337e & fc_DFMA { build pred_exec; flM = fx89_228d0b41ff; build ff89_54ba5918d7; build ff89_fa4a7a337e; flCw = 0x8000000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DMUL R8, R8, UR8
-:"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a is pred_exec & pf_0_11=3112 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & fx89_228d0b41ff & ff89_54ba5918d7 & ff89_8b79c70ae4 & fc_DFMA { build pred_exec; flM = fx89_228d0b41ff; build ff89_54ba5918d7; build ff89_8b79c70ae4; flCw = 0x8000000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
+:"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_f0f198f79a is pred_exec & pf_0_11=3112 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & pt_f0f198f79a & fx89_228d0b41ff & ff89_54ba5918d7 & ff89_c936f7d557 & fc_DFMA { build pred_exec; flM = fx89_228d0b41ff; build ff89_54ba5918d7; build ff89_c936f7d557; flCw = 0x8000000000000000; flDo = &pt_5be6811683; build fc_DFMA; }
 
 # DMUL R32, R40, 0
 :"DMUL"^pt_c589fa88e9 pt_5be6811683,pt_e34e033797,pt_1aec1c1e9b is pred_exec & pf_0_11=2088 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_1aec1c1e9b & pt_5be6811683 & pt_c589fa88e9 & pt_e34e033797 & fx89_8567d5012c & ff89_54ba5918d7 & fc_DFMA { build pred_exec; flM = fx89_8567d5012c; build ff89_54ba5918d7; flCw = 0x8000000000000000; flBw = pt_1aec1c1e9b:8; flDo = &pt_5be6811683; build fc_DFMA; }
@@ -2019,157 +2019,157 @@ ff89_8b79c70ae4: is pf_32_37 { local ovqa:4 = 0x400 + pf_32_37:4 * 4; local ovqw
 :"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_35f2005729 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_35f2005729; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
 # DSETP.MAX.OR P2, P1, R8, c[0x0][0x0], P2
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=0 & (op_full=0x62A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) { build pred_exec;
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=0 & (op_full=0x62A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) & pf_84_86 & pf_81_83 & fx89_07e751139e & ff89_54ba5918d7 & ff89_35f2005729 & fc_DSETP { build pred_exec; flM = fx89_07e751139e; build ff89_54ba5918d7; build ff89_35f2005729; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-    build hda;
-    build hdcb;
-    build hcmp_C;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_C;
-    local p:1 = hfpc;
-    hfpd0 = c & p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc & p;
- }
 
-# DSETP.MAX.OR P2, P1, R8, c[0x0][0x0], P2
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=1 & (op_full=0x62A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) { build pred_exec;
 
-    build hda;
-    build hdcb;
-    build hcmp_C;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_C;
-    local p:1 = hfpc;
-    hfpd0 = c | p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc | p;
- }
+
+
+
+
+
+
+
+
+
+
 
 # DSETP.MAX.OR P2, P1, R8, c[0x0][0x0], P2
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=2 & (op_full=0x62A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) { build pred_exec;
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=1 & (op_full=0x62A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) & pf_84_86 & pf_81_83 & fx89_3b220a6e3d & ff89_54ba5918d7 & ff89_35f2005729 & fc_DSETP { build pred_exec; flM = fx89_3b220a6e3d; build ff89_54ba5918d7; build ff89_35f2005729; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-    build hda;
-    build hdcb;
-    build hcmp_C;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_C;
-    local p:1 = hfpc;
-    hfpd0 = c ^ p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc ^ p;
- }
+
+
+
+
+
+
+
+
+
+
+
+
+
+# DSETP.MAX.OR P2, P1, R8, c[0x0][0x0], P2
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_0734834cd4,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0734834cd4 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_74_75=2 & (op_full=0x62A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdcb & hfpc & hcmp_C) & pf_84_86 & pf_81_83 & fx89_7727842471 & ff89_54ba5918d7 & ff89_35f2005729 & fc_DSETP { build pred_exec; flM = fx89_7727842471; build ff89_54ba5918d7; build ff89_35f2005729; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # DSETP.EQ.OR P5, P6, R64, cx[UR8][0x40], P5
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_6310f48938,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_6310f48938 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_4265b14b50 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_4265b14b50; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_6310f48938,pt_68adbfee82 is pred_exec & pf_0_11=1578 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_6310f48938 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_23b5baac37 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_23b5baac37; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
 # DSETP.MIN.AND P1, P2, R8, R16, P3
 :"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_fa4a7a337e & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_fa4a7a337e; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
 # DSETP.MIN.AND P1, P2, R8, R16, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_24_31 & pf_72_73 & pf_122_122 & pf_32_39 & pf_62_63 & pf_124_124 & pf_76_79 & pf_84_86 & pf_81_83 & pf_74_75=0 & (op_full=0x22A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) { build pred_exec;
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & pf_74_75=0 & (op_full=0x22A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) & fx89_07e751139e & ff89_54ba5918d7 & ff89_fa4a7a337e & fc_DSETP { build pred_exec; flM = fx89_07e751139e; build ff89_54ba5918d7; build ff89_fa4a7a337e; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-    build hda;
-    build hdb;
-    build hcmp_R;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_R;
-    local p:1 = hfpc;
-    hfpd0 = c & p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc & p;
- }
 
-# DSETP.MIN.AND P1, P2, R8, R16, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_24_31 & pf_72_73 & pf_122_122 & pf_32_39 & pf_62_63 & pf_124_124 & pf_76_79 & pf_84_86 & pf_81_83 & pf_74_75=2 & (op_full=0x22A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) { build pred_exec;
 
-    build hda;
-    build hdb;
-    build hcmp_R;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_R;
-    local p:1 = hfpc;
-    hfpd0 = c ^ p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc ^ p;
- }
+
+
+
+
+
+
+
+
+
+
 
 # DSETP.MIN.AND P1, P2, R8, R16, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_24_31 & pf_72_73 & pf_122_122 & pf_32_39 & pf_62_63 & pf_124_124 & pf_76_79 & pf_84_86 & pf_81_83 & pf_74_75=1 & (op_full=0x22A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) { build pred_exec;
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & pf_74_75=2 & (op_full=0x22A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) & fx89_7727842471 & ff89_54ba5918d7 & ff89_fa4a7a337e & fc_DSETP { build pred_exec; flM = fx89_7727842471; build ff89_54ba5918d7; build ff89_fa4a7a337e; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-    build hda;
-    build hdb;
-    build hcmp_R;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_R;
-    local p:1 = hfpc;
-    hfpd0 = c | p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc | p;
- }
 
-# DSETP.MIN.AND P1, P2, R8, UR8, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_8b79c70ae4 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_8b79c70ae4; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-# DSETP.MIN.AND P1, P2, R8, UR8, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_62_63=0 & (op_full=0xE2A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) { build pred_exec;
 
-    build hda;
-    build hdur;
-    build hcmp_U;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_U;
-    local p:1 = hfpc;
-    hfpd0 = c ^ p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc ^ p;
- }
+
+
+
+
+
+
+
+
+
+
+# DSETP.MIN.AND P1, P2, R8, R16, P3
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_13d22b1839,pt_68adbfee82 is pred_exec & pf_0_11=554 & pf_91_91=0 & pf_102_103=0 & pf_123_123=0 & pt_0e000a64f2 & pt_13d22b1839 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & pf_74_75=1 & (op_full=0x22A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdb & hfpc & hcmp_R) & fx89_3b220a6e3d & ff89_54ba5918d7 & ff89_fa4a7a337e & fc_DSETP { build pred_exec; flM = fx89_3b220a6e3d; build ff89_54ba5918d7; build ff89_fa4a7a337e; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # DSETP.MIN.AND P1, P2, R8, UR8, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_90_90=0 & (op_full=0xE2A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) { build pred_exec;
-
-    build hda;
-    build hdur;
-    build hcmp_U;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_U;
-    local p:1 = hfpc;
-    hfpd0 = c & p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc & p;
- }
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_c936f7d557 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_c936f7d557; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
 # DSETP.MIN.AND P1, P2, R8, UR8, P3
-:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_74_75=1 & (op_full=0xE2A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) { build pred_exec;
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_62_63=0 & (op_full=0xE2A & hf_bop=2 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) & pf_84_86 & pf_81_83 & fx89_295e9be3e6 & ff89_54ba5918d7 & ff89_c936f7d557 & fc_DSETP { build pred_exec; flM = fx89_295e9be3e6; build ff89_54ba5918d7; build ff89_c936f7d557; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
 
-    build hda;
-    build hdur;
-    build hcmp_U;
-    build hfpc;
-    build hfpd0;
-    build hfpd1;
-    local c:1 = hcmp_U;
-    local p:1 = hfpc;
-    hfpd0 = c | p;
-    local nc:1 = (c == 0);
-    hfpd1 = nc | p;
- }
+
+
+
+
+
+
+
+
+
+
+
+
+
+# DSETP.MIN.AND P1, P2, R8, UR8, P3
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_90_90=0 & (op_full=0xE2A & hf_bop=0 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) & pf_84_86 & pf_81_83 & fx89_8859c0804a & ff89_54ba5918d7 & ff89_c936f7d557 & fc_DSETP { build pred_exec; flM = fx89_8859c0804a; build ff89_54ba5918d7; build ff89_c936f7d557; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# DSETP.MIN.AND P1, P2, R8, UR8, P3
+:"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_f0f198f79a,pt_68adbfee82 is pred_exec & pf_0_11=3626 & pf_91_91=1 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pt_f0f198f79a & pf_74_75=1 & (op_full=0xE2A & hf_bop=1 & hf_cmpd & hfpd0 & hfpd1 & hda & hdur & hfpc & hcmp_U) & pf_84_86 & pf_81_83 & fx89_3b220a6e3d & ff89_54ba5918d7 & ff89_c936f7d557 & fc_DSETP { build pred_exec; flM = fx89_3b220a6e3d; build ff89_54ba5918d7; build ff89_c936f7d557; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # DSETP.MIN.AND P1, P2, R8, 0, P3
 :"DSETP"^"."^pt_0e000a64f2^"."^pt_a8391b1151 pt_b04d7d25fb,pt_4db0db03f7,pt_e34e033797,pt_1aec1c1e9b,pt_68adbfee82 is pred_exec & pf_0_11=1066 & pf_91_91=0 & pf_102_103=0 & pf_123_124=0 & pt_0e000a64f2 & pt_1aec1c1e9b & pt_4db0db03f7 & pt_68adbfee82 & pt_a8391b1151 & pt_b04d7d25fb & pt_e34e033797 & pf_84_86 & pf_81_83 & fx89_55ffe65636 & ff89_54ba5918d7 & fc_DSETP { build pred_exec; flM = fx89_55ffe65636; build ff89_54ba5918d7; flBw = pt_1aec1c1e9b:8; flQ = pt_68adbfee82; build fc_DSETP; local pv1:1 = flP1; if (pf_84_86:1 == 7) goto <np1>; pt_4db0db03f7 = pv1; <np1> local pv0:1 = flP0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
