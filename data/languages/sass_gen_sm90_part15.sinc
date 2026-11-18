@@ -3341,7 +3341,7 @@
 
 
 # MOV R213, 0x10, 0x3
-:"MOV" pt_5be6811683,pt_99d81650b4,pt_44b26cb42f is pred_exec & pf_0_11=2050 & pf_91_91=0 & pf_122_124=0 & pt_44b26cb42f & pt_5be6811683 & pt_99d81650b4 { build pred_exec; pt_5be6811683 = pt_99d81650b4; }
+:"MOV" pt_5be6811683,pt_99d81650b4,pt_44b26cb42f is pred_exec & pf_0_11=2050 & pf_91_91=0 & pf_122_124=0 & pt_44b26cb42f & pt_5be6811683 & pt_99d81650b4 & pf_72_75 { build pred_exec; local lm:4 = pf_72_75; local lb:4 = (lm >> (SR_LANEID & 3)) & 1; if (lb == 0) goto <mvn>; pt_5be6811683 = pt_99d81650b4:4; <mvn> }
 
 # MOV R2, c[0x0][0x0], 0x7
 :"MOV" pt_5be6811683,pt_01676da1c8,pt_895240e453 is pred_exec & pf_0_11=2562 & pf_75_75=0 & pf_91_91=0 & pf_122_124=0 & pt_01676da1c8 & pt_5be6811683 & pt_895240e453 { build pred_exec; local fr:8 = int_mov(pt_01676da1c8, pt_895240e453); pt_5be6811683 = fr:4; }
