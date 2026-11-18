@@ -9,9 +9,18 @@ import model  # noqa: E402
 import nv  # noqa: E402
 
 
+def _addr64(m):
+    """a 64-bit value with its top bit set as nvdisasm prints a branch target
+    below address 0 (a probe word at address 0 with a negative offset):
+    Ghidra's address space is unsigned, the same value mod 2^64"""
+    v = int(m.group(1), 16)
+    return f"-0x{(1 << 64) - v:x}" if v >> 63 else m.group(0)
+
+
 def norm(t):
     t = model.strip_guard(t).strip().rstrip(";")
     t = re.sub(r"0x0*([0-9a-fA-F])", lambda m: "0x" + m.group(1).lower(), t)
+    t = re.sub(r"0x([0-9a-f]{16})(?![0-9a-f])", _addr64, t)
     return re.sub(r"\s+", "", t)
 
 
