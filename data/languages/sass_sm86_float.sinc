@@ -2008,7 +2008,7 @@ hcmp_u:    is hf_cmp=13 & hfa & ureg_s2 { local r:1 = hfa f!= ureg_s2; export r;
 hcmp_u:    is hf_cmp=14 & hfa & ureg_s2 { local uo:1 = nan(hfa) || nan(ureg_s2); local r:1 = uo || (hfa f>= ureg_s2); export r; }
 hcmp_u:    is hf_cmp=15 & hfa & ureg_s2 { local r:1 = 1:1; export r; }
 
-hcmp_R:    is hf_cmp=0  & hda & hdb { local r:1 = DsetpMinMax(hda, hdb, 0:1); export r; }
+hcmp_R:    is hf_cmp=0  & hda & hdb { local bl:1 = (hdb f< hda) || ((hdb f== hda) && (hdb s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdb) || !bl); export r; }
 hcmp_R:    is hf_cmp=1  & hda & hdb { local r:1 = hda f< hdb; export r; }
 hcmp_R:    is hf_cmp=2  & hda & hdb { local r:1 = hda f== hdb; export r; }
 hcmp_R:    is hf_cmp=3  & hda & hdb { local r:1 = hda f<= hdb; export r; }
@@ -2023,9 +2023,9 @@ hcmp_R:    is hf_cmp=11 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r
 hcmp_R:    is hf_cmp=12 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f> hdb); export r; }
 hcmp_R:    is hf_cmp=13 & hda & hdb { local r:1 = hda f!= hdb; export r; }
 hcmp_R:    is hf_cmp=14 & hda & hdb { local uo:1 = nan(hda) || nan(hdb); local r:1 = uo || (hda f>= hdb); export r; }
-hcmp_R:    is hf_cmp=15 & hda & hdb { local r:1 = DsetpMinMax(hda, hdb, 15:1); export r; }
+hcmp_R:    is hf_cmp=15 & hda & hdb { local ab:1 = (hda f> hdb) || ((hda f== hdb) && (hdb s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdb) || ab); export r; }
 
-hcmp_I:    is hf_cmp=0  & hda & hdimm { local r:1 = DsetpMinMax(hda, hdimm, 0:1); export r; }
+hcmp_I:    is hf_cmp=0  & hda & hdimm { local bl:1 = (hdimm f< hda) || ((hdimm f== hda) && (hdimm s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdimm) || !bl); export r; }
 hcmp_I:    is hf_cmp=1  & hda & hdimm { local r:1 = hda f< hdimm; export r; }
 hcmp_I:    is hf_cmp=2  & hda & hdimm { local r:1 = hda f== hdimm; export r; }
 hcmp_I:    is hf_cmp=3  & hda & hdimm { local r:1 = hda f<= hdimm; export r; }
@@ -2040,9 +2040,9 @@ hcmp_I:    is hf_cmp=11 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); loc
 hcmp_I:    is hf_cmp=12 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f> hdimm); export r; }
 hcmp_I:    is hf_cmp=13 & hda & hdimm { local r:1 = hda f!= hdimm; export r; }
 hcmp_I:    is hf_cmp=14 & hda & hdimm { local uo:1 = nan(hda) || nan(hdimm); local r:1 = uo || (hda f>= hdimm); export r; }
-hcmp_I:    is hf_cmp=15 & hda & hdimm { local r:1 = DsetpMinMax(hda, hdimm, 15:1); export r; }
+hcmp_I:    is hf_cmp=15 & hda & hdimm { local ab:1 = (hda f> hdimm) || ((hda f== hdimm) && (hdimm s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdimm) || ab); export r; }
 
-hcmp_C:    is hf_cmp=0  & hda & hdcb { local r:1 = DsetpMinMax(hda, hdcb, 0:1); export r; }
+hcmp_C:    is hf_cmp=0  & hda & hdcb { local bl:1 = (hdcb f< hda) || ((hdcb f== hda) && (hdcb s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdcb) || !bl); export r; }
 hcmp_C:    is hf_cmp=1  & hda & hdcb { local r:1 = hda f< hdcb; export r; }
 hcmp_C:    is hf_cmp=2  & hda & hdcb { local r:1 = hda f== hdcb; export r; }
 hcmp_C:    is hf_cmp=3  & hda & hdcb { local r:1 = hda f<= hdcb; export r; }
@@ -2057,9 +2057,9 @@ hcmp_C:    is hf_cmp=11 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local
 hcmp_C:    is hf_cmp=12 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f> hdcb); export r; }
 hcmp_C:    is hf_cmp=13 & hda & hdcb { local r:1 = hda f!= hdcb; export r; }
 hcmp_C:    is hf_cmp=14 & hda & hdcb { local uo:1 = nan(hda) || nan(hdcb); local r:1 = uo || (hda f>= hdcb); export r; }
-hcmp_C:    is hf_cmp=15 & hda & hdcb { local r:1 = DsetpMinMax(hda, hdcb, 15:1); export r; }
+hcmp_C:    is hf_cmp=15 & hda & hdcb { local ab:1 = (hda f> hdcb) || ((hda f== hdcb) && (hdcb s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdcb) || ab); export r; }
 
-hcmp_U:    is hf_cmp=0  & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 0:1); export r; }
+hcmp_U:    is hf_cmp=0  & hda & hdur { local bl:1 = (hdur f< hda) || ((hdur f== hda) && (hdur s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdur) || !bl); export r; }
 hcmp_U:    is hf_cmp=1  & hda & hdur { local r:1 = hda f< hdur; export r; }
 hcmp_U:    is hf_cmp=2  & hda & hdur { local r:1 = hda f== hdur; export r; }
 hcmp_U:    is hf_cmp=3  & hda & hdur { local r:1 = hda f<= hdur; export r; }
@@ -2074,7 +2074,7 @@ hcmp_U:    is hf_cmp=11 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local
 hcmp_U:    is hf_cmp=12 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f> hdur); export r; }
 hcmp_U:    is hf_cmp=13 & hda & hdur { local r:1 = hda f!= hdur; export r; }
 hcmp_U:    is hf_cmp=14 & hda & hdur { local uo:1 = nan(hda) || nan(hdur); local r:1 = uo || (hda f>= hdur); export r; }
-hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1); export r; }
+hcmp_U:    is hf_cmp=15 & hda & hdur { local ab:1 = (hda f> hdur) || ((hda f== hdur) && (hdur s< 0) && !(hda s< 0)); local r:1 = !nan(hda) && (nan(hdur) || ab); export r; }
 
 # ---------------------------------------------------------------------------
 # FADD / FMUL / FFMA  (FP32)

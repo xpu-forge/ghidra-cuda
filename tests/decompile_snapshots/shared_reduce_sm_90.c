@@ -4,58 +4,85 @@
 
 // === shared_reduce ===
 
-/* WARNING (jumptable): Heritage AFTER dead removal. Revisit: 0x00000008 */
-/* WARNING: Instruction at (global,0x0000020c) overlaps instruction at (global,0x00000200)
-    */
-/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Removing unreachable block (global,0x00000260) */
+/* WARNING: Removing unreachable block (global,0x00000190) */
+/* WARNING: Removing unreachable block (global,0x000001d0) */
+/* WARNING: Removing unreachable block (global,0x000001b0) */
+/* WARNING: Removing unreachable block (global,0x00000170) */
+/* WARNING: Removing unreachable block (global,0x00000130) */
+/* WARNING: Removing unreachable block (global,0x00000100) */
+/* WARNING: Removing unreachable block (global,0x000000e0) */
+/* WARNING: Removing unreachable block (global,0x000000a0) */
+/* WARNING: Removing unreachable block (global,0x00000080) */
+/* WARNING: Removing unreachable block (global,0x000001f0) */
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 /* WARNING: Restarted to delay deadcode elimination for space: register */
 /* shared_reduce(float*, float*, int) */
-undefined4 shared_reduce(int *param_1,undefined4 param_2,float *param_3,undefined4 param_4)
+void shared_reduce(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
 {
-  undefined4 uVar1;
-  float *pfVar2;
-  float fVar3;
-  float *pfVar4;
-  int iVar5;
-  char in_P0;
-  char in_P1;
-  int in_blockIdx_x;
-  pfVar2 = (float *)CONCAT44(param_4,param_3);
-  Nop();
-  if (in_P0 == '\0') {
-    pfVar2 = (float *)((long)(int)(in_blockIdx_x * *param_1 + (int)param_1) *
-                       (long)(int)_UNK_constmem_00000000 + (ulong)_UNK_constmem_00000000);
-    param_3 = (float *)pfVar2;
-    param_1 = (int *)*pfVar2;
+  int *piVar1;
+  double dVar2;
+  double dVar3;
+  double dVar4;
+  bool bVar5;
+  int *piVar6;
+  bool bVar7;
+  int iVar8;
+  float *pfVar9;
+  float fVar10;
+  int iVar11;
+  uint uVar12;
+  int in_threadIdx_x;
+  uint in_blockIdx_x;
+  piVar1 = (int *)CONCAT44(param_4,param_3);
+  iVar8 = 0;
+  iVar11 = in_blockIdx_x * _UNK_constmem_00000000 + in_threadIdx_x;
+  if (iVar11 < ::param_4) {
+    piVar1 = (int *)((long)iVar11 * 4 + param_0);
+    iVar8 = *piVar1;
   }
-  fVar3 = (float)((ulong)pfVar2 >> 0x20);
-  iVar5 = ReadSpecialReg(param_1);
-  Nop();
-  Nop();
-  pfVar4 = (float *)(iVar5 * 2 + (int)param_1);
-  *pfVar4 = (float)param_1;
-  BarrierSync(param_1);
-  Nop();
-  if (in_P1 == '\0') {
-    param_3 = (float *)((int)param_1 * _UNK_constmem_00000000 + (int)pfVar4);
-    fVar3 = *pfVar4;
+  iVar11 = ReadSpecialReg(0x88);
+  uVar12 = (uint)(((ulong)_UNK_constmem_00000000 << 0x1f) >> 0x20);
+  piVar6 = (int *)(in_threadIdx_x * 4 + iVar11 * 0x1000000 + 0x400);
+                    /* SHARED MEMORY: per-block scratchpad */
+  *piVar6 = iVar8;
+                    /* __syncthreads() — block-level barrier */
+  BarrierSync(0);
+  if (uVar12 != 0) {
+    do {
+      bVar7 = in_threadIdx_x < (int)uVar12;
+      if (bVar7) {
+                    /* SHARED MEMORY: per-block scratchpad */
+        piVar1 = (int *)CONCAT44(*piVar6,piVar6 + uVar12);
+      }
+      fVar10 = (float)((ulong)piVar1 >> 0x20);
+      pfVar9 = (float *)piVar1;
+      uVar12 = (uint)(((ulong)uVar12 << 0x1f) >> 0x20);
+                    /* SHARED MEMORY: per-block scratchpad */
+      if (bVar7) {
+        piVar1 = (int *)CONCAT44(fVar10,*pfVar9);
+        dVar2 = (double)*pfVar9;
+        dVar3 = (double)fVar10 * 1.0 * 1.0;
+        dVar4 = dVar3 + dVar2;
+        dVar2 = (dVar3 - (dVar4 - (dVar4 - dVar3))) + (dVar2 - (dVar4 - dVar3));
+        bVar7 = dVar2 != 0.0 && ((ulong)dVar4 & 1) == 0;
+        bVar5 = -1 < (long)((ulong)dVar4 ^ (ulong)dVar2);
+        fVar10 = (float)(double)(((long)dVar4 + (ulong)(bVar7 && bVar5)) - (ulong)(bVar7 && !bVar5))
+        ;
+                    /* SHARED MEMORY: per-block scratchpad */
+        *piVar6 = (uint)!NAN(fVar10) * (int)fVar10 + (uint)NAN(fVar10) * 0x7fffffff;
+      }
+                    /* __syncthreads() — block-level barrier */
+      BarrierSync(0);
+    } while (uVar12 != 0);
   }
-  uVar1 = (undefined4)((ZEXT48(param_1) << 0x20) >> (_UNK_constmem_00000000 & 0x1f));
-  if (in_P1 == '\0') {
-    *pfVar4 = fVar3 + *param_3;
+  if (in_threadIdx_x == 0) {
+    iVar8 = ReadSpecialReg(0x88);
+                    /* SHARED MEMORY: per-block scratchpad */
+    *(undefined4 *)((ulong)in_blockIdx_x * 4 + ::param_2) =
+         *(undefined4 *)(iVar8 * 0x1000000 + 0x400);
+    return;
   }
-  BarrierSync(uVar1);
-  Nop();
-  if (in_P1 == '\0') {
-    if (in_P0 == '\0') {
-      ReadSpecialReg(uVar1);
-      Nop();
-      return uVar1;
-    }
-    return uVar1;
-  }
-                    /* WARNING: Bad instruction - Truncating control flow here */
-  halt_baddata();
+  return;
 }
 
