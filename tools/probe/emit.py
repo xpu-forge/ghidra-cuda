@@ -397,7 +397,10 @@ class Emitter:
         if contiguous and len(set(render.values())) > 1:
             rf = self.regfile_of(render)
             lo, hi = rs[0]
-            if rf is not None and len(render) + len(g.rejected) == 1 << n:
+            pred_holes = rf in ("P", "UP") and len(render) < 1 << n
+            if rf is not None and (
+                len(render) + len(g.rejected) == 1 << n or pred_holes
+            ):
                 names, nb = REGFILES[rf]
                 if nb == n:
                     fname = self.fld(lo, hi, "r" + rf.lower())
@@ -406,13 +409,27 @@ class Emitter:
                         self.attach.append(
                             f"attach variables [ {fname} ] [ {' '.join(names)} ];"
                         )
-                    # values split off as alias children need no exclusion here:
-                    # the children pin those bits, so SLEIGH prefers them anyway.
-                    # (A `!=` constraint would expand to every other value.)
-                    t = self.table(
-                        f"wrap{fname}",
-                        [f"@T@: {fname} is {fname} {{ export {fname}; }}"],
-                    )
+                    if pred_holes:
+                        # a predicate value the model declines (nvdisasm leaves
+                        # out PT, or prints it elsewhere) must not decode as the
+                        # register: one constructor per value the form prints
+                        raw = self.fld(lo, hi)
+                        t = self.table(
+                            f"wrapp{fname}{sorted(render)}",
+                            [
+                                f"@T@: {fname} is {fname} & {raw}={v} {{ export {fname}; }}"
+                                for v in sorted(render)
+                            ],
+                        )
+                    else:
+                        # values split off as alias children need no exclusion
+                        # here: the children pin those bits, so SLEIGH prefers
+                        # them anyway.  (A `!=` constraint would expand to every
+                        # other value.)
+                        t = self.table(
+                            f"wrap{fname}",
+                            [f"@T@: {fname} is {fname} {{ export {fname}; }}"],
+                        )
                     (
                         self._ureg_tables
                         if rf in ("UR", "UR8", "UR6B")
@@ -798,7 +815,14 @@ class Emitter:
                 m2 = _copy.copy(m)
                 m2.fixed = dict(m.fixed)
                 m2.fixed.update({g.bits[k]: v for k, v in cube.items()})
-                m2.groups = m.groups[:gi] + m.groups[gi + 1 :]
+                # the group's text goes too: a seed that printed the operand
+                # keeps it in its skeleton, which would show as literal text
+                gone = M.Group(bits=[])
+                gone.values = {0: [""]}
+                gone.segments = list(g.segments)
+                gone.literal = True  # type: ignore[attr-defined]
+                gone.slot = getattr(g, "slot", 0)  # type: ignore[attr-defined]
+                m2.groups = m.groups[:gi] + [gone] + m.groups[gi + 1 :]
                 self.form(m2, f"{tag}[-{gi}]")
             m3 = _copy.copy(m)
             comma = M.Group(bits=[])
