@@ -1720,15 +1720,15 @@ hdrd:    rd                       is rd & rd_raw { local rn:1 = rd_raw; local ro
 hfcbnk:  hf_cbank                 is hf_cbank { export *[const]:4 hf_cbank; }
 hfcoff:  val                      is hf_coff_w  [ val = hf_coff_w * 4; ]
                                               { export *[const]:4 val; }
-hfcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; export cv; }
-hfcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = abs(cv); export cv; }
-hfcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = f- cv; export cv; }
-hfcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:4 = *[constmem]:4 ca; cv = f- abs(cv); export cv; }
+hfcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; export cv; }
+hfcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; cv = abs(cv); export cv; }
+hfcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; cv = f- cv; export cv; }
+hfcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; cv = f- abs(cv); export cv; }
 
-hdcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; export cv; }
-hdcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = abs(cv); export cv; }
-hdcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = f- cv; export cv; }
-hdcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + hfcoff; local cv:8 = *[constmem]:8 ca; cv = f- abs(cv); export cv; }
+hdcb:    "c["^hfcbnk^"]["^hfcoff^"]"                    is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:8 = *[constmem]:8 ca; export cv; }
+hdcb:    "|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"            is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:8 = *[constmem]:8 ca; cv = abs(cv); export cv; }
+hdcb:    "-"^"c["^hfcbnk^"]["^hfcoff^"]"                is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:8 = *[constmem]:8 ca; cv = f- cv; export cv; }
+hdcb:    "-|"^"c["^hfcbnk^"]["^hfcoff^"]"^"|"           is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:8 = *[constmem]:8 ca; cv = f- abs(cv); export cv; }
 
 # FP64 immediate: bits[63:32] are the HIGH 32 bits of the double; the low 32
 # bits are implicitly zero.  Verified against all DFMA 0x42B, DMUL 0x828,

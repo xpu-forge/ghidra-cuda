@@ -4648,7 +4648,7 @@ pt_4444f30e00: pt_88e73b2350 is pt_88e73b2350 { export pt_88e73b2350; }
 pt_6e9883b123: val is pf_54_58 [ val = pf_54_58 + 0; ] { export *[const]:4 val; }
 pt_30d80ae13e: pt_6e9883b123 is pt_6e9883b123 { export pt_6e9883b123; }
 pt_e557073cc4: "ATEXIT_PC" is epsilon {  }
-pt_01676da1c8: "c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]" is pt_30d80ae13e & pt_4444f30e00 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; export *[constmem]:4 ca; }
+pt_01676da1c8: "c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]" is pt_30d80ae13e & pt_4444f30e00 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); export *[constmem]:4 ca; }
 pt_2403bc68e2: val is pf_34_80 [ val = (pf_34_80) * 4; ] { export *[const]:8 val; }
 pt_d519aab0ab: pt_2403bc68e2 is pt_2403bc68e2 { export pt_2403bc68e2; }
 pt_2257328626: pt_d519aab0ab is pt_d519aab0ab {  }
@@ -4923,7 +4923,7 @@ pt_721df5926d: pt_e11cc8d2af is pt_e11cc8d2af { export pt_e11cc8d2af; }
 pt_e8df3f4e01: val is pf_38_53_s [ val = pf_38_53_s + 0; ] { export *[const]:4 val; }
 pt_41bc3e3e91: pt_e8df3f4e01 is pt_e8df3f4e01 { export pt_e8df3f4e01; }
 pt_bf8479f151: pf_86_86_ndc371a is pf_86_86_ndc371a { }
-pt_e7a45e69e0: "c"^"["^pt_30d80ae13e^"]"^"["^pt_41bc3e3e91^"]" is pt_30d80ae13e & pt_41bc3e3e91 { local ca:4 = (pt_30d80ae13e << 16) + pt_41bc3e3e91; export *[constmem]:4 ca; }
+pt_e7a45e69e0: "c"^"["^pt_30d80ae13e^"]"^"["^pt_41bc3e3e91^"]" is pt_30d80ae13e & pt_41bc3e3e91 { local ca:4 = (pt_30d80ae13e << 16) + (pt_41bc3e3e91 & 0xffff); export *[constmem]:4 ca; }
 pt_a0e7b42c16: pt_52ab359690^pt_4c3b9b9a10 is pt_52ab359690 & pt_4c3b9b9a10 {  }
 pt_ca16261de7: pf_78_79_n2dbc2d is pf_78_79_n2dbc2d { }
 pt_a38eb956da: pf_88_88_nfcb0f3 is pf_88_88_nfcb0f3 { }
@@ -5121,10 +5121,10 @@ pt_75614ed4c8: pt_473830cf4c^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_
 pt_164d8e44ce: "U64" is pf_72_72=0 & pf_75_76=3 { }
 pt_164d8e44ce: "S64" is pf_72_72=1 & pf_75_76=3 { }
 pt_3ce4651ac9: ".F64" is pf_84_84=1 { }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=0 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; export *[constmem]:4 ca; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=1 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = abs((*[constmem]:4 ca)); export nv; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=2 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = f- (*[constmem]:4 ca); export nv; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=3 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = f- abs((*[constmem]:4 ca)); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=0 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); export *[constmem]:4 ca; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=1 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = abs((*[constmem]:4 ca)); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=2 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = f- (*[constmem]:4 ca); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=3 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = f- abs((*[constmem]:4 ca)); export nv; }
 pt_95edc1faff: pf_84_84_na7e37a is pf_84_84_na7e37a { }
 pt_c2977e0cb4: pf_78_79_n0b3079 is pf_78_79_n0b3079 { }
 pt_d4ba39d2bc: pf_77_77_ne1bcdd is pf_77_77_ne1bcdd { }

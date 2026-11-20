@@ -603,7 +603,7 @@ ldc_src: "c["^ldc_bank_d^"]["^rs1^"]"                is ldc_off=0 & rs1_raw!=0xf
 ldc_src: "c["^ldc_bank_d^"]["^ldc_off_d^"]"          is rs1_raw=0xff & ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
 {
     local b:4 = ldc_bank;
-    local a:4 = (b << 16) + ldc_off;
+    local a:4 = (b << 16) + (ldc_off & 0xffff);
     export a;
 }
 ldc_src: "c["^ldc_bank_d^"]["^rs1^"+"^ldc_off_d^"]"  is rs1 & ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
@@ -618,7 +618,7 @@ ldc_src: "c["^ldc_bank_d^"]["^rs1^"+"^ldc_off_d^"]"  is rs1 & ldc_bank & ldc_ban
 uldc_src: "c["^ldc_bank_d^"]["^ldc_off_d^"]"  is ldc_bank & ldc_bank_d & ldc_off & ldc_off_d
 {
     local b:4 = ldc_bank;
-    local a:4 = (b << 16) + ldc_off;
+    local a:4 = (b << 16) + (ldc_off & 0xffff);
     export a;
 }
 

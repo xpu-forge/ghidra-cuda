@@ -144,7 +144,7 @@ g_rc64: hi_rs  is hi_rs & g_hi_rs_raw {
     export *[register]:8 o;
 }
 g_cbuf64: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is cbuf_bnk_d & cbuf_off_d {
-    local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
+    local ca:4 = (cbuf_bnk_d << 16) + (cbuf_off_d & 0xffff);
     export *[constmem]:8 ca;
 }
 

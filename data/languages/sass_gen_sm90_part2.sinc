@@ -712,7 +712,7 @@ zt90_fe2c9576d2: is lx_72_72=0 & pf_124_124=0 { } zt90_fe2c9576d2: ".reuse" is l
 
 
 
-pt_01676da1c8: "c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]" is pt_30d80ae13e & pt_4444f30e00 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; export *[constmem]:4 ca; }
+pt_01676da1c8: "c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]" is pt_30d80ae13e & pt_4444f30e00 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); export *[constmem]:4 ca; }
 pt_cf116dbf1b: pt_7fa477b080^pt_935fad543d is pt_7fa477b080 & pt_935fad543d {  }
 pt_f0d728bea3: "cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]" is pt_b9ad419d88 & pt_9bfd64c3a5 & pf_54_58 { local ca:4 = ((zext(pt_b9ad419d88) + pf_54_58) << 16) + pt_9bfd64c3a5; export *[constmem]:4 ca; }
 pt_7ee34a9720: pt_20d17df84f is pt_20d17df84f { export pt_20d17df84f; }
@@ -1140,10 +1140,10 @@ pt_44bd531c83: pt_0305b43a04^pt_e44cdccd26^pt_60d4caa289 is pt_0305b43a04 & pt_e
 pt_44bd531c83: pt_0305b43a04^pt_e44cdccd26^pt_60d4caa289 is pt_0305b43a04 & pt_e44cdccd26 & pt_60d4caa289 & pf_72_73=3 { local nv:4 = f- abs(pt_e44cdccd26); export nv; }
 pt_e6aff3aea6: pf_72_72_n0b3196 is pf_72_72_n0b3196 { }
 pt_404608a9a8: pf_76_76_nb9012e is pf_76_76_nb9012e { }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=0 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; export *[constmem]:4 ca; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=1 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = abs((*[constmem]:4 ca)); export nv; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=2 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = f- (*[constmem]:4 ca); export nv; }
-pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=3 { local ca:4 = (pt_30d80ae13e << 16) + pt_4444f30e00; local nv:4 = f- abs((*[constmem]:4 ca)); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=0 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); export *[constmem]:4 ca; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=1 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = abs((*[constmem]:4 ca)); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=2 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = f- (*[constmem]:4 ca); export nv; }
+pt_09aaba6c2f: pt_b83a749541^"c"^"["^pt_30d80ae13e^"]"^"["^pt_4444f30e00^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_30d80ae13e & pt_4444f30e00 & pt_f9fdc252bc & pf_62_63=3 { local ca:4 = (pt_30d80ae13e << 16) + (pt_4444f30e00 & 0xffff); local nv:4 = f- abs((*[constmem]:4 ca)); export nv; }
 pt_a1a6ee04a9: pt_b83a749541^"cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_b9ad419d88 & pt_9bfd64c3a5 & pt_f9fdc252bc & pf_62_63=0 & pf_54_58 { local ca:4 = ((zext(pt_b9ad419d88) + pf_54_58) << 16) + pt_9bfd64c3a5; export *[constmem]:4 ca; }
 pt_a1a6ee04a9: pt_b83a749541^"cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_b9ad419d88 & pt_9bfd64c3a5 & pt_f9fdc252bc & pf_62_63=1 & pf_54_58 { local ca:4 = ((zext(pt_b9ad419d88) + pf_54_58) << 16) + pt_9bfd64c3a5; local nv:4 = abs((*[constmem]:4 ca)); export nv; }
 pt_a1a6ee04a9: pt_b83a749541^"cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]"^pt_f9fdc252bc is pt_b83a749541 & pt_b9ad419d88 & pt_9bfd64c3a5 & pt_f9fdc252bc & pf_62_63=2 & pf_54_58 { local ca:4 = ((zext(pt_b9ad419d88) + pf_54_58) << 16) + pt_9bfd64c3a5; local nv:4 = f- (*[constmem]:4 ca); export nv; }

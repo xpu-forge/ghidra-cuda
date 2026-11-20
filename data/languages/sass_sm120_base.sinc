@@ -1290,7 +1290,7 @@ cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is g_cbuf_ur=0 & cbuf_bnk_d & cbu
     # Banks are modelled 64 KiB apart in constmem. The offset is signed, so a
     # negative offset would borrow into the bank; no corpus instruction has
     # one (offsets observed run 0..0x3a0).
-    local ca:4 = (cbuf_bnk_d << 16) + cbuf_off_d;
+    local ca:4 = (cbuf_bnk_d << 16) + (cbuf_off_d & 0xffff);
     export *[constmem]:4 ca;
 }
 
