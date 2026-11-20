@@ -2328,11 +2328,11 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc & hi_pd2
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b);
-    hi_pd = (w >> 32) != 0;
-    rd = w:4 + g_rc;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ra:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_iadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_rc:4 == 0)); local s:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + ((na + nb + nc) << 32);
+    hi_pd = (s >> 32) != 0;
+    rd = s:4;
 }
 @endif
 
@@ -2342,9 +2342,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b & hi_pd2
 {
     build pred_exec;
-    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
-    hi_pd = (w >> 32) != 0;
-    rd = w:4 + g_rc_x + zext(g_pp2b);
+    local s:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_rc_x) + zext(g_pp) + zext(g_pp2b);
+    hi_pd = (s >> 32) != 0;
+    rd = s:4;
 }
 @endif
 
@@ -2383,13 +2383,13 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra & g_iadd_b & g_rc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b);
-    hi_pd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_rc);
-    hi_pd2 = (u >> 32) != 0;
-    rd = u:4;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ra:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_iadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_rc:4 == 0)); local s:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + ((na + nb + nc) << 32);
+    local k:8 = s >> 32;
+    hi_pd2 = k >= 2;
+    hi_pd = k >= 1;
+    rd = s:4;
 }
 @endif
 
@@ -2399,11 +2399,11 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
-    hi_pd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_rc_x) + zext(g_pp2b);
-    hi_pd2 = (u >> 32) != 0;
-    rd = u:4;
+    local s:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_rc_x) + zext(g_pp) + zext(g_pp2b);
+    local k:8 = s >> 32;
+    hi_pd2 = k >= 2;
+    hi_pd = k >= 1;
+    rd = s:4;
 }
 @endif
 @else
@@ -2439,11 +2439,11 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 :IADD3 rd, hi_pd, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw=7
          & rd & g_ra & g_iadd_b & g_rc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b);
-    hi_pd = (w >> 32) != 0;
-    rd = w:4 + g_rc;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ra:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_iadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_rc:4 == 0)); local s:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + ((na + nb + nc) << 32);
+    hi_pd = (s >> 32) != 0;
+    rd = s:4;
 }
 @endif
 
@@ -2453,9 +2453,9 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
-    hi_pd = (w >> 32) != 0;
-    rd = w:4 + g_rc_x + zext(g_pp2b);
+    local s:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_rc_x) + zext(g_pp) + zext(g_pp2b);
+    hi_pd = (s >> 32) != 0;
+    rd = s:4;
 }
 @endif
 
@@ -2494,13 +2494,13 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 :IADD3 rd, hi_pd, hi_pd2, g_ra, g_iadd_b, g_rc
         is pred_exec & (op_full=0x210 | op_full=0x810 | op_full=0xA10 | op_full=0xC10) & r2i_carry_x=0 & g_pd_raw!=7 & hi_pd & r2i_pd2_raw!=7 & hi_pd2
          & rd & g_ra & g_iadd_b & g_rc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ra) + zext(g_iadd_b);
-    hi_pd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_rc);
-    hi_pd2 = (u >> 32) != 0;
-    rd = u:4;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ra:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_iadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_rc:4 == 0)); local s:8 = zext(g_ra) + zext(g_iadd_b) + zext(g_rc) + ((na + nb + nc) << 32);
+    local k:8 = s >> 32;
+    hi_pd2 = k >= 2;
+    hi_pd = k >= 1;
+    rd = s:4;
 }
 @endif
 
@@ -2510,11 +2510,11 @@ g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
          & rd & g_ra_x & g_iadd_b_x & g_rc_x & g_pp & g_pp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_pp);
-    hi_pd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_rc_x) + zext(g_pp2b);
-    hi_pd2 = (u >> 32) != 0;
-    rd = u:4;
+    local s:8 = zext(g_ra_x) + zext(g_iadd_b_x) + zext(g_rc_x) + zext(g_pp) + zext(g_pp2b);
+    local k:8 = s >> 32;
+    hi_pd2 = k >= 2;
+    hi_pd = k >= 1;
+    rd = s:4;
 }
 @endif
 @endif
@@ -2604,11 +2604,11 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc & g_upd2
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ura) + zext(g_uiadd_b);
-    g_upd = (w >> 32) != 0;
-    ureg_d = w:4 + g_urc;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ura:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_uiadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_urc:4 == 0)); local s:8 = zext(g_ura) + zext(g_uiadd_b) + zext(g_urc) + ((na + nb + nc) << 32);
+    g_upd = (s >> 32) != 0;
+    ureg_d = s:4;
 }
 
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
@@ -2616,9 +2616,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b & g_upd2
 {
     build pred_exec;
-    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
-    g_upd = (w >> 32) != 0;
-    ureg_d = w:4 + g_urc_x + zext(g_upp2b);
+    local s:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_urc_x) + zext(g_upp) + zext(g_upp2b);
+    g_upd = (s >> 32) != 0;
+    ureg_d = s:4;
 }
 
 # --- UPd1 only --------------------------------------------------------------
@@ -2648,13 +2648,13 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ura) + zext(g_uiadd_b);
-    g_upd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_urc);
-    g_upd2 = (u >> 32) != 0;
-    ureg_d = u:4;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ura:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_uiadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_urc:4 == 0)); local s:8 = zext(g_ura) + zext(g_uiadd_b) + zext(g_urc) + ((na + nb + nc) << 32);
+    local k:8 = s >> 32;
+    g_upd2 = k >= 2;
+    g_upd = k >= 1;
+    ureg_d = s:4;
 }
 
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
@@ -2662,11 +2662,11 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
-    g_upd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_urc_x) + zext(g_upp2b);
-    g_upd2 = (u >> 32) != 0;
-    ureg_d = u:4;
+    local s:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_urc_x) + zext(g_upp) + zext(g_upp2b);
+    local k:8 = s >> 32;
+    g_upd2 = k >= 2;
+    g_upd = k >= 1;
+    ureg_d = s:4;
 }
 @else
 :UIADD3 ureg_d, g_ura, g_uiadd_b, g_urc
@@ -2695,11 +2695,11 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 :UIADD3 ureg_d, g_upd, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw=7
          & ureg_d & g_ura & g_uiadd_b & g_urc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ura) + zext(g_uiadd_b);
-    g_upd = (w >> 32) != 0;
-    ureg_d = w:4 + g_urc;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ura:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_uiadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_urc:4 == 0)); local s:8 = zext(g_ura) + zext(g_uiadd_b) + zext(g_urc) + ((na + nb + nc) << 32);
+    g_upd = (s >> 32) != 0;
+    ureg_d = s:4;
 }
 
 :"UIADD3.X" ureg_d, g_upd, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
@@ -2707,9 +2707,9 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
-    g_upd = (w >> 32) != 0;
-    ureg_d = w:4 + g_urc_x + zext(g_upp2b);
+    local s:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_urc_x) + zext(g_upp) + zext(g_upp2b);
+    g_upd = (s >> 32) != 0;
+    ureg_d = s:4;
 }
 
 # --- UPd1 only --------------------------------------------------------------
@@ -2739,13 +2739,13 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 :UIADD3 ureg_d, g_upd, g_upd2, g_ura, g_uiadd_b, g_urc
         is pred_exec & (op_full=0x290 | op_full=0x890) & r2i_carry_x=0 & g_pd_raw!=7 & g_upd & r2i_pd2_raw!=7 & g_upd2
          & ureg_d & g_ura & g_uiadd_b & g_urc
-{
+ & g_neg_ra & g_neg_rb & g_neg_rc {
     build pred_exec;
-    local w:8 = zext(g_ura) + zext(g_uiadd_b);
-    g_upd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_urc);
-    g_upd2 = (u >> 32) != 0;
-    ureg_d = u:4;
+    local na:8 = zext((g_neg_ra:1 == 1) && (g_ura:4 == 0)); local nb:8 = zext((g_neg_rb:1 == 1) && (g_uiadd_b:4 == 0)); local nc:8 = zext((g_neg_rc:1 == 1) && (g_urc:4 == 0)); local s:8 = zext(g_ura) + zext(g_uiadd_b) + zext(g_urc) + ((na + nb + nc) << 32);
+    local k:8 = s >> 32;
+    g_upd2 = k >= 2;
+    g_upd = k >= 1;
+    ureg_d = s:4;
 }
 
 :"UIADD3.X" ureg_d, g_upd, g_upd2, g_ura_x, g_uiadd_b_x, g_urc_x, g_upp, g_upp2b
@@ -2753,11 +2753,11 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
          & ureg_d & g_ura_x & g_uiadd_b_x & g_urc_x & g_upp & g_upp2b
 {
     build pred_exec;
-    local w:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_upp);
-    g_upd = (w >> 32) != 0;
-    local u:8 = zext(w:4) + zext(g_urc_x) + zext(g_upp2b);
-    g_upd2 = (u >> 32) != 0;
-    ureg_d = u:4;
+    local s:8 = zext(g_ura_x) + zext(g_uiadd_b_x) + zext(g_urc_x) + zext(g_upp) + zext(g_upp2b);
+    local k:8 = s >> 32;
+    g_upd2 = k >= 2;
+    g_upd = k >= 1;
+    ureg_d = s:4;
 }
 @endif
 

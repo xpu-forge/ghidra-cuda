@@ -6169,7 +6169,7 @@ pt_b9ad419d88: pf_32_37_rur is pf_32_37_rur & pf_32_37=63 { export 0:4; }
 pt_b9ad419d88: pf_32_37_rur is pf_32_37_rur { export pf_32_37_rur; }
 pt_f36228f349: val is pf_40_53 [ val = (pf_40_53) * 4; ] { export *[const]:4 val; }
 pt_9bfd64c3a5: pt_f36228f349 is pt_f36228f349 { export pt_f36228f349; }
-pt_f0d728bea3: "cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]" is pt_b9ad419d88 & pt_9bfd64c3a5 { local ca:4 = (zext(pt_b9ad419d88) << 16) + pt_9bfd64c3a5; export *[constmem]:4 ca; }
+pt_f0d728bea3: "cx"^"["^pt_b9ad419d88^"]"^"["^pt_9bfd64c3a5^"]" is pt_b9ad419d88 & pt_9bfd64c3a5 & pf_54_58 { local ca:4 = ((zext(pt_b9ad419d88) + pf_54_58) << 16) + pt_9bfd64c3a5; export *[constmem]:4 ca; }
 pt_2403bc68e2: val is pf_34_80 [ val = (pf_34_80) * 4; ] { export *[const]:8 val; }
 pt_d519aab0ab: pt_2403bc68e2 is pt_2403bc68e2 { export pt_2403bc68e2; }
 pt_2257328626: pt_d519aab0ab is pt_d519aab0ab {  }

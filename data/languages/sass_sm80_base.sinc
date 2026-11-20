@@ -1309,8 +1309,8 @@ cbuf_src: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is g_cbuf_ur=0 & cbuf_bnk_d & cbu
 # spells it cx[URn][off].  No cubin in the corpus uses it, which is why it was
 # missing; both alternatives together are total over bit 91, so the sub-table
 # still resolves for every word.
-cbuf_src: "cx["^ureg_s2^"]["^cbuf_off_d^"]"  is g_cbuf_ur=1 & ureg_s2 & cbuf_off_d {
-    local ca:4 = (zext(ureg_s2) << 16) + cbuf_off_d;
+cbuf_src: "cx["^ureg_s2^"]["^cbuf_off_d^"]"  is g_cbuf_ur=1 & ureg_s2 & cbuf_off_d & hf_cbank {
+    local ca:4 = ((zext(ureg_s2) + hf_cbank) << 16) + (cbuf_off_d & 0xffff);
     export *[constmem]:4 ca;
 }
 
