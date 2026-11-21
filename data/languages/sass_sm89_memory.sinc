@@ -899,7 +899,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # LDG.E -- opcode 0x981 -- global load (Ampere/Hopper/Blackwell spelling)
 # --------------------------------------------------------------------------
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"LDG.E"^mem_evd^mem_ltcd^".U8"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=0 & mem_e=1 & mem_a64=3
@@ -909,7 +909,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = zext(*[global]:1 g_addr);
 }
-@endif
+# rc: (was @endif)
 
 @ifndef GEN_SM89
 :"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, g_addr mem_psd
@@ -923,7 +923,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=2 & mem_e=1 & mem_a64=3
@@ -933,9 +933,9 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = zext(*[global]:2 g_addr);
 }
-@endif
+# rc: (was @endif)
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"LDG.E"^mem_evd^mem_ltcd^".S16"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=3 & mem_e=1 & mem_a64=3
@@ -945,7 +945,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = sext(*[global]:2 g_addr);
 }
-@endif
+# rc: (was @endif)
 
 :"LDG.E"^mem_evd^mem_ltcd^""^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
@@ -967,7 +967,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd64 = *[global]:8 g_addr;
 }
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"LDG.E"^mem_evd^mem_ltcd^".128"^r2m_seml g_pdout rd128, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=6 & mem_e=1 & mem_a64=3
@@ -977,13 +977,13 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd128 = *[global]:16 g_addr;
 }
-@endif
+# rc: (was @endif)
 
 # --------------------------------------------------------------------------
 # STG.E -- opcode 0x986 -- global store (Ampere/Hopper/Blackwell spelling)
 # --------------------------------------------------------------------------
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"STG.E.U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=0 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
@@ -991,7 +991,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     *[global]:1 g_addrs = rs2:1;
 }
-@endif
+# rc: (was @endif)
 
 @ifndef GEN_SM89
 :"STG.E.S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=1 & mem_e=1 & mem_a64=3
@@ -1003,7 +1003,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"STG.E.U16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=2 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
@@ -1011,7 +1011,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     *[global]:2 g_addrs = rs2:2;
 }
-@endif
+# rc: (was @endif)
 
 @ifndef GEN_SM89
 :"STG.E.S16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=3 & mem_e=1 & mem_a64=3
@@ -1039,7 +1039,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     *[global]:8 g_addrs = rs2_64;
 }
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"STG.E.128"^r2m_sems g_addrs, rs2_128  is pred_exec & op_full=0x986 & mem_width=6 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2_128
                               & r2m_sems
@@ -1047,7 +1047,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     *[global]:16 g_addrs = rs2_128;
 }
-@endif
+# rc: (was @endif)
 
 # --------------------------------------------------------------------------
 # LD.E -- opcode 0x980 -- generic load; the generic window is modelled as global
@@ -1125,7 +1125,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # ST.E -- opcode 0x985 -- generic store; the generic window is modelled as global
 # --------------------------------------------------------------------------
 
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"ST.E.U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=0 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
@@ -1133,7 +1133,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     *[global]:1 g_addrs = rs2:1;
 }
-@endif
+# rc: (was @endif)
 
 @ifndef GEN_SM89
 :"ST.E.S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=1 & mem_e=1 & mem_a64=3
@@ -2558,7 +2558,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 #   -> ATOMS.POPC.INC.32 RZ, [R5.X4+URZ+0x1000]
 # (op field [90:87] = 10, type bits [74:73] = 0, uniform base enabled).
 # Other 0xF8C encodings are left undecoded rather than guessed.
-@ifndef GEN_SM89
+# rc: included for sm_89 (was @ifndef GEN_SM89; sm_80 includes it)
 :"ATOMS.POPC.INC.32" rd, sm_addrs  is pred_exec & op_full=0xF8C & mem_e=0
                               & atoms_op=10 & atoms_type=0 & mem_ur=1
                               & rd & sm_addrs
@@ -2566,7 +2566,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = AtomicPopcInc(sm_addrs);
 }
-@endif
+# rc: (was @endif)
 
 # ==========================================================================
 # SULD / SUST -- surface load / store (opcodes 0xB99 / 0xB9D)

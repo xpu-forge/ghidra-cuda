@@ -1,0 +1,33 @@
+# ============================================================================
+# sm_60 / sm_61 / sm_62: BRA with a condition-code test.
+#
+# Bits [4:0] of BRA (0xE24) name a condition-code test; nvdisasm prints it as
+# the first operand, `BRA CC.NEU, target`, except for 15 (CC.T, always), which
+# it omits.  The generated BRA pins the test to CC.T (pf_0_5=15) because the
+# seeds had no other value, and the hand-written `BRA p_bratgt` that matched
+# the rest is excluded under GEN_SM60, so `@!P0 BRA CC.NEU, .L_x_11` (the loop
+# test of branch_heavy_sm_60 @0x0418, after `ISET.LT.AND RZ.CC, R3, 0x2711`)
+# had no constructor and disassembly stopped there.
+# nvdisasm 12.6 (SM60/61/62 alike) prints the 32 values as named below.
+#
+# P-code: this module models only the carry of CC (IADD/ISCADD/LEA .CC), not
+# the zero/sign/overflow flags a test reads, so the test is evaluated by the
+# opaque pascal_cc_test(CC, test) and the branch is a real two-way
+# conditional (guard and test both true -> target, else fall through).
+# CC.F never branches.  Only the immediate-target form (bit 5 = 0).
+# ============================================================================
+define pcodeop pascal_cc_test;
+attach names [ pf_0_4_ncc ] [ "F" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM" "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T" "OFF" "LO" "SFF" "LS" "HI" "SFT" "HS" "OFT" "CSM_TA" "CSM_TR" "CSM_MX" "FCSM_TA" "FCSM_TR" "FCSM_MX" "RLE" "RGT" ];
+
+:"BRA"^pt_5f34ceb8d7 "CC."^pf_0_4_ncc,pt_1400f9191d is pred_exec & pf_0_4 & pf_0_4_ncc & pf_5_5=0 & pf_52_63=3620 & pt_1400f9191d & pt_5f34ceb8d7
+{
+    build pred_exec;
+    local c:1 = pascal_cc_test(CC, pf_0_4_ncc:1);
+    if (c == 0) goto inst_next;
+    goto pt_1400f9191d;
+}
+
+:"BRA"^pt_5f34ceb8d7 "CC."^pf_0_4_ncc,pt_1400f9191d is pred_exec & pf_0_4=0 & pf_0_4_ncc & pf_5_5=0 & pf_52_63=3620 & pt_1400f9191d & pt_5f34ceb8d7
+{
+    build pred_exec;
+}

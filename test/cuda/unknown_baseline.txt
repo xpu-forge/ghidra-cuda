@@ -13,29 +13,27 @@
 # maximum or the instruction count falls below the floor, and reports
 # when either improves so the numbers can be tightened.
 #
-# Remaining gaps are Pascal only (sm_60/61/62): FSETP/DSETP/FSET/FCMP
-# destination predicates, sub-word load widths, DADD with an abs-modified
-# source, and a handful of integer ops. Every other architecture decodes
-# its whole corpus cleanly.
+# Every architecture, Pascal included, now decodes its whole corpus with
+# zero UNKNOWN; the Pascal rows below keep their instruction floors.
 #
-atomic_histogram_sm_60 4 138
-atomic_histogram_sm_61 4 138
-atomic_histogram_sm_62 4 138
-branch_heavy_sm_60 4 142
-branch_heavy_sm_61 4 142
-branch_heavy_sm_62 4 142
-fp64_math_sm_60 34 351
-fp64_math_sm_61 34 351
-fp64_math_sm_62 34 351
-matmul_sm_60 1 329
-matmul_sm_61 1 329
-matmul_sm_62 1 329
-tiled_matmul_sm_60 1 135
-tiled_matmul_sm_61 1 135
-tiled_matmul_sm_62 1 135
-warp_reduce_sm_60 5 70
-warp_reduce_sm_61 5 70
-warp_reduce_sm_62 5 70
+atomic_histogram_sm_60 0 138
+atomic_histogram_sm_61 0 138
+atomic_histogram_sm_62 0 138
+branch_heavy_sm_60 0 142
+branch_heavy_sm_61 0 142
+branch_heavy_sm_62 0 142
+fp64_math_sm_60 0 351
+fp64_math_sm_61 0 351
+fp64_math_sm_62 0 351
+matmul_sm_60 0 329
+matmul_sm_61 0 329
+matmul_sm_62 0 329
+tiled_matmul_sm_60 0 135
+tiled_matmul_sm_61 0 135
+tiled_matmul_sm_62 0 135
+warp_reduce_sm_60 0 70
+warp_reduce_sm_61 0 70
+warp_reduce_sm_62 0 70
 #
 # Instruction floors for the clean architectures, so a halt cannot hide
 # behind a zero UNKNOWN count:
