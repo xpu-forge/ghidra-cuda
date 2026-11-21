@@ -66,9 +66,16 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
 
     def compile_() -> None:
         p = subprocess.run(
-            [str(BA.G / "support" / "sleigh"), spec.name], cwd=L, capture_output=True, text=True
+            [str(BA.G / "support" / "sleigh"), spec.name],
+            cwd=L,
+            capture_output=True,
+            text=True,
         )
-        errs = [ln for ln in (p.stdout + p.stderr).splitlines() if re.search(r"^ERROR|^Error", ln)]
+        errs = [
+            ln
+            for ln in (p.stdout + p.stderr).splitlines()
+            if re.search(r"^ERROR|^Error", ln)
+        ]
         if errs:
             raise SystemExit("\n".join(errs[:5]))
 
@@ -79,7 +86,10 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
             mapping = dict(F.LAST)
             sinc.write_text(text_f)
             p = subprocess.run(
-                [str(BA.G / "support" / "sleigh"), spec.name], cwd=L, capture_output=True, text=True
+                [str(BA.G / "support" / "sleigh"), spec.name],
+                cwd=L,
+                capture_output=True,
+                text=True,
             )
             out = p.stdout + p.stderr
             if not re.search(r"^ERROR|^Error", out, re.M):
@@ -131,7 +141,9 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
             txt = {r[0]: r for r in gcheck.check(lid, arch, words)}
             own = dict(zip(words, CT.ctors(lid, arch, words)))
             pc = dict(zip(words, PC.pcode(lid, arch, words)))
-            special = PC.special_offsets([o for _, o in pc.values()] + [o for _, o in hw.values()])
+            special = PC.special_offsets(
+                [o for _, o in pc.values()] + [o for _, o in hw.values()]
+            )
             tags = tag_at(text_f)
             parents = set(mapping.values())
             blame = collections.Counter()
@@ -153,7 +165,9 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
                         kids = [c for c, p_ in mapping.items() if p_ == tg]
                 for c in kids:
                     blame[c] += 1
-            print(f"round {it}: {n} folded, {len(skip)} left out, {sum(blame.values())} word blames")
+            print(
+                f"round {it}: {n} folded, {len(skip)} left out, {sum(blame.values())} word blames"
+            )
             if not blame:
                 break
             skip |= set(blame)
@@ -173,7 +187,9 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
         # and the build's own checks judge it
         sinc.write_text(folded_now)
         compile_()
-        print(f"sm_{arch}: the unfolded grammar does not compile; judging the folds by nvdisasm's text")
+        print(
+            f"sm_{arch}: the unfolded grammar does not compile; judging the folds by nvdisasm's text"
+        )
         return settle_by_text()
     a_txt, a_pc, a_own = measure()
     a_tags = tag_at(text_u)
@@ -183,17 +199,24 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
         text_f, n, mapping = fold_compiled(skip)
         b_txt, b_pc, b_own = measure()
         b_tags = tag_at(text_f)
-        special = PC.special_offsets([o for _, o in a_pc.values()] + [o for _, o in b_pc.values()])
+        special = PC.special_offsets(
+            [o for _, o in a_pc.values()] + [o for _, o in b_pc.values()]
+        )
         blame = collections.Counter()
         for w in words:
             ta, tb = a_txt.get(w), b_txt.get(w)
-            worse = ta is not None and ta[3] in GOOD and (tb is None or tb[3] not in GOOD)
+            worse = (
+                ta is not None and ta[3] in GOOD and (tb is None or tb[3] not in GOOD)
+            )
             if not worse:
                 oa, ob = a_pc[w][1], b_pc[w][1]
                 if oa != ob and not PC.equivalent(oa, ob, special)[0]:
                     # generic before: the new body must act like the hand-written one
-                    worse = not (PC.is_generic(oa) and not PC.is_generic(ob)
-                                 and PC.equivalent(ob, hw[w][1], special)[0])
+                    worse = not (
+                        PC.is_generic(oa)
+                        and not PC.is_generic(ob)
+                        and PC.equivalent(ob, hw[w][1], special)[0]
+                    )
             if not worse:
                 continue
             for own, tags in ((a_own[w], a_tags), (b_own[w], b_tags)):
@@ -204,7 +227,9 @@ def settle_folds(arch: int, words: list[int], rebuild=None) -> set:
                         blame[mapping[t]] += 1
                     elif t in set(mapping.values()):
                         blame[t] += 1
-        print(f"round {it}: {n} folded, {len(skip)} parents skipped, {sum(blame.values())} word blames")
+        print(
+            f"round {it}: {n} folded, {len(skip)} parents skipped, {sum(blame.values())} word blames"
+        )
         if not blame:
             break
         skip |= set(blame)

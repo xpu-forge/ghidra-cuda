@@ -34,7 +34,6 @@ nothing in the unified tools changes until someone merges them:
 
 from __future__ import annotations
 
-
 import semantics as SEM  # noqa: E402
 
 _s, _pset, VALUED, WRITABLE = SEM._s, SEM._pset, SEM.VALUED, SEM.WRITABLE

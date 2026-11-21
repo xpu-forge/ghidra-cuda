@@ -19,7 +19,11 @@ def ctors(lang, arch, words, chunk=None):
         parts = [words[i : i + chunk] for i in range(0, len(words), chunk)]
         jobs = int(os.environ.get("PROBE_GHIDRA_JOBS", "4"))
         with ThreadPoolExecutor(max(1, min(jobs, len(parts)))) as ex:
-            return [r for part in ex.map(lambda ws: ctors(lang, arch, ws), parts) for r in part]
+            return [
+                r
+                for part in ex.map(lambda ws: ctors(lang, arch, ws), parts)
+                for r in part
+            ]
     b, addrs = nv._layout(arch, words)
     with tempfile.TemporaryDirectory(dir=nv.TMP) as d:
         p = Path(d) / "w.bin"

@@ -2316,8 +2316,8 @@
 :"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_ff5dfc1aa9 is pred_exec & pf_39_43=0 & pf_48_63=23511 & pt_0d35957a90 & pt_5866126aa0 & pt_88b7ed400b & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_LEA(pt_0d35957a90, pt_ff5dfc1aa9); }
 
 # LEA R8, R16, R24
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_ff5dfc1aa9,pt_5314c8a923 is pred_exec & pf_48_63=23511 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & pt_ff5dfc1aa9 & e_rcnum & p_ra & p_rdcc & rb { build pred_exec; 
-    
+:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_ff5dfc1aa9,pt_5314c8a923 is pred_exec & pf_48_63=23511 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & pt_ff5dfc1aa9 & e_rcnum & p_ra & p_rdcc & rb { build pred_exec;
+
     p_rdcc = rb + (p_ra << e_rcnum);
  }
 
@@ -2325,8 +2325,8 @@
 :"LEA"^"."^"HI"^pt_08781a41df pt_5866126aa0,pt_677aa15a53,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_28_32=0 & pf_48_63=23519 & pt_08781a41df & pt_5866126aa0 & pt_677aa15a53 & pt_bc53c4a6cb & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_LEA(pt_677aa15a53, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
 
 # LEA.HI R8, R16, R24, R0
-:"LEA"^"."^"HI"^pt_08781a41df pt_5866126aa0,pt_677aa15a53,pt_ff5dfc1aa9,pt_bc53c4a6cb,pt_b5695cd057 is pred_exec & pf_48_63=23519 & pt_08781a41df & pt_5866126aa0 & pt_677aa15a53 & pt_b5695cd057 & pt_bc53c4a6cb & pt_ff5dfc1aa9 & e_lea_shr & e_rc & p_ra & p_rd & rb { build pred_exec; 
-    
+:"LEA"^"."^"HI"^pt_08781a41df pt_5866126aa0,pt_677aa15a53,pt_ff5dfc1aa9,pt_bc53c4a6cb,pt_b5695cd057 is pred_exec & pf_48_63=23519 & pt_08781a41df & pt_5866126aa0 & pt_677aa15a53 & pt_b5695cd057 & pt_bc53c4a6cb & pt_ff5dfc1aa9 & e_lea_shr & e_rc & p_ra & p_rd & rb { build pred_exec;
+
     pas_e_leahi(p_rd, p_ra, rb, e_rc, e_lea_shr);
  }
 
@@ -2334,8 +2334,8 @@
 :"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_42f6781ffa is pred_exec & pf_39_43=0 & pf_48_55=215 & pf_57_63=27 & pt_0d35957a90 & pt_42f6781ffa & pt_5866126aa0 & pt_88b7ed400b { build pred_exec; pt_5866126aa0 = sass_LEA(pt_0d35957a90, pt_42f6781ffa); }
 
 # LEA R24, R8, 0x10
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_42f6781ffa,pt_5314c8a923 is pred_exec & pf_48_55=215 & pf_57_63=27 & pt_0d35957a90 & pt_42f6781ffa & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & e_rcnum & p_imm & p_ra & p_rdcc { build pred_exec; 
-    
+:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_42f6781ffa,pt_5314c8a923 is pred_exec & pf_48_55=215 & pf_57_63=27 & pt_0d35957a90 & pt_42f6781ffa & pt_5314c8a923 & pt_5866126aa0 & pt_88b7ed400b & e_rcnum & p_imm & p_ra & p_rdcc { build pred_exec;
+
     p_rdcc = p_imm + (p_ra << e_rcnum);
  }
 

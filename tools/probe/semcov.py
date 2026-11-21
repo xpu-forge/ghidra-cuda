@@ -84,13 +84,17 @@ def main() -> None:
     sets = []
     for wf in sys.argv[4:]:
         recs = [json.loads(ln) for ln in open(wf)]
-        ws = sorted({model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs})
+        ws = sorted(
+            {model.normalise_seed(r["lo"] | (r["hi"] << 64), arch) for r in recs}
+        )
         sets.append((wf.rsplit("/", 1)[-1], ws))
     if not sets:
         sets.append(("corpus", list(BA.corpus_words(arch))))
     out = {}
     for name, ws in sets:
-        out[name] = summary(f"sm_{arch} (sm_{la} language) {name}", classify(arch, la, ws))
+        out[name] = summary(
+            f"sm_{arch} (sm_{la} language) {name}", classify(arch, la, ws)
+        )
     (config.WORK / f"semcov_sm{arch}.json").write_text(json.dumps(out, indent=0))
 
 

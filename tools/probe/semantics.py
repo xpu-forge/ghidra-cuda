@@ -59,7 +59,9 @@ def contradicted_form(base: str, sel, mods) -> bool:
         from pathlib import Path
 
         f = Path(__file__).resolve().parent / "hw_contradicted_sm80.json"
-        _CONTRA = [m.split(".") for m in json.loads(f.read_text())] if f.exists() else []
+        _CONTRA = (
+            [m.split(".") for m in json.loads(f.read_text())] if f.exists() else []
+        )
     have = set(mods or []) | set(sel or [])
     return any(c[0] == base and set(c[1:]) <= have for c in _CONTRA)
 
@@ -459,13 +461,14 @@ def mods_has(mods, *xs):
     return any(x in mods for x in xs)
 
 
+import tpl_gpu_float as _FLT  # noqa: E402
+import tpl_gpu_half as _HALF  # noqa: E402
+
 # ---- templates fitted on the A100 (sm_80) and by compiler correspondence ----
 # imported last: they use the helpers above
 import tpl_gpu_int as _INT  # noqa: E402
 import tpl_gpu_mem as _MEM  # noqa: E402
 import tpl_ptx_bw as _BW  # noqa: E402
-import tpl_gpu_float as _FLT  # noqa: E402
-import tpl_gpu_half as _HALF  # noqa: E402
 
 
 def _first(*fns):

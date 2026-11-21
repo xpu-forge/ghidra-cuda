@@ -136,7 +136,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
 
 #GEN# :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
 #GEN#                                  & p3a_cpredc & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     goto bra_target;
@@ -213,7 +213,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 
 #GEN# :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
 #GEN#                                  & p3a_cpredc & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     goto bra_target;
@@ -227,7 +227,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # lane mask is not modelled beyond "some lanes take this branch".
 #GEN# :BRA.DIV p3a_cpredc^bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
 #GEN#                                   & p3a_cpredc & bra_umask & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     local take:1 = BranchDivergent(bra_umask);
@@ -236,7 +236,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 
 #GEN# :BRA.CONV p3a_cpredc^bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
 #GEN#                                   & p3a_cpredc & bra_umask & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     local take:1 = BranchDivergent(bra_umask);
@@ -251,7 +251,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # Terminates the current thread
 
 #GEN# :EXIT p3a_cpred  is pred_exec & op_full=0x94D & p3a_cpred
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     return [pc];
@@ -278,7 +278,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # corpus contains no 0x943 on sm_90+, so the Hopper split-displacement model
 # for this opcode was inferred, never observed.
 #GEN# :CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     local target:8 = zext(imm32_disp);
@@ -294,7 +294,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifdef SPLIT_BRANCH_OFFSET
 
 #GEN# :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     call bra_target;
@@ -351,7 +351,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 #GEN# :"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target
 #GEN#         is pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
 #GEN#          & p3a_cpredc & rs1 & p3a_ret_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     call p3a_ret_target;
@@ -360,7 +360,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 #GEN# :"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target
 #GEN#         is pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
 #GEN#          & p3a_cpredc & rs1 & p3a_ret_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     call p3a_ret_target;
@@ -375,7 +375,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # 0 for every one. Direct `call` so Ghidra builds a real call edge
 # and creates the function.
 #GEN# :CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     call bra_target;
@@ -415,7 +415,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 #GEN# :"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
 #GEN#         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
 #GEN#          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     return [pc];
@@ -424,7 +424,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 #GEN# :"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
 #GEN#         is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
 #GEN#          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     return [pc];
@@ -653,7 +653,7 @@ bssy_target: reloc   is imm32
 
 #GEN# :BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
 #GEN#                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     BarrierSync(bar_bidx);
@@ -661,7 +661,7 @@ bssy_target: reloc   is imm32
 
 #GEN# :BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target   is pred_exec & op_full=0x945
 #GEN#                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     BarrierSync(bar_bidx);
@@ -677,7 +677,7 @@ bssy_target: reloc   is imm32
 # barrier registers match nvdisasm.
 #GEN# :BSYNC p3a_cpredc^bar_bidx     is pred_exec & op_full=0x941
 #GEN#                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     BarrierSync(bar_bidx);
@@ -685,7 +685,7 @@ bssy_target: reloc   is imm32
 
 #GEN# :BSYNC.RECONVERGENT p3a_cpredc^bar_bidx   is pred_exec & op_full=0x941
 #GEN#                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     BarrierSync(bar_bidx);
@@ -695,7 +695,7 @@ bssy_target: reloc   is imm32
 # YIELD — Yield Execution
 # ============================================================================
 #GEN# :YIELD p3a_cpred is pred_exec & op_full=0x946 & p3a_cpred
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     Yield();
@@ -714,7 +714,7 @@ bssy_target: reloc   is imm32
 # `BREAK.RECONVERGENT` therefore renders as plain `BREAK` -- an omitted
 # modifier rather than a guessed one.
 #GEN# :BREAK p3a_cpredc^bar_bidx     is pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN# }

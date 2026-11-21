@@ -292,7 +292,9 @@ class Library:
         sep = "\u0000"
         # a pattern macro ($(I2I_HEAD)) is spelled out: it may carry the guard
         pattern = re.sub(
-            r"\$\((\w+)\)", lambda m: self.defines.get(m.group(1), m.group(0)), c.pattern
+            r"\$\((\w+)\)",
+            lambda m: self.defines.get(m.group(1), m.group(0)),
+            c.pattern,
         )
         if "$(" in pattern:
             return None

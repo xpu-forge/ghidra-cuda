@@ -223,7 +223,9 @@ def _drop_generic_copies(dst: Path, arch: int) -> None:
     with a generic body where a constructor with real p-code shows the same
     text: the copy only narrows the pattern there, and shadows that
     constructor (a real copy on the same root)."""
-    generic = re.compile(r"\s*build pred_exec;(\s*\w+ = )?\s*sass_\w+\([^;]*\);\s*\}\s*")
+    generic = re.compile(
+        r"\s*build pred_exec;(\s*\w+ = )?\s*sass_\w+\([^;]*\);\s*\}\s*"
+    )
     parts = list(dst.glob(f"sass_gen_sm{arch}_part*.sinc"))
     # the displays some constructor with real p-code shows: a copy whose
     # display none shows renders words the others render differently
@@ -231,7 +233,9 @@ def _drop_generic_copies(dst: Path, arch: int) -> None:
         ln.split(" is ", 1)[0]
         for p in parts
         for ln in p.read_text().split("\n")
-        if ln.startswith(":") and " is " in ln and not generic.fullmatch(ln.partition("{")[2])
+        if ln.startswith(":")
+        and " is " in ln
+        and not generic.fullmatch(ln.partition("{")[2])
     }
     for p in parts:
         lines = p.read_text().split("\n")
@@ -266,7 +270,7 @@ def _ctors(lines: list[str]) -> list[tuple[str, str]]:
             if depth <= 0:
                 break
         head = lines[i].split("{", 1)[0]
-        out.append((head, "\n".join(lines[i:j])[len(head):]))
+        out.append((head, "\n".join(lines[i:j])[len(head) :]))
         i = j
     return out
 
@@ -306,14 +310,17 @@ def _relax_ne(xt: list[str], dst: Path, arch: int) -> list[str]:
     real = {
         m.group(1)
         for p in dst.glob("sass_*.sinc")
-        if p.name.startswith(f"sass_gen_sm{arch}_part") or not p.name.startswith("sass_gen")
+        if p.name.startswith(f"sass_gen_sm{arch}_part")
+        or not p.name.startswith("sass_gen")
         for head, body in _ctors(p.read_text().splitlines())
         if not re.search(r"\bsass_\w+\(", body) and (m := mn.match(head))
     }
 
     def rest(ln: str, tok: str) -> frozenset[str]:
         cs = ln.split("{", 1)[0].split(" is ", 1)[1].split("&")
-        return frozenset(c.strip() for c in cs if re.search("[=<>]", c) and c.strip() != tok)
+        return frozenset(
+            c.strip() for c in cs if re.search("[=<>]", c) and c.strip() != tok
+        )
 
     eq = {
         (m.group(0), rest(ln, m.group(0)))
@@ -326,7 +333,9 @@ def _relax_ne(xt: list[str], dst: Path, arch: int) -> list[str]:
         if ln.startswith(":") and " is " in ln:
             for f, v in re.findall(r"\b(lx_\d+_\d+)!=(\d+)\b", ln.split("{", 1)[0]):
                 m = mn.match(ln)
-                if (f"{f}={v}", rest(ln, f"{f}!={v}")) in eq or (m and m.group(1) not in real):
+                if (f"{f}={v}", rest(ln, f"{f}!={v}")) in eq or (
+                    m and m.group(1) not in real
+                ):
                     ln = re.sub(rf" {f}!={v} &", "", ln, count=1)
         out.append(ln)
     return out

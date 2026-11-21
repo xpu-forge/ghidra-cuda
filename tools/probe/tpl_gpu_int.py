@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import re
 
-from semantics import VALUED, WRITABLE, _pset, _s  # noqa: E402,F401
 import semantics as _SEM  # noqa: E402
+from semantics import VALUED, WRITABLE, _pset, _s  # noqa: E402,F401
 
 # tokens that name operands or operand decorations, not modifiers
 _OPERANDISH = re.compile(r"^(U?R\d+|U?RZ|!?U?P\d|!?U?PT|reuse|[-~!|]|SR_\w*)$")

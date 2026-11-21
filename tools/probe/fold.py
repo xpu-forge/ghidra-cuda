@@ -25,7 +25,9 @@ import re
 
 LAST: dict[str, str] = {}  # folded child tag -> parent tag, of the last fold_text
 TABLES: dict[str, str] = {}  # suffix table -> parent tag, of the last fold_text
-PINS: dict[str, set[str]] = {}  # folded child tag -> the fields it fixed, pf_<lo>_<hi>=<v>
+PINS: dict[str, set[str]] = (
+    {}
+)  # folded child tag -> the fields it fixed, pf_<lo>_<hi>=<v>
 CAND: dict[str, str] = {}  # child tag -> parent, folded or left by the skip list
 
 
@@ -100,7 +102,9 @@ def _ancestors(tag: str, ctors) -> list[str]:
             out.append(t)
 
 
-def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[str, int]:
+def fold_text(
+    text: str, mnemonics: str, skip: set[str] | None = None
+) -> tuple[str, int]:
     """The folded grammar text and the number of constructors folded.  The
     skip list names parents left unfolded, or single children left out of
     their parent's fold."""
@@ -122,7 +126,9 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
             head_ = ln.split("{", 1)[0]
             for a_, b_ in re.findall(r"\bpf_(\d+)_(\d+)", head_):
                 tabbits[mt.group(1)] |= set(range(int(a_), int(b_) + 1))
-            tabrefs[mt.group(1)] |= set(re.findall(r"\b(pt_\w+)\b", head_[len(mt.group(0)):]))
+            tabrefs[mt.group(1)] |= set(
+                re.findall(r"\b(pt_\w+)\b", head_[len(mt.group(0)) :])
+            )
 
     def allbits(t, seen=None):
         seen = seen if seen is not None else set()
@@ -223,7 +229,7 @@ def fold_text(text: str, mnemonics: str, skip: set[str] | None = None) -> tuple[
             continue  # only same-text pieces: the parent takes their words
         name = f"sfx{n}_" + re.sub(r"\W", "_", ptag)
         TABLES[name] = ptag
-        out[pi] = ":" + base.group(1) + "^" + name + out[pi][1 + len(base.group(1)):]
+        out[pi] = ":" + base.group(1) + "^" + name + out[pi][1 + len(base.group(1)) :]
         head, body = out[pi].split("{", 1)
         out[pi] = head.rstrip() + f" & {name} {{" + body
         seen = set()

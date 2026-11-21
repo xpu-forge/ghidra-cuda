@@ -77,14 +77,14 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 #GEN#                           is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
 #GEN#                            & r2x_depbar_form=1 & r2x_depbar_set=0
 #GEN#                            & r2x_depbar_sb & r2x_depbar_sbn & depbar_cnt
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     DepBarrierLE(r2x_depbar_sbn:1, depbar_cnt);
 #GEN# }
 
 #GEN# :DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
 #GEN#                            & r2x_depbar_form=0
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     DepBarrier();
 #GEN# }
@@ -191,7 +191,7 @@ shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
 #GEN# :"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm
 #GEN#                         is pred_exec & op_full=0xF89 & shfl_mode
 #GEN#                          & hi_pd & rd & rs1 & shfl_b_imm & shfl_c_imm
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = ShflSync(rs1, shfl_b_imm, shfl_c_imm);
@@ -346,7 +346,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
 #GEN# :"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src
 #GEN#                              is pred_exec & op_full=0x2BD & g_pd_raw=7
 #GEN#                               & uflo_t & uflo_sh & ureg_d & uflo_src
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     build uflo_src;
@@ -356,7 +356,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
 #GEN# :"FLO"^uflo_t^uflo_sh rd, uflo_src
 #GEN#                              is pred_exec & op_full=0xD00 & g_pd_raw=7
 #GEN#                               & uflo_t & uflo_sh & rd & uflo_src
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     build uflo_src;
@@ -623,7 +623,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 #   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
 #GEN# :CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
 #GEN#                               & hi_redux_mode=0x02
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     ureg_d = Redux(rs1);
@@ -631,7 +631,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 
 #GEN# :CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
 #GEN#                               & hi_redux_mode=0x82
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     ureg_d = Redux(rs1);
@@ -652,7 +652,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # before this.  (The uniform-source form at 0xD09 already reads ureg_s2, which
 # is the same slot.)
 #GEN# :POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = popcount(rs2);
@@ -693,7 +693,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 #GEN#                            is pred_exec & op_full=0x419
 #GEN#                             & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
 #GEN#                             & rd & rs1 & hi_rs & imm32u_disp
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     local n:4 = hi_rs & 0x3f;
@@ -706,7 +706,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # MEMBAR — Memory Barrier (opcode 0x992)
 # ============================================================================
 #GEN# :MEMBAR                    is pred_exec & op_full=0x992
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     MemBar();
@@ -716,7 +716,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # ERRBAR — Error Barrier (opcode 0x9AB)
 # ============================================================================
 #GEN# :ERRBAR                    is pred_exec & op_full=0x9AB
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     ErrBar();
@@ -726,7 +726,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # CCTL — Cache Control (opcode 0x98F)
 # ============================================================================
 #GEN# :CCTL                      is pred_exec & op_full=0x98F
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     CacheCtl();
@@ -758,7 +758,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # measured one.  (The register-source POPC at 0x309, seen in the corpus,
 # does read rs1, and is correct as written further up this file.)
 #GEN# :POPC rd, ureg_s2         is pred_exec & op_full=0xD09 & rd & ureg_s2
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = popcount(ureg_s2);
@@ -777,7 +777,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 #GEN# :"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm
 #GEN#                         is pred_exec & op_full=0x589 & shfl_mode
 #GEN#                          & hi_pd & rd & rs1 & rs2 & shfl_c_imm
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = ShflSync(rs1, rs2, shfl_c_imm);
@@ -788,7 +788,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 #GEN# :"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
 #GEN#                         is pred_exec & op_full=0x389 & shfl_mode
 #GEN#                          & hi_pd & rd & rs1 & rs2 & hi_rs
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = ShflSync(rs1, rs2, hi_rs);
@@ -818,7 +818,7 @@ define pcodeop B2rResult;
 
 #GEN# :"B2R.RESULT" rd, hi_pd   is pred_exec & op_full=0x31C & r2x_b2r_mode=1
 #GEN#                            & rd & hi_pd
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = B2r(0:4);
@@ -829,7 +829,7 @@ define pcodeop B2rResult;
 # WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
 # ============================================================================
 #GEN# :WARPSYNC p3m_wpred^rs2   is pred_exec & op_full=0x348 & p3m_wpred & rs2
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     WarpSync(rs2:4);
@@ -945,7 +945,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 #GEN# :"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp
 #GEN#                            is pred_exec & op_full=0x81A
 #GEN#                             & sgxt_w & sgxt_t & rd & rs1 & imm32u_disp
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = SignExtractBits(rs1, imm32u_disp);
@@ -982,7 +982,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 # labelled with a modifier set nothing in the corpus supports.
 #GEN# :BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
 #GEN#                                & bmov_bhi=0 & hi_stg_flag_bit84=1
-#GEN# 
+#GEN#
 #GEN# {
 #GEN#     build pred_exec;
 #GEN#     rd = Bmov(bmov_bidx);

@@ -22,7 +22,9 @@ def headless(cmd: list[str], d: str | Path, out: Path) -> subprocess.CompletedPr
     import fail with "Permission denied"."""
     jtmp = Path(d) / "jtmp"
     jtmp.mkdir(exist_ok=True)
-    env = dict(os.environ, _JAVA_OPTIONS=f"-Djava.awt.headless=true -Djava.io.tmpdir={jtmp}")
+    env = dict(
+        os.environ, _JAVA_OPTIONS=f"-Djava.awt.headless=true -Djava.io.tmpdir={jtmp}"
+    )
     for _try in range(2):
         r = subprocess.run(cmd, capture_output=True, text=True, env=env)
         if out.exists():

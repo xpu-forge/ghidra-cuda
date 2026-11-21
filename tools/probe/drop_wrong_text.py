@@ -103,7 +103,9 @@ def main(arch: int) -> None:
             text=True,
         )
         return "\n".join(
-            ln for ln in (p.stdout + p.stderr).splitlines() if re.search(r"^Error|ERROR", ln)
+            ln
+            for ln in (p.stdout + p.stderr).splitlines()
+            if re.search(r"^Error|ERROR", ln)
         )
 
     nvtext = {int(r[0], 16): r[1] for r in rows}
@@ -133,11 +135,15 @@ def main(arch: int) -> None:
             sinc.write_text("\n".join(lines[: at[0]] + lines[at[1] :]))
             errs = compile_()
             now = score() if not errs else {}
-            worse = [
-                w for w, v in base.items() if v in GOOD and now.get(w) not in GOOD
-            ] if now else ["compile"]
+            worse = (
+                [w for w, v in base.items() if v in GOOD and now.get(w) not in GOOD]
+                if now
+                else ["compile"]
+            )
             fixed = sum(
-                1 for w, v in base.items() if v in ("diff", "none") and now.get(w) in GOOD
+                1
+                for w, v in base.items()
+                if v in ("diff", "none") and now.get(w) in GOOD
             ) + sum(1 for w, v in base.items() if v == "diff" and now.get(w) == "none")
             if worse or not fixed:
                 sinc.write_text(text)

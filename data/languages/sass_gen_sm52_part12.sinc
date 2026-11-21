@@ -1,5 +1,5 @@
-:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_6940f638aa,pt_5314c8a923 is pred_exec & pf_48_63=19415 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_6940f638aa & pt_88b7ed400b & e_rcnum & p_cbuf & p_ra & p_rdcc { build pred_exec; 
-    
+:"LEA"^pt_88b7ed400b pt_5866126aa0,pt_0d35957a90,pt_6940f638aa,pt_5314c8a923 is pred_exec & pf_48_63=19415 & pt_0d35957a90 & pt_5314c8a923 & pt_5866126aa0 & pt_6940f638aa & pt_88b7ed400b & e_rcnum & p_cbuf & p_ra & p_rdcc { build pred_exec;
+
     p_rdcc = p_cbuf + (p_ra << e_rcnum);
  }
 
@@ -1213,8 +1213,8 @@
 :"ATOMS"^"."^pt_bcef385088^"."^"64" pt_77091e3c20,pt_2e0da780b5,pt_b27402261d,pt_b784cf216c is pf_25_27=7 & pf_20_24=31 & pf_28_29=0 & pf_54_54=1 & pred_exec & pf_8_15=255 & pf_52_53=1 & pf_55_63=476 & pt_2e0da780b5 & pt_77091e3c20 & pt_b27402261d & pt_b784cf216c & pt_bcef385088 { build pred_exec; pt_77091e3c20 = sass_ATOMS(pt_2e0da780b5); }
 
 # RET
-:"RET" is pred_exec & pf_0_4=15 & pf_52_63=3634 { build pred_exec; 
-    
+:"RET" is pred_exec & pf_0_4=15 & pf_52_63=3634 { build pred_exec;
+
     return [pc];
  }
 
@@ -1222,9 +1222,9 @@
 :"LONGJMP" is pred_exec & pf_0_4=15 & pf_52_63=3633 { build pred_exec; sass_LONGJMP(); }
 
 # BRK
-:"BRK" is pred_exec & pf_0_4=15 & pf_52_63=3636 { build pred_exec; 
-    
-    
+:"BRK" is pred_exec & pf_0_4=15 & pf_52_63=3636 { build pred_exec;
+
+
  }
 
 # SAM
@@ -1261,8 +1261,8 @@
 :"PRMT"^pt_457e5ed49a pt_77091e3c20,pt_c3d06a687e,pt_42f6781ffa,pt_bc53c4a6cb is pred_exec & pf_52_55=12 & pf_57_63=27 & pt_42f6781ffa & pt_457e5ed49a & pt_77091e3c20 & pt_bc53c4a6cb & pt_c3d06a687e { build pred_exec; pt_77091e3c20 = sass_PRMT(pt_c3d06a687e, pt_42f6781ffa, pt_bc53c4a6cb); }
 
 # DMUL R40, R8, R8
-:"DMUL"^pt_ad182268f0 pt_5866126aa0,pt_c3d06a687e,pt_e58e113e2f is pred_exec & pf_51_63=2960 & pt_5866126aa0 & pt_ad182268f0 & pt_c3d06a687e & pt_e58e113e2f & phw_pb_ra_p & phw_pb_rb_p & phw_pb_rd_p { build pred_exec; 
-    
+:"DMUL"^pt_ad182268f0 pt_5866126aa0,pt_c3d06a687e,pt_e58e113e2f is pred_exec & pf_51_63=2960 & pt_5866126aa0 & pt_ad182268f0 & pt_c3d06a687e & pt_e58e113e2f & phw_pb_ra_p & phw_pb_rb_p & phw_pb_rd_p { build pred_exec;
+
     phw_pb_rd_p = phw_pb_ra_p f* phw_pb_rb_p;
  }
 
@@ -1276,8 +1276,8 @@
 :"VOTE"^"."^pt_cbf0c1cdc6 pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_7=255 & pf_51_63=2587 & pt_7a71b195b3 & pt_cbf0c1cdc6 & pt_f3d39c6529 { build pred_exec; pt_f3d39c6529 = sass_VOTE(pt_7a71b195b3); }
 
 # VOTE.ALL R254, P0, P0
-:"VOTE"^"."^"ALL" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=0 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec; 
-    
+:"VOTE"^"."^"ALL" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=0 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec;
+
     local pv:1 = p_psrc;
     local pv4:4 = zext(pv);
     local m:4 = Vote(pv4);
@@ -1287,8 +1287,8 @@
  }
 
 # VOTE.ALL R254, P0, P0
-:"VOTE"^"."^"ANY" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=1 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec; 
-    
+:"VOTE"^"."^"ANY" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=1 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec;
+
     local pv:1 = p_psrc;
     local pv4:4 = zext(pv);
     local m:4 = Vote(pv4);
@@ -1297,8 +1297,8 @@
  }
 
 # VOTE.ALL R254, P0, P0
-:"VOTE"^"."^"EQ" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=2 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec; 
-    
+:"VOTE"^"."^"EQ" pt_b3e2cf0093,pt_f3d39c6529,pt_7a71b195b3 is pred_exec & pf_0_0=0 & pf_48_49=2 & pf_51_63=2587 & pt_7a71b195b3 & pt_b3e2cf0093 & pt_f3d39c6529 & p_psrc & p_rd & p_vote_pd { build pred_exec;
+
     local pv:1 = p_psrc;
     local pv4:4 = zext(pv);
     local m:4 = Vote(pv4);

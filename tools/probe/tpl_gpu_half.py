@@ -146,16 +146,36 @@ def _h2f(h: str, k: str) -> str:
 # ---------------------------------------------------------------- packed halves
 # sm_80 slots of the packed-half register sources: register field ->
 # (negate/absolute group field, swizzle group field)
-H_SLOTS = {"pf_24_31": ("pf_72_73", "pf_73_75"), "pf_32_39": ("pf_62_63", "pf_60_62"),
-           "pf_64_71": ("pf_83_84", "pf_81_83")}
+H_SLOTS = {
+    "pf_24_31": ("pf_72_73", "pf_73_75"),
+    "pf_32_39": ("pf_62_63", "pf_60_62"),
+    "pf_64_71": ("pf_83_84", "pf_81_83"),
+}
 # tokens the template models; anything else printed by the form makes it generic
-KNOWN = {"-", "|", "-|", "F32", "H0_H0", "H1_H1", "SAT", "FTZ", "FMZ", "BF16_V2", "RELU", "MMA",
-         "reuse", "RZ", "PT"}
+KNOWN = {
+    "-",
+    "|",
+    "-|",
+    "F32",
+    "H0_H0",
+    "H1_H1",
+    "SAT",
+    "FTZ",
+    "FMZ",
+    "BF16_V2",
+    "RELU",
+    "MMA",
+    "reuse",
+    "RZ",
+    "PT",
+}
 REG_TOK = re.compile(r"^(R\d+|RZ|P\d|PT)$")
 # the threshold below which a result is tiny before rounding: the
 # smallest normal less half a unit of the format's precision
-TINY = {"f16": "0x3f0ffe0000000000",   # 2^-14 - 2^-26
-        "bf16": "0x380ff00000000000"}  # 2^-126 - 2^-135
+TINY = {
+    "f16": "0x3f0ffe0000000000",  # 2^-14 - 2^-26
+    "bf16": "0x380ff00000000000",
+}  # 2^-126 - 2^-135
 # the field group whose values print a .F32 destination (with .SAT)
 DEST_F32_FIELDS = {"pf_77_78", "pf_76_78", "pf_78_78"}
 ONE = {"f16": 0x3C00, "bf16": 0x3F80}
@@ -175,9 +195,22 @@ def _lanes(sel: dict, src, k: str, fmts: list[str]) -> tuple[str, set] | None:
     h0 = _terms(sel, "H0_H0", swf) or "0:1"
     h1 = _terms(sel, "H1_H1", swf) or "0:1"
     fs = _terms(sel, "F32", swf) or "0:1"
-    ab = " || ".join(x for x in (_terms(sel, "|", negf), _terms(sel, "|", swf),
-                                 _terms(sel, "-|", negf)) if x) or "0:1"
-    ng = " || ".join(x for x in (_terms(sel, "-", negf), _terms(sel, "-|", negf)) if x) or "0:1"
+    ab = (
+        " || ".join(
+            x
+            for x in (
+                _terms(sel, "|", negf),
+                _terms(sel, "|", swf),
+                _terms(sel, "-|", negf),
+            )
+            if x
+        )
+        or "0:1"
+    )
+    ng = (
+        " || ".join(x for x in (_terms(sel, "-", negf), _terms(sel, "-|", negf)) if x)
+        or "0:1"
+    )
     body += (
         f" local lo{k}:2 = x{k}:2; local hi{k}:2 = x{k}(2);"
         f" local s0{k}:1 = {h0}; local s1{k}:1 = {h1}; local sf{k}:1 = {fs};"
@@ -286,17 +319,26 @@ def harith(base: str, sel: dict, ops, reg_fields=None) -> str | None:
         elif kinds[i] == "pred":
             return _no("a predicate operand")
         elif rf.get(names[i]) is None:
-            return _no("a source the body cannot read (constant bank, uniform register or a fixed register)")
+            return _no(
+                "a source the body cannot read (constant bank, uniform register or a fixed register)"
+            )
         else:
-            return _no(f"a source register field outside the sm_80 slots: {rf.get(names[i])}")
+            return _no(
+                f"a source register field outside the sm_80 slots: {rf.get(names[i])}"
+            )
     if len(srcs) != nsrc:
         return _no("operand count")
     if len({s[2] for s in srcs if s[0] == "reg"}) != sum(s[0] == "reg" for s in srcs):
         return _no("two sources in one register field")
     bfs = _tok(sel, "BF16_V2")
-    if STRICT_BF16 and bfs != "0:1" and any(
-            _tok(sel, t) != "0:1" for t in ("FTZ", "FMZ", "SAT", "F32")):
-        return _no("a .BF16_V2 encoding with .FTZ/.FMZ/.SAT/.F32, which never completed on the GPU")
+    if (
+        STRICT_BF16
+        and bfs != "0:1"
+        and any(_tok(sel, t) != "0:1" for t in ("FTZ", "FMZ", "SAT", "F32"))
+    ):
+        return _no(
+            "a .BF16_V2 encoding with .FTZ/.FMZ/.SAT/.F32, which never completed on the GPU"
+        )
     fmts = ["f16"] if bfs == "0:1" else ["bf16"] if bfs == "1:1" else ["f16", "bf16"]
     S = {t: _tok(sel, t) for t in ("FTZ", "FMZ", "SAT", "RELU")}
     body, used = f" local bfo:1 = {bfs};", set()
@@ -306,7 +348,11 @@ def harith(base: str, sel: dict, ops, reg_fields=None) -> str | None:
         used |= r[1]
     # .F32 printed by a group that is no used source's swizzle: the destination
     swz = {H_SLOTS[s[2]][1] for s in srcs if s[0] == "reg"}
-    dterms = [t for t in (sel.get("F32") or "").split(" || ") if t and not any(f"(({f}:4" in t for f in swz)]
+    dterms = [
+        t
+        for t in (sel.get("F32") or "").split(" || ")
+        if t and not any(f"(({f}:4" in t for f in swz)
+    ]
     d32 = " || ".join(dterms) or "0:1"
     if sel.get("F32") == "1:1":
         return _no("a fixed .F32 whose operand the selectors do not say")
@@ -314,11 +360,15 @@ def harith(base: str, sel: dict, ops, reg_fields=None) -> str | None:
     for t in dterms:
         fl = set(re.findall(r"\b(pf_\d+_\d+):4", t))
         if fl & allswz or not fl & DEST_F32_FIELDS:
-            return _no("a .F32 term in a field that is neither a used source swizzle nor the destination group")
+            return _no(
+                "a .F32 term in a field that is neither a used source swizzle nor the destination group"
+            )
     # every modifier term must read a field the body accounts for
     dfields = _first_fields({"F32": d32}, ["F32"])
     if not _first_fields(sel, ["-", "|", "-|", "H0_H0", "H1_H1"]) <= used:
-        return _no("a negate/absolute/swizzle term in a field no source slot accounts for")
+        return _no(
+            "a negate/absolute/swizzle term in a field no source slot accounts for"
+        )
     if not _first_fields(sel, ["F32"]) <= used | dfields:
         return _no("a .F32 term in an unaccounted field")
     body += (
@@ -363,13 +413,19 @@ def harith(base: str, sel: dict, ops, reg_fields=None) -> str | None:
                 f" r{kk} = zext(!nn{kk}) * r{kk} + zext(nn{kk}) * 0x7fff;"
             )
             rs.append(f"r{kk}")
-        body += f" local r{j}:2 = " + (rs[0] if len(rs) == 1 else f"zext(!bfo) * {rs[0]} + zext(bfo) * {rs[1]}") + ";"
+        body += (
+            f" local r{j}:2 = "
+            + (rs[0] if len(rs) == 1 else f"zext(!bfo) * {rs[0]} + zext(bfo) * {rs[1]}")
+            + ";"
+        )
     # .F32: lane 0's result widened to a float
     body += _h2f("r0", "w") + (
         " local q0:4 = zext(!bfo) * gw + zext(bfo) * (zext(r0) << 16);"
         " local qn:1 = (q0 & 0x7fffffff) > 0x7f800000; q0 = zext(!qn) * q0 + zext(qn) * 0x7fffffff;"
     )
-    body += f" {names[0]} = zext(d32) * q0 + zext(!d32) * ((zext(r1) << 16) | zext(r0));"
+    body += (
+        f" {names[0]} = zext(d32) * q0 + zext(!d32) * ((zext(r1) << 16) | zext(r0));"
+    )
     return body
 
 

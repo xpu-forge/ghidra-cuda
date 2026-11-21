@@ -144,5 +144,7 @@ def apply(dst: Path, arch: int) -> int:
                 n += 1
                 break
         else:
-            raise SystemExit(f"sm_{arch}: width-copy form not found: {rule0['comment']}")
+            raise SystemExit(
+                f"sm_{arch}: width-copy form not found: {rule0['comment']}"
+            )
     return n

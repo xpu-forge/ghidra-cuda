@@ -389,8 +389,12 @@ def main(arch: int):
 
         sk = BA.config.WORK / f"fold_skip_sass_gen_sm{arch}.txt"
         for _ in range(12):
-            lines_ = [int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)]
-            par, traced = F.parents_at((L / f"sass_gen_sm{arch}.sinc").read_text(), lines_)
+            lines_ = [
+                int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)
+            ]
+            par, traced = F.parents_at(
+                (L / f"sass_gen_sm{arch}.sinc").read_text(), lines_
+            )
             if not par or not traced:
                 break
             old = set(sk.read_text().split()) if sk.exists() else set()
@@ -1059,14 +1063,18 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
         if set(bad) == last:
             # making them generic changed nothing: another round (an hour
             # on Blackwell) would only find them again
-            print(f"the same {len(bad)} forms act differently again: {sorted(bad)[:20]}")
+            print(
+                f"the same {len(bad)} forms act differently again: {sorted(bad)[:20]}"
+            )
             break
         last = set(bad)
         # a float form wrong only in some rounding modes (FFMA, FADD on .RM)
         # is split by its mode once, while a later round still checks the
         # pieces; the modes it is right in keep the body
         split = {
-            t for t in bad if it < 2 and "@" not in t and split_by_mode(E, t, _c, rounding_only=True)
+            t
+            for t in bad
+            if it < 2 and "@" not in t and split_by_mode(E, t, _c, rounding_only=True)
         }
         print(
             f"{len(bad)} forms still act differently: {len(split)} split by rounding mode, "

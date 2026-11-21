@@ -461,7 +461,9 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     eq = PC.equivalent_many([(g, h) for _w, _t, _tag, g, h in todo], special)
     for (w, t, tag, gops, hops), (ok, why) in zip(todo, eq):
         mn_ = t.split()[1] if t.startswith("@") else t.split()[0]
-        if mn_ in _contradicted() and not (mn_ in _handwritten_ok() and tag not in TRUSTED):
+        if mn_ in _contradicted() and not (
+            mn_ in _handwritten_ok() and tag not in TRUSTED
+        ):
             # the A100 contradicts both the template and the hand-written body
             # of this mnemonic: no body is right, whichever the form has
             ok, why = False, ("contradicted on the A100",)

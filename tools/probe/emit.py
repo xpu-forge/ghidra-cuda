@@ -850,9 +850,7 @@ class Emitter:
         syms = []
         for g in m.groups:
             for si, (lo, hi) in enumerate(g.segments):
-                parts = (
-                    self._comma_parts(g, si, a0, lo, hi) if self.ctrl_slot else None
-                )
+                parts = self._comma_parts(g, si, a0, lo, hi) if self.ctrl_slot else None
                 if parts:
                     # (64-bit words) one segment that prints several operands
                     # ("RZ, R96"): a sub-table per operand, so Ghidra counts
@@ -1664,7 +1662,9 @@ class Emitter:
             with open(path_prefix + ".unfolded", "w") as f:
                 f.write(text)
             name = os.path.basename(path_prefix)
-            sk = os.path.join(os.environ.get("PROBE_WORK", "."), f"fold_skip_{name}.txt")
+            sk = os.path.join(
+                os.environ.get("PROBE_WORK", "."), f"fold_skip_{name}.txt"
+            )
             skip = set(open(sk).read().split()) if os.path.exists(sk) else set()
             text, _n = F.fold_text(text, fold_re, skip)
         with open(path_prefix + ".sinc", "w") as f:
