@@ -1,7 +1,6 @@
 """Which constructor (file:line, plus sub-constructors) Ghidra used per word."""
 
 import os
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -9,7 +8,18 @@ import ghd
 import nv
 
 
-def ctors(lang, arch, words):
+def ctors(lang, arch, words, chunk=None):
+    """(rendering, [constructor location, ...]) per word.  With chunk, the
+    words go to concurrent Ghidra processes (PROBE_GHIDRA_JOBS at a time),
+    each laying its chunk out from address 0: renderings of PC-relative
+    operands then differ from one whole run, the locations do not."""
+    if chunk and len(words) > chunk:
+        from concurrent.futures import ThreadPoolExecutor
+
+        parts = [words[i : i + chunk] for i in range(0, len(words), chunk)]
+        jobs = int(os.environ.get("PROBE_GHIDRA_JOBS", "4"))
+        with ThreadPoolExecutor(max(1, min(jobs, len(parts)))) as ex:
+            return [r for part in ex.map(lambda ws: ctors(lang, arch, ws), parts) for r in part]
     b, addrs = nv._layout(arch, words)
     with tempfile.TemporaryDirectory(dir=nv.TMP) as d:
         p = Path(d) / "w.bin"
@@ -36,12 +46,7 @@ def ctors(lang, arch, words):
             str(out),
             "-deleteProject",
         ]
-        r = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
-        )
+        r = ghd.headless(cmd, d, out)
         if not out.exists():
             why = [
                 ln

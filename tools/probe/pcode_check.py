@@ -13,7 +13,6 @@ import math
 import os
 import re
 import struct
-import subprocess
 import tempfile
 import zlib
 from pathlib import Path
@@ -319,6 +318,8 @@ def special_offsets(oplists):
 
 def equivalent(a, b, special, seeds=8):
     """Same effect on `seeds` random states?  Returns (bool, first difference)."""
+    if a == b:
+        return True, None
     for k in range(seeds):
         ra, ea = run(a, k, special)
         rb, eb = run(b, k, special)
@@ -331,11 +332,36 @@ def equivalent(a, b, special, seeds=8):
     return True, None
 
 
+_EQ_SPECIAL: list = []
+
+
+def _eq_init(special) -> None:
+    _EQ_SPECIAL[:] = [special]
+
+
+def _eq_one(pair):
+    return equivalent(pair[0], pair[1], _EQ_SPECIAL[0])
+
+
+def equivalent_many(pairs: list, special) -> list:
+    """equivalent() for each (a, b), over PROBE_EQ_JOBS processes: the
+    interpreter takes milliseconds a word, and a check covers up to a few
+    hundred thousand words."""
+    jobs = int(os.environ.get("PROBE_EQ_JOBS", "16"))
+    if jobs <= 1 or len(pairs) < 2000:
+        return [equivalent(a, b, special) for a, b in pairs]
+    import multiprocessing as mp
+
+    with mp.get_context("fork").Pool(jobs, _eq_init, (special,)) as pool:
+        return pool.map(_eq_one, pairs, chunksize=256)
+
+
 def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
-    """(rendering, [operation, ...]) per word."""
-    res = []
-    for i in range(0, len(words), chunk):
-        ws = words[i : i + chunk]
+    """(rendering, [operation, ...]) per word.  The chunks run as concurrent
+    Ghidra processes, PROBE_GHIDRA_JOBS at a time (default 4)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(ws):
         b, addrs = nv._layout(arch, ws)
         with tempfile.TemporaryDirectory(dir=nv.TMP) as d:
             p = Path(d) / "w.bin"
@@ -361,18 +387,19 @@ def pcode(lang: str, arch: int, words: list[int], chunk: int = 6000) -> list:
                 str(out),
                 "-deleteProject",
             ]
-            r = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                env=dict(os.environ, _JAVA_OPTIONS="-Djava.awt.headless=true"),
-            )
+            r = ghd.headless(cmd, d, out)
             if not out.exists():
                 raise RuntimeError((r.stdout + r.stderr)[-6000:])
+            res = []
             for ln in out.read_text().splitlines():
                 parts = ln.split("\t", 1)[1].split("\u0001")
                 res.append((parts[0], parts[1:]))
-    return res
+            return res
+
+    chunks = [words[i : i + chunk] for i in range(0, len(words), chunk)]
+    jobs = int(os.environ.get("PROBE_GHIDRA_JOBS", "4"))
+    with ThreadPoolExecutor(max(1, min(jobs, len(chunks)))) as ex:
+        return [r for part in ex.map(one, chunks) for r in part]
 
 
 def is_generic(ops) -> bool:

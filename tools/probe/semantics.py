@@ -47,6 +47,23 @@ SPLIT_BY_64 = {k: set(v) for k, v in SPLIT_BY.items()}
 DENY_64 = ("SAT", "X", "CC", "RS", "LS", "D2", "D4", "D8", "M2", "M4", "M8")
 
 
+_CONTRA: list | None = None
+
+
+def contradicted_form(base: str, sel, mods) -> bool:
+    """A form that can print a mnemonic whose template the A100 contradicted
+    (hw_contradicted_sm80.json): no template, whatever its other values."""
+    global _CONTRA
+    if _CONTRA is None:
+        import json
+        from pathlib import Path
+
+        f = Path(__file__).resolve().parent / "hw_contradicted_sm80.json"
+        _CONTRA = [m.split(".") for m in json.loads(f.read_text())] if f.exists() else []
+    have = set(mods or []) | set(sel or [])
+    return any(c[0] == base and set(c[1:]) <= have for c in _CONTRA)
+
+
 def templates_apply(arch: int | None) -> bool:
     """The templates (SELECTED) and the splits made for them hold for the
     128-bit-word architectures (sm_70 and later) only: Maxwell and Pascal
@@ -308,7 +325,12 @@ def body(
         dst = next((n for n, k in ops if k in ("reg", "regsrc")), None)
         if dst:
             return f"goto [{dst}];"
-    if base in SELECTED and sel is not None and templates_apply(arch):
+    if (
+        base in SELECTED
+        and sel is not None
+        and templates_apply(arch)
+        and not contradicted_form(base, sel, mods)
+    ):
         r = SELECTED[base](sel, ops, reg_fields)
         if r is not None:
             LAST_SELECTED[0] = True

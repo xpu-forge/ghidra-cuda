@@ -10,6 +10,11 @@ each word the build's last check (check_merged_sm<arch>.json) found
 different, the generated constructor that decodes it is removed, and the
 removal kept only if the language still compiles and no checked word renders
 worse: wrong text never ships, an undecoded word may.
+
+A word nothing decodes is taken by a constructor whose sub-tables then fail
+(sm_80: a piece of an observed IMAD.WIDE.U32.X form, pinned to IDP's opcode,
+claims IDP.2A.HI words); the constructors whose fixed fields match such a
+word and whose mnemonic differs from nvdisasm's are removed the same way.
 """
 
 from __future__ import annotations
@@ -53,6 +58,32 @@ def blocks(text: str) -> dict[int, tuple[int, int]]:
     return out
 
 
+def _field(w: int, f: str) -> bool:
+    lo, hi, v = map(int, re.match(r"pf_(\d+)_(\d+)=(\d+)$", f).groups())
+    return (w >> lo) & ((1 << (hi - lo + 1)) - 1) == v
+
+
+def claimants(text: str, words: list[int], nvtext: dict[int, str]) -> list[int]:
+    """Lines of the constructors whose fixed fields match one of `words` and
+    whose literal mnemonic is not nvdisasm's for it."""
+    out = []
+    for k, ln in enumerate(text.split("\n"), 1):
+        m = re.match(r'^:"([A-Z0-9_]+)', ln)
+        if not m or " is " not in ln:
+            continue
+        top = re.sub(r"\([^()]*\)", "", ln.split("{", 1)[0].split(" is ", 1)[1])
+        cons = re.findall(r"\bpf_\d+_\d+=\d+", top)
+        if not cons:
+            continue
+        mn = m.group(1).split(".")[0]
+        for w in words:
+            nmn = re.sub(r"^@!?U?P\w+\s+", "", nvtext[w]).split()[0].split(".")[0]
+            if nmn != mn and all(_field(w, c) for c in cons):
+                out.append(k)
+                break
+    return out
+
+
 def main(arch: int) -> None:
     L = BA.L
     sinc = L / f"sass_gen_sm{arch}.sinc"
@@ -75,16 +106,20 @@ def main(arch: int) -> None:
             ln for ln in (p.stdout + p.stderr).splitlines() if re.search(r"^Error|ERROR", ln)
         )
 
+    nvtext = {int(r[0], 16): r[1] for r in rows}
     base = score()
     print(f"sm_{arch}: {dict(collections.Counter(base.values()))}")
-    for _ in range(4):
+    for _ in range(8):
         diff = [w for w, v in base.items() if v == "diff"]
-        if not diff:
+        none = [w for w, v in base.items() if v == "none" and nvtext.get(w)]
+        if not diff and not none:
             break
         owners = collections.Counter()
         for w, (_txt, locs) in zip(diff, CT.ctors(lid, arch, diff)):
             if locs and locs[0].startswith(sinc.name + ":"):
                 owners[int(locs[0].split(":")[1])] += 1
+        for ln in claimants(sinc.read_text(), none, nvtext):
+            owners[ln] += 1
         if not owners:
             break
         changed = False
@@ -101,7 +136,9 @@ def main(arch: int) -> None:
             worse = [
                 w for w, v in base.items() if v in GOOD and now.get(w) not in GOOD
             ] if now else ["compile"]
-            fixed = sum(1 for w, v in base.items() if v == "diff" and now.get(w) != "diff")
+            fixed = sum(
+                1 for w, v in base.items() if v in ("diff", "none") and now.get(w) in GOOD
+            ) + sum(1 for w, v in base.items() if v == "diff" and now.get(w) == "none")
             if worse or not fixed:
                 sinc.write_text(text)
                 compile_()

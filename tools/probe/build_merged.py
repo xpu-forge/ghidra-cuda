@@ -10,8 +10,8 @@ from __future__ import annotations
 import collections
 import copy
 import json
-import pickle
 import os
+import pickle
 import re
 import sys
 from pathlib import Path
@@ -380,6 +380,36 @@ def main(arch: int):
     spec = L / f"sass_merged_sm{arch}.slaspec"
 
     def write_and_compile(Em):
+        errs = _write_and_compile(Em)
+        if not errs or not os.environ.get("PROBE_FOLD"):
+            return errs
+        # a fold that does not compile (its pins clash with the parent's
+        # operand tables) is left out: its parent goes on the skip list
+        import fold as F
+
+        sk = BA.config.WORK / f"fold_skip_sass_gen_sm{arch}.txt"
+        for _ in range(12):
+            lines_ = [int(x) for x in re.findall(rf"sass_gen_sm{arch}\.sinc:(\d+)", errs)]
+            par, traced = F.parents_at((L / f"sass_gen_sm{arch}.sinc").read_text(), lines_)
+            if not par or not traced:
+                break
+            old = set(sk.read_text().split()) if sk.exists() else set()
+            sk.write_text("\n".join(sorted(old | par)) + "\n")
+            print(f"{len(par)} folds do not compile: left unfolded")
+            errs = _write_and_compile(Em)
+            if not errs:
+                return errs
+        # errors the folds do not explain: try without folding at all
+        fold_re = os.environ.pop("PROBE_FOLD")
+        e2 = _write_and_compile(Em)
+        if e2:
+            # not the folds: back to the folded grammar and its errors
+            os.environ["PROBE_FOLD"] = fold_re
+            return _write_and_compile(Em)
+        print("folding left off: the folded grammar does not compile")
+        return e2
+
+    def _write_and_compile(Em):
         Em.write(str(L / f"sass_gen_sm{arch}"))
         BA.write_fields(arch)
         spec.write_text(
@@ -428,8 +458,7 @@ def main(arch: int):
                         drop.add(mm.group(1))
                         break
             for t in [x for x in drop if "@" in x]:
-                base, k = t.rsplit("@", 1)
-                base = base.split("~")[-1]
+                base, k = _copy_of(t)
                 if base in BA.HWCOPY and int(k) < len(BA.HWCOPY[base]):
                     BA.HWCOPY[base][int(k)] = None
                     BA.HWCOPY_REFUSED.add((base, BA.HWCOPY_LOC[base][int(k)]))
@@ -549,6 +578,30 @@ def main(arch: int):
                 return
             after = exact_count(arch, lid)[0]
             print(f"observed words exact: {before} -> {after}")
+    if os.environ.get("PROBE_FOLD"):
+        # keep only the value-alias folds (fold.py) that leave every word
+        # rendering and acting as unfolded; later writes read the skip list
+        import fold_check as FC
+
+        def refold():
+            nonlocal E
+            E, errs_ = settle(ov)
+            return errs_
+
+        try:
+            FC.settle_folds(
+                arch,
+                sorted(set(BA.INTERCEPT_WORDS[arch]) | set(BA.sem_words(arch))),
+                refold,
+            )
+        except SystemExit as e:
+            print(f"folding left off: {str(e)[:300]}")
+            os.environ.pop("PROBE_FOLD", None)
+        errs = write_and_compile(E)
+        if errs:
+            print(errs[:2000])
+            return
+        print(f"after folding: merged .sla {sla_mib(arch):.2f} MiB")
     if sla_mib(arch) > LIMIT_MIB:
         print(f"merged .sla {sla_mib(arch):.2f} MiB is still over {LIMIT_MIB} MiB")
     if "--transplant" in sys.argv:
@@ -561,6 +614,10 @@ def main(arch: int):
         keep_decoders(arch, lid, drop_locs, files, covered, E, write_and_compile)
     if "--transplant" in sys.argv:
         if arch >= 100:
+            # the sample and random words first: a float form wrong only in
+            # some rounding modes is split there, not made generic whole
+            # (sm_100's FFMA and FADD on .RM); then every field value
+            E, ov = last_differences(arch, lid, ov, settle, E)
             E, ov = no_wrong_bodies(arch, lid, E, ov, settle)
         else:
             gen0 = set(BA.GENERIC)
@@ -576,6 +633,13 @@ def main(arch: int):
         if drop_locs is not None and arch < 100:
             keep_exact_roots(arch, lid, drop_locs, files, covered, E, write_and_compile)
     _score(lid, arch, ov)
+
+
+def _copy_of(tag: str) -> tuple[str, str]:
+    """(form, k) of a root copy tag form@k; a piece's copy of its ancestor's
+    (piece%ancestor@k) and a renamed copy (x~form@k) are the form's copy k."""
+    base, k = tag.rsplit("@", 1)
+    return base.split("~")[-1].split("%")[-1], k
 
 
 def _TP():
@@ -621,19 +685,58 @@ SPLIT_BY_MODE = {"MUFU", "VOTE", "VOTEU"}
 MODE_SPLITS: set = set()  # forms split by split_by_mode
 
 
-def split_by_mode(E, t, checked, bare_only=False) -> bool:
+ROUNDING = {"", ".RN", ".RM", ".RP", ".RZ"}
+
+
+def _rounding_values(g) -> set:
+    return {x for segs in g.values.values() for x in segs}
+
+
+def _is_rounding(m, bits) -> bool:
+    g = next((g for g in m.groups if tuple(g.bits) == tuple(bits)), None)
+    return g is not None and bool(g.values) and _rounding_values(g) <= ROUNDING
+
+
+def _rounding_group(m, ws, oks):
+    """The rounding-mode group of a float form whose body is right on every
+    word of some mode and wrong on some word of another (DMUL: right for
+    round-to-nearest, the hand-written body ignoring .RP): splitting it keeps
+    the right modes' body, where _splitting_group asks every mode to be
+    uniform."""
+    for g in m.groups:
+        if g.numeric is not None or not g.bits or not g.values:
+            continue
+        if not _rounding_values(g) <= ROUNDING or len(_rounding_values(g)) < 2:
+            continue
+        by: dict = {}
+        for w, ok in zip(ws, oks):
+            by.setdefault(model.group_value(w, g.bits), []).append(ok)
+        if any(all(x) for x in by.values()) and any(not all(x) for x in by.values()):
+            return tuple(g.bits)
+    return None
+
+
+def split_by_mode(E, t, checked, bare_only=False, rounding_only=False) -> bool:
     """Split form t by the mode group whose value decides whether its body is
     right, and with it every descendant form that has the same group (each
     piece of t fixes the group, and a child must stay a special case of the
-    piece it falls in).  True when split."""
+    piece it falls in).  rounding_only: only by a float form's rounding mode,
+    before the form gives up its body for the next one.  True when split."""
     m = E.models.get(t) if E is not None else None
     if m is None or t in BA.SPLIT or t not in checked:
         return False
     ws_, oks = zip(*checked[t])
-    bits = BA._splitting_group(m, list(ws_), list(oks))
+    if rounding_only:
+        bits = _rounding_group(m, ws_, oks)
+    else:
+        bits = BA._splitting_group(m, list(ws_), list(oks)) or _rounding_group(
+            m, ws_, oks
+        )
     if bits is None:
         return False
-    if bare_only:
+    if bare_only and _is_rounding(m, bits):
+        pass  # a float form's rounding mode: four pieces, cheap in the .sla
+    elif bare_only:
         # only the function of MUFU and the mode of VOTE, whose hand-written
         # bodies are one user operation per value (MufuCos, VoteAll):
         # splitting every form out of bodies costs too much .sla and moves
@@ -944,7 +1047,8 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
     hand-written grammar on the observed or random check words falls back to
     generic semantics."""
     sinc = L / f"sass_gen_sm{arch}.sinc"
-    for _ in range(4):
+    last: set = set()
+    for it in range(4):
         words = list(BA.INTERCEPT_WORDS[arch]) + [
             w for t in E.tags for w in E.samples.get(t, [])
         ]
@@ -952,12 +1056,28 @@ def no_wrong_bodies(arch: int, lid: str, E, ov: dict, settle):
         _c, bad = BA.verify_semantics(arch, lid, sinc, words)
         if not bad:
             break
-        print(f"{len(bad)} forms still act differently: generic")
+        if set(bad) == last:
+            # making them generic changed nothing: another round (an hour
+            # on Blackwell) would only find them again
+            print(f"the same {len(bad)} forms act differently again: {sorted(bad)[:20]}")
+            break
+        last = set(bad)
+        # a float form wrong only in some rounding modes (FFMA, FADD on .RM)
+        # is split by its mode once, while a later round still checks the
+        # pieces; the modes it is right in keep the body
+        split = {
+            t for t in bad if it < 2 and "@" not in t and split_by_mode(E, t, _c, rounding_only=True)
+        }
+        print(
+            f"{len(bad)} forms still act differently: {len(split)} split by rounding mode, "
+            f"the rest generic: {sorted(set(bad) - split)}"
+        )
         for t in bad:
+            if t in split:
+                continue
             if "@" in t:
                 # a copy of a hand-written root's body: withdraw the copy
-                b, k = t.rsplit("@", 1)
-                b = b.split("~")[-1]
+                b, k = _copy_of(t)
                 if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
                     BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
                     BA.HWCOPY[b][int(k)] = None
@@ -1004,6 +1124,7 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             set(BA.INTERCEPT_WORDS[arch])
             | {w for t in gen_tags for w in E.samples.get(t, [])}
         )
+        words = sorted(set(words) | _siblings(arch, lid, E, words))
         own = BA.corpus_owners(arch, lid, sinc, words)
         ref = nv.decode_raw(arch, words)
         gp = PC.pcode(lid, arch, words)
@@ -1330,7 +1451,9 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             for t in bad:
                 if "@" not in t:
                     continue
-                base, k = t.split("%")[-1].rsplit("@", 1)
+                base, k = _copy_of(t)
+                if base not in BA.HWCOPY or int(k) >= len(BA.HWCOPY[base]):
+                    continue
                 refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
                 BA.HWCOPY[base][int(k)] = None
             for base in list(BA.HWCOPY):
@@ -1367,8 +1490,9 @@ def prefer_handwritten(arch, lid, E, ov, settle, drop_locs, files, covered):
             break
         BA.SKIP.update(heads)
         for t in gone:
-            base, k = t.rsplit("@", 1)
-            refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
+            base, k = _copy_of(t)
+            if base in BA.HWCOPY_LOC and int(k) < len(BA.HWCOPY_LOC[base]):
+                refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
         E, errs = settle(ov)
         if errs:
             print(errs[:2000])
@@ -1416,6 +1540,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
             set(BA.INTERCEPT_WORDS[arch])
             | {w for t in gen_tags for w in E.samples.get(t, [])}
         )
+        words = sorted(set(words) | _siblings(arch, lid, E, words))
         own = BA.corpus_owners(arch, lid, sinc, words)
         ref = nv.decode_raw(arch, words)
         gp = PC.pcode(lid, arch, words)
@@ -1590,8 +1715,9 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
             for t in bad:
                 if "@" not in t:
                     continue
-                base, k = t.rsplit("@", 1)
-                base = base.split("~")[-1]
+                base, k = _copy_of(t)
+                if base not in BA.HWCOPY or int(k) >= len(BA.HWCOPY[base]):
+                    continue
                 refused.add((base, BA.HWCOPY_LOC[base][int(k)]))
                 BA.HWCOPY[base][int(k)] = None
             for base in list(BA.HWCOPY):
@@ -1629,8 +1755,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
         print(f"{len(lost)} words lost: {len(culprits)} copies withdrawn")
         for t in culprits:
             if "@" in t:
-                b, k = t.rsplit("@", 1)
-                b = b.split("~")[-1]
+                b, k = _copy_of(t)
                 if b in BA.HWCOPY and int(k) < len(BA.HWCOPY[b]):
                     BA.HWCOPY_REFUSED.add((b, BA.HWCOPY_LOC[b][int(k)]))
                     BA.HWCOPY[b][int(k)] = None
@@ -1662,7 +1787,7 @@ def prefer_handwritten_sm100(arch, lid, E, ov, settle, drop_locs, files, covered
     return E, ov
 
 
-REG_NAME = re.compile(r"^-?\|?!?(R\d+|RZ|P\d|PT|CC)\|?(\.reuse)?$")
+REG_NAME = re.compile(r"^-?\|?!?(U?R\d+|U?RZ|U?P\d|U?PT|CC|B\d+)\|?(\.reuse)?$")
 
 
 def _word_variants(
@@ -1672,25 +1797,26 @@ def _word_variants(
     among the compiled-code words of rows [(word, exact)] the root renders
     exactly, leaving out any combination a word it renders wrongly shares.
 
-    mods_only (sm_5x/6x, where compiled code is scarce): only the modifier
-    groups count, not the register fields, and every word of rows does."""
+    Only the modifier groups count, not the register fields: a copy pinned
+    to one word's registers covers that word alone (ISETP's 107 copies of
+    one form on sm_80, none of them taking compiled code's other words).
+    mods_only (sm_5x/6x, where compiled code is scarce): every word of rows
+    counts, not only compiled code's."""
     groups = [
         g
         for g in m.groups
-        if g.numeric is None and not getattr(g, "literal", False) and g.bits
+        if g.numeric is None
+        and not getattr(g, "literal", False)
+        and g.bits
+        and g.values
+        and not all(
+            REG_NAME.match(seg.strip())
+            for segs in g.values.values()
+            for seg in segs
+            if seg.strip()
+        )
     ]
     if mods_only:
-        groups = [
-            g
-            for g in groups
-            if g.values
-            and not all(
-                REG_NAME.match(seg.strip())
-                for segs in g.values.values()
-                for seg in segs
-                if seg.strip()
-            )
-        ]
         # compiled code's combinations first
         rows = sorted(rows, key=lambda r: r[0] not in cw)
         cw = {w for w, _ in rows}
@@ -1711,6 +1837,42 @@ def _word_variants(
     return out[:limit]
 
 
+def _siblings(arch, lid, E, words, cap=32) -> set:
+    """For each form still generic on `words`, its first word with each value
+    of each enumerated group set: a form spanning several hand-written roots
+    (MUFU's function, one root per value) shows them all, so its copies
+    can follow the roots instead of one root's body taking the whole form."""
+    import pcode_check as PC
+
+    sinc = L / f"sass_gen_sm{arch}.sinc"
+    own = BA.corpus_owners(arch, lid, sinc, words)
+    first: dict = {}
+    for w, (_t, ops) in zip(words, PC.pcode(lid, arch, words)):
+        tag = (own.get(w) or "").split("%")[0]
+        if tag and "@" not in tag and PC.is_generic(ops):
+            first.setdefault(tag, w)
+    out: set = set()
+    for tag, w0 in first.items():
+        m = E.models.get(tag)
+        if m is None:
+            continue
+        n = 0
+        for g in m.groups:
+            if g.numeric is not None or getattr(g, "literal", False) or not g.bits:
+                continue
+            if not g.values or len(g.values) > 16:
+                continue
+            for v in g.values:
+                w = w0
+                for k, b in enumerate(g.bits):
+                    w = (w & ~(1 << b)) | (((v >> k) & 1) << b)
+                out.add(w)
+                n += 1
+            if n >= cap:
+                break
+    return out - set(words)
+
+
 def _uniform_group(m, rows):
     """(bits, values) of the enumerated group of m, with the fewest values,
     each of whose values the root renders either always or never exactly on
@@ -1724,6 +1886,10 @@ def _uniform_group(m, rows):
         by: dict = {}
         for w, hx in rows:
             by.setdefault(model.group_value(w, g.bits), set()).add(hx)
+        if len(by) > 16:
+            # a register number: each value seen on a word or two is trivially
+            # uniform, and a copy per value costs the .sla more than it fixes
+            continue
         if len(by) > 1 and all(len(x) == 1 for x in by.values()):
             good = sorted(v for v, x in by.items() if True in x)
             if good and (best is None or len(by) < best[2]):
@@ -1807,7 +1973,11 @@ def check_semantics(arch: int, lid: str, E, ov: dict, settle):
                     BA.SPLIT[t] = bits
                     nsplit += 1
                     continue
-            if t in ov and BA.CHOICE.get(t, 0) + 1 < BA.MAX_CHOICES:
+            if it < rounds - 2 and split_by_mode(E, t, checked, rounding_only=True):
+                # right in some rounding modes (a template that rounds .RP
+                # where the hand-written body does not): those modes keep it
+                nsplit += 1
+            elif t in ov and BA.CHOICE.get(t, 0) + 1 < BA.MAX_CHOICES:
                 BA.CHOICE[t] = BA.CHOICE.get(t, 0) + 1
             elif it < rounds - 2 and split_by_mode(E, t, checked, bare_only=True):
                 # out of bodies: a mode group (MUFU's function, VOTE's mode)
@@ -1967,4 +2137,17 @@ if __name__ == "__main__":
         # hash salt; fix it so two builds from the same inputs agree
         os.environ["PYTHONHASHSEED"] = "0"
         os.execv(sys.executable, [sys.executable] + sys.argv)
+    if os.environ.get("PROBE_TIMES"):
+        # the clock at the end of each line: where a long build spends its time
+        import builtins
+        import time
+
+        _print = builtins.print
+
+        def _timed(*a, **k):
+            if k.get("file") not in (None, sys.stdout):
+                return _print(*a, **k)
+            _print(*a, f"[{time.strftime('%H:%M:%S')}]", **k)
+
+        builtins.print = _timed
     main(int(sys.argv[1]))

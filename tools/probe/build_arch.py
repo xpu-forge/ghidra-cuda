@@ -346,6 +346,61 @@ def _valueless(E: emit.Emitter, t: str, r) -> bool:
     )
 
 
+EXCUSED: collections.Counter = collections.Counter()  # last verify_semantics
+_CONFIRMED: set | None = None
+_CONTRADICTED: set | None = None
+
+
+_HWOK: set | None = None
+
+
+def _handwritten_ok() -> set:
+    """Contradicted mnemonics whose hand-written body ships: the A100
+    confirmed it, or (DFMA) it differs only by the second rounding p-code
+    cannot avoid, since it has no fused multiply-add."""
+    global _HWOK
+    if _HWOK is None:
+        f = Path(__file__).resolve().parent / "hw_handwritten_ok_sm80.json"
+        _HWOK = set(json.loads(f.read_text())) if f.exists() else set()
+    return _HWOK
+
+
+def _contradicted() -> set:
+    """Mnemonics whose template the A100 contradicted on sm_80 (rounding,
+    NaN and overflow cases of DFMA/F2I/I2F, VOTE's warp ballot)."""
+    global _CONTRADICTED
+    if _CONTRADICTED is None:
+        f = Path(__file__).resolve().parent / "hw_contradicted_sm80.json"
+        _CONTRADICTED = set(json.loads(f.read_text())) if f.exists() else set()
+    return _CONTRADICTED
+
+
+def _confirmed() -> set:
+    """Mnemonics (with modifiers) whose template the A100 confirmed on sm_80."""
+    global _CONFIRMED
+    if _CONFIRMED is None:
+        f = Path(__file__).resolve().parent / "hw_confirmed_sm80.json"
+        _CONFIRMED = set(json.loads(f.read_text())) if f.exists() else set()
+    return _CONFIRMED
+
+
+def _excuse(entry) -> str | None:
+    """Why a template's difference from the hand-written body is no defect of
+    the template, or None."""
+    _w, t, why, gops, hops = entry
+    if why == ("contradicted on the A100",):
+        return None
+    if any("CALLOTHER" in o for o in hops) and not any("CALLOTHER" in o for o in gops):
+        return "hand-written opaque"
+    d = why[0] if isinstance(why, tuple) and why and isinstance(why[0], list) else None
+    if d and all(x[2] is None for x in d):
+        return "hand-written writes less"
+    mn = t.split()[1] if t.startswith("@") else t.split()[0]
+    if mn in _confirmed():
+        return "hardware-confirmed"
+    return None
+
+
 def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
     """Per generated tag: words checked, and the words whose p-code acts
     differently from the hand-written language's.  Only words both languages
@@ -376,13 +431,18 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         ]
     words = sorted(set(words))
     ref = nv.decode_raw(arch, words)
-    own = CT.ctors(lang, arch, words)
-    gp = PC.pcode(lang, arch, words)
-    hp = PC.pcode(f"SASS:LE:64:sm_{arch}", arch, words)
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(3) as ex:
+        f_own = ex.submit(CT.ctors, lang, arch, words, 6000)
+        f_gp = ex.submit(PC.pcode, lang, arch, words)
+        f_hp = ex.submit(PC.pcode, f"SASS:LE:64:sm_{arch}", arch, words)
+        own, gp, hp = f_own.result(), f_gp.result(), f_hp.result()
     special = PC.special_offsets([o for _, o in gp] + [o for _, o in hp])
     checked = collections.defaultdict(list)  # tag -> [(word, same)]
     bad = collections.defaultdict(list)
     stats = collections.Counter()
+    todo = []
     for w, (k, t), (_txt, locs), (gt, gops), (ht, hops) in zip(words, ref, own, gp, hp):
         if k != "ok" or model.reserved(t):
             continue
@@ -397,18 +457,44 @@ def verify_semantics(arch: int, lang: str, gen_sinc: Path, words: list[int]):
         if PC.is_generic(gops) and not PC.is_generic(hops):
             stats["generic"] += 1
             continue
-        ok, why = PC.equivalent(gops, hops, special)
+        todo.append((w, t, tag, gops, hops))
+    eq = PC.equivalent_many([(g, h) for _w, _t, _tag, g, h in todo], special)
+    for (w, t, tag, gops, hops), (ok, why) in zip(todo, eq):
+        mn_ = t.split()[1] if t.startswith("@") else t.split()[0]
+        if mn_ in _contradicted() and not (mn_ in _handwritten_ok() and tag not in TRUSTED):
+            # the A100 contradicts both the template and the hand-written body
+            # of this mnemonic: no body is right, whichever the form has
+            ok, why = False, ("contradicted on the A100",)
         checked[tag].append((w, ok))
         stats["same" if ok else "different"] += 1
         if not ok:
             bad[tag].append((w, t, why, gops, hops))
+    # a template fitted on the A100 may act differently from the hand-written
+    # body only where the hand-written body says nothing (an opaque user
+    # operation), says less (outputs it leaves unwritten), or where the A100
+    # confirmed the template's form (hw_confirmed_sm80.json); any other
+    # difference leaves the form generic
+    excused = collections.Counter()
     trusted = [t for t in bad if t in TRUSTED]
     for t in trusted:
-        del bad[t]
+        rest = []
+        for e in bad[t]:
+            k = _excuse(e)
+            if k:
+                excused[k] += 1
+            else:
+                rest.append(e)
+        if rest:
+            bad[t] = rest
+        else:
+            del bad[t]
     if trusted:
         print(
-            f"{len(trusted)} template forms differ from the hand-written p-code: kept"
+            f"{len(trusted)} template forms differ from the hand-written p-code: "
+            f"{dict(excused)}; {sum(1 for t in trusted if t in bad)} of them generic"
         )
+    EXCUSED.clear()
+    EXCUSED.update(excused)
     print(f"p-code check: {dict(stats)}; {len(bad)} forms differ")
     n = len(list(config.TMP.glob(f"pcode_check_sm{arch}_*.json")))
     config.TMP.mkdir(parents=True, exist_ok=True)
