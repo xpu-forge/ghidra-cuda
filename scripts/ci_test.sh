@@ -120,7 +120,7 @@ if $DOCKER_AVAILABLE; then
     info "Compiling test cubins via Docker..."
     docker run --rm --platform linux/amd64 \
         -v "$CUDA_DIR:/workspace" \
-        nvidia/cuda:12.6.3-devel-ubuntu22.04 \
+        nvidia/cuda:13.5.0-devel-ubuntu22.04 \
         bash /workspace/compile_all.sh
     # Copy newly-compiled cubins into test/cubins/
     if compgen -G "$CUDA_DIR/*_sm80.cubin" &>/dev/null; then

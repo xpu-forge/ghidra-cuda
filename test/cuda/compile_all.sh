@@ -3,16 +3,18 @@
 # version, plus disassemble each with cuobjdump and nvdisasm.
 #
 # Run inside a CUDA Docker container that has nvcc + cuobjdump + nvdisasm.
-# Two toolchains are needed because CUDA 12 dropped Pascal (sm_60/61/62)
-# and Maxwell (sm_50/52/53) support:
+# Two toolchains are needed: CUDA 12 dropped Pascal (sm_60/61/62) and
+# CUDA 13 dropped Volta (sm_70/72), while Blackwell needs CUDA 12.8 or later:
 #
 #   nvidia/cuda:11.8.0-devel-ubuntu22.04   — covers sm_60..sm_86
-#   nvidia/cuda:12.6.3-devel-ubuntu22.04   — covers sm_75..sm_120
+#   nvidia/cuda:13.5.0-devel-ubuntu22.04   — covers sm_75..sm_120
+#
+# CUDA 13 renamed sm_101 to sm_110, so sm_101 cubins are not built here.
 #
 # Run pattern from the project root:
 #   docker run --rm --platform linux/amd64 \
 #       -v "$(pwd)/test/cuda:/workspace" \
-#       nvidia/cuda:12.6.3-devel-ubuntu22.04 \
+#       nvidia/cuda:13.5.0-devel-ubuntu22.04 \
 #       bash /workspace/compile_all.sh modern
 #
 #   docker run --rm --platform linux/amd64 \
@@ -42,16 +44,16 @@ case "$MODE" in
         SMS="90"
         ;;
     blackwell)
-        SMS="100 120"
+        SMS="100 103 120"
         ;;
     modern)
-        SMS="75 80 86 89 90 100 120"
+        SMS="75 80 86 89 90 100 103 120"
         ;;
     legacy)
         SMS="60 61 62 70 72 75"
         ;;
     all)
-        SMS="60 61 62 70 72 75 80 86 89 90 100 120"
+        SMS="60 61 62 70 72 75 80 86 89 90 100 103 120"
         ;;
     *)
         echo "Usage: $0 {pascal|volta_turing|ampere|hopper|blackwell|modern|legacy|all}"

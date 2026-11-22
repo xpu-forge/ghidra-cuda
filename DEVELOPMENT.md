@@ -35,7 +35,7 @@ $GHIDRA_INSTALL_DIR/support/analyzeHeadless /tmp/test_project Test \
 # Compile new CUDA test programs (requires Docker)
 docker run --rm --platform linux/amd64 \
     -v $(pwd)/test/cuda:/workspace \
-    nvidia/cuda:12.6.3-devel-ubuntu22.04 \
+    nvidia/cuda:13.5.0-devel-ubuntu22.04 \
     bash /workspace/compile_all.sh
 ```
 

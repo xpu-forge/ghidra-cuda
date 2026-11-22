@@ -103,7 +103,7 @@ are **not** in the ldefs. README notes Maxwell is intentionally rejected.
    decompiler outputs.
 
 Local-only (not CI): `scripts/ci_test.sh` — Docker-compiles fresh cubins
-via `nvidia/cuda:12.6.3-devel-ubuntu22.04` and runs `DumpUnknown.java` headless
+via `nvidia/cuda:13.5.0-devel-ubuntu22.04` and runs `DumpUnknown.java` headless
 against sm_80 fixtures. The fresh-compile step is **not** wired into GH
 Actions — CI consumes committed cubins only.
 
