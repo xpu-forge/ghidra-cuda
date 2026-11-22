@@ -324,6 +324,16 @@ jobs:
           - { image: "nvidia/cuda:11.8.0-devel-ubuntu22.04", mode: "legacy" }
           - { image: "nvidia/cuda:13.5.0-devel-ubuntu22.04", mode: "modern" }
     steps:
+      # The CUDA 13 devel image does not fit next to Ghidra on a stock
+      # runner; drop preinstalled toolchains this job never uses.
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
