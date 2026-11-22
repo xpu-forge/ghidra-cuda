@@ -254,7 +254,7 @@ lx_113: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_113: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_114: is lx_87_89=7 & lx_113 { }
 lx_114: lx_113 is lx_113 { }
-:"EXIT"^lx_111^lx_112 lx_114 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_83=0 & lx_0_11=2381 & lx_113_115=7 & lx_110_112=7 & lx_111 & lx_112 & lx_114 { build pred_exec; return [pc]; }
+:"EXIT"^lx_111^lx_112 lx_114 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_83=0 & lx_0_11=2381 & lx_113_115=7 & lx_110_112=7 & lx_111 & lx_112 & lx_114 & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 lx_115: ".U32" is lx_73_73=0 { }
 lx_115: is lx_73_73=1 { }
 lx_116: is lx_74_74=0 { }
@@ -3079,7 +3079,7 @@ lx_305: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_305: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_306: is lx_87_89=7 & lx_305 { }
 lx_306: lx_305 is lx_305 { }
-:"KILL" lx_306 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2395 & lx_113_115=7 & lx_110_112=7 & lx_306 { build pred_exec; return [pc]; }
+:"KILL" lx_306 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2395 & lx_113_115=7 & lx_110_112=7 & lx_306 & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 attach names [ zn70_84_86_f8a9cde1 ] [ ".EF" "" ".EL" ".LU" ".EU" ".NA" ".???6" ".???7" ]; lx_307: zn70_84_86_f8a9cde1 is zn70_84_86_f8a9cde1 { }
 
 
@@ -10221,4 +10221,4 @@ lx_643: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_643: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_644: is lx_87_89=7 & lx_643 { }
 lx_644: lx_643 is lx_643 { }
-:"YIELD" lx_644 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2374 & lx_113_115=7 & lx_110_112=7 & lx_644 & pf_87_89 { build pred_exec; yield(*[register]:1 (pf_87_89 + 0x500:4)); }
+:"YIELD" lx_644 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2374 & lx_113_115=7 & lx_110_112=7 & lx_644 & pf_87_89 & rc_cpred { build pred_exec; build rc_cpred; yield(*[register]:1 (pf_87_89 + 0x500:4)); }

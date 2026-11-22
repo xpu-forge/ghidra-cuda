@@ -62,6 +62,16 @@ p3a_cpredc: "!"^g_pacc^"," is g_pacc & g_pacc_raw!=7 & g_pacc_neg=1
                                     { local v:1 = (g_pacc == 0); export v; }
 p3a_cpredc: "!PT,"        is g_pacc_raw=7 & g_pacc_neg=1 { export 0:1; }
 
+# rc (round 2): the condition predicate (bits 87..89, bit 90 = negate) of a control-flow
+# instruction, as a second guard: with the guard, it decides whether the instruction acts
+# (`@P0 BRA P1, L` branches when P0 and P1 hold; `EXIT P2` exits when P2 holds).  Like
+# pred_exec it emits nothing for PT and `goto inst_next` when the condition fails.  Built by
+# the control-flow constructors that print the operand.
+rc_cpred:   is g_pacc_raw=7 & g_pacc_neg=0 { }
+rc_cpred:   is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0 { if (g_pacc == 0) goto inst_next; }
+rc_cpred:   is g_pacc & g_pacc_raw!=7 & g_pacc_neg=1 { if (g_pacc != 0) goto inst_next; }
+rc_cpred:   is g_pacc_raw=7 & g_pacc_neg=1 { goto inst_next; }
+
 # The PC-relative displacement RET (0x950) and the register-source
 # CALL.REL.NOINC (0x344) share: signed [81:34], scaled by 4.  Exported as a
 # resolved address so Ghidra renders a label and builds a real flow edge.
@@ -216,10 +226,10 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 }
 
 :BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
-                                 & p3a_cpredc & bra_target
+                                 & p3a_cpredc & bra_target & rc_cpred
 
 {
-    build pred_exec;
+    build pred_exec; build rc_cpred;
     goto bra_target;
 }
 

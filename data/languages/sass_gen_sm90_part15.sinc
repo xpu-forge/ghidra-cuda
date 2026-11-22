@@ -220,7 +220,7 @@
 :"JMP"^"."^"INC"^"."^"U"^pt_d88667cdff pt_f67bbae8ee,pt_c710f757bd is pred_exec & pf_0_11=2890 & pf_32_33=1 & pf_85_86=1 & pf_90_91=1 & pt_c710f757bd & pt_d88667cdff & pt_f67bbae8ee { build pred_exec; goto [pt_f67bbae8ee]; }
 
 # JMP.U P4, c[0x0][0x0]
-:"JMP"^pt_6e0f6aa5bc pt_22cab6524b,pt_c710f757bd is pred_exec & pf_0_11=2890 & pf_91_91=0 & pt_22cab6524b & pt_6e0f6aa5bc & pt_c710f757bd & pf_32_33 { build pred_exec; local t:8 = zext(pt_c710f757bd); local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
+:"JMP"^pt_6e0f6aa5bc pt_22cab6524b,pt_c710f757bd is pred_exec & pf_0_11=2890 & pf_91_91=0 & pt_22cab6524b & pt_6e0f6aa5bc & pt_c710f757bd & pf_32_33 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = zext(pt_c710f757bd); local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 
 # JMP.U.ANY P4, c[0x0][0x0]
 :"JMP"^pt_c2d2fcd948 pt_f55106a78a,pt_c710f757bd is pred_exec & pf_0_11=2890 & pf_84_84=1 & pf_90_91=0 & pt_c2d2fcd948 & pt_c710f757bd & pt_f55106a78a & pf_32_33 { build pred_exec; local t:8 = zext(pt_c710f757bd); local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
@@ -253,7 +253,7 @@
 :"JMP"^"."^"INC"^"."^"U"^pt_d88667cdff pt_f67bbae8ee,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_32_33=1 & pf_85_86=1 & pf_90_91=1 & pt_4a21787707 & pt_d88667cdff & pt_f67bbae8ee { build pred_exec; goto [pt_f67bbae8ee]; }
 
 # JMP.U P0, 0x40
-:"JMP"^pt_6e0f6aa5bc pt_22cab6524b,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_91_91=0 & pt_22cab6524b & pt_4a21787707 & pt_6e0f6aa5bc & pf_16_23 & pf_34_80 & pf_32_33 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
+:"JMP"^pt_6e0f6aa5bc pt_22cab6524b,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_91_91=0 & pt_22cab6524b & pt_4a21787707 & pt_6e0f6aa5bc & pf_16_23 & pf_34_80 & pf_32_33 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 
 # JMP.U.ANY P0, 0x40
 :"JMP"^pt_c2d2fcd948 pt_f55106a78a,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_84_84=1 & pf_90_91=0 & pt_4a21787707 & pt_c2d2fcd948 & pt_f55106a78a & pf_16_23 & pf_34_80 & pf_32_33 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
@@ -269,13 +269,13 @@
 :"JMP"^pt_c2d2fcd948 pt_f67bbae8ee,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_84_84=1 & pf_90_91=1 & pt_4a21787707 & pt_c2d2fcd948 & pt_f67bbae8ee & pf_32_33=1 & pf_85_86=1 { build pred_exec; goto [pt_f67bbae8ee]; }
 
 # JMP.CONV P2, UR4, 0x100
-:"JMP"^"."^pt_0ba76662dc^pt_4167fc08f5 pt_68adbfee82,pt_5f8bc40e39,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_91_91=1 & pt_0ba76662dc & pt_4167fc08f5 & pt_4a21787707 & pt_5f8bc40e39 & pt_68adbfee82 & pf_16_23 & pf_34_80 & pf_24_29 & pf_32_33 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; local bd:1 = branch_divergent(*[register]:4 (pf_24_29 * 4:4 + 0x400)); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
+:"JMP"^"."^pt_0ba76662dc^pt_4167fc08f5 pt_68adbfee82,pt_5f8bc40e39,pt_4a21787707 is pred_exec & pf_0_11=2378 & pf_91_91=1 & pt_0ba76662dc & pt_4167fc08f5 & pt_4a21787707 & pt_5f8bc40e39 & pt_68adbfee82 & pf_16_23 & pf_34_80 & pf_24_29 & pf_32_33 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; local bd:1 = branch_divergent(*[register]:4 (pf_24_29 * 4:4 + 0x400)); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 
 # JMP.U P1, UP5, 0x40
-:"JMP"^"."^pt_0ba76662dc^pt_e2a0e0f365 pt_3d62370fda,pt_4fd0e7b309,pt_4a21787707 is pred_exec & pf_0_11=1354 & pf_91_91=1 & pt_0ba76662dc & pt_3d62370fda & pt_4a21787707 & pt_4fd0e7b309 & pt_e2a0e0f365 & pf_16_23 & pf_34_80 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4;  if ((pt_4fd0e7b309 != 0) == 0) goto inst_next; goto [t]; }
+:"JMP"^"."^pt_0ba76662dc^pt_e2a0e0f365 pt_3d62370fda,pt_4fd0e7b309,pt_4a21787707 is pred_exec & pf_0_11=1354 & pf_91_91=1 & pt_0ba76662dc & pt_3d62370fda & pt_4a21787707 & pt_4fd0e7b309 & pt_e2a0e0f365 & pf_16_23 & pf_34_80 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4;  if ((pt_4fd0e7b309 != 0) == 0) goto inst_next; goto [t]; }
 
 # JMX P0, R8
-:"JMX" pt_867d21a975,pt_ee5a7f431e is pred_exec & pf_0_11=2380 & pf_91_91=0 & pf_102_103=0 & pt_867d21a975 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
+:"JMX" pt_867d21a975,pt_ee5a7f431e is pred_exec & pf_0_11=2380 & pf_91_91=0 & pf_102_103=0 & pt_867d21a975 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
 
 # JMX P0, R8                     ?PM1
 :"JMX" pt_867d21a975,pt_36b8a7e00d is pred_exec & pf_0_11=2380 & pf_91_91=0 & pf_102_103=1 & pt_36b8a7e00d & pt_867d21a975 & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
@@ -299,7 +299,7 @@
 :"JMX"^pt_3bdf5053f0 pt_d6f217032e is pred_exec & pf_0_11=2380 & pf_87_91=7 & pf_102_103=0 & pt_3bdf5053f0 & pt_d6f217032e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
 
 # JMXU P2, UR32
-:"JMXU" pt_30b6340482,pt_c5b312aaa4 is pred_exec & pf_0_11=2393 & pf_91_91=1 & pf_102_103=0 & pt_30b6340482 & pt_c5b312aaa4 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 & pf_90_90 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((((pf_32_33:4 == 2) && (pf_90_90:4 == 0)))) || ((((pf_32_33:4 == 3) && (pf_90_90:4 == 0))))); if (tk == 0) goto inst_next; goto [t]; }
+:"JMXU" pt_30b6340482,pt_c5b312aaa4 is pred_exec & pf_0_11=2393 & pf_91_91=1 & pf_102_103=0 & pt_30b6340482 & pt_c5b312aaa4 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 & pf_90_90 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((((pf_32_33:4 == 2) && (pf_90_90:4 == 0)))) || ((((pf_32_33:4 == 3) && (pf_90_90:4 == 0))))); if (tk == 0) goto inst_next; goto [t]; }
 
 # JMXU P2, UR32                     ?PM1
 :"JMXU" pt_30b6340482,pt_1c060fc4bb is pred_exec & pf_0_11=2393 & pf_91_91=1 & pf_102_103=1 & pt_1c060fc4bb & pt_30b6340482 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 & pf_90_90 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((((pf_32_33:4 == 2) && (pf_90_90:4 == 0)))) || ((((pf_32_33:4 == 3) && (pf_90_90:4 == 0))))); if (tk == 0) goto inst_next; goto [t]; }
@@ -335,7 +335,7 @@
 :"JMXU" pt_729306a404,pt_9e4f776055 is pred_exec & pf_0_11=2393 & pf_87_87=0 & pf_91_91=1 & pf_102_103=3 & pt_729306a404 & pt_9e4f776055 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 & pf_90_90 { build pred_exec; local t:8 = zext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((((pf_32_33:4 == 2) && (pf_90_90:4 == 0)))) || ((((pf_32_33:4 == 3) && (pf_90_90:4 == 0))))); if (tk == 0) goto inst_next; goto [t]; }
 
 # KILL P1
-:"KILL" pt_f505729073 is pred_exec & pf_0_11=2395 & pf_91_91=0 & pt_f505729073 { build pred_exec; return [pc]; }
+:"KILL" pt_f505729073 is pred_exec & pf_0_11=2395 & pf_91_91=0 & pt_f505729073 & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 
 # LD.E.S16.STRONG.SYS R16, desc[UR42][R48.64+-0x42cd48], P0
 :"LD"^"."^pt_6350198140^pt_988b607329^pt_fefee89b1c^pt_58c0806781^"."^pt_89f05c48a3^"."^pt_d6ce197be9 pt_5be6811683,pt_b9da12853c,pt_2fa790b093 is pred_exec & pf_0_11=2432 & pf_76_76=1 & pf_90_91=3 & pt_2fa790b093 & pt_58c0806781 & pt_5be6811683 & pt_6350198140 & pt_89f05c48a3 & pt_988b607329 & pt_b9da12853c & pt_d6ce197be9 & pt_fefee89b1c & pf_72_72 & pf_24_31 & pf_40_63 & pf_64_66 & pf_67_67 & pf_16_23 & pf_73_75 { build pred_exec; if (((pf_72_72:4 == 0))) goto <e1>; local o4:4 = zext(pf_24_31:1) * 4; local v3:8 = (*[register]:8 o4) * zext(pf_24_31:1 != 255); local a2:8 = v3 + sext(((pf_40_63:4 << 8) s>> 8)); local q5o:4 = (0x507 - zext((pf_64_66:1 & 7))); local q5:1 = (((*[register]:1 q5o) * !((pf_64_66:1 & 7) == 0)) | ((pf_64_66:1 & 7) == 0)) ^ (pf_67_67:1 & 1); local o6:4 = zext(pf_16_23:1) * 4; if ((pf_73_75:1 == 0)) goto <w7>; if ((pf_73_75:1 == 1)) goto <w8>; if ((pf_73_75:1 == 2)) goto <w9>; if ((pf_73_75:1 == 3)) goto <w10>; if ((pf_73_75:1 == 5)) goto <w11>; if ((pf_73_75:1 == 6)) goto <w12>; local v14:4 = 0; v14 = *[global]:4 a2; goto <wr15>; <w7> v14 = zext(*[global]:1 a2); goto <wr15>; <w8> v14 = sext(*[global]:1 a2); goto <wr15>; <w9> v14 = zext(*[global]:2 a2); goto <wr15>; <w10> v14 = sext(*[global]:2 a2); goto <wr15>; <w11> *[register]:8 o6 = mem_ld_psrc(*[global]:8 a2, q5); goto <e1>; <w12> *[register]:16 o6 = mem_ld_psrc(*[global]:16 a2, q5); goto <e1>; <wr15> pt_5be6811683 = mem_ld_psrc(v14, q5); <e1> }
@@ -3437,7 +3437,7 @@
 :"RET"^"."^"ABS"^pt_f1c1705318 pt_efd0e73d99 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_87_91=7 & pt_efd0e73d99 & pt_f1c1705318 & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ri:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = return_target(*[register]:8 (pf_24_31 * 4:4), ri); return [t]; }
 
 # RET.ABS P4, R24 0x10
-:"RET"^"."^"ABS" pt_de39327e5e,pt_5360c4a729 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pt_5360c4a729 & pt_de39327e5e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ri:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = return_target(*[register]:8 (pf_24_31 * 4:4), ri); return [t]; }
+:"RET"^"."^"ABS" pt_de39327e5e,pt_5360c4a729 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pt_5360c4a729 & pt_de39327e5e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local ri:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = return_target(*[register]:8 (pf_24_31 * 4:4), ri); return [t]; }
 
 # RET.REL P2, UR8 §0x10
 :"RET"^"."^"REL" pt_de39327e5e,pt_1fc8fc1262 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pf_102_103=0 & pt_1fc8fc1262 & pt_de39327e5e & pf_24_29 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400); return [t]; }
@@ -3455,7 +3455,7 @@
 :"RET"^"."^"REL" pt_75959ae525,pt_1fc8fc1262 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_89_89=0 & pf_91_91=1 & pf_102_103=0 & pt_1fc8fc1262 & pt_75959ae525 & pf_24_29 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400); return [t]; }
 
 # RET.ABS P3, UR8 0x0
-:"RET"^"."^"ABS" pt_75959ae525,pt_4aa8224a2c is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_89_89=0 & pf_91_91=1 & pt_4aa8224a2c & pt_75959ae525 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ri:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = return_target(*[register]:8 (pf_24_29 * 4:4 + 0x400), ri); return [t]; }
+:"RET"^"."^"ABS" pt_75959ae525,pt_4aa8224a2c is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_89_89=0 & pf_91_91=1 & pt_4aa8224a2c & pt_75959ae525 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local ri:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = return_target(*[register]:8 (pf_24_29 * 4:4 + 0x400), ri); return [t]; }
 
 # SUQUERY.1D_ARRAY P6, R24, [R236], COMP_STATUS, 0x1b, 0x100
 :"SUQUERY"^"."^pt_443a07b561^pt_da69ebef5c pt_a51389b2f1,pt_68d511a9b1,pt_cc1f2592fa,pt_4a48474c99,pt_e4c4871b03,pt_3878c717d3 is pred_exec & pf_0_11=2995 & pf_81_81=0 & pf_91_91=0 & pt_3878c717d3 & pt_443a07b561 & pt_4a48474c99 & pt_68d511a9b1 & pt_a51389b2f1 & pt_cc1f2592fa & pt_da69ebef5c & pt_e4c4871b03 & pf_16_23 & pf_81_83 { build pred_exec; local o0:4 = (pf_16_23 * 4:4); local o2:4 = (pf_81_83 + 0x500:4);  *[register]:4 o0 = surface_query(pt_cc1f2592fa, pt_e4c4871b03, pt_3878c717d3); local h1:1 = surface_resident(pt_cc1f2592fa); if (o2 == 0x507) goto <z0>; *[register]:1 o2 = h1; <z0> }

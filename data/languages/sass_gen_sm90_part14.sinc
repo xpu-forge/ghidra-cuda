@@ -2932,12 +2932,12 @@ hx90_b96e997a61: v is pf_72_72 & pf_73_73 & pf_84_84 & pf_83_83 & pf_63_63 & pf_
 :"BREAK" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2370 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b & pf_16_19 { build pred_exec; local h0:1 = convergence_barrier_break(pt_6a61165b0b, pt_68adbfee82); if ((pf_16_19 + 0x611:4) > 0x618) goto <z0>; *[register]:1 (pf_16_19 + 0x611:4) = h0; <z0> }
 
 # BREAK P1, B7
-:"BREAK" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2370 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b & pf_102_103=0 & (op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0) { build pred_exec;
+:"BREAK" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2370 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b & pf_102_103=0 & (op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0) & rc_cpred { build pred_exec; build rc_cpred;
 
  }
 
 # BRX P0, R96
-:"BRX" pt_867d21a975,pt_ee5a7f431e is pred_exec & pf_0_11=2377 & pf_91_91=0 & pf_102_103=0 & pt_867d21a975 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = inst_next + sext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
+:"BRX" pt_867d21a975,pt_ee5a7f431e is pred_exec & pf_0_11=2377 & pf_91_91=0 & pf_102_103=0 & pt_867d21a975 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = inst_next + sext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
 
 # BRX P0, R96                     ?PM1
 :"BRX" pt_867d21a975,pt_36b8a7e00d is pred_exec & pf_0_11=2377 & pf_91_91=0 & pf_102_103=1 & pt_36b8a7e00d & pt_867d21a975 & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = inst_next + sext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
@@ -2973,7 +2973,7 @@ hx90_b96e997a61: v is pf_72_72 & pf_73_73 & pf_84_84 & pf_83_83 & pf_63_63 & pf_
 :"BRX" pt_bdc061c230,pt_0b7b4658bb is pred_exec & pf_0_11=2377 & pf_87_87=0 & pf_91_91=0 & pf_102_103=3 & pt_0b7b4658bb & pt_bdc061c230 & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local t:8 = inst_next + sext(*[register]:4 (pf_24_31 * 4:4)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; goto [t]; }
 
 # BRXU.CONV P2, UR49
-:"BRXU"^pt_6e0f6aa5bc pt_68adbfee82,pt_c5b312aaa4 is pred_exec & pf_0_11=2392 & pf_91_91=1 & pf_102_103=0 & pt_68adbfee82 & pt_6e0f6aa5bc & pt_c5b312aaa4 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 { build pred_exec; local t:8 = inst_next + sext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
+:"BRXU"^pt_6e0f6aa5bc pt_68adbfee82,pt_c5b312aaa4 is pred_exec & pf_0_11=2392 & pf_91_91=1 & pf_102_103=0 & pt_68adbfee82 & pt_6e0f6aa5bc & pt_c5b312aaa4 & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = inst_next + sext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
 
 # BRXU.CONV P2, UR49                     ?PM1
 :"BRXU"^pt_6e0f6aa5bc pt_68adbfee82,pt_1c060fc4bb is pred_exec & pf_0_11=2392 & pf_91_91=1 & pf_102_103=1 & pt_1c060fc4bb & pt_68adbfee82 & pt_6e0f6aa5bc & pf_24_29 & pf_16_23 & pf_34_80 & pf_81_81 & pf_32_33 { build pred_exec; local t:8 = inst_next + sext(*[register]:4 (pf_24_29 * 4:4 + 0x400)) + ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local bd:1 = branch_divergent(); local tk:1 = bd || !(((pf_32_33:4 == 2)) || ((pf_32_33:4 == 3))); if (tk == 0) goto inst_next; goto [t]; }
@@ -3000,22 +3000,22 @@ hx90_b96e997a61: v is pf_72_72 & pf_73_73 & pf_84_84 & pf_83_83 & pf_63_63 & pf_
 :"BSYNC" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2369 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b { build pred_exec; convergence_barrier_sync(pt_6a61165b0b, pt_68adbfee82); }
 
 # BSYNC P4, B3
-:"BSYNC" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2369 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b & pf_102_103=0 & (op_full=0x941 & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0) { build pred_exec;
+:"BSYNC" pt_68adbfee82,pt_6a61165b0b is pred_exec & pf_0_11=2369 & pf_91_91=0 & pt_68adbfee82 & pt_6a61165b0b & pf_102_103=0 & (op_full=0x941 & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0) & rc_cpred { build pred_exec; build rc_cpred;
 
     BarrierSync(bar_bidx);
  }
 
 # CALL.ABS P2, c[0x0][0x0]
-:"CALL"^"."^"ABS" pt_a86abde9e3,pt_c710f757bd is pred_exec & pf_0_11=2883 & pf_91_91=0 & pt_a86abde9e3 & pt_c710f757bd { build pred_exec; local t:8 = zext(pt_c710f757bd); call [t]; }
+:"CALL"^"."^"ABS" pt_a86abde9e3,pt_c710f757bd is pred_exec & pf_0_11=2883 & pf_91_91=0 & pt_a86abde9e3 & pt_c710f757bd & rc_cpred { build pred_exec; build rc_cpred; local t:8 = zext(pt_c710f757bd); call [t]; }
 
 # CALL.ABS P3, 0x40
-:"CALL"^"."^"ABS" pt_0bb8db54a1,pt_4a21787707 is pred_exec & pf_0_11=2371 & pf_89_89=0 & pf_91_91=0 & pt_0bb8db54a1 & pt_4a21787707 & pf_16_23 & pf_34_80 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; call [t]; }
+:"CALL"^"."^"ABS" pt_0bb8db54a1,pt_4a21787707 is pred_exec & pf_0_11=2371 & pf_89_89=0 & pf_91_91=0 & pt_0bb8db54a1 & pt_4a21787707 & pf_16_23 & pf_34_80 & rc_cpred { build pred_exec; build rc_cpred; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; call [t]; }
 
 # CALL.ABS P4, 0x40
 :"CALL"^"."^"ABS" pt_a86abde9e3,pt_4a21787707 is pred_exec & pf_0_11=2371 & pf_91_91=0 & pt_4a21787707 & pt_a86abde9e3 & pf_16_23 & pf_34_80 { build pred_exec; local t:8 = ((zext(pf_16_23:1)) | ((pf_34_80:8) << 8)) * 4; call [t]; }
 
 # CALL.ABS P0, R64
-:"CALL"^"."^"ABS" pt_a86abde9e3,pt_ee5a7f431e is pred_exec & pf_0_11=835 & pf_91_91=0 & pf_102_103=0 & pt_a86abde9e3 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_31 * 4:4), ci0); call [t]; }
+:"CALL"^"."^"ABS" pt_a86abde9e3,pt_ee5a7f431e is pred_exec & pf_0_11=835 & pf_91_91=0 & pf_102_103=0 & pt_a86abde9e3 & pt_ee5a7f431e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_31 * 4:4), ci0); call [t]; }
 
 # CALL.ABS P0, R64                     ?PM1
 :"CALL"^"."^"ABS" pt_a86abde9e3,pt_36b8a7e00d is pred_exec & pf_0_11=835 & pf_91_91=0 & pf_102_103=1 & pt_36b8a7e00d & pt_a86abde9e3 & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_31 * 4:4), ci0); call [t]; }
@@ -3039,7 +3039,7 @@ hx90_b96e997a61: v is pf_72_72 & pf_73_73 & pf_84_84 & pf_83_83 & pf_63_63 & pf_
 :"CALL"^"."^"ABS"^pt_bf8479f151 pt_d6f217032e is pred_exec & pf_0_11=835 & pf_87_91=7 & pf_102_103=0 & pt_bf8479f151 & pt_d6f217032e & pf_24_31 & pf_16_23 & pf_34_80 & pf_81_81 { build pred_exec; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_31 * 4:4), ci0); call [t]; }
 
 # CALL.ABS P2, UR32
-:"CALL"^"."^"ABS" pt_a86abde9e3,pt_c5b312aaa4 is pred_exec & pf_0_11=2371 & pf_91_91=1 & pf_102_103=0 & pt_a86abde9e3 & pt_c5b312aaa4 & pf_16_23 & pf_34_80 & pf_81_81 & pf_24_29 { build pred_exec; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_29 * 4:4 + 0x400), ci0); call [t]; }
+:"CALL"^"."^"ABS" pt_a86abde9e3,pt_c5b312aaa4 is pred_exec & pf_0_11=2371 & pf_91_91=1 & pf_102_103=0 & pt_a86abde9e3 & pt_c5b312aaa4 & pf_16_23 & pf_34_80 & pf_81_81 & pf_24_29 & rc_cpred { build pred_exec; build rc_cpred; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_29 * 4:4 + 0x400), ci0); call [t]; }
 
 # CALL.ABS P2, UR32                     ?PM1
 :"CALL"^"."^"ABS" pt_a86abde9e3,pt_1c060fc4bb is pred_exec & pf_0_11=2371 & pf_91_91=1 & pf_102_103=1 & pt_1c060fc4bb & pt_a86abde9e3 & pf_16_23 & pf_34_80 & pf_81_81 & pf_24_29 { build pred_exec; local ci0:8 = ((zext(pf_16_23:1)) | ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16) << 8)) * 4; local t:8 = call_target(*[register]:4 (pf_24_29 * 4:4 + 0x400), ci0); call [t]; }
@@ -3096,7 +3096,7 @@ hx90_b96e997a61: v is pf_72_72 & pf_73_73 & pf_84_84 & pf_83_83 & pf_63_63 & pf_
 :"ENDCOLLECTIVE" pt_f505729073 is pred_exec & pf_0_11=2331 & pf_91_91=0 & pf_122_124=0 & pt_f505729073 { build pred_exec; end_collective(pt_f505729073); }
 
 # EXIT P1
-:"EXIT" pt_879cc52fb4 is pred_exec & pf_0_11=2381 & pf_91_91=0 & pt_879cc52fb4 { build pred_exec;
+:"EXIT" pt_879cc52fb4 is pred_exec & pf_0_11=2381 & pf_91_91=0 & pt_879cc52fb4 & rc_cpred { build pred_exec; build rc_cpred;
 
     return [pc];
  }

@@ -272,7 +272,7 @@ lx_136: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_136: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_137: is lx_87_89=7 & lx_136 { }
 lx_137: lx_136 is lx_136 { }
-:"EXIT"^lx_134^lx_135 lx_137 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_83=0 & lx_0_11=2381 & lx_113_115=7 & lx_110_112=7 & lx_134 & lx_135 & lx_137 { build pred_exec; return [pc]; }
+:"EXIT"^lx_134^lx_135 lx_137 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_83=0 & lx_0_11=2381 & lx_113_115=7 & lx_110_112=7 & lx_134 & lx_135 & lx_137 & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 lx_146: ".U32" is lx_73_73=0 { }
 lx_146: is lx_73_73=1 { }
 lx_147: is lx_74_74=0 { }
@@ -9836,7 +9836,7 @@ lx_959: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_959: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_960: is lx_87_89=7 & lx_959 { }
 lx_960: lx_959 is lx_959 { }
-:"KILL" lx_960 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2395 & lx_113_115=7 & lx_110_112=7 & lx_960 { build pred_exec; return [pc]; }
+:"KILL" lx_960 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2395 & lx_113_115=7 & lx_110_112=7 & lx_960 & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 lx_961: lx_114 is lx_114 { }
 
 attach names [ zn75_84_86_f8a9cde1 ] [ ".EF" "" ".EL" ".LU" ".EU" ".NA" ".???6" ".???7" ]; lx_962: zn75_84_86_f8a9cde1 is zn75_84_86_f8a9cde1 { }
@@ -21287,4 +21287,4 @@ lx_2112: lx_87_89_p is lx_90_90=0 & lx_87_89_p { }
 lx_2112: "!"^lx_87_89_p is lx_90_90=1 & lx_87_89_p { }
 lx_2113: is lx_87_89=7 & lx_2112 { }
 lx_2113: lx_2112 is lx_2112 { }
-:"YIELD" lx_2113 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2374 & lx_113_115=7 & lx_110_112=7 & lx_2113 & pf_87_89 { build pred_exec; yield(*[register]:1 (pf_87_89 + 0x500:4)); }
+:"YIELD" lx_2113 is pred_exec & lx_125_127=0 & lx_91_104=0 & lx_16_86=0 & lx_0_11=2374 & lx_113_115=7 & lx_110_112=7 & lx_2113 & pf_87_89 & rc_cpred { build pred_exec; build rc_cpred; yield(*[register]:1 (pf_87_89 + 0x500:4)); }

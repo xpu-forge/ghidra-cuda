@@ -614,7 +614,7 @@
 :"ISBEWR"^"."^pt_19f6bb1554^pt_52824326a5 pt_45914ecf1f,pt_f4e050b64e is pred_exec & pf_0_11=2343 & pf_91_91=0 & pt_19f6bb1554 & pt_45914ecf1f & pt_52824326a5 & pt_f4e050b64e { build pred_exec; isbe_write(pt_45914ecf1f, pt_f4e050b64e); }
 
 # EXIT P1
-:"EXIT" pt_16053d681a is pred_exec & pf_0_11=2381 & pf_91_91=0 & pt_16053d681a { build pred_exec;
+:"EXIT" pt_16053d681a is pred_exec & pf_0_11=2381 & pf_91_91=0 & pt_16053d681a & rc_cpred { build pred_exec; build rc_cpred;
 
     return [pc];
  }
@@ -627,16 +627,16 @@
  }
 
 # RET.ABS R8 0x0
-:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pt_be3ae320a2 & pf_24_31 & pf_34_80 & pf_81_81 { build pred_exec; local ri:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = return_target(*[register]:8 (pf_24_31 * 4:4), ri); return [t]; }
+:"RET"^"."^"ABS" pt_be3ae320a2 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=0 & pt_be3ae320a2 & pf_24_31 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local ri:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = return_target(*[register]:8 (pf_24_31 * 4:4), ri); return [t]; }
 
 # RET.REL UR8 §0x10
 :"RET"^"."^"REL" pt_93ab24cca2 is pred_exec & pf_0_11=2384 & pf_85_85=0 & pf_91_91=1 & pt_93ab24cca2 & pf_24_29 { build pred_exec; local t:8 = *[register]:8 (pf_24_29 * 4:4 + 0x400); return [t]; }
 
 # RET.ABS UR8 0x0
-:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pt_7ecfbd0bd3 & pf_24_29 & pf_34_80 & pf_81_81 { build pred_exec; local ri:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = return_target(*[register]:8 (pf_24_29 * 4:4 + 0x400), ri); return [t]; }
+:"RET"^"."^"ABS" pt_7ecfbd0bd3 is pred_exec & pf_0_11=2384 & pf_85_85=1 & pf_91_91=1 & pt_7ecfbd0bd3 & pf_24_29 & pf_34_80 & pf_81_81 & rc_cpred { build pred_exec; build rc_cpred; local ri:8 = ((((pf_34_80:8 | (zext(pf_81_81:1) << 47)) << 16) s>> 16)) * 4; local t:8 = return_target(*[register]:8 (pf_24_29 * 4:4 + 0x400), ri); return [t]; }
 
 # KILL
-:"KILL" pt_b735b9077e is pred_exec & pf_0_11=2395 & pf_91_91=0 & pt_b735b9077e { build pred_exec; return [pc]; }
+:"KILL" pt_b735b9077e is pred_exec & pf_0_11=2395 & pf_91_91=0 & pt_b735b9077e & rc_cpred { build pred_exec; build rc_cpred; return [pc]; }
 
 # LD R24, [R8]
 :"LD"^pt_36b7f7f12b^pt_988b607329^pt_fefee89b1c^pt_58c0806781^pt_a01d01ae8b pt_5be6811683,pt_ff43f131c7 is pred_exec & pf_0_11=2432 & pf_64_67=0 & pf_91_91=0 & pt_36b7f7f12b & pt_58c0806781 & pt_5be6811683 & pt_988b607329 & pt_a01d01ae8b & pt_fefee89b1c & pt_ff43f131c7 & pf_24_31 & pf_72_72 & pf_32_63 & pf_16_23 & pf_73_75 { build pred_exec; local o4:4 = zext(pf_24_31:1) * 4; local v3:8 = (*[register]:8 o4) * zext(pf_24_31:1 != 255); local e5:8 = zext((pf_72_72:1 == 1)); local a2:8 = (v3 + sext(pf_32_63:4)) * e5 + (zext(v3:4 + pf_32_63:4)) * (1 - e5); local o6:4 = zext(pf_16_23:1) * 4; if ((pf_73_75:1 == 0)) goto <w7>; if ((pf_73_75:1 == 1)) goto <w8>; if ((pf_73_75:1 == 2)) goto <w9>; if ((pf_73_75:1 == 3)) goto <w10>; if ((pf_73_75:1 == 5)) goto <w11>; if ((pf_73_75:1 == 6)) goto <w12>; local v14:4 = 0; v14 = *[global]:4 a2; goto <wr15>; <w7> v14 = zext(*[global]:1 a2); goto <wr15>; <w8> v14 = sext(*[global]:1 a2); goto <wr15>; <w9> v14 = zext(*[global]:2 a2); goto <wr15>; <w10> v14 = sext(*[global]:2 a2); goto <wr15>; <w11> *[register]:8 o6 = *[global]:8 a2; goto <e1>; <w12> *[register]:16 o6 = *[global]:16 a2; goto <e1>; <wr15> pt_5be6811683 = v14; <e1> }

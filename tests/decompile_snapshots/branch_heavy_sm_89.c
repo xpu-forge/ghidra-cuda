@@ -143,9 +143,10 @@ LAB_global_000002d0:
     uVar8 = 0;
     do {
       uVar7 = uVar7 * 2 + uVar8;
-      bVar2 = uVar8 < 9;
+      bVar2 = 8 < uVar8;
       uVar8 = uVar8 + 1;
-    } while (bVar2);
+      if (bVar2) break;
+    } while ((int)uVar7 < 0x2711);
   }
                     /* << RECONVERGENCE POINT — all warp threads rejoin */
   BarrierSync(in_B0);
