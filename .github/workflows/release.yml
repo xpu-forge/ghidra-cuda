@@ -105,9 +105,10 @@ jobs:
             - **Pascal** — sm_60/61/62 (P100, GTX 10xx, Tegra X2)
             - **Volta** — sm_70/72 (V100, Xavier)
             - **Turing** — sm_75 (RTX 20xx, T4)
-            - **Ampere** — sm_80/86/89 (A100, RTX 30xx, RTX 4090)
+            - **Ampere** — sm_80/86 (A100, RTX 30xx)
+            - **Ada** — sm_89 (RTX 40xx, L4, L40)
             - **Hopper** — sm_90/90a (H100, H200) — TMA / wgmma / mbarrier modeled
-            - **Blackwell** — sm_100/120 (B200, GB200) — tcgen05 / UMMA / FP8/6/4 modeled
+            - **Blackwell** — sm_100/101/103 (B200, GB200, B300) and sm_120 (RTX 50xx) — tcgen05 / UMMA / FP8/6/4 modeled
 
             See `README.md` for per-architecture decode-rate caveats. Pre-Pascal cubins are rejected by the loader to avoid silent misdisassembly.
 
@@ -118,6 +119,6 @@ jobs:
 
             ### Compliance Artifacts
             - `sbom.cdx.json` — CycloneDX Software Bill of Materials
-            - Build provenance attestation attached to this release
+            - Build provenance attestation (published when the repository is public)
             - See `docs/` in the repository for STIG checklist, risk assessment, and supply chain documentation
           generate_release_notes: true
