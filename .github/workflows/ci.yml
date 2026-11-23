@@ -249,7 +249,7 @@ jobs:
           GHIDRA_INSTALL_DIR: /opt/ghidra
         run: |
           pip install pytest
-          pytest tests/test_real_cubin_decode.py -v
+          pytest tests/test_real_cubin_decode.py tests/test_loader_arch.py -v
 
   # ═══════════════════════════════════════════════════════════════════════════
   # Test — Decompiler snapshot regression
@@ -317,6 +317,10 @@ jobs:
   # emits, not just that they self-consistently round-trip through SLEIGH.
   test-real-cubins:
     runs-on: ubuntu-latest
+    env:
+      # Read access to xpu-forge/gpu-extract, which is private. Without it the
+      # gpu-extract round trip is skipped with a warning on every run.
+      GPU_EXTRACT_TOKEN: ${{ secrets.GPU_EXTRACT_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
@@ -417,6 +421,42 @@ jobs:
             rm -rf "$DIR"
           done
           if [ "$FAIL" -gt 0 ]; then echo "$FAIL cubin(s) regressed"; exit 1; fi
+
+      # Round trip with the container extractor: gpu-extract pulls every cubin
+      # out of CUDA 13.5 fatbins and an -arch=all-major object, and ghidra-cuda
+      # must open each with the grammar for the architecture gpu-extract
+      # reports (refusing sm_107) and decode it with no UNKNOWN and no halt.
+      - name: gpu-extract round trip skipped
+        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN == ''
+        run: >-
+          echo "::warning title=gpu-extract round trip skipped::Add a
+          GPU_EXTRACT_TOKEN secret with read access to xpu-forge/gpu-extract
+          to run it."
+
+      - name: Check out gpu-extract
+        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: xpu-forge/gpu-extract
+          token: ${{ secrets.GPU_EXTRACT_TOKEN }}
+          path: gpu-extract
+
+      - name: Set up Python for gpu-extract
+        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Extract with gpu-extract, decode with ghidra-cuda
+        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        run: |
+          docker run --rm \
+            -v "$(pwd)/test/cuda:/workspace" \
+            ${{ matrix.toolchain.image }} \
+            bash /workspace/compile_fatbins.sh
+          pip install ./gpu-extract
+          python3 scripts/gpu_extract_decode.py --ghidra /opt/ghidra \
+            --work "$RUNNER_TEMP/gpu-extract-decode" test/cuda/fatbins/*
 
 
   # ═══════════════════════════════════════════════════════════════════════════

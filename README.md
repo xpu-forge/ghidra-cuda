@@ -11,9 +11,17 @@ A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU mac
 | Volta     | sm_70                | `sass_sm70` (128-bit, Volta-format) |
 | Volta     | sm_72                | `sass_sm72` (sm_70 plus the Xavier additions) |
 | Turing    | sm_75                | `sass_sm75` (Volta + IMMA) |
-| Ampere    | sm_80, sm_86, sm_89  | `sass_sm80` (most mature; baseline of the shared Volta+ core) |
+| Ampere    | sm_80                | `sass_sm80` (most mature; baseline of the shared Volta+ core) |
+| Ampere    | sm_86, sm_87, sm_88  | `sass_sm86` (one encoding for all three) |
+| Ada       | sm_89                | `sass_sm89` |
 | Hopper    | sm_90, sm_90a        | `sass_sm90` (Ampere + TMA / wgmma / mbarrier) |
 | Blackwell | sm_100               | `sass_sm100` (Hopper + tcgen05 / UMMA / FP8/FP6/FP4) |
+| Blackwell | sm_101, sm_110       | `sass_sm101` (Thor; CUDA 13 renamed sm_101 to sm_110) |
+| Blackwell | sm_103               | `sass_sm103` (B300 / GB300) |
+| Blackwell | sm_120, sm_121       | `sass_sm120` (RTX 50 series, GB10) |
+
+sm_107 cubins are refused: CUDA 13's sm_107 is its own instruction set and no
+grammar here reads it the way `nvdisasm` does.
 
 The grammar is measured by comparing its output against `nvdisasm` operand by operand, over a wider cubin corpus. Pascal (sm_60/61/62) is served by separate files and is not in these numbers; its last measurement was 90% and needs redoing. See [docs/ACCURACY.md](docs/ACCURACY.md) for the per-family breakdown, both conventions, and how to reproduce the measurement.
 
@@ -25,7 +33,6 @@ Other architectures inherit the shared sm_80 opcode coverage and add architectur
 
 - **Grammar size**: 483 constructors / ~380 unique `op_full` values across 15 `.sinc` files. The earlier "~160 opcodes" figure referred to sm_80 alone and has been retired.
 - **Needs-verification density**: 46 constructors are explicitly tagged `needs verification` — 25 in `sass_hopper.sinc`, 16 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc`. Read that as claims outstanding rather than coverage: the first one anyone checked, `F2FP.E2M1` at `0x344`, turned out not to exist and was withdrawn (`0x344` is `CALL.REL` on every architecture; the real `F2FP` is `0x23E`). The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
-- **Missing language IDs**: `data/languages/sass.ldefs` does **not** include `sm_87` (Jetson Orin) or a standalone `sm_120` entry. Cubins targeting those SMs cannot be loaded today.
 - **Validation gaps**: only sm_80 has mnemonic-level `.nvdisasm` goldens under `test/cuda/`; sm_86/89/90/100 cubins are checked for UNKNOWN-count only. The synth-grammar reachability self-test currently passes on Pascal (sm_60) and `xfail`s on Volta+ (sm_70/75/80/90/100) pending an instr128 token-merge fix.
 
 See `docs/GAP_AUDIT.md` for the full audit, per-file constructor counts, and the recommended M2-M6 milestone list.

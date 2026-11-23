@@ -18,6 +18,7 @@ import ghidra.program.model.listing.Program;
 import ghidra.program.model.mem.Memory;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.util.Msg;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
 
@@ -60,7 +61,12 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
                 if (machineType == EM_CUDA) {
                     int elfClass = reader.readUnsignedByte(4);
                     int flags = (elfClass == 2) ? reader.readInt(48) : reader.readInt(36);
-                    String variant = getSmVariant(extractSmCode(flags));
+                    int smCode = extractSmCode(flags);
+                    String variant = getSmVariant(smCode);
+                    if (variant == null) {
+                        Msg.warn(this, "NVIDIA cubin for sm_" + smCode +
+                            " is not supported: no grammar decodes that architecture");
+                    }
                     if (variant != null) {
                         loadSpecs.add(new LoadSpec(this, 0,
                             new LanguageCompilerSpecPair("SASS:LE:64:" + variant, "nvcc"), true));
@@ -271,20 +277,34 @@ public class CubinLoader extends AbstractLibrarySupportLoader {
      *   - sm_86/87 (Ampere):          sass_sm86 grammar (one encoding for both)
      *   - sm_89 (Ada Lovelace):       sass_sm89 grammar
      *   - sm_90/90a (Hopper):         sass_sm90 grammar (TMA, wgmma, mbarrier)
+     *   - sm_88 (Ampere):             sass_sm86 grammar (nvdisasm renders every
+     *                                 sm_86 seed word identically under sm_88)
      *   - sm_100/101/103/120 (Blackwell): own grammars (tcgen05, UMMA, FP8/6/4);
-     *     sm_121 uses the sm_120 grammar
+     *     sm_121 uses the sm_120 grammar, sm_110 (CUDA 13's name for sm_101)
+     *     the sm_101 grammar
+     *   - sm_107 and Blackwell codes not listed: rejected. sm_107 is its own
+     *     instruction set (no graphics instructions, renamed UBLK* forms);
+     *     neither the sm_101 nor the sm_103 grammar reads it correctly.
      *   - sm_50 (Maxwell):            sass_sm50 grammar (Pascal hand-written + generated)
      *   - sm_52/53 (Maxwell):         sass_sm52 grammar (Pascal hand-written + generated)
      *   - Kepler and earlier:         not supported.
      */
     static String getSmVariant(int smCode) {
-        if (smCode >= 0x79) return "sm_121";      // Blackwell (sm_121, GB10)
-        if (smCode >= 0x78) return "sm_120";      // Blackwell (sm_120, consumer)
-        if (smCode >= 0x67) return "sm_103";      // Blackwell Ultra (sm_103)
-        if (smCode >= 0x65) return "sm_101";      // Blackwell (sm_101, Thor)
-        if (smCode >= 0x64) return "sm_100";      // Blackwell (sm_100)
+        // Blackwell codes are matched exactly: CUDA 13 added codes (sm_107,
+        // sm_110) between the ones probed, and one that is not listed here
+        // has no grammar known to read it the way nvdisasm does. Opening it
+        // with the nearest grammar would misdisassemble it silently.
+        if (smCode > 0x79) return null;            // newer than sm_121: not probed
+        if (smCode == 0x79) return "sm_121";      // Blackwell (sm_121, GB10)
+        if (smCode == 0x78) return "sm_120";      // Blackwell (sm_120, consumer)
+        if (smCode == 0x6E) return "sm_110";      // Thor (CUDA 13's name for sm_101)
+        if (smCode == 0x67) return "sm_103";      // Blackwell Ultra (sm_103)
+        if (smCode == 0x65) return "sm_101";      // Blackwell (sm_101, Thor)
+        if (smCode == 0x64) return "sm_100";      // Blackwell (sm_100)
+        if (smCode > 0x63) return null;            // sm_107 and other unprobed codes
         if (smCode >= 0x5A) return "sm_90";       // Hopper (sm_90, sm_90a)
         if (smCode >= 0x59) return "sm_89";       // Ada Lovelace (sm_89)
+        if (smCode >= 0x58) return "sm_88";       // Ampere (sm_88; sm_86 encoding)
         if (smCode >= 0x57) return "sm_87";       // Ampere (sm_87, Jetson Orin)
         if (smCode >= 0x56) return "sm_86";       // Ampere variant (sm_86)
         if (smCode >= 0x50) return "sm_80";       // Ampere base (sm_80)

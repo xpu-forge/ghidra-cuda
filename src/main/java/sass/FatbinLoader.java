@@ -180,7 +180,7 @@ public class FatbinLoader extends AbstractLibrarySupportLoader {
 
             if (kind == KIND_ELF) {
                 int smVersion = reader.readInt(pos + 28);
-                if (smVersion > bestSm) {
+                if (smVersion > bestSm && CubinLoader.getSmVariant(smVersion) != null) {
                     bestSm = smVersion;
                 }
             }
@@ -194,7 +194,8 @@ public class FatbinLoader extends AbstractLibrarySupportLoader {
     }
 
     /**
-     * Find the best cubin entry (highest SM version that we support).
+     * Find the best cubin entry: the highest SM version with a grammar.
+     * An entry for an unsupported SM (sm_107, say) is skipped, not chosen.
      */
     private FatbinEntry findBestCubinEntry(BinaryReader reader, int fatHeaderSize)
             throws IOException {
@@ -220,7 +221,8 @@ public class FatbinLoader extends AbstractLibrarySupportLoader {
                     byte[] elfMagic = reader.readByteArray(dataOffset, 4);
                     if (elfMagic[0] == 0x7F && elfMagic[1] == 'E' &&
                         elfMagic[2] == 'L' && elfMagic[3] == 'F') {
-                        if (best == null || smVersion > best.smVersion) {
+                        if (CubinLoader.getSmVariant(smVersion) != null &&
+                                (best == null || smVersion > best.smVersion)) {
                             best = new FatbinEntry(smVersion, dataOffset, dataSize);
                         }
                     }
