@@ -19,6 +19,44 @@ failed.
 
 ## Current measurement
 
+18,640 instructions (9,778 distinct instruction words) from 179 Volta-and-later
+cubins: the nine test kernels in `test/cuda/`, compiled for every architecture
+from sm_70 to sm_121 with several CUDA releases (the committed ones are in
+`test/cubins/` and `test/cuda/`). Each distinct word is decoded on its own by the
+compiled grammar and by `nvdisasm --binary` from CUDA 12.9, with
+`tools/probe/gcheck.py`; the instruction columns weight each word by how often
+it occurs. The two renderings are compared as text after dropping the leading
+`@Px` guard (see below) and normalising the spelling of hex numbers.
+
+| arch | cubins | instructions | distinct words | text-identical | float immediate as bits | defects |
+|---|---:|---:|---:|---:|---:|---:|
+| sm_70 | 10 | 1,008 | 836 | 97.12% | 2.88% | 0 |
+| sm_72 | 10 | 992 | 825 | 97.08% | 2.92% | 0 |
+| sm_75 | 31 | 3,232 | 1,408 | 96.75% | 3.25% | 0 |
+| sm_80 | 20 | 2,000 | 814 | 95.70% | 4.30% | 0 |
+| sm_86 | 18 | 1,936 | 796 | 96.80% | 3.20% | 0 |
+| sm_89 | 18 | 1,936 | 796 | 96.80% | 3.20% | 0 |
+| sm_90 | 24 | 2,584 | 1,011 | 97.21% | 2.79% | 0 |
+| sm_100 | 17 | 1,672 | 979 | 97.19% | 2.81% | 0 |
+| sm_103 | 10 | 1,136 | 775 | 96.30% | 3.70% | 0 |
+| sm_120 | 12 | 1,192 | 772 | 95.72% | 4.28% | 0 |
+| sm_121¹ | 9 | 952 | 766 | 95.27% | 4.73% | 0 |
+| **Volta+** | **179** | **18,640** | **9,778** | **96.62%** | **3.38%** | **0** |
+
+Percentages are of instructions. **Every instruction renders as `nvdisasm`
+renders it.** "Text-identical" also counts 362 words (sm_75, sm_80, sm_86,
+sm_89) whose text is identical but where Ghidra splits one printed operand into
+two. "Float immediate as bits" is a floating-point immediate that `nvdisasm`
+prints in decimal and SLEIGH can only print as its bit pattern; the value is the
+same. sm_86 and sm_89 are identical because `nvcc` emits the same code for both.
+sm_110 is not measured: CUDA 12.9's `nvdisasm` predates it.
+
+¹ Decoded with the sm_120 language, as the loader does.
+
+Counts quoted in the grammar's comments come from the
+corpus of the day each was written. They record why a decision was
+made and are not re-measured here.
+
 ## Beyond the corpus: measuring the declared encoding space
 
 The corpus measurement is made on compiler output. That is the right corpus
@@ -170,33 +208,32 @@ omits the scheduling control words Ghidra decodes), so re-running it there
 produces a figure that reflects the harness rather than the grammar. Pascal
 needs its own measurement before any claim is made about it.
 
-The encoding-space pass below gives Pascal one, on a harness that does not
-have the alignment problem: each distinct instruction word from the Pascal
-corpus is decoded on its own rather than as part of a stream. On those words
-the grammar agrees with `nvdisasm` on **82.7% (sm_60), 81.0% (sm_61) and 78.4%
-(sm_62)**.
+The encoding-space pass below gives Pascal one, on a harness that does not have
+the alignment problem: each distinct instruction word from the Pascal corpus is
+decoded on its own rather than as part of a stream. On those words the grammar
+agrees with `nvdisasm` on **82.7% (sm_60), 81.0% (sm_61) and 78.4% (sm_62)**.
+That is a per-distinct-word figure, not the per-instruction-occurrence figure
+quoted for Volta+ above, so the two are not directly comparable -- but it is
+measured, which "90%, unrefreshed" was not.
 
-### Why this is not 100%, and will not become 100%
+### What the corpus figure leaves out
 
-* **ELF relocation operands.** `nvdisasm` prints `MOV R4, 32@lo(flist)`;
-  the instruction word holds *zero*, and the symbol lives in a relocation record
-  (`readelf -r` confirms one at each site). No grammar can render what is not in
-  the encoding. Closing these means teaching the loader to apply or annotate
-  relocations -- Java, not SLEIGH.
-* **Full-mantissa FP32 immediates** -- libdevice polynomial coefficients
-  with non-zero low mantissa bits. Rendering an arbitrary 32-bit float as the
+* **ELF relocation operands.** `nvdisasm` prints `MOV R4, 32@lo(flist)`; the
+  instruction word holds *zero*, and the symbol lives in a relocation record
+  (`readelf -r` confirms one at each site). Decoded one word at a time, both
+  disassemblers see the zero and agree, so the figure above does not exercise
+  them; the corpus has 13. No grammar can render what is not in the encoding.
+  Closing these means teaching the loader to apply or annotate relocations --
+  Java, not SLEIGH.
+* **Full-mantissa FP32 immediates.** Rendering an arbitrary 32-bit float as the
   decimal `nvdisasm` prints needs computation the display section cannot do, and
   a name table would need 2^32 entries. One constructor per observed constant
   would fit the size budget and is deliberately not done: that is a lookup of
-  the test set, not a grammar.
-
-The remaining 13 are 3 `VIMNMX.S32` instructions where sm_100 and sm_120 share
-one `.sla` via `sass.ldefs` (a language-definition change, not a grammar one),
-and 10 in files outside the last pass's scope.
+  the test set, not a grammar. These are the "float immediate as bits" column.
 
 ### The `@Px` guard, and why two numbers are quoted
 
-Many instructions carry an execution guard that `nvdisasm`
+11.3% of instructions (2,106 of 18,640) carry an execution guard that `nvdisasm`
 prints as a leading `@P0` / `@!P0`. **Ghidra cannot render it there.** An operand
 placed before the mnemonic in a display list prints as its *symbol name*, not its
 value: `:pred_exec "EXIT"` renders the literal text `pred_exec EXIT`, while
@@ -204,8 +241,9 @@ value: `:pred_exec "EXIT"` renders the literal text `pred_exec EXIT`, while
 in the wrong position, so this grammar models predication in p-code
 (`sass_base.sinc`) and does not display it.
 
-The headline figure therefore excludes the guard, and the strict figure
-charging it is given alongside.
+The headline figure therefore excludes the guard. Charging it, the strict figure
+is **88.7%**, which is also the ceiling for any Ghidra SLEIGH grammar on this
+corpus.
 
 ## Blackwell: the probe-derived generated layer
 

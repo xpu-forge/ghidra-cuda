@@ -63,7 +63,7 @@ are **not** in the ldefs. README notes Maxwell is intentionally rejected.
 
 ### Test corpus
 
-- `test/cubins/` — **68 files** (66 cubins + 2 fatbins + a `THIRD_PARTY_LICENSES.md`).
+- `test/cubins/` — **51 files** (47 cubins + 3 fatbins + a `THIRD_PARTY_LICENSES.md`).
   Architecture split: 1 each of sm_60/61/70/72/75, 9 each of sm_80/86/89/90,
   5 of sm_100.
 - `test/cuda/` — 9 hand-written CUDA sources, each with sm_80 `.cubin`,
