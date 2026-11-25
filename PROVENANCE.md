@@ -8,8 +8,25 @@ knows what the original claim rested on.
 
 ## How the encodings were derived
 
-**NVIDIA SASS.** Encodings were established by nvcc --cubin across
-sm_60-sm_120, cross-checked against nvdisasm.
+**NVIDIA SASS.** The encodings were established by black-box observation of
+NVIDIA's own disassembler, `nvdisasm`, run as a command-line tool and used
+as an oracle. The tools in `tools/probe/` do this automatically:
+
+1. Take a seed instruction word, either from `nvcc` output or synthesised.
+2. Give `nvdisasm --binary` the word, then the word with each single bit
+   flipped, and record which part of the printed text each bit changes.
+3. Group bits into fields, enumerate or fit each field's values, and emit
+   SLEIGH constructors.
+4. Check each constructor against random words before it is kept.
+
+`tools/probe/README.md` describes the method in full. Hand-written
+constructors were checked the same way. Some
+semantics (p-code) were also checked by running instructions on NVIDIA GPUs.
+
+`nvdisasm` itself was never disassembled, decompiled or patched, and no part
+of it is in this repository. The test cubins are `nvcc`
+output of this repository's own kernels in `test/cuda/`, or come from the
+MIT-licensed projects listed in `test/cubins/THIRD_PARTY_LICENSES.md`.
 
 ## References
 
