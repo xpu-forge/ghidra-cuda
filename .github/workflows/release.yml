@@ -16,32 +16,43 @@ permissions:
   attestations: write
 
 jobs:
-  release:
+  # One extension zip per Ghidra version: Ghidra only loads an extension
+  # built for its own version. buildExtension names each zip after the
+  # Ghidra it was built against (ghidra_<ver>_PUBLIC_<date>_ghidra-cuda.zip),
+  # so the two never collide. The release job below gathers both and is the
+  # only job that writes the SBOM, SHA256SUMS and the release.
+  build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - ghidra: "12.1.3"
+            ghidra-build: "20260817"
+            java: "21"
+            sha256: ""
+          # Ghidra 12.2 needs JDK 25. SHA-256 as published on the
+          # Ghidra_12.2_build release page.
+          - ghidra: "12.2"
+            ghidra-build: "20261016"
+            java: "25"
+            sha256: "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67"
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
-      - name: Resolve build tag
-        id: tag
-        run: |
-          if [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra ${{ matrix.ghidra }}
+        env:
+          GHIDRA_VER: ${{ matrix.ghidra }}
+          GHIDRA_BUILD: ${{ matrix.ghidra-build }}
+          GHIDRA_SHA256: ${{ matrix.sha256 }}
         run: |
-          GHIDRA_VER=12.1.3
-          GHIDRA_BUILD=20260817
           # Pinned rather than resolved through the releases/latest API: that
           # call is unauthenticated, gets rate-limited on shared runner IPs,
           # and yields an empty URL -- the download then produces a non-zip
@@ -49,6 +60,9 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          if [ -n "$GHIDRA_SHA256" ]; then
+            echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
+          fi
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -81,6 +95,41 @@ jobs:
 
       - name: Build Extension
         run: gradle buildExtension
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-ghidra-${{ matrix.ghidra }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve build tag
+        id: tag
+        run: |
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: extension-ghidra-*
+          path: dist
+          merge-multiple: true
+
+      - name: Expect one zip per Ghidra version
+        run: |
+          ls -l dist
+          [ "$(ls dist/*.zip | wc -l)" -eq 2 ]
 
       - name: Generate SBOM (CycloneDX)
         run: python3 scripts/generate_sbom.py --version ${TAG#v} -o dist/sbom.cdx.json
@@ -118,7 +167,7 @@ jobs:
             NVIDIA SASS processor module for Ghidra — disassembly and decompilation of CUDA GPU binaries.
 
             ### Installation
-            1. Download the `.zip` file below
+            1. Download the `.zip` file below for your Ghidra version: one is built against Ghidra 12.1.3 (JDK 21) and one against Ghidra 12.2 (JDK 25), and the Ghidra version is in the file name. Ghidra only loads an extension built for its own version.
             2. In Ghidra: **File → Install Extensions → +** → select the ZIP
             3. Restart Ghidra
 
@@ -141,6 +190,6 @@ jobs:
 
             ### Compliance Artifacts
             - `sbom.cdx.json` — CycloneDX Software Bill of Materials
-            - `SHA256SUMS` — SHA-256 checksums of the release files
+            - `SHA256SUMS` — SHA-256 checksums of both zips and the SBOM
             - See `docs/` in the repository for STIG checklist, risk assessment, and supply chain documentation
           generate_release_notes: true

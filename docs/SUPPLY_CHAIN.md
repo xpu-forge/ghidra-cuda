@@ -77,9 +77,9 @@ in the final artifact:
 
 | Dependency     | Version        | Source                          | Purpose                    |
 | -------------- | -------------- | ------------------------------- | -------------------------- |
-| Java (JDK)     | 21 (Temurin)   | Eclipse Adoptium                | Java compiler              |
+| Java (JDK)     | 21 (Temurin); 25 for the Ghidra 12.2 release build | Eclipse Adoptium | Java compiler |
 | Gradle         | 8.x            | gradle.org                      | Build automation           |
-| Ghidra SDK     | 12.1.3 in CI   | github.com/NationalSecurityAgency/ghidra | Compile-time API classes |
+| Ghidra SDK     | 12.1.3 in CI; 12.1.3 and 12.2 in the release workflow | github.com/NationalSecurityAgency/ghidra | Compile-time API classes |
 
 **Note:** Gradle resolves zero dependencies from Maven Central, npm, PyPI, or
 any other package registry. The only compile-time classpath entries are JAR
@@ -179,7 +179,7 @@ The release workflow (`.github/workflows/release.yml`) produces:
 
 | Artifact                    | Format         | Purpose                              |
 | --------------------------- | -------------- | ------------------------------------ |
-| Extension ZIP               | Ghidra extension | Installable artifact               |
+| Extension ZIPs              | Ghidra extension | Installable artifact; one built against Ghidra 12.1.3 and one against Ghidra 12.2 |
 | SBOM                        | CycloneDX JSON | Software bill of materials           |
 | `SHA256SUMS`                | SHA-256        | Artifact integrity verification      |
 
