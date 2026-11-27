@@ -15,9 +15,6 @@ permissions:
   id-token: write
   attestations: write
 
-env:
-  GHIDRA_INSTALL_DIR: /opt/ghidra
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -51,12 +48,36 @@ jobs:
           # and every later step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
+
+      # sleigh -a reports per-file failures but can still exit 0; a language
+      # whose .sla is missing would ship in the zip and fail only when a user
+      # opens a cubin. Refuse to release unless every slafile the .ldefs
+      # names exists.
+      - name: Check every language in the .ldefs has its .sla
+        run: |
+          missing=0
+          for ldefs in data/languages/*.ldefs; do
+            for sla in $(grep -o 'slafile="[^"]*"' "$ldefs" | cut -d'"' -f2 | sort -u); do
+              if [ ! -s "data/languages/$sla" ]; then
+                echo "::error::$ldefs names $sla, which was not built"
+                missing=$((missing + 1))
+              fi
+            done
+          done
+          [ "$missing" -eq 0 ] || exit 1
+
+      - name: Check .sla stays under Ghidra's 16 MiB decode limit
+        run: python3 scripts/check_sla_size.py
 
       - name: Build Extension
         run: gradle buildExtension
@@ -92,7 +113,7 @@ jobs:
             dist/sbom.cdx.json
             dist/SHA256SUMS
           body: |
-            ## ghidra-cuda ${{ github.ref_name }}
+            ## ghidra-cuda ${{ steps.tag.outputs.name }}
 
             NVIDIA SASS processor module for Ghidra — disassembly and decompilation of CUDA GPU binaries.
 
@@ -102,6 +123,7 @@ jobs:
             3. Restart Ghidra
 
             ### Supported Architectures
+            - **Maxwell** — sm_50/52/53 (GTX 750/9xx, Tesla M40/M60, Jetson TX1) — probe-derived constructors
             - **Pascal** — sm_60/61/62 (P100, GTX 10xx, Tegra X2)
             - **Volta** — sm_70/72 (V100, Xavier)
             - **Turing** — sm_75 (RTX 20xx, T4)
@@ -110,7 +132,7 @@ jobs:
             - **Hopper** — sm_90/90a (H100, H200) — TMA / wgmma / mbarrier modeled
             - **Blackwell** — sm_100/103 (B200, GB200, B300), sm_101/110 (Thor) and sm_120/121 (RTX 50xx, GB10) — tcgen05 / UMMA / FP8/6/4 modeled
 
-            See `README.md` for per-architecture decode-rate caveats. Pre-Pascal and sm_107 cubins are rejected by the loader to avoid silent misdisassembly.
+            See `README.md` for per-architecture decode-rate caveats. Kepler and earlier (pre-sm_50) and sm_107 cubins are rejected by the loader to avoid silent misdisassembly.
 
             ### Verification
             ```bash
@@ -119,6 +141,6 @@ jobs:
 
             ### Compliance Artifacts
             - `sbom.cdx.json` — CycloneDX Software Bill of Materials
-            - Build provenance attestation (published when the repository is public)
+            - `SHA256SUMS` — SHA-256 checksums of the release files
             - See `docs/` in the repository for STIG checklist, risk assessment, and supply chain documentation
           generate_release_notes: true

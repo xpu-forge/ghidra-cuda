@@ -1,6 +1,6 @@
-# Phase 3 Gap Audit — ghidra-cuda SASS Coverage
+# Gap Audit — ghidra-cuda SASS Coverage
 
-Read-only review of where the repository stands relative to production-grade
+Review of where the repository stands relative to production-grade
 NVIDIA SASS coverage, as a snapshot.
 
 ## 1. Current state (factual)
@@ -93,7 +93,7 @@ are **not** in the ldefs. README notes Maxwell is intentionally rejected.
 1. `check-format` — pre-commit hooks (lint/format).
 2. `security` — Trivy, Bandit, TruffleHog secret scan.
 3. `build` — downloads latest Ghidra, compiles SLEIGH (`sleigh -a`), runs
-   `gradle buildExtension`, generates SBOM, attests provenance.
+   `gradle buildExtension`, generates SBOM, requests a provenance attestation.
 4. `test-synth` — synth-grammar self-test, **matrix-fanned over sm_60, sm_70,
    sm_75, sm_80, sm_90, sm_100** (sm_72/86/89/100/120 not in matrix; they
    inherit base grammar so they coast).

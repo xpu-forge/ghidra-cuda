@@ -13,9 +13,9 @@ as `nvdisasm` renders them. That is the number below.
 
 The distinction is not academic. An earlier revision of this grammar decoded
 its corpus with no unknown opcodes
-at all, while agreeing with `nvdisasm` on only a minority of instructions -- many
-were decoding to demonstrably wrong semantics, invisibly, because nothing
-failed.
+at all, while agreeing with `nvdisasm` on only a minority of instructions --
+many were decoding to demonstrably wrong semantics, invisibly, because
+nothing failed.
 
 ## Current measurement
 
@@ -43,8 +43,9 @@ it occurs. The two renderings are compared as text after dropping the leading
 | sm_121¹ | 9 | 952 | 766 | 95.27% | 4.73% | 0 |
 | **Volta+** | **179** | **18,640** | **9,778** | **96.62%** | **3.38%** | **0** |
 
-Percentages are of instructions. **Every instruction renders as `nvdisasm`
-renders it.** "Text-identical" also counts 362 words (sm_75, sm_80, sm_86,
+Percentages are of instructions. **All 18,640 instructions decode, and none
+renders wrongly: 96.62% render text-identically to `nvdisasm`, and the other
+3.38% differ only in how a floating-point immediate is spelled.** "Text-identical" also counts 362 words (sm_75, sm_80, sm_86,
 sm_89) whose text is identical but where Ghidra splits one printed operand into
 two. "Float immediate as bits" is a floating-point immediate that `nvdisasm`
 prints in decimal and SLEIGH can only print as its bit pattern; the value is the
@@ -348,6 +349,12 @@ architecture entirely.
 
 ## Reproducing
 
+The headline table cannot be reproduced from the repository alone. Only part
+of its 179-cubin corpus is committed (the cubins in `test/cubins/` and
+`test/cuda/`; none of them is for sm_103, sm_120 or sm_121), and the comparison
+needs a local `nvdisasm`. `test/cuda/compile_all.sh` rebuilds the kernels for
+each architecture. The method is:
+
 Decode each corpus cubin with Ghidra and with `nvdisasm`, align on raw bytes,
 and classify each instruction as exact / operand-mismatch / mnemonic-mismatch /
 unknown / not-reached. The repository's own gates cover the weaker but cheaper
@@ -450,7 +457,7 @@ operands differently.
 
 **Semantics.** Every copied p-code body and every precise template is checked
 by running it against the hand-written grammar's body on random machine states
-(`tools/probe/pcodeeval.py`), over every probe and corpus word both grammars
+(`tools/probe/pascal/pcodeeval.py`), over every probe and corpus word both grammars
 render exactly. On those words none of the four languages gives a body that
 behaves differently from the hand-written one. Where the merged language gives
 the generic data-flow body instead, the counts are sm_60 and sm_61 29, sm_50

@@ -89,7 +89,7 @@ provided for each.
 | V-222620  | Application must not write to system or Ghidra directories | COMPLIANT | Extension writes only to user-specified Ghidra project directories. No writes to system paths. |
 | V-222625  | Application must execute without elevated privileges | COMPLIANT | Runs within Ghidra's JVM process at the same privilege level. No setuid, no capability escalation, no service installation. |
 | V-222642  | Application must implement approved cryptographic mechanisms | NOT APPLICABLE | No cryptographic operations performed. Extension is an analysis tool, not a crypto provider. |
-| V-222656  | Application must be code-reviewed for security      | COMPLIANT | Source code is in a public GitHub repository. All changes go through pull request review. CI runs security scanning on every commit. |
+| V-222656  | Application must be code-reviewed for security      | PARTIAL | Source code is in a public GitHub repository. CI runs security scanning on every push and pull request. There is a single maintainer and no required second-person review. |
 | V-222658  | Application must use compiler security flags        | COMPLIANT | Java compilation uses standard flags. Gradle build inherits Ghidra SDK settings. No native code compilation. |
 | V-222659  | Application development must follow a secure coding standard | COMPLIANT | Follows Ghidra extension development guidelines. Input validation on all file parsing. No unsafe operations. |
 
@@ -97,8 +97,8 @@ provided for each.
 
 | STIG ID   | Title                                              | Status    | Notes                                                                                       |
 | --------- | -------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| V-222660  | Application must verify integrity of software updates | COMPLIANT | Builds are reproducible from source. CI produces artifacts with SHA-256 checksums. Extension ZIP can be verified against published hashes. |
-| V-222661  | Application must employ integrity verification on software | COMPLIANT | CI produces SLSA provenance attestations. SBOM generated in CycloneDX format. No runtime dependency downloads. |
+| V-222660  | Application must verify integrity of software updates | COMPLIANT | The release workflow publishes a `SHA256SUMS` file with each release; the extension ZIP can be verified against it. Builds can be repeated from the release tag. |
+| V-222661  | Application must employ integrity verification on software | PARTIAL | Each release carries a CycloneDX SBOM and SHA-256 checksums. A GitHub build-provenance attestation is requested only when the repository is public; tags up to v1.0.1 have no published release. No runtime dependency downloads. |
 
 ### Input Validation
 
@@ -117,18 +117,18 @@ provided for each.
 
 ## Compliance Summary
 
-| Category              | Total Controls | Compliant | Not Applicable | Non-Compliant |
-| --------------------- | -------------- | --------- | -------------- | ------------- |
-| Network/Comms         | 5              | 0         | 5              | 0             |
-| Authentication/Access | 6              | 0         | 6              | 0             |
-| Database/Storage      | 3              | 0         | 3              | 0             |
-| Web Application       | 4              | 0         | 4              | 0             |
-| Mobile/Cloud          | 3              | 0         | 3              | 0             |
-| App Security/Dev      | 10             | 9         | 1              | 0             |
-| Software Integrity    | 2              | 2         | 0              | 0             |
-| Input Validation      | 2              | 2         | 0              | 0             |
-| Least Privilege       | 1              | 1         | 0              | 0             |
-| **Total**             | **36**         | **14**    | **22**         | **0**         |
+| Category              | Total Controls | Compliant | Partial | Not Applicable | Non-Compliant |
+| --------------------- | -------------- | --------- | ------- | -------------- | ------------- |
+| Network/Comms         | 5              | 0         | 0       | 5              | 0             |
+| Authentication/Access | 6              | 0         | 0       | 6              | 0             |
+| Database/Storage      | 3              | 0         | 0       | 3              | 0             |
+| Web Application       | 4              | 0         | 0       | 4              | 0             |
+| Mobile/Cloud          | 3              | 0         | 0       | 3              | 0             |
+| App Security/Dev      | 10             | 8         | 1       | 1              | 0             |
+| Software Integrity    | 2              | 1         | 1       | 0              | 0             |
+| Input Validation      | 2              | 2         | 0       | 0              | 0             |
+| Least Privilege       | 1              | 1         | 0       | 0              | 0             |
+| **Total**             | **36**         | **12**    | **2**   | **22**         | **0**         |
 
 ## Reviewer Notes
 

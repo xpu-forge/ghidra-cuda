@@ -6,9 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  GHIDRA_INSTALL_DIR: /opt/ghidra
-
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # Lint & Format
@@ -38,9 +35,12 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so the secret scan below covers every commit.
+          fetch-depth: 0
 
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -75,8 +75,14 @@ jobs:
         # risk (and trufflehog itself flags floating refs on third-party
         # actions). Bump deliberately when reviewing release notes.
         uses: trufflesecurity/trufflehog@37b77001d0174ebec2fcca2bd83ff83a6d45a3ab  # v3.95.3
+        # An explicit head with no base scans the whole history reachable from
+        # this commit. Without it the action scans only from the push event's
+        # "before" commit, which finds nothing when that commit is gone (a
+        # force push) and skips everything older.
         with:
           path: .
+          base: ""
+          head: ${{ github.sha }}
           extra_args: --only-verified
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -107,12 +113,16 @@ jobs:
           # and every later step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
       - name: Check .sla stays under Ghidra's 16 MiB decode limit
         run: python3 scripts/check_sla_size.py
 
@@ -178,12 +188,16 @@ jobs:
           # step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
       - name: Check .sla stays under Ghidra's 16 MiB decode limit
         run: python3 scripts/check_sla_size.py
 
@@ -193,7 +207,7 @@ jobs:
       - name: Install Extension
         run: |
           EXTENSION_ZIP=$(ls dist/*.zip | head -1)
-          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+          unzip -q -o "$EXTENSION_ZIP" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/"
 
       - name: Run synth grammar self-test for ${{ matrix.sm }}
         run: |
@@ -223,12 +237,16 @@ jobs:
           # step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
       - name: Check .sla stays under Ghidra's 16 MiB decode limit
         run: python3 scripts/check_sla_size.py
 
@@ -238,15 +256,13 @@ jobs:
       - name: Install Extension
         run: |
           EXTENSION_ZIP=$(ls dist/*.zip | head -1)
-          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+          unzip -q -o "$EXTENSION_ZIP" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/"
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Run real-cubin regression test (all sm_60 through sm_100)
-        env:
-          GHIDRA_INSTALL_DIR: /opt/ghidra
         run: |
           pip install pytest
           pytest tests/test_real_cubin_decode.py tests/test_loader_arch.py -v
@@ -283,12 +299,16 @@ jobs:
           # step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
       - name: Check .sla stays under Ghidra's 16 MiB decode limit
         run: python3 scripts/check_sla_size.py
 
@@ -298,11 +318,9 @@ jobs:
       - name: Install Extension
         run: |
           EXTENSION_ZIP=$(ls dist/*.zip | head -1)
-          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+          unzip -q -o "$EXTENSION_ZIP" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/"
 
       - name: Run decompiler snapshot tests
-        env:
-          GHIDRA_INSTALL_DIR: /opt/ghidra
         run: |
           pip install pytest
           pytest tests/test_decompile_snapshots.py -v
@@ -355,12 +373,16 @@ jobs:
           # step fails with a misleading error.
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
-            -o /tmp/ghidra.zip
-          unzip -q /tmp/ghidra.zip -d /opt
-          mv /opt/ghidra_*_PUBLIC /opt/ghidra
+            -o "$RUNNER_TEMP/ghidra.zip"
+          # Unpacked under the runner's temp directory, never inside the
+          # checkout, so nothing from the Ghidra install can end up in the
+          # extension zip.
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/ghidra_*_PUBLIC "$RUNNER_TEMP/ghidra"
+          echo "GHIDRA_INSTALL_DIR=$RUNNER_TEMP/ghidra" >> "$GITHUB_ENV"
 
       - name: Compile Sleigh
-        run: /opt/ghidra/support/sleigh -a data/languages
+        run: '"$GHIDRA_INSTALL_DIR/support/sleigh" -a data/languages'
       - name: Check .sla stays under Ghidra's 16 MiB decode limit
         run: python3 scripts/check_sla_size.py
 
@@ -370,7 +392,7 @@ jobs:
       - name: Install Extension
         run: |
           EXTENSION_ZIP=$(ls dist/*.zip | head -1)
-          unzip -q -o "$EXTENSION_ZIP" -d /opt/ghidra/Ghidra/Extensions/
+          unzip -q -o "$EXTENSION_ZIP" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/"
 
       - name: Compile real cubins (${{ matrix.toolchain.mode }})
         run: |
@@ -392,7 +414,7 @@ jobs:
             SM=$(echo "$BASE" | grep -oE 'sm_?[0-9]+' | head -1 | sed 's/sm/sm_/' | tr -s '_')
             DIR=$(mktemp -d)
             rm -f /tmp/ghidra_unknown.txt
-            /opt/ghidra/support/analyzeHeadless "$DIR" T \
+            "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" "$DIR" T \
               -import "$cubin" \
               -processor "SASS:LE:64:${SM}" -cspec nvcc \
               -scriptPath scripts \
@@ -455,7 +477,7 @@ jobs:
             ${{ matrix.toolchain.image }} \
             bash /workspace/compile_fatbins.sh
           pip install ./gpu-extract
-          python3 scripts/gpu_extract_decode.py --ghidra /opt/ghidra \
+          python3 scripts/gpu_extract_decode.py --ghidra "$GHIDRA_INSTALL_DIR" \
             --work "$RUNNER_TEMP/gpu-extract-decode" test/cuda/fatbins/*
 
 

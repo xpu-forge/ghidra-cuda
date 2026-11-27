@@ -22,3 +22,26 @@ jar {
         )
     }
 }
+
+// The extension zip carries only what an installed extension uses. Ghidra's
+// buildExtension task copies the whole project directory; keep the paths
+// below and drop the rest (tests, test fixtures, probe tooling, docs, CI
+// files). Paths are relative to the extension's top directory in the zip.
+def extensionKeep = [
+    'data/', 'lib/', 'scripts/',
+    'extension.properties', 'Module.manifest',
+    'LICENSE', 'README.md', 'PROVENANCE.md', 'NOTICE.md',
+]
+buildExtension {
+    includeEmptyDirs = false
+    eachFile { details ->
+        def segs = details.relativePath.segments
+        def rel = segs.length > 1 ? segs[1..-1].join('/') : segs.join('/')
+        def kept = extensionKeep.any { k ->
+            k.endsWith('/') ? rel.startsWith(k) : rel == k
+        }
+        if (!kept) {
+            details.exclude()
+        }
+    }
+}

@@ -1,16 +1,15 @@
 <!-- Copyright 2026 Christopher Wright; SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Provenance
 
-This file records where the instruction encodings in this module came from.
-For a reverse-engineering project that matters more than it does in most
-codebases, both for licence hygiene and so that anyone correcting an encoding
-knows what the original claim rested on.
+This file describes how the instruction encodings in this module are checked
+and how corrections to them should be recorded. For a reverse-engineering
+project that matters more than it does in most codebases, so that anyone
+correcting an encoding knows what the original claim rested on.
 
-## How the encodings were derived
+## The probe tools
 
-**NVIDIA SASS.** The encodings were established by black-box observation of
-NVIDIA's own disassembler, `nvdisasm`, run as a command-line tool and used
-as an oracle. The tools in `tools/probe/` do this automatically:
+The tools in `tools/probe/` work by black-box observation of NVIDIA's own
+disassembler, `nvdisasm`, run as a command-line tool and used as an oracle:
 
 1. Take a seed instruction word, either from `nvcc` output or synthesised.
 2. Give `nvdisasm --binary` the word, then the word with each single bit
@@ -20,18 +19,21 @@ as an oracle. The tools in `tools/probe/` do this automatically:
 4. Check each constructor against random words before it is kept.
 
 `tools/probe/README.md` describes the method in full. Hand-written
-constructors were checked the same way. Some
-semantics (p-code) were also checked by running instructions on NVIDIA GPUs.
+constructors were checked the same way. Some semantics (p-code) were also
+checked by running instructions on NVIDIA GPUs.
 
 `nvdisasm` itself was never disassembled, decompiled or patched, and no part
-of it is in this repository. The test cubins are `nvcc`
-output of this repository's own kernels in `test/cuda/`, or come from the
-MIT-licensed projects listed in `test/cubins/THIRD_PARTY_LICENSES.md`.
+of it is in this repository.
+
+## Test binaries
+
+The test cubins are `nvcc` output of this repository's own kernels in
+`test/cuda/`, a synthesised fixture (`test/cubins/synthetic_test.cubin`), or
+files from the MIT-licensed projects listed in
+`test/cubins/THIRD_PARTY_LICENSES.md`, whose licence texts are reproduced
+there.
 
 ## References
-
-The projects and documents below are listed for the reader's benefit and to
-acknowledge the work.
 
 - [NVIDIA CUDA Binary Utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/)
 - [CuAssembler](https://github.com/cloudcores/CuAssembler) — MIT
@@ -43,8 +45,9 @@ This module is AGPL-3.0-or-later; see LICENSE.
 
 ## Validation status
 
-This module is validated: its decode output is checked against real,
-toolchain-produced binaries in CI. See the README for current coverage.
+Decode output is checked in CI against cubins compiled from this
+repository's test kernels. Coverage, the measured agreement with `nvdisasm`,
+and the per-architecture caveats are in the README and `docs/ACCURACY.md`.
 
 ## Contributing
 

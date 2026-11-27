@@ -128,10 +128,10 @@ inject malicious code into the extension.
 
 - 100% of source code is in the repository (no git submodules)
 - Zero runtime dependencies beyond the Ghidra SDK
-- CI produces SLSA provenance attestations
-- SBOM generated in CycloneDX format for dependency verification
-- Build is reproducible: same source produces same artifact
-- Code review required for all changes
+- Releases carry a CycloneDX SBOM and SHA-256 checksums; a GitHub
+  build-provenance attestation is requested once the repository is public
+- Build can be repeated from the release tag
+- Single maintainer; changes are not subject to required second-person review
 
 **Residual Risk:** LOW
 

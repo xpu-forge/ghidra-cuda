@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Ghidra processor module for NVIDIA SASS (sm_80 / Ampere) GPU instruction disassembly and decompilation. Loads CUDA binary (cubin) and fatbin ELF files and provides SLEIGH-based instruction decoding with P-code semantics.
+Ghidra processor module for NVIDIA SASS (Maxwell through Blackwell) GPU instruction disassembly and decompilation. Loads CUDA binary (cubin) and fatbin ELF files and provides SLEIGH-based instruction decoding with P-code semantics.
 
 ## Build & Test
 

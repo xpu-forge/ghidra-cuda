@@ -8,15 +8,53 @@ Output: CycloneDX JSON to stdout or file.
 Usage:
     python3 scripts/generate_sbom.py > sbom.cdx.json
     python3 scripts/generate_sbom.py -o dist/sbom.cdx.json
+    python3 scripts/generate_sbom.py --version 1.0.2 -o dist/sbom.cdx.json
+
+Without --version the version is read from the repository's git tags
+(`git describe --tags --match 'v*'`, leading "v" dropped). A checkout with
+no reachable tag gets "0.0.0+g<short commit>".
 """
 
 import argparse
 import json
+import subprocess  # nosec B404
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+LICENSE_ID = "AGPL-3.0-or-later"
+PURL_BASE = "pkg:github/xpu-forge/ghidra-cuda"
 
 
-def build_sbom(version="1.0.0"):
+def _git(*args):
+    """Run git in the repository root; return stripped stdout or None.
+
+    Only git is run, with a fixed argument list and no shell.
+    """
+    try:
+        out = subprocess.run(  # nosec B603 B607
+            ["git", *args],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def repo_version():
+    """Version of this checkout, derived from its git tags."""
+    described = _git("describe", "--tags", "--match", "v*")
+    if described:
+        return described[1:] if described.startswith("v") else described
+    sha = _git("rev-parse", "--short", "HEAD")
+    return f"0.0.0+g{sha}" if sha else "0.0.0"
+
+
+def build_sbom(version):
     """Build the complete SBOM structure."""
     components = []
 
@@ -116,9 +154,9 @@ def build_sbom(version="1.0.0"):
             "type": "platform",
             "name": "CPython",
             "version": "3.9+",
-            "description": "Python interpreter (scripts use only standard library modules: "
+            "description": "Python interpreter (scripts use standard library modules: "
             + ", ".join(python_stdlib)
-            + ")",
+            + "; scripts/gpu_extract_decode.py also needs the gpu-extract package)",
             "scope": "optional",
             "purl": "pkg:generic/python@3.9",
         }
@@ -198,9 +236,9 @@ def build_sbom(version="1.0.0"):
                 "name": "ghidra-cuda",
                 "version": version,
                 "description": "Ghidra processor module for NVIDIA SASS (GPU) binary disassembly and decompilation",
-                "licenses": [{"license": {"id": "MIT"}}],
+                "licenses": [{"license": {"id": LICENSE_ID}}],
                 "supplier": {"name": "Christopher Wright"},
-                "purl": f"pkg:github/cwright7101/ghidra-cuda@{version}",
+                "purl": f"{PURL_BASE}@{version}",
             },
         },
         "components": components,
@@ -214,10 +252,13 @@ def main():
         description="Generate CycloneDX SBOM for ghidra-cuda"
     )
     parser.add_argument("-o", "--output", help="Output file (default: stdout)")
-    parser.add_argument("--version", default="1.0.0", help="Version string")
+    parser.add_argument(
+        "--version",
+        help="Version string (default: derived from the repository's git tags)",
+    )
     args = parser.parse_args()
 
-    sbom = build_sbom(args.version)
+    sbom = build_sbom(args.version or repo_version())
     output = json.dumps(sbom, indent=2)
 
     if args.output:

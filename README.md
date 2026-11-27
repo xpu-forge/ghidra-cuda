@@ -23,26 +23,26 @@ A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU mac
 sm_107 cubins are refused: CUDA 13's sm_107 is its own instruction set and no
 grammar here reads it the way `nvdisasm` does.
 
-The grammar is measured against `nvdisasm` (CUDA 12.9) on the repository's own test kernels: 18,640 instructions (9,778 distinct instruction words) from 179 Volta-and-later cubins of the kernels in `test/cuda/`, compiled for every architecture from sm_70 to sm_121. **Every instruction renders as nvdisasm renders it: 96.6% character for character, and the other 3.4% are floating-point immediates, which nvdisasm prints in decimal and SLEIGH can only print as their bit pattern.** That figure excludes nvdisasm's leading `@Px` execution guard, which Ghidra cannot render: an operand placed before the mnemonic prints as its symbol name rather than its value. 11.3% of instructions carry one, so the strict figure counting it as a defect is 88.7%, which is also the ceiling for any Ghidra grammar on this corpus. Words are compared one at a time, so ELF relocation operands (13 in this corpus) are not exercised: the instruction word holds zero, nvdisasm reading the whole ELF prints the symbol, and no SLEIGH grammar can. Pascal (sm_60/61/62) is served by separate files and is not in these numbers; its last measurement was 90% and needs redoing. See [docs/ACCURACY.md](docs/ACCURACY.md) for the per-family breakdown, both conventions, and how to reproduce the measurement.
+The grammar is measured against `nvdisasm` (CUDA 12.9) on the repository's own test kernels: 18,640 instructions (9,778 distinct instruction words) from 179 Volta-and-later cubins of the kernels in `test/cuda/`, compiled for the 11 architectures from sm_70 to sm_121. **All 18,640 decode and none renders wrongly: 96.6% render character for character as nvdisasm renders them, and the other 3.4% differ only in the spelling of a floating-point immediate, which nvdisasm prints in decimal and SLEIGH can only print as its bit pattern.** That figure excludes nvdisasm's leading `@Px` execution guard, which Ghidra cannot render: an operand placed before the mnemonic prints as its symbol name rather than its value. 11.3% of instructions carry one, so the strict figure counting it as a defect is 88.7%, which is also the ceiling for any Ghidra grammar on this corpus. Words are compared one at a time, so ELF relocation operands (13 in this corpus) are not exercised: the instruction word holds zero, nvdisasm reading the whole ELF prints the symbol, and no SLEIGH grammar can. Pascal (sm_60/61/62) is served by separate files and is not in these numbers; its last measurement was 90% and needs redoing. Only part of that corpus is committed, so the figure cannot be reproduced from the repository alone. See [docs/ACCURACY.md](docs/ACCURACY.md) for the per-architecture breakdown, both conventions, and the method.
 
 That measurement is over compiler output, and compiler output visits only a fraction of what the grammar declares. So the grammar is also driven against words no compiler produced -- one per defined constructor and per opcode value, plus bit-flipped words and uniform random words -- with `nvdisasm --binary` as the oracle, since it decodes raw instruction words with no ELF container. `docs/ACCURACY.md` describes that method, the nine encoding defects it found and fixed (none of which changes a single corpus decode), and the disagreements deliberately left open.
 
-Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for sm_60). Across all `.sinc` files the grammar defines **483 SLEIGH constructors covering ~380 unique `op_full` values** (see `docs/GAP_AUDIT.md`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Maxwell (sm_50/52/53) is decoded by grammars made entirely of probe-derived constructors (`sass_sm50`, `sass_sm52`; see `docs/ACCURACY.md`); cubins for Kepler and earlier are rejected rather than silently misdisassembled.
+Other architectures inherit the shared sm_80 opcode coverage and add architecture-specific instructions in dedicated `.sinc` files (`sass_volta`, `sass_turing`, `sass_hopper`, `sass_blackwell`, and the `sass_pascal_*` family for the 64-bit Maxwell and Pascal encoding). Each 128-bit language has its own copy of these files (`sass_sm<arch>_*.sinc`) plus a probe-derived generated layer (`sass_gen_sm<arch>*.sinc`). Bit-level encodings for arch-specific instructions are best-effort and marked **needs verification** in the grammar files; verification proceeds by diffing against `nvdisasm` output on cubins compiled for each target. See `test/cuda/compile_all.sh` for the multi-arch compile workflow. Maxwell (sm_50/52/53) is decoded by grammars made entirely of probe-derived constructors (`sass_sm50`, `sass_sm52`; see `docs/ACCURACY.md`); cubins for Kepler and earlier are rejected rather than silently misdisassembled.
 
 ## Status
 
-- **Grammar size**: 483 constructors / ~380 unique `op_full` values across 15 `.sinc` files. The earlier "~160 opcodes" figure referred to sm_80 alone and has been retired.
-- **Needs-verification density**: 46 constructors are explicitly tagged `needs verification` — 25 in `sass_hopper.sinc`, 16 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc`. Read that as claims outstanding rather than coverage: the first one anyone checked, `F2FP.E2M1` at `0x344`, turned out not to exist and was withdrawn (`0x344` is `CALL.REL` on every architecture; the real `F2FP` is `0x23E`). The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
-- **Validation gaps**: only sm_80 has mnemonic-level `.nvdisasm` goldens under `test/cuda/`; sm_86/89/90/100 cubins are checked for UNKNOWN-count only. The synth-grammar reachability self-test currently passes on Pascal (sm_60) and `xfail`s on Volta+ (sm_70/75/80/90/100) pending an instr128 token-merge fix.
+- **Grammar size**: 15 SLEIGH languages (one `.slaspec` each, 21 processor variants in `sass.ldefs`) built from 255 `.sinc` files, most of them per-architecture copies and probe-derived generated layers. When the encoding-space sweep was run, `sass_sm80` compiled 1,230 constructors.
+- **Needs-verification density**: 46 constructors are explicitly tagged `needs verification` in the shared family files — 25 in `sass_hopper.sinc`, 16 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc` — and the per-architecture copies (`sass_sm90_hopper.sinc` and so on) carry the same tags. Read that as claims outstanding rather than coverage: the first one anyone checked, `F2FP.E2M1` at `0x344`, turned out not to exist and was withdrawn (`0x344` is `CALL.REL` on every architecture; the real `F2FP` is `0x23E`). The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
+- **Validation gaps**: only sm_80 has mnemonic-level `.nvdisasm` goldens under `test/cuda/`; the other committed cubins are checked for UNKNOWN count and an instruction floor only. The synth-grammar self-test (`tests/test_synth_grammars.py`) covers sm_60, sm_70, sm_72, sm_75, sm_80, sm_90, sm_100, sm_101, sm_103 and sm_120 (not the Maxwell, sm_61, sm_86 or sm_89 grammars); its earlier Volta+ `xfail` has been removed.
 
-See `docs/GAP_AUDIT.md` for the full audit, per-file constructor counts, and the recommended M2-M6 milestone list.
+`docs/GAP_AUDIT.md` is an audit snapshot from 2026-05-15, before the per-architecture copies and the probe-derived layers; its constructor counts and milestone list are historical.
 
 ## Features
 
 - **Automatic cubin loading** — drag and drop `.cubin` files into Ghidra; no preprocessing needed
 - **Fatbin support** — extract cubins from `.fatbin` files via `FatbinLoader.java` or `extract_fatbin.py`
-- **Every instruction of the repository's own test kernels renders as `nvdisasm` renders it** — 18,640 instructions, 179 Volta-and-later cubins (sm_70–sm_121); 96.6% character for character, the rest floating-point immediates printed as their bit pattern; 88.7% under the stricter convention that charges the unrenderable `@Px` guard. Method and per-architecture breakdown in `docs/ACCURACY.md`
-- **~380 unique opcodes** across 483 SLEIGH constructors — integer, FP32, FP64, memory, control flow, atomics, warp primitives, tensor ops, conversions (see `docs/GAP_AUDIT.md` for the per-file breakdown)
+- **All 18,640 instructions of the repository's own test kernels decode, none rendered wrongly** — 179 Volta-and-later cubins (sm_70–sm_121); 96.6% character for character as `nvdisasm`, the other 3.4% differing only in a floating-point immediate printed as its bit pattern; 88.7% under the stricter convention that charges the unrenderable `@Px` guard. Method and per-architecture breakdown in `docs/ACCURACY.md`
+- **Instruction classes** — integer, FP32, FP64, memory, control flow, atomics, warp primitives, tensor ops, conversions (coverage figures in `docs/ACCURACY.md`)
 - **Predication semantics** — `@Px`/`@!Px` conditional execution modeled in P-code
 - **Decompiler output** — produces readable C-like pseudocode with CUDA register names (`threadIdx_x`, `blockIdx_x`), parameter labels, 64-bit register pairs, constant memory references, barrier calls, and loop structures
 - **Constant buffer decoding** — `c[0x0][offset]` operands displayed and traced through constmem space
@@ -176,13 +176,20 @@ analyzeHeadless /path/to/project ProjectName \
 
 ```
 data/languages/
-├── sass_base.sinc       # Registers, tokens, address spaces, predication
-├── sass_int.sinc        # Integer: MOV, IADD3, IMAD, ISETP, LOP3, SHF, LEA, SEL
-├── sass_float.sinc      # Float: FADD, FMUL, FFMA, FSETP, MUFU, DFMA, DMUL, DADD, DSETP
-├── sass_memory.sinc     # Memory: LDG, STG, LDS, STS, LDC, ULDC, S2R
-├── sass_control.sinc    # Control: BRA, EXIT, CALL, RET, NOP, BAR, BSSY, BSYNC
-├── sass_misc.sinc       # Misc: VOTE, SHFL, ATOM, RED, REDUX, POPC
-└── sass_sm80.slaspec    # Main spec (includes all .sinc files)
+├── sass.ldefs                # 21 processor variants mapped onto 15 grammars
+├── sass_sm<arch>.slaspec     # One spec per grammar: sm50, sm52, sm60, sm61, sm70, sm72,
+│                             #   sm75, sm80, sm86, sm89, sm90, sm100, sm101, sm103, sm120
+├── sass_sm<arch>_base.sinc   # Registers, tokens, address spaces, predication
+├── sass_sm<arch>_int.sinc    # Integer: MOV, IADD3, IMAD, ISETP, LOP3, SHF, LEA, SEL
+├── sass_sm<arch>_float.sinc  # Float: FADD, FMUL, FFMA, FSETP, MUFU, DFMA, DMUL, DADD, DSETP
+├── sass_sm<arch>_memory.sinc # Memory: LDG, STG, LDS, STS, LDC, ULDC, S2R
+├── sass_sm<arch>_control.sinc# Control: BRA, EXIT, CALL, RET, NOP, BAR, BSSY, BSYNC
+├── sass_sm<arch>_misc.sinc   # Misc: VOTE, SHFL, ATOM, RED, REDUX, POPC
+├── sass_sm<arch>_{volta,turing,hopper,blackwell}.sinc  # Architecture-specific additions
+├── sass_gen_sm<arch>*.sinc   # Probe-derived constructors (tools/probe)
+├── sass_pascal_*.sinc        # 64-bit encoding (Maxwell and Pascal)
+└── sass_{base,int,...}.sinc  # Shared originals of the per-architecture copies
+                              #   (not compiled directly)
 
 src/main/java/
 ├── sass/
@@ -234,13 +241,12 @@ Compiled with `nvcc --gpu-architecture=sm_80`:
 - **Fatbin requires extraction** — `.fatbin` files must be extracted to `.cubin` first via `extract_fatbin.py` or `FatbinLoader.java` (Ghidra's extension discovery doesn't auto-detect non-ELF files in headless mode; GUI import may work directly)
 - **Constant buffer offsets** — displayed as raw field values (multiply by 4 for byte offset)
 - **Decompiler types** — kernel parameters may show as `int` instead of `float*`; address casts from 32→64-bit widening are visible in decompiler output
-- **Bit-level fidelity for non-sm_80 architectures** — Volta/Turing/Hopper/Blackwell/Pascal grammars are best-effort from public RE sources (CuAssembler, MaxAs, PTX ISA docs). Common opcodes share the sm_80 encoding and decode correctly, but architecture-specific instructions (HMMA shape variants, IMMA, TMA, wgmma, tcgen05, FP8/FP6/FP4) are marked **needs verification** in the `.sinc` files until diffed against ground-truth `nvdisasm` output. Test layers, in order of strictness: `tests/test_synth_grammars.py` (grammar self-consistency, every constructor exercised), `tests/test_real_cubin_decode.py` (regression budget on real nvcc-emitted cubins for every supported SM), `tests/test_decompile_snapshots.py` (decompiler-output golden snapshots), and the CI `test-real-cubins` matrix (compiles fresh cubins via Docker, asserts 0 UNKNOWN). **Real-cubin decode rates**: sm_60/61/70/72/80/86/89/90/100 = 100%; sm_75 = 99.1% (3 instructions per cubin are anomalous bit patterns 0xBFF/0xFFF that don't correspond to documented opcodes — accepted as locked-in baseline)
+- **Bit-level fidelity for non-sm_80 architectures** — Volta/Turing/Hopper/Blackwell/Pascal grammars are best-effort from public RE sources (CuAssembler, MaxAs, PTX ISA docs). Common opcodes share the sm_80 encoding and decode correctly, but architecture-specific instructions (HMMA shape variants, IMMA, TMA, wgmma, tcgen05, FP8/FP6/FP4) are marked **needs verification** in the `.sinc` files until diffed against ground-truth `nvdisasm` output. Test layers, in order of strictness: `tests/test_synth_grammars.py` (grammar self-consistency, every constructor exercised), `tests/test_real_cubin_decode.py` (regression budget on real nvcc-emitted cubins for every supported SM), `tests/test_decompile_snapshots.py` (decompiler-output golden snapshots), and the CI `test-real-cubins` matrix (compiles fresh cubins via Docker, asserts 0 UNKNOWN). **Real-cubin decode**: the repository's own kernels decode with zero UNKNOWN on every architecture (`test/cuda/unknown_baseline.txt`); the third-party Pascal and Turing fixtures carry the per-cubin UNKNOWN budgets recorded in `tests/decode_baseline.json`
 - **Pascal sub-op decoding** — ISETP/FSETP/DSETP/LOP/MUFU expose generic constructors rather than per-comparison/per-mode variants, because the bit-level mapping of the sub-op selector is undocumented for Pascal
-- **Pascal (sm_60/61/62) decode coverage is partial** — 49 UNKNOWN across the
-  nine test kernels per architecture, down from 95. What remains is the
-  FSETP/DSETP/FSET/FCMP destination predicates, the sub-word load widths, and
-  DADD with an abs-modified source; the derived bit layouts are recorded in
-  comments in the grammar. `test/cuda/unknown_baseline.txt` pins the counts.
+- **Pascal (sm_60/61/62) accuracy is not re-measured** — the test kernels
+  decode with zero UNKNOWN (`test/cuda/unknown_baseline.txt` pins their
+  instruction floors), but operand agreement with `nvdisasm` was last measured
+  at 90% and is not part of the Volta-and-later figures above.
 - **Everything from Volta onward decodes its whole corpus cleanly** — sm_70,
   sm_72, sm_75, sm_80, sm_86, sm_89, sm_90, sm_100 and sm_120 all reach zero
   UNKNOWN across every test kernel.
