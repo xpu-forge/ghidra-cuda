@@ -60,11 +60,12 @@ made and are not re-measured here.
 
 ## Beyond the corpus: measuring the declared encoding space
 
-The corpus measurement is made on compiler output. That is the right corpus
-for "will this grammar read the binaries people actually hand it" and the
-wrong one for "is this grammar correct". Compiler output visits one opcode per
-instruction it needed and, within that opcode, only the operand and modifier
-shapes `ptxas` happens to emit.
+The corpus measurement is made on compiler output. That is the right corpus for
+"will this grammar read the binaries people actually hand it" and the wrong one
+for "is this grammar correct". Compiler output visits one opcode per instruction
+it needed and, within that opcode, only the operand and modifier shapes `ptxas`
+happens to emit, so it reaches only a fraction of the constructors the grammar
+declares.
 
 So the grammar is also driven with words no compiler produced.
 
@@ -139,10 +140,10 @@ unpinned bit is randomised -- does.
 That is the honest shape of the problem. A SLEIGH constructor matches on the
 bits its pattern names and ignores the rest, so every reserved bit a constructor
 does not pin is a bit on which this grammar is more permissive than the
-hardware. Pinning them all is not a small edit: five of the six `.sla` files sit
-at 98% of Ghidra's 16 MiB uncompressed cap, and a range constraint in an
-instruction constructor costs roughly 5 KB. The measurement is recorded here
-rather than closed.
+hardware. Pinning them all is not a small edit: the largest `.sla` files sit
+close to Ghidra's 16 MiB uncompressed cap (sm_80 at 15.40 MiB), and a range
+constraint in an instruction constructor costs roughly 5 KB. The measurement
+is recorded here rather than closed.
 
 ### Defects this pass fixed
 
@@ -192,7 +193,7 @@ spending `.sla` budget that does not exist:
 
 ### Reproducing
 
-The harness lives outside the repository (it needs a private Ghidra install, a
+The harness lives outside the repository (it needs a local Ghidra install, a
 CUDA 11.8 `nvdisasm` for Pascal, a CUDA 12.6 one for Volta, and CUDA 13 for
 Turing and later, since no single release accepts every architecture). What it
 does is fully described above: generate words, run both disassemblers, compare
@@ -209,7 +210,7 @@ omits the scheduling control words Ghidra decodes), so re-running it there
 produces a figure that reflects the harness rather than the grammar. Pascal
 needs its own measurement before any claim is made about it.
 
-The encoding-space pass below gives Pascal one, on a harness that does not have
+The encoding-space pass above gives Pascal one, on a harness that does not have
 the alignment problem: each distinct instruction word from the Pascal corpus is
 decoded on its own rather than as part of a stream. On those words the grammar
 agrees with `nvdisasm` on **82.7% (sm_60), 81.0% (sm_61) and 78.4% (sm_62)**.
@@ -439,6 +440,11 @@ states: of the 797 such words with real hand-written p-code, 783 act the same
 and none differently; 14 still have a generic user operation (`BSSY` 11, `LDC`
 3).
 
+On sm_80, the p-code of every seed and corpus word that both grammars render
+exactly was compared with the hand-written grammar's by running both on the
+same random machine states (`tools/probe/pcode_check.py`): none gives
+different p-code, and some get a generic user operation where the hand-written
+grammar has real p-code (`STS`, `IMAD`, `PLOP3`, `TEX`, `HFMA2`, `DSETP`).
 Every word of the sm_80 cubins decodes, and none to unimplemented p-code.
 
 ⁶ The hand-written `ATOMG.E.EXCH` root (opcode 0x9A8) is kept because the

@@ -92,12 +92,12 @@ docker run --rm --platform linux/amd64 \
 4. Include `pred_exec` in the pattern and `build pred_exec;` as first semantic statement
 5. For cbuf variants: use `cbuf_src` sub-table and `hi_rs` for addend register
 6. Compile: `$GHIDRA_INSTALL_DIR/support/sleigh -a data/languages`
-7. Run `DumpUnknown.java` in headless mode (or via the Script Manager) to get a ranked list of still-missing opcodes and confirm coverage improved
+7. Run `DumpUnknown.java` in headless mode with `-scriptPath scripts` (or from the Script Manager after adding `scripts/` to its script directories) to get a ranked list of still-missing opcodes and confirm coverage improved
 8. Test: run headless import and check for UNKNOWN instructions
 
 ## GPU Analysis Scripts
 
-These Ghidra scripts (in `scripts/`) provide CUDA-specific analysis on top of the base disassembly. Install the extension first, then run them from the Ghidra Script Manager or headless.
+These Ghidra scripts (in `scripts/`) provide CUDA-specific analysis on top of the base disassembly. The extension zip installs the analysis scripts (`AnalyzeGPU` and the five it runs) as the extension's `ghidra_scripts/`, so once the extension is installed they appear in the Ghidra Script Manager. Headless, run them from the checkout with `-scriptPath scripts`, as below. The other scripts in `scripts/` (`DumpUnknown.java` and the like) are development helpers and are not in the zip.
 
 ### Running headless
 

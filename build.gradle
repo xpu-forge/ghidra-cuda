@@ -25,14 +25,27 @@ jar {
 
 // The extension zip carries only what an installed extension uses. Ghidra's
 // buildExtension task copies the whole project directory; keep the paths
-// below and drop the rest (tests, test fixtures, probe tooling, docs, CI
-// files). Paths are relative to the extension's top directory in the zip.
+// below and drop the rest (tests, test fixtures, probe tooling, development
+// scripts, docs, CI files). Paths are relative to the extension's top
+// directory in the zip.
 def extensionKeep = [
-    'data/', 'lib/', 'scripts/',
+    'data/', 'lib/', 'ghidra_scripts/',
     'extension.properties', 'Module.manifest',
     'LICENSE', 'README.md', 'PROVENANCE.md', 'NOTICE.md',
 ]
+// The analysis scripts users run from Ghidra's Script Manager. Ghidra looks
+// for an extension's scripts in its ghidra_scripts/ directory, so they are
+// copied there from scripts/; the other files in scripts/ are development
+// and CI helpers and stay out of the zip.
+def extensionScripts = [
+    'AnalyzeGPU.java', 'AnnotateDivergence.java', 'AnnotateShuffles.java',
+    'AnalyzeMemoryPatterns.java', 'AnnotateTensorOps.java', 'InferParamTypes.java',
+]
 buildExtension {
+    from('scripts') {
+        include extensionScripts
+        into "${project.name}/ghidra_scripts"
+    }
     includeEmptyDirs = false
     eachFile { details ->
         def segs = details.relativePath.segments

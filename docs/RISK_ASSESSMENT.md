@@ -116,7 +116,7 @@ inject malicious code into the extension.
 **Likelihood:** LOW
 
 - Source code is in a public repository with full audit trail
-- CI builds from source with pinned tool versions
+- CI builds from source; the GitHub Actions it uses are pinned by commit SHA
 - No runtime dependencies on external package registries
 
 **Impact:** HIGH

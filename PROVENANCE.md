@@ -18,9 +18,10 @@ disassembler, `nvdisasm`, run as a command-line tool and used as an oracle:
    SLEIGH constructors.
 4. Check each constructor against random words before it is kept.
 
-`tools/probe/README.md` describes the method in full. Hand-written
-constructors were checked the same way. Some semantics (p-code) were also
-checked by running instructions on NVIDIA GPUs.
+`tools/probe/README.md` describes the method in full. Some hand-written
+constructors were checked the same way; those not yet checked are tagged
+`needs verification`. Some semantics (p-code) were also checked by running
+instructions on NVIDIA GPUs.
 
 `nvdisasm` itself was never disassembled, decompiled or patched, and no part
 of it is in this repository.

@@ -20,6 +20,8 @@ system's security posture.
 
 The majority of DISA STIG controls are **Not Applicable** to this component.
 Controls that do apply are addressed below with their current compliance status.
+The control IDs and titles are this document's own mapping and have not been
+checked against the published DISA catalogue.
 
 ---
 
@@ -86,7 +88,7 @@ provided for each.
 | V-222602  | Application must protect from command injection     | COMPLIANT | No shell commands are executed from user input. File paths are validated. Python scripts use safe argument parsing. |
 | V-222609  | Application must not contain embedded authentication data | COMPLIANT | No credentials, API keys, tokens, or secrets in source code. Verified by CI scanning. |
 | V-222612  | Application must generate audit records             | COMPLIANT | Ghidra provides built-in logging (application.log) that captures all loader and analysis operations. Extension logs through Ghidra's Msg framework. |
-| V-222620  | Application must not write to system or Ghidra directories | COMPLIANT | Extension writes only to user-specified Ghidra project directories. No writes to system paths. |
+| V-222620  | Application must not write to system or Ghidra directories | COMPLIANT | The installed extension (loaders, analyzers and the analysis scripts in `ghidra_scripts/`) writes only to user-specified Ghidra project directories. The development scripts in the repository's `scripts/` directory, which are not part of the extension zip, write their reports to `/tmp` by default. |
 | V-222625  | Application must execute without elevated privileges | COMPLIANT | Runs within Ghidra's JVM process at the same privilege level. No setuid, no capability escalation, no service installation. |
 | V-222642  | Application must implement approved cryptographic mechanisms | NOT APPLICABLE | No cryptographic operations performed. Extension is an analysis tool, not a crypto provider. |
 | V-222656  | Application must be code-reviewed for security      | PARTIAL | Source code is in a public GitHub repository. CI runs security scanning on every push and pull request. There is a single maintainer and no required second-person review. |

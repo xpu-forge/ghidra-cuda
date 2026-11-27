@@ -41,16 +41,18 @@ The build produces a single artifact:
 - `dist/ghidra_<version>_PUBLIC_<date>_ghidra-cuda.zip` -- installable
   Ghidra extension archive
 
-### Build Reproducibility
+### Rebuilding from a Tag
 
-Builds are reproducible given the same inputs:
+A release can be rebuilt from its tag with the same inputs:
 
 - Same source commit
 - Same Ghidra SDK version
 - Same Java compiler version
 
 The Gradle build uses Ghidra's official `ghidra.gradle` build script, which
-ensures consistent compilation settings across all Ghidra extensions.
+applies the same compilation settings to every Ghidra extension. The rebuilt
+zip is not byte-identical to the released one: its name carries the build date
+and the archive keeps file timestamps. Nothing checks reproducibility.
 
 ---
 
@@ -173,6 +175,11 @@ CI includes the following security checks:
 - Bandit over `scripts/`
 - TruffleHog secret scan over the full git history
 
+Every GitHub Action used by the workflows is pinned by commit SHA, with the
+release it corresponds to in a comment, and the TruffleHog scanner image is
+pinned to a version. Python tools installed with `pip` in CI (`bandit`,
+`pytest`) and the runner's Gradle are not pinned.
+
 ### Release Artifacts
 
 The release workflow (`.github/workflows/release.yml`) produces:
@@ -186,7 +193,8 @@ The release workflow (`.github/workflows/release.yml`) produces:
 When the repository is public, the release workflow also requests a GitHub
 build-provenance attestation for the ZIP. Tags up to and including v1.0.1
 have no published release; v1.0.2 is the first release built by this
-workflow.
+workflow. The release text is the notes file for the tag in
+`docs/release-notes/`; the workflow refuses to release a tag without one.
 
 ---
 

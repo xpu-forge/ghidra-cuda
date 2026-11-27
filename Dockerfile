@@ -1,12 +1,12 @@
-# Dockerfile — self-contained build and test environment for ghidra-sass
+# Dockerfile — self-contained build and test environment for ghidra-cuda
 #
-# Build:   docker build -t ghidra-sass .
-# Run:     docker run --rm ghidra-sass
-# Shell:   docker run --rm -it ghidra-sass bash
+# Build:   docker build -t ghidra-cuda .
+# Run:     docker run --rm ghidra-cuda
+# Shell:   docker run --rm -it ghidra-cuda bash
 
 FROM ubuntu:24.04
 
-LABEL maintainer="ghidra-sass"
+LABEL maintainer="ghidra-cuda"
 LABEL description="Build and test environment for the Ghidra SASS processor module"
 
 # Avoid interactive prompts during package installation
@@ -29,14 +29,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
 # --------------------------------------------------------------------------
-# Download and install the latest Ghidra release
+# Download and install a pinned Ghidra release (JDK 21), checked against the
+# SHA-256 published on its release page
 # --------------------------------------------------------------------------
+ARG GHIDRA_VER=12.1.3
+ARG GHIDRA_BUILD=20260817
+ARG GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
 RUN set -eux; \
-    GHIDRA_URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
-        | jq -r '.assets[] | select(.name | endswith(".zip")) | .browser_download_url' \
-        | head -1); \
+    GHIDRA_URL="https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip"; \
     echo "Downloading Ghidra from: ${GHIDRA_URL}"; \
-    curl -sL "${GHIDRA_URL}" -o /tmp/ghidra.zip; \
+    curl -sSLf "${GHIDRA_URL}" -o /tmp/ghidra.zip; \
+    echo "${GHIDRA_SHA256}  /tmp/ghidra.zip" | sha256sum -c -; \
     unzip -q /tmp/ghidra.zip -d /tmp/ghidra_unpack; \
     mv /tmp/ghidra_unpack/ghidra_* /opt/ghidra; \
     rm -rf /tmp/ghidra.zip /tmp/ghidra_unpack
@@ -46,7 +49,7 @@ ENV GHIDRA_INSTALL_DIR=/opt/ghidra
 # --------------------------------------------------------------------------
 # Copy project source and build
 # --------------------------------------------------------------------------
-WORKDIR /build/ghidra-sass
+WORKDIR /build/ghidra-cuda
 COPY . .
 
 # Compile Sleigh definitions

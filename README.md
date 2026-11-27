@@ -3,11 +3,14 @@
 
 A Ghidra processor module for disassembling and decompiling NVIDIA SASS (GPU machine code) from CUDA binary (cubin) and fatbin files.
 
-**Supported architectures** (compute capabilities sm_60 through sm_120):
+**Supported architectures** (compute capabilities sm_50 through sm_121):
 
 | Family    | Compute capabilities | Grammar                |
 | --------- | -------------------- | ---------------------- |
-| Pascal    | sm_60, sm_61, sm_62  | `sass_sm60` (64-bit instruction encoding) |
+| Maxwell   | sm_50                | `sass_sm50` (64-bit instruction encoding; probe-derived constructors) |
+| Maxwell   | sm_52, sm_53         | `sass_sm52` (64-bit instruction encoding; probe-derived constructors) |
+| Pascal    | sm_60                | `sass_sm60` (64-bit instruction encoding) |
+| Pascal    | sm_61, sm_62         | `sass_sm61` (sm_60 plus the integer dot products `IDP`) |
 | Volta     | sm_70                | `sass_sm70` (128-bit, Volta-format) |
 | Volta     | sm_72                | `sass_sm72` (sm_70 plus the Xavier additions) |
 | Turing    | sm_75                | `sass_sm75` (Volta + IMMA) |
@@ -35,7 +38,7 @@ Other architectures inherit the shared sm_80 opcode coverage and add architectur
 - **Needs-verification density**: 46 constructors are explicitly tagged `needs verification` in the shared family files — 25 in `sass_hopper.sinc`, 16 in `sass_blackwell.sinc`, 3 in `sass_volta.sinc`, 2 in `sass_turing.sinc` — and the per-architecture copies (`sass_sm90_hopper.sinc` and so on) carry the same tags. Read that as claims outstanding rather than coverage: the first one anyone checked, `F2FP.E2M1` at `0x344`, turned out not to exist and was withdrawn (`0x344` is `CALL.REL` on every architecture; the real `F2FP` is `0x23E`). The 100% real-cubin decode rates on sm_90/sm_100 reflect scalar kernels (FFMA, IMAD, control flow); WGMMA / TMA / TCGEN05 / UMMA / FP8-FP6-FP4 paths are grammar-only and not yet exercised by any in-tree cubin.
 - **Validation gaps**: only sm_80 has mnemonic-level `.nvdisasm` goldens under `test/cuda/`; the other committed cubins are checked for UNKNOWN count and an instruction floor only. The synth-grammar self-test (`tests/test_synth_grammars.py`) covers sm_60, sm_70, sm_72, sm_75, sm_80, sm_90, sm_100, sm_101, sm_103 and sm_120 (not the Maxwell, sm_61, sm_86 or sm_89 grammars); its earlier Volta+ `xfail` has been removed.
 
-`docs/GAP_AUDIT.md` is an audit snapshot from 2026-05-15, before the per-architecture copies and the probe-derived layers; its constructor counts and milestone list are historical.
+`docs/GAP_AUDIT.md` is an earlier audit snapshot, taken before the per-architecture copies and the probe-derived layers; its constructor counts and milestone list are historical.
 
 ## Features
 
@@ -138,7 +141,7 @@ void saxpy(int *param_1) {
 
 ## GPU Analysis Scripts
 
-Five Ghidra analysis scripts are provided under `scripts/`. Run them individually or all at once with `AnalyzeGPU.java`.
+Five Ghidra analysis scripts are provided under `scripts/`. The extension zip installs them, with `AnalyzeGPU.java`, as the extension's `ghidra_scripts/`, so they appear in Ghidra's Script Manager. Run them individually or all at once with `AnalyzeGPU.java`.
 
 ### AnnotateDivergence.java
 

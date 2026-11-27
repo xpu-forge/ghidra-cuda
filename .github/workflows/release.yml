@@ -26,23 +26,23 @@ jobs:
     strategy:
       matrix:
         include:
+          # SHA-256 values as published on each Ghidra_<ver>_build release
+          # page. Ghidra 12.2 needs JDK 25.
           - ghidra: "12.1.3"
             ghidra-build: "20260817"
             java: "21"
-            sha256: ""
-          # Ghidra 12.2 needs JDK 25. SHA-256 as published on the
-          # Ghidra_12.2_build release page.
+            sha256: "93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54"
           - ghidra: "12.2"
             ghidra-build: "20261016"
             java: "25"
             sha256: "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4.9.1
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -96,7 +96,7 @@ jobs:
       - name: Build Extension
         run: gradle buildExtension
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: extension-ghidra-${{ matrix.ghidra }}
           path: dist/*.zip
@@ -106,7 +106,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
@@ -120,7 +120,7 @@ jobs:
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           pattern: extension-ghidra-*
           path: dist
@@ -148,12 +148,26 @@ jobs:
       # public to get attestation back.
       - name: Generate build provenance attestation
         if: github.event.repository.private == false
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2.4.0
         with:
           subject-path: dist/*.zip
 
+      # The release text is the prepared notes file for the tag, committed in
+      # docs/release-notes/. A tag without one is not released.
+      - name: Find the release notes
+        id: notes
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          NOTES="docs/release-notes/${TAG}.md"
+          if [ ! -s "$NOTES" ]; then
+            echo "::error::$NOTES is missing; write the release notes before tagging"
+            exit 1
+          fi
+          echo "path=$NOTES" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
           name: ghidra-cuda ${{ steps.tag.outputs.name }}
@@ -161,35 +175,5 @@ jobs:
             dist/*.zip
             dist/sbom.cdx.json
             dist/SHA256SUMS
-          body: |
-            ## ghidra-cuda ${{ steps.tag.outputs.name }}
-
-            NVIDIA SASS processor module for Ghidra — disassembly and decompilation of CUDA GPU binaries.
-
-            ### Installation
-            1. Download the `.zip` file below for your Ghidra version: one is built against Ghidra 12.1.3 (JDK 21) and one against Ghidra 12.2 (JDK 25), and the Ghidra version is in the file name. Ghidra only loads an extension built for its own version.
-            2. In Ghidra: **File → Install Extensions → +** → select the ZIP
-            3. Restart Ghidra
-
-            ### Supported Architectures
-            - **Maxwell** — sm_50/52/53 (GTX 750/9xx, Tesla M40/M60, Jetson TX1) — probe-derived constructors
-            - **Pascal** — sm_60/61/62 (P100, GTX 10xx, Tegra X2)
-            - **Volta** — sm_70/72 (V100, Xavier)
-            - **Turing** — sm_75 (RTX 20xx, T4)
-            - **Ampere** — sm_80/86/87/88 (A100, RTX 30xx, Jetson Orin)
-            - **Ada** — sm_89 (RTX 40xx, L4, L40)
-            - **Hopper** — sm_90/90a (H100, H200) — TMA / wgmma / mbarrier modeled
-            - **Blackwell** — sm_100/103 (B200, GB200, B300), sm_101/110 (Thor) and sm_120/121 (RTX 50xx, GB10) — tcgen05 / UMMA / FP8/6/4 modeled
-
-            See `README.md` for per-architecture decode-rate caveats. Kepler and earlier (pre-sm_50) and sm_107 cubins are rejected by the loader to avoid silent misdisassembly.
-
-            ### Verification
-            ```bash
-            sha256sum -c SHA256SUMS
-            ```
-
-            ### Compliance Artifacts
-            - `sbom.cdx.json` — CycloneDX Software Bill of Materials
-            - `SHA256SUMS` — SHA-256 checksums of both zips and the SBOM
-            - See `docs/` in the repository for STIG checklist, risk assessment, and supply chain documentation
+          body_path: ${{ steps.notes.outputs.path }}
           generate_release_notes: true
