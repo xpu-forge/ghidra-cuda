@@ -187,8 +187,9 @@ Justification:
 
 1. **Maintain zero-dependency posture.** Do not introduce runtime dependencies
    on external libraries or package registries.
-2. **Continue CI security scanning.** Automated scanning catches common
-   vulnerability patterns in Java and Python code.
+2. **Continue CI security scanning.** Bandit catches common vulnerability
+   patterns in the Python scripts, and Trivy scans the repository's files and
+   dependencies. Nothing scans the Java code.
 3. **Fuzz test ELF parsers.** Consider adding fuzz testing for CubinLoader and
    FatbinLoader to identify edge cases in input handling.
 4. **Pin CI tool versions.** Ensure build toolchain versions are pinned to

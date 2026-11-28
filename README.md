@@ -64,7 +64,7 @@ export GHIDRA_INSTALL_DIR=/path/to/ghidra
 gradle buildExtension
 ```
 
-This produces `dist/ghidra_<version>_ghidra-cuda.zip`.
+This produces `dist/ghidra_<version>_PUBLIC_<date>_ghidra-cuda.zip`.
 
 ### Install in Ghidra
 

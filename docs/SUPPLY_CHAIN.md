@@ -51,8 +51,8 @@ A release can be rebuilt from its tag with the same inputs:
 
 The Gradle build uses Ghidra's official `ghidra.gradle` build script, which
 applies the same compilation settings to every Ghidra extension. The rebuilt
-zip is not byte-identical to the released one: its name carries the build date
-and the archive keeps file timestamps. Nothing checks reproducibility.
+zip's name carries the build date, and nothing checks that a rebuilt zip is
+byte-identical to the released one.
 
 ---
 

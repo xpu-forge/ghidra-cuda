@@ -105,10 +105,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra 12.1.3
         run: |
           GHIDRA_VER=12.1.3
           GHIDRA_BUILD=20260817
+          # SHA-256 as published on the Ghidra_12.1.3_build release page.
+          GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
           # Pinned rather than resolved through the releases/latest API: that
           # call is unauthenticated, gets rate-limited on shared runner IPs,
           # and yields an empty URL -- the download then produces a non-zip
@@ -116,6 +118,7 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -180,10 +183,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra 12.1.3
         run: |
           GHIDRA_VER=12.1.3
           GHIDRA_BUILD=20260817
+          # SHA-256 as published on the Ghidra_12.1.3_build release page.
+          GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
           # Pinned rather than resolved through the releases/latest API: that call
           # is unauthenticated, gets rate-limited on shared runner IPs, and yields
           # an empty URL -- the download then produces a non-zip and every later
@@ -191,6 +196,7 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -229,10 +235,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra 12.1.3
         run: |
           GHIDRA_VER=12.1.3
           GHIDRA_BUILD=20260817
+          # SHA-256 as published on the Ghidra_12.1.3_build release page.
+          GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
           # Pinned rather than resolved through the releases/latest API: that call
           # is unauthenticated, gets rate-limited on shared runner IPs, and yields
           # an empty URL -- the download then produces a non-zip and every later
@@ -240,6 +248,7 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -292,10 +301,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra 12.1.3
         run: |
           GHIDRA_VER=12.1.3
           GHIDRA_BUILD=20260817
+          # SHA-256 as published on the Ghidra_12.1.3_build release page.
+          GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
           # Pinned rather than resolved through the releases/latest API: that call
           # is unauthenticated, gets rate-limited on shared runner IPs, and yields
           # an empty URL -- the download then produces a non-zip and every later
@@ -303,6 +314,7 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -338,11 +350,6 @@ jobs:
   # emits, not just that they self-consistently round-trip through SLEIGH.
   test-real-cubins:
     runs-on: ubuntu-latest
-    env:
-      # Read access to xpu-forge/gpu-extract while that repository is
-      # private. Without it the gpu-extract round trip is skipped with a
-      # warning.
-      GPU_EXTRACT_TOKEN: ${{ secrets.GPU_EXTRACT_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
@@ -367,10 +374,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download latest Ghidra
+      - name: Download Ghidra 12.1.3
         run: |
           GHIDRA_VER=12.1.3
           GHIDRA_BUILD=20260817
+          # SHA-256 as published on the Ghidra_12.1.3_build release page.
+          GHIDRA_SHA256=93a5d11a9ad510622acaaf908c556a7b9b764d338e78a7567f3689bf5081fd54
           # Pinned rather than resolved through the releases/latest API: that call
           # is unauthenticated, gets rate-limited on shared runner IPs, and yields
           # an empty URL -- the download then produces a non-zip and every later
@@ -378,6 +387,7 @@ jobs:
           curl -sSLf --retry 3 --retry-delay 5 \
             "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_${GHIDRA_VER}_build/ghidra_${GHIDRA_VER}_PUBLIC_${GHIDRA_BUILD}.zip" \
             -o "$RUNNER_TEMP/ghidra.zip"
+          echo "$GHIDRA_SHA256  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           # Unpacked under the runner's temp directory, never inside the
           # checkout, so nothing from the Ghidra install can end up in the
           # extension zip.
@@ -452,29 +462,31 @@ jobs:
       # out of CUDA 13.5 fatbins and an -arch=all-major object, and ghidra-cuda
       # must open each with the grammar for the architecture gpu-extract
       # reports (refusing sm_107) and decode it with no UNKNOWN and no halt.
-      - name: gpu-extract round trip skipped
-        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN == ''
-        run: >-
-          echo "::warning title=gpu-extract round trip skipped::Add a
-          GPU_EXTRACT_TOKEN secret with read access to xpu-forge/gpu-extract
-          to run it."
-
+      # xpu-forge/gpu-extract is public, so the workflow token can check it
+      # out. A GPU_EXTRACT_TOKEN secret is used instead when one is set. If
+      # the checkout fails, the round trip is skipped with a warning.
       - name: Check out gpu-extract
-        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        id: gpu_extract
+        if: matrix.toolchain.mode == 'modern'
+        continue-on-error: true
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           repository: xpu-forge/gpu-extract
-          token: ${{ secrets.GPU_EXTRACT_TOKEN }}
+          token: ${{ secrets.GPU_EXTRACT_TOKEN || github.token }}
           path: gpu-extract
 
+      - name: gpu-extract round trip skipped
+        if: matrix.toolchain.mode == 'modern' && steps.gpu_extract.outcome != 'success'
+        run: echo "::warning title=gpu-extract round trip skipped::xpu-forge/gpu-extract could not be checked out."
+
       - name: Set up Python for gpu-extract
-        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        if: matrix.toolchain.mode == 'modern' && steps.gpu_extract.outcome == 'success'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
 
       - name: Extract with gpu-extract, decode with ghidra-cuda
-        if: matrix.toolchain.mode == 'modern' && env.GPU_EXTRACT_TOKEN != ''
+        if: matrix.toolchain.mode == 'modern' && steps.gpu_extract.outcome == 'success'
         run: |
           docker run --rm \
             -v "$(pwd)/test/cuda:/workspace" \
