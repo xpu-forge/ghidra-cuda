@@ -1047,8 +1047,8 @@ lx_8: "R253" is lx_39_46=253 { }
 lx_8: "R254" is lx_39_46=254 { }
 lx_8: "RZ" is lx_39_46=255 { }
 lx_9: lx_4^lx_5 is lx_4 & lx_5 { }
-# FFMA
-:"FFMA"^lx_1^lx_2^lx_3 lx_9,lx_6,lx_7,lx_8 is pred_exec & lx_55_63=179 & lx_28_38=0 & lx_1 & lx_2 & lx_3 & lx_6 & lx_7 & lx_8 & lx_9 { build pred_exec; sass_FFMA(); }
+# FFMA (srcB and srcC not negated: [48] and [49] print -Rb / -Rc)
+:"FFMA"^lx_1^lx_2^lx_3 lx_9,lx_6,lx_7,lx_8 is pred_exec & lx_55_63=179 & lx_28_38=0 & fx_b48=0 & fx_b49=0 & lx_1 & lx_2 & lx_3 & lx_6 & lx_7 & lx_8 & lx_9 { build pred_exec; sass_FFMA(); }
 lx_10: is lx_45_45=0 { }
 lx_10: ".E" is lx_45_45=1 { }
 lx_11: is lx_46_47=0 { }
@@ -1111,7 +1111,7 @@ lx_34: lx_30^lx_32 is lx_30 & lx_32 { }
 lx_35: is lx_48_50=7 & lx_25 { }
 lx_35: lx_25 is lx_25 { }
 # LEA_HI_REG
-:"LEA"^".HI"^lx_24 lx_35,lx_33,lx_28,lx_29,lx_34 is pred_exec & lx_51_63=2939 & lx_33_36=0 & lx_24 & lx_28 & lx_29 & lx_33 & lx_34 & lx_35 & lx_0_7_r & lx_20_27_r & lx_39_46_r & lx_8_15_r { build pred_exec; lx_0_7_r = sass_LEA(lx_8_15_r, lx_20_27_r, lx_39_46_r); }
+# (superseded by the form in sass_pascal_fix.sinc)
 lx_36: is lx_46_46=0 { }
 lx_36: ".X" is lx_46_46=1 { }
 lx_37: lx_48_50_p is lx_48_50_p { }
@@ -1129,7 +1129,7 @@ lx_45: lx_41^lx_43 is lx_41 & lx_43 { }
 lx_46: is lx_48_50=7 & lx_37 { }
 lx_46: lx_37 is lx_37 { }
 # LEA_LO_REG
-:"LEA"^lx_36 lx_46,lx_44,lx_40,lx_45 is pred_exec & lx_51_63=2938 & lx_44_44=0 & lx_28_38=0 & lx_36 & lx_40 & lx_44 & lx_45 & lx_46 & lx_0_7_r & lx_20_27_r & lx_8_15_r { build pred_exec; lx_0_7_r = sass_LEA(lx_8_15_r, lx_20_27_r); }
+# (superseded by the form in sass_pascal_fix.sinc)
 lx_47: ".AND" is lx_41_42=0 { }
 lx_47: ".OR" is lx_41_42=1 { }
 lx_47: ".XOR" is lx_41_42=2 { }
@@ -1915,7 +1915,7 @@ lx_55: lx_51^lx_52 is lx_51 & lx_52 { }
 lx_56: is lx_48_50=7 & lx_50 { }
 lx_56: lx_50 is lx_50 { }
 # LOP
-:"LOP"^lx_47^lx_48^lx_49 lx_56,lx_55,lx_53,lx_54 is pred_exec & lx_51_63=2952 & lx_28_38=0 & lx_46_46=0 & lx_47 & lx_48 & lx_49 & lx_53 & lx_54 & lx_55 & lx_56 { build pred_exec; sass_LOP(); }
+# (superseded by the form in sass_pascal_fix.sinc)
 lx_57: is lx_38_38=0 { }
 lx_57: ".X" is lx_38_38=1 { }
 lx_58: is lx_36_37=0 { }
@@ -3071,3 +3071,29 @@ lx_111: ","^lx_110 is lx_110 { }
 lx_112: lx_109^lx_111 is lx_109 & lx_111 { }
 # ST
 :"ST"^lx_103^lx_104^lx_105 lx_108,lx_112 is pred_exec & lx_8_15!=255 & lx_61_63=5 & lx_103 & lx_104 & lx_105 & lx_108 & lx_112 & lx_0_7_r & lx_8_15_r { build pred_exec; sass_ST(lx_8_15_r, lx_0_7_r); }
+
+# ============================================================================
+# TEX / TLD / TLD4 / TXD with a predicate destination: [53:51] names it
+# (P0-P6, printed first) and PT leaves it out.  Each form above that holds
+# [53:51] at PT has a copy here that takes any predicate; the predicate is
+# set when the fetched texels are resident.
+# ============================================================================
+define pcodeop TexResident;
+attach variables [ fx_tp51 ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+fx_tpd: fx_tp51^","  is fx_tp51  { export fx_tp51; }
+:"TEX"^pt_4d7e9d8831^pt_39aac21df4^pt_6151ad542c^pt_612185878b^pt_bdc7a83586^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_a0f422a9a3,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_20_27=255 & pf_59_63=24 & pt_28102f14f4 & pt_39aac21df4 & pt_4d7e9d8831 & pt_612185878b & pt_6151ad542c & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_bdc7a83586 & pt_c3d06a687e & pt_d360a4c8b6 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a0f422a9a3, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TEX"^pt_4d7e9d8831^pt_39aac21df4^pt_6151ad542c^pt_612185878b^pt_bdc7a83586^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_247855d035,pt_a0f422a9a3,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_59_63=24 & pt_247855d035 & pt_28102f14f4 & pt_39aac21df4 & pt_4d7e9d8831 & pt_612185878b & pt_6151ad542c & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_bdc7a83586 & pt_c3d06a687e & pt_d360a4c8b6 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a0f422a9a3, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TEX"^"."^"B"^pt_42b01ff35c^pt_f79b331ce0^pt_1ddd5ac259^pt_612185878b^pt_bdc7a83586^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_aae881b27b,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_20_27=255 & fx_tb5459=58 & pf_61_63=6 & fx_b60=1 & pt_1ddd5ac259 & pt_28102f14f4 & pt_42b01ff35c & pt_612185878b & pt_77091e3c20 & pt_a9e492f0a5 & pt_aae881b27b & pt_bdc7a83586 & pt_c3d06a687e & pt_d360a4c8b6 & pt_f79b331ce0 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TEX"^"."^"B"^pt_42b01ff35c^pt_f79b331ce0^pt_1ddd5ac259^pt_612185878b^pt_bdc7a83586^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_247855d035,pt_aae881b27b,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & fx_tb5459=58 & pf_61_63=6 & fx_b60=1 & pt_1ddd5ac259 & pt_247855d035 & pt_28102f14f4 & pt_42b01ff35c & pt_612185878b & pt_77091e3c20 & pt_a9e492f0a5 & pt_aae881b27b & pt_bdc7a83586 & pt_c3d06a687e & pt_d360a4c8b6 & pt_f79b331ce0 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TLD"^"."^pt_53331c8676^pt_c15af64b2e^pt_84c7aa01cd^pt_918bd3e76e^pt_b4be17bfa3^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_e621189ba4,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_20_27=255 & pf_57_63=110 & pt_28102f14f4 & pt_53331c8676 & pt_77091e3c20 & pt_84c7aa01cd & pt_918bd3e76e & pt_a9e492f0a5 & pt_b4be17bfa3 & pt_c15af64b2e & pt_c3d06a687e & pt_d360a4c8b6 & pt_e621189ba4 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+# (the same form is decoded above)
+:"TLD"^"."^pt_53331c8676^pt_c15af64b2e^pt_84c7aa01cd^pt_918bd3e76e^pt_b4be17bfa3^pt_d360a4c8b6 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_247855d035,pt_e621189ba4,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_57_63=110 & pt_247855d035 & pt_28102f14f4 & pt_53331c8676 & pt_77091e3c20 & pt_84c7aa01cd & pt_918bd3e76e & pt_a9e492f0a5 & pt_b4be17bfa3 & pt_c15af64b2e & pt_c3d06a687e & pt_d360a4c8b6 & pt_e621189ba4 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+# (the same form is decoded above)
+# (the same form is decoded above)
+# (the same form is decoded above)
+:"TLD4"^"."^pt_af7cc99b3d^pt_c908bc6548 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_a0f422a9a3,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_20_27=255 & pf_58_63=50 & pt_28102f14f4 & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_af7cc99b3d & pt_c3d06a687e & pt_c908bc6548 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a0f422a9a3, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TLD4"^"."^pt_af7cc99b3d^pt_c908bc6548 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_247855d035,pt_a0f422a9a3,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_58_63=50 & pt_247855d035 & pt_28102f14f4 & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_af7cc99b3d & pt_c3d06a687e & pt_c908bc6548 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a0f422a9a3, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TLD4"^"."^pt_d6a36a5940^"."^"B"^pt_7bbef89544 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_aae881b27b,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_20_27=255 & pf_40_40=0 & fx_tb5463=891 & pt_28102f14f4 & pt_77091e3c20 & pt_7bbef89544 & pt_a9e492f0a5 & pt_aae881b27b & pt_c3d06a687e & pt_d6a36a5940 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TLD4"^"."^pt_d6a36a5940^"."^"B"^pt_7bbef89544 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_247855d035,pt_aae881b27b,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & pf_40_40=0 & fx_tb5463=891 & pt_247855d035 & pt_28102f14f4 & pt_77091e3c20 & pt_7bbef89544 & pt_a9e492f0a5 & pt_aae881b27b & pt_c3d06a687e & pt_d6a36a5940 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TXD"^pt_152b75bd63 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_ff5dfc1aa9,pt_a0f422a9a3,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & fx_tb5463=888 & pt_152b75bd63 & pt_28102f14f4 & pt_77091e3c20 & pt_a0f422a9a3 & pt_a9e492f0a5 & pt_c3d06a687e & pt_ff5dfc1aa9 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_ff5dfc1aa9, pt_a0f422a9a3, pt_a9e492f0a5); fx_tpd = TexResident(); }
+:"TXD"^"."^"B"^pt_152b75bd63 fx_tpd^pt_77091e3c20,pt_c3d06a687e,pt_ff5dfc1aa9,pt_aae881b27b,pt_28102f14f4,pt_a9e492f0a5 is pred_exec & fx_tb5463=889 & pt_152b75bd63 & pt_28102f14f4 & pt_77091e3c20 & pt_a9e492f0a5 & pt_aae881b27b & pt_c3d06a687e & pt_ff5dfc1aa9 & fx_tpd { build pred_exec; pt_77091e3c20 = TexFetch(pt_c3d06a687e, pt_ff5dfc1aa9, pt_a9e492f0a5); fx_tpd = TexResident(); }
