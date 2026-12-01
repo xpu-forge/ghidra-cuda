@@ -17,6 +17,8 @@
 
 # Hopper/Blackwell use the split, 4-byte-scaled PC-relative displacement for
 # BRA and CALL (see the SPLIT_BRANCH_OFFSET block in sass_control.sinc).
+@define BW_FIX_CVT "1"
+@define BW_NO_CBANK "1"
 @define SPLIT_BRANCH_OFFSET "1"
 @define P3A_BLACKWELL_ALU "1"
 @include "sass_sm101_base.sinc"
@@ -29,4 +31,7 @@
 @include "sass_sm101_hopper.sinc"
 @include "sass_sm101_blackwell.sinc"
 @include "sass_sm101_misc.sinc"
+@include "sass_fix_bw_pre.sinc"
+@include "sass_fix_bw_reuse.sinc"
 @include "sass_gen_sm101.sinc"
+@include "sass_fix_bw.sinc"

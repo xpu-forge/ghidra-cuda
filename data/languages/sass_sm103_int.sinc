@@ -61,8 +61,12 @@ g_rc:  hi_rs        is hi_rs & g_neg_rc=0          { export hi_rs; }
 g_rc: "-"^hi_rs     is hi_rs & g_neg_rc=1          { local v:4 = -hi_rs; export v; }
 g_rb:  rs2          is rs2 & g_neg_rb=0            { export rs2; }
 g_rb: "-"^rs2       is rs2 & g_neg_rb=1            { local v:4 = -rs2;   export v; }
+@ifndef BW_NO_CBANK
 g_cb:  cbuf_src     is cbuf_src & g_neg_rb=0       { export cbuf_src; }
+@endif
+@ifndef BW_NO_CBANK
 g_cb: "-"^cbuf_src  is cbuf_src & g_neg_rb=1       { local v:4 = -cbuf_src; export v; }
+@endif
 g_ub:  ureg_s2      is ureg_s2 & g_neg_rb=0        { export ureg_s2; }
 g_ub: "-"^ureg_s2   is ureg_s2 & g_neg_rb=1        { local v:4 = -ureg_s2; export v; }
 
@@ -85,8 +89,12 @@ g_rc_x:  hi_rs        is hi_rs & g_neg_rc=0        { export hi_rs; }
 g_rc_x: "~"^hi_rs     is hi_rs & g_neg_rc=1        { local v:4 = ~hi_rs; export v; }
 g_rb_x:  rs2          is rs2 & g_neg_rb=0          { export rs2; }
 g_rb_x: "~"^rs2       is rs2 & g_neg_rb=1          { local v:4 = ~rs2;   export v; }
+@ifndef BW_NO_CBANK
 g_cb_x:  cbuf_src     is cbuf_src & g_neg_rb=0     { export cbuf_src; }
+@endif
+@ifndef BW_NO_CBANK
 g_cb_x: "~"^cbuf_src  is cbuf_src & g_neg_rb=1     { local v:4 = ~cbuf_src; export v; }
+@endif
 g_ub_x:  ureg_s2      is ureg_s2 & g_neg_rb=0      { export ureg_s2; }
 g_ub_x: "~"^ureg_s2   is ureg_s2 & g_neg_rb=1      { local v:4 = ~ureg_s2; export v; }
 
@@ -175,7 +183,9 @@ g_cbuf64: "c["^cbuf_bnk_d^"]["^cbuf_off_d^"]"  is cbuf_bnk_d & cbuf_off_d {
 
 g_isetp_b: rs2         is op_full=0x20C & rs2        { export rs2; }
 g_isetp_b: imm32_disp  is op_full=0x80C & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_isetp_b: cbuf_src    is op_full=0xA0C & cbuf_src   { export cbuf_src; }
+@endif
 g_isetp_b: ureg_s2     is op_full=0xC0C & ureg_s2    { export ureg_s2; }
 
 #GEN# :"ISETP.LT.AND" hi_pd, hi_pd2, rs1, g_isetp_b, g_pp
@@ -845,7 +855,9 @@ g_uisetp_b: imm32_disp is op_full=0x88C & imm32_disp { export imm32_disp; }
 
 g_lop3_b: rs2         is op_full=0x212 & rs2        { export rs2; }
 g_lop3_b: imm32u_disp is op_full=0x812 & imm32u_disp { export imm32u_disp; }
+@ifndef BW_NO_CBANK
 g_lop3_b: cbuf_src    is op_full=0xA12 & cbuf_src   { export cbuf_src; }
+@endif
 g_lop3_b: ureg_s2     is op_full=0xC12 & ureg_s2    { export ureg_s2; }
 
 # SHF .W -- bit 75, printed between the direction and the type
@@ -1340,7 +1352,9 @@ g_ulop3_b: imm32u_disp is op_full=0x892 & imm32u_disp { export imm32u_disp; }
 
 g_shf_b: rs2         is op_full=0x219 & rs2        { export rs2; }
 g_shf_b: imm32u_disp is op_full=0x819 & imm32u_disp { export imm32u_disp; }
+@ifndef BW_NO_CBANK
 g_shf_b: cbuf_src    is op_full=0xA19 & cbuf_src   { export cbuf_src; }
+@endif
 g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 
 #GEN# :"SHF.L"^g_shfw^".S64" rd, rs1, g_shf_b, hi_rs
@@ -1539,6 +1553,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 # amount is in bits 71:64 and Rc is the constant-bank operand -- the
 # same slot swap the 0x6xx form uses for IMAD.WIDE.
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1550,7 +1565,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1562,7 +1579,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1574,7 +1593,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1586,7 +1607,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1598,7 +1621,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1610,7 +1635,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1622,7 +1649,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.L"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1634,7 +1663,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v << zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".S64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=0
@@ -1646,7 +1677,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".S64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=0 & g_shf_hi=1
@@ -1658,7 +1691,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".S32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=0
@@ -1670,7 +1705,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".S32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=0 & g_shf_w32=1 & g_shf_hi=1
@@ -1682,7 +1719,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v s>> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".U64" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=0
@@ -1694,7 +1733,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".U64.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
@@ -1706,7 +1747,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".U32" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=0
@@ -1718,7 +1761,9 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s:4;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :"SHF.R"^g_shfw^".U32.HI" rd, rs1, hi_rs, cbuf_src
         is g_shfw & pred_exec & op_full=0x619
          & g_shf_dir=1 & g_shf_uns=1 & g_shf_w32=1 & g_shf_hi=1
@@ -1730,6 +1775,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     local s:8 = v >> zext(n);
     rd = s(4);
 }
+@endif
 
 
 # ----------------------------------------------------------------------------
@@ -1945,6 +1991,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 #GEN#     rd = val;
 #GEN# }
 
+@ifndef BW_NO_CBANK
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
                 & pred_guard_raw=7 & pred_guard_neg=0
                 & mov_lanemask=0xf
@@ -1954,6 +2001,7 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
     build pred_exec;
     rd = cbuf_src;
 }
+@endif
 
 #GEN# :MOV rd, rs2       is pred_exec & op_full=0x202 & rd & rs2
 #GEN# { build pred_exec; rd = rs2; }
@@ -1961,8 +2009,10 @@ g_shf_b: ureg_s2     is op_full=0xC19 & ureg_s2    { export ureg_s2; }
 #GEN# :MOV rd, imm32u_disp is pred_exec & op_full=0x802 & rd & imm32u_disp
 #GEN# { build pred_exec; local val:4 = imm32u_disp; rd = val; }
 
+@ifndef BW_NO_CBANK
 :MOV rd, cbuf_src   is pred_exec & op_full=0xA02 & rd & cbuf_src
 { build pred_exec; rd = cbuf_src; }
+@endif
 
 # The uniform register pair in the Rb slot, printed unsuffixed.  Same shape
 # as g_ureg64 further down this file; declared here because Sleigh resolves
@@ -2056,14 +2106,18 @@ p3a_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw {
 
 g_iadd_b: g_rb        is op_full=0x210 & g_rb       { export g_rb; }
 g_iadd_b: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_iadd_b: g_cb        is op_full=0xA10 & g_cb       { export g_cb; }
+@endif
 g_iadd_b: g_ub        is op_full=0xC10 & g_ub       { export g_ub; }
 
 # Same four sources, .X spelling of the negate.  The immediate form is
 # identical because bit 63 is the literal's sign bit there, not a negate.
 g_iadd_b_x: g_rb_x      is op_full=0x210 & g_rb_x     { export g_rb_x; }
 g_iadd_b_x: imm32_disp  is op_full=0x810 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_iadd_b_x: g_cb_x      is op_full=0xA10 & g_cb_x     { export g_cb_x; }
+@endif
 g_iadd_b_x: g_ub_x      is op_full=0xC10 & g_ub_x     { export g_ub_x; }
 
 @ifdef P3A_BLACKWELL_ALU
@@ -2588,19 +2642,25 @@ g_uiadd_b_x: imm32_disp is op_full=0x890 & imm32_disp { export imm32_disp; }
 # bit 72 are inert on every family-A IMAD (see the g_ra comment above).
 g_imad_b: rs2         is op_full=0x224 & rs2        { export rs2; }
 g_imad_b: imm32_disp  is op_full=0x824 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_imad_b: cbuf_src    is op_full=0xA24 & cbuf_src   { export cbuf_src; }
+@endif
 g_imad_b: ureg_s2     is op_full=0xC24 & ureg_s2    { export ureg_s2; }
 
 # C source, family B.  Here bit 63 DOES negate, because in family B the C
 # operand is the one occupying bits 63:32 (`IMAD.MOV.U32 R1, RZ, RZ,
 # -c[0x0][0x28]`); for the immediate form it is that literal's sign bit.
 g_imad_c: imm32_disp  is op_full=0x424 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_imad_c: g_cb        is op_full=0x624 & g_cb       { export g_cb; }
+@endif
 g_imad_c: g_ub        is op_full=0xE24 & g_ub       { export g_ub; }
 
 # ... and the .X spelling of that negate.
 g_imad_c_x: imm32_disp  is op_full=0x424 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_imad_c_x: g_cb_x      is op_full=0x624 & g_cb_x     { export g_cb_x; }
+@endif
 g_imad_c_x: g_ub_x      is op_full=0xE24 & g_ub_x     { export g_ub_x; }
 
 # The sub-operation suffix.  Every constructor pins rs1_raw / rs2_raw /
@@ -2758,10 +2818,14 @@ g_ureg64: ureg_s2  is ureg_s2 & ureg_s2_raw {
 
 g_wide_b: rs2         is op_full=0x225 & rs2        { export rs2; }
 g_wide_b: imm32_disp  is op_full=0x825 & imm32_disp { export imm32_disp; }
+@ifndef BW_NO_CBANK
 g_wide_b: cbuf_src    is op_full=0xA25 & cbuf_src   { export cbuf_src; }
+@endif
 g_wide_b: ureg_s2     is op_full=0xC25 & ureg_s2    { export ureg_s2; }
 
+@ifndef BW_NO_CBANK
 g_wide_c: g_cbuf64    is op_full=0x625 & g_cbuf64   { export g_cbuf64; }
+@endif
 g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
 
 #GEN# :"IMAD.WIDE" rd, g_pdout rs1, g_wide_b, g_rc64
@@ -2823,7 +2887,9 @@ g_wide_c: g_ureg64    is op_full=0xE25 & g_ureg64   { export g_ureg64; }
 
 g_lea_b: rs2         is op_full=0x211 & rs2        { export rs2; }
 g_lea_b: imm32u_disp is op_full=0x811 & imm32u_disp { export imm32u_disp; }
+@ifndef BW_NO_CBANK
 g_lea_b: cbuf_src    is op_full=0xA11 & cbuf_src   { export cbuf_src; }
+@endif
 g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
 
 #GEN# :"LEA" rd, rs1, g_lea_b, g_sh_d
@@ -2991,7 +3057,9 @@ g_lea_b: ureg_s2     is op_full=0xC11 & ureg_s2    { export ureg_s2; }
 
 g_sel_b: rs2          is op_full=0x207 & rs2         { export rs2; }
 g_sel_b: imm32u_disp  is op_full=0x807 & imm32u_disp { export imm32u_disp; }
+@ifndef BW_NO_CBANK
 g_sel_b: cbuf_src     is op_full=0xA07 & cbuf_src    { export cbuf_src; }
+@endif
 
 #GEN# :SEL rd, rs1, g_sel_b, g_pp
 #GEN#         is pred_exec & (op_full=0x207 | op_full=0x807 | op_full=0xA07)
@@ -3088,6 +3156,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 #GEN#     rd = r;
 #GEN# }
 
+@ifndef BW_NO_CBANK
 :IABS rd, cbuf_src  is pred_exec & op_full=0xA13 & rd & cbuf_src
 {
     build pred_exec;
@@ -3098,6 +3167,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
   <done>
     rd = r;
 }
+@endif
 
 #GEN# :BREV rd, rs2       is pred_exec & op_full=0x301 & rd & rs2
 #GEN# { build pred_exec; rd = BitRev(rs2); }

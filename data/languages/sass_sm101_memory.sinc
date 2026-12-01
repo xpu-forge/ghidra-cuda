@@ -1451,47 +1451,59 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # so that form falls through to UNKNOWN rather than decoding as a plain
 # bank read. ureg_d_hi2 guards the two bits above the 6-bit uniform field.
 
+@ifndef BW_NO_CBANK
 :ULDC.U8 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=0
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
 {
     build pred_exec;
     ureg_d = zext(*[constmem]:1 uldc_src);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :ULDC.S8 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=1
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
 {
     build pred_exec;
     ureg_d = sext(*[constmem]:1 uldc_src);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :ULDC.U16 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=2
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
 {
     build pred_exec;
     ureg_d = zext(*[constmem]:2 uldc_src);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :ULDC.S16 ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=3
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
 {
     build pred_exec;
     ureg_d = sext(*[constmem]:2 uldc_src);
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :ULDC ureg_d, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=4
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_d & uldc_src
 {
     build pred_exec;
     ureg_d = *[constmem]:4 uldc_src;
 }
+@endif
 
+@ifndef BW_NO_CBANK
 :ULDC.64 ureg_pair, uldc_src  is pred_exec & op_full=0xAB9 & mem_width=5
                               & mem_ur=0 & ureg_d_hi2=0 & ureg_pair & uldc_src
 {
     build pred_exec;
     ureg_pair = *[constmem]:8 uldc_src;
 }
+@endif
 
 # LDCU -- the Blackwell (sm_100/sm_120) replacement for ULDC. Offset field
 # is one bit wider, at [53:37]:

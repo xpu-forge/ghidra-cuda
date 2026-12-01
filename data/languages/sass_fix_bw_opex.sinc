@@ -1,0 +1,39 @@
+# Scheduling-word combinations nvdisasm accepts (sm_100 and later).
+# Bits 105-108 (stall count), 109 (yield) and 122-124 (operand reuse) are
+# read together.  On every instruction nvdisasm refuses:
+#   - bit 109 set with a stall count of 0 or above 11;
+#   - bit 109 and the stall count both 0 with any reuse bit set;
+#   - bit 109 clear with reuse bits 123 and 124 both set.
+# Every predicate guard (pred_exec) requires an accepted combination.
+bwi_st115: is bwx_st=1 { }
+bwi_st115: is bwx_st=2 { }
+bwi_st115: is bwx_st=3 { }
+bwi_st115: is bwx_st=4 { }
+bwi_st115: is bwx_st=5 { }
+bwi_st115: is bwx_st=6 { }
+bwi_st115: is bwx_st=7 { }
+bwi_st115: is bwx_st=8 { }
+bwi_st115: is bwx_st=9 { }
+bwi_st115: is bwx_st=10 { }
+bwi_st115: is bwx_st=11 { }
+bwi_st115: is bwx_st=12 { }
+bwi_st115: is bwx_st=13 { }
+bwi_st115: is bwx_st=14 { }
+bwi_st115: is bwx_st=15 { }
+bwi_st111: is bwx_st=1 { }
+bwi_st111: is bwx_st=2 { }
+bwi_st111: is bwx_st=3 { }
+bwi_st111: is bwx_st=4 { }
+bwi_st111: is bwx_st=5 { }
+bwi_st111: is bwx_st=6 { }
+bwi_st111: is bwx_st=7 { }
+bwi_st111: is bwx_st=8 { }
+bwi_st111: is bwx_st=9 { }
+bwi_st111: is bwx_st=10 { }
+bwi_st111: is bwx_st=11 { }
+bwi_r34ok: is bwx_r34=0 { }
+bwi_r34ok: is bwx_r34=1 { }
+bwi_r34ok: is bwx_r34=2 { }
+bwi_opok: is ctrl_yield=1 & bwi_st111 { }
+bwi_opok: is ctrl_yield=0 & bwx_st=0 & bwx_r24=0 { }
+bwi_opok: is ctrl_yield=0 & bwi_st115 & bwi_r34ok { }
