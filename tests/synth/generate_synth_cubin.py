@@ -591,15 +591,21 @@ def synth_volta(c: Constructor) -> bytes:
         lo |= mo << 40
 
     hi = 0
+    # sm_80/86/89 refuse a word whose control bits set a write or read barrier
+    # the operation cannot have: start from no barriers ([115:110] all ones,
+    # as in nvcc's idle control word).
+    if IDLE_BARRIERS[0]:
+        hi |= 0x3F << 46
     # hi_rs default: RZ (0xFF) so the third register slot renders as RZ
     # rather than R0 when not explicitly constrained.
     hi |= (c.constraints.get("hi_rs", 0xFF) & 0xFF) << 0
 
     # Stamp every other constraint the parser captured.
     for key, val in c.constraints.items():
-        # Generated fields name their own bit range: pf_<lo>_<hi> covers
+        # Generated and fix-up fields name their own bit range: pf_<lo>_<hi>
+        # (or fx_<lo>_<hi>) covers
         # instruction bits lo..hi of the 128-bit word.
-        m = re.fullmatch(r"pf_(\d+)_(\d+)", key)
+        m = re.fullmatch(r"(?:pf|fx)_(\d+)_(\d+)", key)
         if m:
             b0, b1 = int(m.group(1)), int(m.group(2))
             word = (hi << 64) | lo
@@ -752,8 +758,13 @@ def variant_from_slaspec(slaspec: Path) -> str:
     return stem.replace("sass_", "").replace("sm", "sm_").replace("__", "_")
 
 
+IDLE_BARRIERS = [False]
+AMPERE_VARIANTS = {"sm_80", "sm_86", "sm_89"}
+
+
 def build_for_variant(slaspec: Path, out_cubin: Path, out_manifest: Path) -> int:
     variant = variant_from_slaspec(slaspec)
+    IDLE_BARRIERS[0] = variant in AMPERE_VARIANTS
     if variant not in SM_CODES:
         print(f"error: unrecognized variant {variant!r}", file=sys.stderr)
         return 2

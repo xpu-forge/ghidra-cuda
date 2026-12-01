@@ -138,7 +138,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # Only for a language without a generated layer: each generated layer was
 # built and checked without this constructor, which would take words from it.
 @ifndef GEN_SM86
-:BRA bra_target                  is pred_exec & op_full=0x947 & ubra_tag=0
+:BRA bra_target^dx_pm is dx_pm & pred_exec & op_full=0x947 & ubra_tag=0
                                  & g_pacc_raw=7 & g_pacc_neg=0 & bra_target
 {
     build pred_exec;
@@ -147,7 +147,7 @@ bra_target: reloc  is ubra_lo & ubra_hi
 @endif
 
 @ifndef GEN_SM86
-:BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
+:BRA p3a_cpredc^bra_target^dx_pm is dx_pm & pred_exec & op_full=0x947 & ubra_tag=0
                                  & p3a_cpredc & bra_target
 
 {
@@ -204,8 +204,9 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # with tag 1). Tag 1 is never emitted pre-Hopper, so it is deliberately
 # left undecoded here rather than guessed at.
 
-bra_target: reloc  is bra_disp
-    [ reloc = inst_next + (bra_disp * 4); ]
+# Ampere: the displacement runs on into the second word, to bit 81.
+bra_target: reloc  is fx_bra_disp
+    [ reloc = inst_next + (fx_bra_disp * 4); ]
 {
     export *:8 reloc;
 }
@@ -225,8 +226,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     export m;
 }
 
-:BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
-                                 & p3a_cpredc & bra_target & rc_cpred
+# [86:85] spell .INC, .DEC and .INVALID3 after the mnemonic.
+bra_incdec:                     is fx_85_86=0 { }
+bra_incdec: ".INC"              is fx_85_86=1 { }
+bra_incdec: ".DEC"              is fx_85_86=2 { }
+bra_incdec: ".INVALID3"         is fx_85_86=3 { }
+
+:"BRA"^bra_incdec p3a_cpredc^bra_target^dx_pm is dx_pm & pred_exec & op_full=0x947 & ubra_tag=0
+                                 & bra_incdec & p3a_cpredc & bra_target & rc_cpred
 
 {
     build pred_exec; build rc_cpred;
@@ -240,7 +247,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # that edge, so they get a real condition. What the hardware does with the
 # lane mask is not modelled beyond "some lanes take this branch".
 @ifndef GEN_SM86
-:BRA.DIV p3a_cpredc^bra_umask, bra_target   is pred_exec & op_full=0x947 & ubra_tag=2
+:BRA.DIV p3a_cpredc^bra_umask, bra_target^dx_pm is dx_pm & pred_exec & op_full=0x947 & ubra_tag=2
                                   & p3a_cpredc & bra_umask & bra_target
 
 {
@@ -251,7 +258,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 
 @ifndef GEN_SM86
-:BRA.CONV p3a_cpredc^bra_umask, bra_target  is pred_exec & op_full=0x947 & ubra_tag=3
+:BRA.CONV p3a_cpredc^bra_umask, bra_target^dx_pm is dx_pm & pred_exec & op_full=0x947 & ubra_tag=3
                                   & p3a_cpredc & bra_umask & bra_target
 
 {
@@ -269,7 +276,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # Terminates the current thread
 
 @ifndef GEN_SM86
-:EXIT p3a_cpred  is pred_exec & op_full=0x94D & p3a_cpred
+:EXIT p3a_cpred^dx_pm is dx_pm & pred_exec & op_full=0x94D & p3a_cpred
 
 {
     build pred_exec;
@@ -298,7 +305,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # corpus contains no 0x943 on sm_90+, so the Hopper split-displacement model
 # for this opcode was inferred, never observed.
 @ifndef GEN_SM86
-:CALL.ABS.NOINC imm32_disp     is pred_exec & op_full=0x943 & imm32_disp
+:CALL.ABS.NOINC imm32_disp^dx_pm is dx_pm & pred_exec & op_full=0x943 & imm32_disp
 
 {
     build pred_exec;
@@ -316,7 +323,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @ifdef SPLIT_BRANCH_OFFSET
 
 @ifndef GEN_SM86
-:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+:CALL.REL.NOINC bra_target^dx_pm is dx_pm & pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
@@ -373,8 +380,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # counts it per file, and quoting it in this file would register as an
 # unverified constructor that does not exist.)
 @ifndef GEN_SM86
-:"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target
-        is pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
+:"CALL.REL.NOINC" p3a_cpredc^rs1 p3a_ret_target^dx_pm is dx_pm & pred_exec & op_full=0x344 & p3a_nodec=1 & p3a_call_ur=0
          & p3a_cpredc & rs1 & p3a_ret_target
 
 {
@@ -384,8 +390,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 
 @ifndef GEN_SM86
-:"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target
-        is pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
+:"CALL.REL"       p3a_cpredc^rs1 p3a_ret_target^dx_pm is dx_pm & pred_exec & op_full=0x344 & p3a_nodec=0 & p3a_call_ur=0
          & p3a_cpredc & rs1 & p3a_ret_target
 
 {
@@ -403,7 +408,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # 0 for every one. Direct `call` so Ghidra builds a real call edge
 # and creates the function.
 @ifndef GEN_SM86
-:CALL.REL.NOINC bra_target     is pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
+:CALL.REL.NOINC bra_target^dx_pm is dx_pm & pred_exec & op_full=0x944 & ubra_tag=0 & bra_target
 
 {
     build pred_exec;
@@ -443,8 +448,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # to 0 and such a word falls through to UNKNOWN.  No corpus instruction sets
 # it.
 @ifndef GEN_SM86
-:"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target
-        is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
+:"RET.REL.NODEC"  p3a_cpredc^rs1 p3a_ret_target^dx_pm is dx_pm & pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=1
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
 
 {
@@ -454,8 +458,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 @endif
 
 @ifndef GEN_SM86
-:"RET.REL"        p3a_cpredc^rs1 p3a_ret_target
-        is pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
+:"RET.REL"        p3a_cpredc^rs1 p3a_ret_target^dx_pm is dx_pm & pred_exec & op_full=0x950 & p3a_ret_abs=0 & p3a_nodec=0
          & p3a_call_ur=0 & p3a_cpredc & rs1 & p3a_ret_target
 
 {
@@ -478,7 +481,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # lines per function in large cubins. Empty body
 # lets the decompiler elide the instruction entirely.
 @ifndef GEN_SM86
-:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
+:"NOP"^dx_pm is dx_pm & op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
                 & ctrl_stall=0 & ctrl_yield=0 & ctrl_wrtdb=7
                 & ctrl_readb=7 & ctrl_waitb=0 & ctrl_reuse=0
 {
@@ -500,7 +503,7 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
 # emitting canonical bytes. Semantics are identical (empty) either way, so
 # which one wins can never change the meaning of a decoded NOP.
 @ifndef GEN_SM86
-:NOP             is op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
+:"NOP"^dx_pm is dx_pm & op_full=0x918 & pred_guard_raw=7 & pred_guard_neg=0
 {
     # no semantics — this is a scheduling no-op
 }
@@ -562,8 +565,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 # non-zero count therefore falls through to UNKNOWN rather than being
 # rendered without its second operand.
 @ifndef GEN_SM86
-:"BAR.SYNC" p3a_baridx
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=0
+:"BAR.SYNC" p3a_baridx^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=0
          & p3a_bar_cntr=0 & p3a_baridx
 {
     build pred_exec;
@@ -573,8 +575,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.SYNC.DEFER_BLOCKING" p3a_baridx
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=1
+:"BAR.SYNC.DEFER_BLOCKING" p3a_baridx^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=0 & p3a_bar_defer=1
          & p3a_bar_cntr=0 & p3a_baridx
 {
     build pred_exec;
@@ -584,8 +585,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.SYNCALL"
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=0
+:"BAR.SYNCALL"^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=0
 {
     build pred_exec;
     BarrierSync(0:4);
@@ -593,8 +593,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.SYNCALL.DEFER_BLOCKING"
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=1
+:"BAR.SYNCALL.DEFER_BLOCKING"^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=4 & p3a_bar_defer=1
 {
     build pred_exec;
     BarrierSync(0:4);
@@ -602,8 +601,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.POPC" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
+:"BAR.RED.POPC" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -613,8 +611,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.POPC.DEFER_BLOCKING" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
+:"BAR.RED.POPC.DEFER_BLOCKING" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=0
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -624,8 +621,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.AND" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
+:"BAR.RED.AND" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -635,8 +631,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.AND.DEFER_BLOCKING" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
+:"BAR.RED.AND.DEFER_BLOCKING" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=1
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -646,8 +641,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.OR" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
+:"BAR.RED.OR" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
          & p3a_bar_defer=0 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -657,8 +651,7 @@ p3a_baridx: p3a_bar_idx  is p3a_bar_idx { export *[const]:4 p3a_bar_idx; }
 @endif
 
 @ifndef GEN_SM86
-:"BAR.RED.OR.DEFER_BLOCKING" p3a_baridx, g_pp
-        is pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
+:"BAR.RED.OR.DEFER_BLOCKING" p3a_baridx, g_pp^dx_pm is dx_pm & pred_exec & op_full=0xB1D & p3a_bar_mode=2 & p3a_bar_red=2
          & p3a_bar_defer=1 & p3a_bar_cntr=0 & p3a_baridx & g_pp
 {
     build pred_exec;
@@ -703,7 +696,7 @@ bssy_target: reloc   is imm32
 # Only for a language without a generated layer: each generated layer was
 # built and checked without this constructor, which would take words from it.
 @ifndef GEN_SM86
-:BSSY bar_bidx, bssy_target     is pred_exec & op_full=0x945
+:BSSY bar_bidx, bssy_target^dx_pm is dx_pm & pred_exec & op_full=0x945
                         & hi_reconv=0 & g_pacc_raw=7 & g_pacc_neg=0 & bar_bidx & bar_bhi=0 & bssy_target
 {
     build pred_exec;
@@ -712,7 +705,7 @@ bssy_target: reloc   is imm32
 @endif
 
 @ifndef GEN_SM86
-:BSSY p3a_cpredc^bar_bidx, bssy_target     is pred_exec & op_full=0x945
+:BSSY p3a_cpredc^bar_bidx, bssy_target^dx_pm is dx_pm & pred_exec & op_full=0x945
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
 
 {
@@ -722,7 +715,7 @@ bssy_target: reloc   is imm32
 @endif
 
 @ifndef GEN_SM86
-:BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target   is pred_exec & op_full=0x945
+:BSSY.RECONVERGENT p3a_cpredc^bar_bidx, bssy_target^dx_pm is dx_pm & pred_exec & op_full=0x945
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0 & bssy_target
 
 {
@@ -740,7 +733,7 @@ bssy_target: reloc   is imm32
 # Rd-byte field and same bit-73 .RECONVERGENT flag as BSSY above; all
 # barrier registers match nvdisasm.
 @ifndef GEN_SM86
-:BSYNC p3a_cpredc^bar_bidx     is pred_exec & op_full=0x941
+:BSYNC p3a_cpredc^bar_bidx^dx_pm is dx_pm & pred_exec & op_full=0x941
                         & hi_reconv=0 & p3a_cpredc & bar_bidx & bar_bhi=0
 
 {
@@ -750,7 +743,7 @@ bssy_target: reloc   is imm32
 @endif
 
 @ifndef GEN_SM86
-:BSYNC.RECONVERGENT p3a_cpredc^bar_bidx   is pred_exec & op_full=0x941
+:BSYNC.RECONVERGENT p3a_cpredc^bar_bidx^dx_pm is dx_pm & pred_exec & op_full=0x941
                         & hi_reconv=1 & p3a_cpredc & bar_bidx & bar_bhi=0
 
 {
@@ -763,7 +756,7 @@ bssy_target: reloc   is imm32
 # YIELD — Yield Execution
 # ============================================================================
 @ifndef GEN_SM86
-:YIELD p3a_cpred is pred_exec & op_full=0x946 & p3a_cpred
+:YIELD p3a_cpred^dx_pm is dx_pm & pred_exec & op_full=0x946 & p3a_cpred
 
 {
     build pred_exec;
@@ -784,7 +777,7 @@ bssy_target: reloc   is imm32
 # `BREAK.RECONVERGENT` therefore renders as plain `BREAK` -- an omitted
 # modifier rather than a guessed one.
 @ifndef GEN_SM86
-:BREAK p3a_cpredc^bar_bidx     is pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
+:BREAK p3a_cpredc^bar_bidx^dx_pm is dx_pm & pred_exec & op_full=0x942 & p3a_cpredc & bar_bidx & bar_bhi=0
 
 {
     build pred_exec;

@@ -3828,13 +3828,7 @@ g_imnmx_b: ureg_s2     is op_full=0xC17 & ureg_s2    { export ureg_s2; }
 # ============================================================================
 # VIADD Rd, Rs1, imm32
 # Hopper-specific instruction for integer add with 32-bit immediate.
-:VIADD rd, rs1, imm32u_disp     is pred_exec & op_full=0x836 & rd & rs1 & imm32u_disp
 
-{
-    build pred_exec;
-    local immval:4 = imm32u_disp;
-    rd = rs1 + immval;
-}
 
 # ----------------------------------------------------------------------------
 # --- VIMNMX immediate form (0x848) and VIADDMNMX (0x446) ---
@@ -3896,146 +3890,32 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # `.S32` suffix.  sass.ldefs maps sm_100 and sm_120 to ONE .sla, so only one
 # of the two can be right; this follows sm_100, matching the IADD3 choice
 # above.  3 sm_120 VIMNMX instructions in the corpus stay wrong either way.
-:"VIMNMX" rd, hi_pd, hi_pd2, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
-                                              & vi_signed=1 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r s< v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX" rd, hi_pd, hi_pd2, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
-                                              & vi_signed=1 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r s> v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
-                                              & vi_signed=0 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r < v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
-                                              & vi_signed=0 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r > v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
+
+
+
+
 @else
-:"VIMNMX" rd, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
-                                              & vi_signed=1 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r s< v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX" rd, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
-                                              & vi_signed=1 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r s> v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, rs1, imm32_disp, "PT"     is pred_exec & op_full=0x848
-                                              & vi_signed=0 & vi_minmax=0
-                                              & rd & rs1 & imm32_disp
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r < v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, rs1, imm32_disp, "!PT"    is pred_exec & op_full=0x848
-                                              & vi_signed=0 & vi_minmax=1
-                                              & rd & rs1 & imm32_disp
-{
-    build pred_exec;
-    local v:4 = imm32_disp;
-    local r:4 = rs1;
-    if (r > v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
+
+
+
+
 @endif
 
 
-:"VIADDMNMX" rd, rs1, vi_rb, imm32u_disp, "PT"   is pred_exec & op_full=0x446
-                                                       & vi_signed=1 & vi_minmax=0
-                                                       & rd & rs1 & vi_rb & imm32u_disp
-{
-    build pred_exec;
-    local v:4 = imm32u_disp;
-    local r:4 = rs1 + vi_rb;
-    if (r s< v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
 
-:"VIADDMNMX" rd, rs1, vi_rb, imm32u_disp, "!PT"  is pred_exec & op_full=0x446
-                                                       & vi_signed=1 & vi_minmax=1
-                                                       & rd & rs1 & vi_rb & imm32u_disp
-{
-    build pred_exec;
-    local v:4 = imm32u_disp;
-    local r:4 = rs1 + vi_rb;
-    if (r s> v) goto <done>;
-    r = v;
-  <done>
-    rd = r;
-}
+
+
 
 # ============================================================================
 # VIADD — Vector Integer Add with uniform reg (Blackwell, opcode 0xC36)
 # ============================================================================
-:VIADD rd, rs1, ureg_s2    is pred_exec & op_full=0xC36 & rd & rs1 & ureg_s2
-{
-    build pred_exec;
-    rd = rs1 + ureg_s2;
-}
+
 
 # ----------------------------------------------------------------------------
 # VIMNMX (register form, opcode 0x248) -- integer min/max, same PT/!PT
@@ -4044,109 +3924,21 @@ vi_rb: "-"^hi_rs  is hi_rs & vi_negb=1 { local v:4 = -hi_rs; export v; }
 # ----------------------------------------------------------------------------
 @ifdef P3A_BLACKWELL_ALU
 # Blackwell spelling of the register-source form -- see the note above.
-:"VIMNMX" rd, hi_pd, hi_pd2, rs1, rs2, "PT"
-        is pred_exec & op_full=0x248 & vi_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=0
-         & rd & rs1 & rs2 & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r s<= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX" rd, hi_pd, hi_pd2, rs1, rs2, "!PT"
-        is pred_exec & op_full=0x248 & vi_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & rs1 & rs2 & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r s>= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, rs2, "PT"
-        is pred_exec & op_full=0x248 & vi_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=0
-         & rd & rs1 & rs2 & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r <= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, hi_pd, hi_pd2, rs1, rs2, "!PT"
-        is pred_exec & op_full=0x248 & vi_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & rs1 & rs2 & hi_pd & hi_pd2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r >= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
+
+
+
+
 @else
-:"VIMNMX" rd, rs1, rs2, "PT"
-        is pred_exec & op_full=0x248 & vi_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=0
-         & rd & rs1 & rs2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r s<= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX" rd, rs1, rs2, "!PT"
-        is pred_exec & op_full=0x248 & vi_signed=1
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & rs1 & rs2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r s>= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, rs1, rs2, "PT"
-        is pred_exec & op_full=0x248 & vi_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=0
-         & rd & rs1 & rs2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r <= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
 
-:"VIMNMX.U32" rd, rs1, rs2, "!PT"
-        is pred_exec & op_full=0x248 & vi_signed=0
-         & g_pacc_raw=7 & g_pacc_neg=1
-         & rd & rs1 & rs2
-{
-    build pred_exec;
-    local r:4 = rs1;
-    if (r >= rs2) goto <done>;
-    r = rs2;
-  <done>
-    rd = r;
-}
+
+
+
+
 @endif
 
 

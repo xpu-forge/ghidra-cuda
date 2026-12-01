@@ -227,6 +227,8 @@ define token instr128(128)
 @ifdef GEN_SM100
 @include "sass_gen_fields_sm100.sinc"
 @endif
+    # fields of the Ampere validity table and fix-ups (sass_valid_sm*.sinc, sass_fix_ampere.sinc)
+@include "sass_fix_ampere_fields.sinc"
     # ---- Lower half (bits 0..63): opcode + operands ----
     op_full     = (0,11)
     op_lo6      = (0,5)
@@ -1236,10 +1238,26 @@ define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit
 # @!Px: execute if Px == 0 (predicate is false / negated)
 # PT:   always execute (unconditional, no skip)
 
-pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 {
+@include "sass_valid_sm86.sinc"
+
+# sm_86 and sm_89 print bits [103:102] after the last operand as `?PMn`
+# (every operation), and refuse F2F and F2FP with bit 86 set; sm_80 ignores
+# all three bits.
+@ifdef GEN_SM80
+dx_pm:                       is epsilon { }
+dx_b86:                      is epsilon { }
+@else
+dx_pm:                       is fx_102_103=0 { }
+dx_pm: "?PM1"                is fx_102_103=1 { }
+dx_pm: "?PM2"                is fx_102_103=2 { }
+dx_pm: "?PM3"                is fx_102_103=3 { }
+dx_b86:                      is fx_86_86=0 { }
+@endif
+
+pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 & vx_ok {
     if (pred_guard == 0) goto inst_next;
 }
-pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 {
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_neg=1 & vx_ok {
     if (pred_guard != 0) goto inst_next;
 }
 # Unconditional — pred_guard=PT (=7), pred_neg=0. The neg=1/PT-raw pairing
@@ -1248,7 +1266,7 @@ pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw!=7 & pred_guard_ne
 # and emit pred_guard=0+neg=1 → @!P0, which made every "unconditional"
 # probe MOV depend on whatever P0 held at kernel entry. Single rule means
 # the assembler must pin pred_guard_raw=7 & pred_guard_neg=0.
-pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
+pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 & vx_ok { }
 
 # "@!PT" -- guard PT with the negate bit set, i.e. "execute if false" = never.
 # nvcc emits it as a scheduling/padding idiom, and it appears as the SECOND
@@ -1261,7 +1279,7 @@ pred_exec:                     is pred_guard_raw=7 & pred_guard_neg=0 { }
 # with no predicate prefix. That is avoided here by giving it non-empty display
 # text ("@!PT") while the unconditional variant above stays empty, so the two
 # are distinguishable when assembling.
-pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg=1 {
+pred_exec: "@!"^pred_guard     is pred_guard & pred_guard_raw=7 & pred_guard_neg=1 & vx_ok {
     goto inst_next;
 }
 

@@ -204,8 +204,9 @@ bra_target: reloc  is ubra_lo & ubra_hi
 # with tag 1). Tag 1 is never emitted pre-Hopper, so it is deliberately
 # left undecoded here rather than guessed at.
 
-bra_target: reloc  is bra_disp
-    [ reloc = inst_next + (bra_disp * 4); ]
+# Ampere: the displacement runs on into the second word, to bit 81.
+bra_target: reloc  is fx_bra_disp
+    [ reloc = inst_next + (fx_bra_disp * 4); ]
 {
     export *:8 reloc;
 }
@@ -225,8 +226,14 @@ bra_umask: "~"^ureg_s1   is bra_uneg=1 & ureg_s1
     export m;
 }
 
-:BRA p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
-                                 & p3a_cpredc & bra_target & rc_cpred
+# [86:85] spell .INC, .DEC and .INVALID3 after the mnemonic.
+bra_incdec:                     is fx_85_86=0 { }
+bra_incdec: ".INC"              is fx_85_86=1 { }
+bra_incdec: ".DEC"              is fx_85_86=2 { }
+bra_incdec: ".INVALID3"         is fx_85_86=3 { }
+
+:"BRA"^bra_incdec p3a_cpredc^bra_target      is pred_exec & op_full=0x947 & ubra_tag=0
+                                 & bra_incdec & p3a_cpredc & bra_target & rc_cpred
 
 {
     build pred_exec; build rc_cpred;
