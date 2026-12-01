@@ -1,0 +1,630 @@
+# Control-word validity for sm_72 (tools/probe/validity.py).
+#
+# Every instruction carries an 8-bit operand-execution value built from its
+# control bits: stall count [108:105], yield [109] and the three operand reuse
+# flags [124:122]. Each operation reads that value through one of a handful of
+# tables, and a value missing from its table makes the word invalid. Operations
+# with no register result also require write barrier [112:110] = 7, and the
+# control operations additionally read barrier [115:113] = 7. Opcodes outside
+# vx_ok decode nowhere. vx_ok is a pattern-only operand of pred_exec, so a word
+# that fails it decodes as no instruction.
+
+vx_opex0: is vxb_105=0 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex0: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex0: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex0: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=0 { }
+vx_opex0: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=0 { }
+vx_opex0: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex0: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex1: is vxb_106=1 & vxb_107=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 { }
+vx_opex1: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex1: is vxb_106=1 & vxb_107=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 { }
+vx_opex1: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_106=1 & vxb_107=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_106=1 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex1: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex1: is vxb_106=1 & vxb_107=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex1: is vxb_106=0 & vxb_107=1 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex1: is vxb_106=1 & vxb_107=1 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_109=0 & vxb_123=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=0 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex2: is vxb_105=1 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_105=0 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex3: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex3: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex3: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex3: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex3: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex3: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex3: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex3: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex3: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex3: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex3: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex3: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=0 { }
+vx_opex3: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=0 { }
+vx_opex4: is vxb_105=0 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex4: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex4: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex4: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex4: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex4: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex4: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex4: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex4: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex4: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex4: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_105=0 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex5: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex5: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex5: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=0 { }
+vx_opex5: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex5: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=1 { }
+vx_opex5: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=1 { }
+vx_opex5: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=1 { }
+vx_opex5: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=1 { }
+vx_opex6: is vxb_105=0 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex6: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex6: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex6: is vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex6: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex6: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex6: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_124=0 { }
+vx_opex7: is vxb_108=1 & vxb_109=0 & vxb_122=0 & vxb_124=0 { }
+vx_opex7: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_124=0 { }
+vx_opex7: is vxb_108=1 & vxb_109=0 & vxb_122=1 & vxb_124=0 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=1 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=1 & vxb_124=1 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_124=1 { }
+vx_opex7: is vxb_105=1 & vxb_106=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=1 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex7: is vxb_107=1 & vxb_108=1 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_109=0 & vxb_123=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_108=1 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_106=1 & vxb_107=0 & vxb_108=0 & vxb_109=0 & vxb_122=1 & vxb_123=1 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=0 & vxb_108=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=0 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=0 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=1 & vxb_107=1 & vxb_109=0 & vxb_123=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=1 & vxb_108=0 & vxb_109=1 & vxb_122=0 & vxb_123=0 & vxb_124=1 { }
+vx_opex8: is vxb_105=0 & vxb_107=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+vx_opex8: is vxb_105=1 & vxb_107=1 & vxb_109=0 & vxb_123=1 & vxb_124=0 { }
+
+vx_fl211: is vxb_73=0 & vxb_80=0 { }
+vx_fl211: is vxb_80=1 { }
+vx_fl226: is vxb_77=0 { }
+vx_fl226: is vxb_76=1 & vxb_77=1 { }
+vx_fl236: is vxb_76=0 & vxb_78=0 { }
+vx_fl236: is vxb_75=0 & vxb_76=1 & vxb_78=0 { }
+vx_fl236: is vxb_76=1 & vxb_78=1 { }
+vx_fl304: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl304: is vxb_75=1 & vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_fl305: is vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_fl305: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl305: is vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_fl305: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl306: is vxb_75=0 & vxb_76=1 & vxb_84=0 { }
+vx_fl306: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl306: is vxb_75=1 & vxb_76=0 & vxb_84=0 { }
+vx_fl306: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_fl307: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_fl307: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl310: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl310: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl310: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_fl310: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl311: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl311: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl311: is vxb_84=1 & vxb_85=1 { }
+vx_fl312: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl312: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_fl312: is vxb_75=1 & vxb_76=1 { }
+vx_fl313: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl31c: is vxb_79=0 { }
+vx_fl31c: is vxb_78=0 & vxb_79=1 { }
+vx_fl31d: is vxb_79=0 & vxb_80=0 { }
+vx_fl31d: is vxb_77=0 & vxb_79=0 & vxb_80=1 { }
+vx_fl321: is vxb_74=0 & vxb_76=0 { }
+vx_fl321: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_30=1 & vxb_31=1 & vxb_74=1 & vxb_76=0 { }
+vx_fl321: is vxb_76=1 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=0 & vxb_29=1 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=0 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=0 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=0 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=0 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=1 & vxb_75=0 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_74=0 & vxb_75=0 & vxb_76=0 & vxb_77=1 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=1 & vxb_75=0 & vxb_76=0 & vxb_77=1 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=1 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=1 & vxb_75=1 & vxb_76=0 & vxb_77=0 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=0 & vxb_75=1 & vxb_76=0 & vxb_77=1 { }
+vx_fl322: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_74=1 & vxb_75=1 & vxb_76=0 & vxb_77=1 { }
+vx_fl322: is vxb_76=1 { }
+vx_fl326: is vxb_77=0 { }
+vx_fl326: is vxb_76=0 & vxb_77=1 { }
+vx_fl355: is vxb_29=0 { }
+vx_fl361: is vxb_59=1 { }
+vx_fl364: is vxb_59=1 { }
+vx_fl367: is vxb_59=1 { }
+vx_fl36a: is vxb_59=1 { }
+vx_fl36d: is vxb_59=1 { }
+vx_fl370: is vxb_59=1 { }
+vx_fl391: is vxb_85=1 & vxb_86=0 { }
+vx_fl391: is vxb_85=0 & vxb_86=1 { }
+vx_fl411: is vxb_73=0 & vxb_80=1 { }
+vx_fl51d: is vxb_79=0 & vxb_80=0 { }
+vx_fl51d: is vxb_77=0 & vxb_79=0 & vxb_80=1 { }
+vx_fl811: is vxb_73=0 & vxb_80=0 { }
+vx_fl811: is vxb_80=1 { }
+vx_fl904: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl904: is vxb_75=1 & vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_fl905: is vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_fl905: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl905: is vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_fl905: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl906: is vxb_75=1 & vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_fl906: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl907: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_fl907: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl910: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl910: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl910: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_fl910: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl911: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_fl911: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl911: is vxb_84=1 & vxb_85=1 { }
+vx_fl912: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_fl912: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_fl912: is vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl913: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_fl91d: is vxb_79=0 & vxb_80=0 { }
+vx_fl91d: is vxb_77=0 & vxb_79=0 & vxb_80=1 { }
+vx_fl924: is vxb_78=1 { }
+vx_fl926: is vxb_76=0 & vxb_77=1 { }
+vx_fl95c: is vxb_85=1 & vxb_86=0 { }
+vx_fl95c: is vxb_85=0 & vxb_86=1 { }
+vx_fl95c: is vxb_84=0 & vxb_85=1 & vxb_86=1 { }
+vx_fl984: is vxb_75=0 { }
+vx_fl984: is vxb_74=0 & vxb_75=1 { }
+vx_fl984: is vxb_73=0 & vxb_74=1 & vxb_75=1 { }
+vx_fl98f: is vxb_89=0 & vxb_90=0 { }
+vx_fl98f: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_30=1 & vxb_87=0 & vxb_89=1 & vxb_90=0 { }
+vx_fl98f: is vxb_87=1 & vxb_89=1 & vxb_90=0 { }
+vx_fl98f: is vxb_24=1 & vxb_25=1 & vxb_26=1 & vxb_27=1 & vxb_28=1 & vxb_29=1 & vxb_30=1 & vxb_87=0 & vxb_89=0 & vxb_90=1 { }
+vx_fl990: is vxb_89=0 & vxb_90=0 { }
+vx_fl990: is vxb_88=0 & vxb_89=1 & vxb_90=0 { }
+vx_fl990: is vxb_87=1 & vxb_88=1 & vxb_89=1 & vxb_90=0 { }
+vx_fla11: is vxb_73=0 & vxb_80=0 { }
+vx_fla11: is vxb_80=1 { }
+vx_fla26: is vxb_77=0 { }
+vx_fla26: is vxb_76=1 & vxb_77=1 { }
+vx_flb04: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_flb04: is vxb_75=1 & vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_flb05: is vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_flb05: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_flb05: is vxb_76=0 & vxb_84=0 & vxb_85=1 { }
+vx_flb05: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_flb06: is vxb_75=0 & vxb_76=1 & vxb_84=0 { }
+vx_flb06: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_flb06: is vxb_75=1 & vxb_76=0 & vxb_84=0 { }
+vx_flb06: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_flb07: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=0 { }
+vx_flb07: is vxb_75=0 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_flb10: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_flb10: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_flb10: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_flb10: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_flb11: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=0 { }
+vx_flb11: is vxb_75=1 & vxb_76=1 & vxb_84=0 & vxb_85=1 { }
+vx_flb11: is vxb_84=1 & vxb_85=1 { }
+vx_flb12: is vxb_75=0 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_flb12: is vxb_75=1 & vxb_76=0 & vxb_84=1 & vxb_85=1 { }
+vx_flb12: is vxb_75=1 & vxb_76=1 { }
+vx_flb13: is vxb_75=1 & vxb_76=1 & vxb_84=1 & vxb_85=1 { }
+vx_flb1d: is vxb_77=0 & vxb_78=0 { }
+vx_flb1d: is vxb_77=0 & vxb_78=1 & vxb_79=0 { }
+vx_flb1d: is vxb_77=1 & vxb_78=0 & vxb_79=0 & vxb_80=0 { }
+vx_flb1d: is vxb_77=1 & vxb_78=1 & vxb_79=0 & vxb_80=0 { }
+vx_flb26: is vxb_76=0 & vxb_77=1 { }
+vx_flb62: is vxb_59=1 { }
+vx_flb65: is vxb_59=1 { }
+vx_flb68: is vxb_59=1 { }
+vx_flb6b: is vxb_59=1 { }
+vx_flb6e: is vxb_59=1 { }
+vx_flb71: is vxb_59=1 { }
+vx_flb91: is vxb_85=1 & vxb_86=0 { }
+vx_flf55: is vxb_28=1 & vxb_29=0 & vxb_84=0 { }
+vx_flf55: is vxb_28=0 & vxb_29=0 & vxb_84=1 { }
+
+vx_ok: is op_full=0x348 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x343 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x941 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x950 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x94a & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x95b & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0xb48 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0xb43 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0xb4a & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x344 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x35d & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x94c & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x94d & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x95c & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl95c { }
+vx_ok: is op_full=0x95d & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is vxb_1=1 & vxb_2=1 & vxb_3=0 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x94f & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0xb5d & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is vxb_1=1 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0xf55 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_flf55 { }
+vx_ok: is op_full=0xf56 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x355 & vx_opex0 & ctrl_readb=7 & vx_fl355 { }
+vx_ok: is op_full=0x322 & vx_opex0 & ctrl_wrtdb=7 & vx_fl322 { }
+vx_ok: is op_full=0x3a0 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x386 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x388 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x31e & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is vxb_0=1 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x31d & vx_opex0 & ctrl_wrtdb=7 & vx_fl31d { }
+vx_ok: is op_full=0x51d & vx_opex0 & ctrl_wrtdb=7 & vx_fl51d { }
+vx_ok: is op_full=0x79b & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x59f & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is vxb_0=1 & vxb_2=1 & vxb_3=1 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=1 & vxb_10=1 & vxb_11=0 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x98e & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x992 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is vxb_0=0 & vxb_2=1 & vxb_3=1 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x91d & vx_opex0 & ctrl_wrtdb=7 & vx_fl91d { }
+vx_ok: is op_full=0xb1d & vx_opex0 & ctrl_wrtdb=7 & vx_flb1d { }
+vx_ok: is op_full=0xb91 & vx_opex0 & ctrl_wrtdb=7 & vx_flb91 { }
+vx_ok: is op_full=0xb9b & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0xb9d & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x356 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x3c1 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is op_full=0x357 & vx_opex0 & ctrl_wrtdb=7 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 { }
+vx_ok: is op_full=0x902 & vx_opex0 { }
+vx_ok: is op_full=0x980 & vx_opex0 { }
+vx_ok: is op_full=0x983 & vx_opex0 { }
+vx_ok: is op_full=0x920 & vx_opex0 { }
+vx_ok: is op_full=0x923 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 { }
+vx_ok: is op_full=0x302 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=1 & vx_opex0 { }
+vx_ok: is op_full=0xb02 & vx_opex0 { }
+vx_ok: is op_full=0x381 & vx_opex0 { }
+vx_ok: is op_full=0xb82 & vx_opex0 { }
+vx_ok: is op_full=0x3c0 & vx_opex0 { }
+vx_ok: is op_full=0x321 & vx_opex0 & vx_fl321 { }
+vx_ok: is op_full=0x3a1 & vx_opex0 { }
+vx_ok: is op_full=0x361 & vx_opex0 & vx_fl361 { }
+vx_ok: is op_full=0xb60 & vx_opex0 { }
+vx_ok: is op_full=0xb62 & vx_opex0 & vx_flb62 { }
+vx_ok: is op_full=0xb63 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=0 & vxb_10=0 & vxb_11=1 & vx_opex0 { }
+vx_ok: is op_full=0x989 & vx_opex0 { }
+vx_ok: is op_full=0x589 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=1 & vx_opex0 { }
+vx_ok: is op_full=0x389 & vx_opex0 { }
+vx_ok: is vxb_1=1 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 { }
+vx_ok: is op_full=0x3aa & vx_opex0 { }
+vx_ok: is op_full=0x36a & vx_opex0 & vx_fl36a { }
+vx_ok: is op_full=0xb68 & vx_opex0 & vx_flb68 { }
+vx_ok: is op_full=0xb69 & vx_opex0 { }
+vx_ok: is op_full=0xb6b & vx_opex0 & vx_flb6b { }
+vx_ok: is op_full=0xf89 & vx_opex0 { }
+vx_ok: is op_full=0x910 & vx_opex0 & vx_fl910 { }
+vx_ok: is op_full=0x911 & vx_opex0 & vx_fl911 { }
+vx_ok: is op_full=0x912 & vx_opex0 & vx_fl912 { }
+vx_ok: is op_full=0x913 & vx_opex0 & vx_fl913 { }
+vx_ok: is op_full=0x593 & vx_opex0 { }
+vx_ok: is op_full=0x310 & vx_opex0 & vx_fl310 { }
+vx_ok: is op_full=0x311 & vx_opex0 & vx_fl311 { }
+vx_ok: is op_full=0x312 & vx_opex0 & vx_fl312 { }
+vx_ok: is op_full=0x313 & vx_opex0 & vx_fl313 { }
+vx_ok: is op_full=0xb10 & vx_opex0 & vx_flb10 { }
+vx_ok: is op_full=0xb11 & vx_opex0 & vx_flb11 { }
+vx_ok: is op_full=0xb12 & vx_opex0 & vx_flb12 { }
+vx_ok: is op_full=0xb13 & vx_opex0 & vx_flb13 { }
+vx_ok: is op_full=0x370 & vx_opex0 & vx_fl370 { }
+vx_ok: is op_full=0xb71 & vx_opex0 & vx_flb71 { }
+vx_ok: is op_full=0x793 & vx_opex0 { }
+vx_ok: is op_full=0x919 & vx_opex0 { }
+vx_ok: is op_full=0x998 & vx_opex0 { }
+vx_ok: is op_full=0x99a & vx_opex0 { }
+vx_ok: is op_full=0xb99 & vx_opex0 { }
+vx_ok: is op_full=0x799 & vx_opex0 { }
+vx_ok: is op_full=0x904 & vx_opex0 & vx_fl904 { }
+vx_ok: is op_full=0x905 & vx_opex0 & vx_fl905 { }
+vx_ok: is op_full=0x906 & vx_opex0 & vx_fl906 { }
+vx_ok: is op_full=0x907 & vx_opex0 & vx_fl907 { }
+vx_ok: is op_full=0x984 & vx_opex0 & vx_fl984 { }
+vx_ok: is op_full=0x924 & vx_opex0 & vx_fl924 { }
+vx_ok: is op_full=0x925 & vx_opex0 { }
+vx_ok: is op_full=0x926 & vx_opex0 & vx_fl926 { }
+vx_ok: is op_full=0x304 & vx_opex0 & vx_fl304 { }
+vx_ok: is op_full=0x305 & vx_opex0 & vx_fl305 { }
+vx_ok: is op_full=0x306 & vx_opex0 & vx_fl306 { }
+vx_ok: is op_full=0x307 & vx_opex0 & vx_fl307 { }
+vx_ok: is op_full=0xb04 & vx_opex0 & vx_flb04 { }
+vx_ok: is op_full=0xb05 & vx_opex0 & vx_flb05 { }
+vx_ok: is op_full=0xb06 & vx_opex0 & vx_flb06 { }
+vx_ok: is op_full=0xb07 & vx_opex0 & vx_flb07 { }
+vx_ok: is op_full=0x324 & vx_opex0 { }
+vx_ok: is op_full=0x326 & vx_opex0 & vx_fl326 { }
+vx_ok: is op_full=0xb26 & vx_opex0 & vx_flb26 { }
+vx_ok: is op_full=0x364 & vx_opex0 & vx_fl364 { }
+vx_ok: is op_full=0x367 & vx_opex0 & vx_fl367 { }
+vx_ok: is op_full=0xb65 & vx_opex0 & vx_flb65 { }
+vx_ok: is op_full=0xb66 & vx_opex0 { }
+vx_ok: is vxb_1=0 & vxb_2=1 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=1 & vxb_8=1 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex0 { }
+vx_ok: is op_full=0x36d & vx_opex0 & vx_fl36d { }
+vx_ok: is op_full=0xb6c & vx_opex0 { }
+vx_ok: is op_full=0xb6e & vx_opex0 & vx_flb6e { }
+vx_ok: is op_full=0xb6f & vx_opex0 { }
+vx_ok: is op_full=0x595 & vx_opex0 { }
+vx_ok: is op_full=0x394 & vx_opex0 { }
+vx_ok: is op_full=0x396 & vx_opex0 { }
+vx_ok: is op_full=0xb97 & vx_opex0 { }
+vx_ok: is op_full=0x795 & vx_opex0 { }
+vx_ok: is op_full=0x797 & vx_opex0 { }
+vx_ok: is op_full=0x31c & vx_opex0 & vx_fl31c { }
+vx_ok: is op_full=0x31f & vx_opex0 { }
+vx_ok: is op_full=0x91a & vx_opex1 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+vx_ok: is op_full=0x353 & vx_opex1 { }
+vx_ok: is op_full=0x34e & vx_opex1 { }
+vx_ok: is vxb_0=0 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex1 { }
+vx_ok: is vxb_0=0 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_10=0 & vxb_11=1 & vx_opex1 { }
+vx_ok: is op_full=0x806 & vx_opex1 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=1 & vxb_7=0 & vxb_8=1 & vxb_10=0 & vxb_11=1 & vx_opex1 { }
+vx_ok: is op_full=0x801 & vx_opex1 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex1 { }
+vx_ok: is op_full=0x805 & vx_opex1 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex1 { }
+vx_ok: is op_full=0x918 & vx_opex1 { }
+vx_ok: is op_full=0x81c & vx_opex1 { }
+vx_ok: is op_full=0x9ab & vx_opex1 { }
+vx_ok: is op_full=0x80d & vx_opex1 { }
+vx_ok: is op_full=0xa1d & vx_opex1 { }
+vx_ok: is op_full=0x202 & vx_opex2 { }
+vx_ok: is op_full=0x213 & vx_opex2 { }
+vx_ok: is op_full=0x21d & vx_opex2 { }
+vx_ok: is op_full=0x238 & vx_opex2 { }
+vx_ok: is op_full=0x352 & vx_opex2 { }
+vx_ok: is op_full=0x22a & vx_opex3 { }
+vx_ok: is op_full=0x221 & vx_opex3 { }
+vx_ok: is op_full=0x229 & vx_opex3 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is op_full=0x822 & vx_opex3 { }
+vx_ok: is op_full=0xa26 & vx_opex3 & vx_fla26 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=0 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is op_full=0xa1f & vx_opex3 { }
+vx_ok: is op_full=0x230 & vx_opex3 { }
+vx_ok: is op_full=0x234 & vx_opex3 { }
+vx_ok: is op_full=0x233 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex3 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=1 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_1=1 & vxb_2=0 & vxb_3=1 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=1 & vxb_4=0 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=0 & vxb_11=1 & vx_opex4 { }
+vx_ok: is op_full=0x210 & vx_opex5 { }
+vx_ok: is op_full=0x212 & vx_opex5 { }
+vx_ok: is vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_9=1 & vxb_10=0 & vxb_11=0 & vx_opex5 { }
+vx_ok: is op_full=0x216 & vx_opex5 { }
+vx_ok: is op_full=0x219 & vx_opex5 { }
+vx_ok: is op_full=0x21f & vx_opex5 { }
+vx_ok: is op_full=0x223 & vx_opex5 { }
+vx_ok: is op_full=0x224 & vx_opex5 { }
+vx_ok: is op_full=0x225 & vx_opex5 { }
+vx_ok: is op_full=0x226 & vx_opex5 & vx_fl226 { }
+vx_ok: is op_full=0x227 & vx_opex5 { }
+vx_ok: is op_full=0x22b & vx_opex5 { }
+vx_ok: is op_full=0x231 & vx_opex5 { }
+vx_ok: is op_full=0x236 & vx_opex5 & vx_fl236 { }
+vx_ok: is op_full=0x237 & vx_opex5 { }
+vx_ok: is op_full=0x239 & vx_opex5 { }
+vx_ok: is op_full=0x203 & vx_opex6 { }
+vx_ok: is op_full=0x411 & vx_opex6 & vx_fl411 { }
+vx_ok: is op_full=0x220 & vx_opex6 { }
+vx_ok: is op_full=0x232 & vx_opex6 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=0 & vxb_4=1 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is op_full=0x208 & vx_opex6 { }
+vx_ok: is op_full=0x209 & vx_opex6 { }
+vx_ok: is op_full=0x20a & vx_opex6 { }
+vx_ok: is op_full=0x20b & vx_opex6 { }
+vx_ok: is op_full=0x21a & vx_opex6 { }
+vx_ok: is op_full=0x21b & vx_opex6 { }
+vx_ok: is vxb_0=1 & vxb_1=0 & vxb_2=0 & vxb_3=1 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is op_full=0x228 & vx_opex6 { }
+vx_ok: is vxb_0=1 & vxb_1=1 & vxb_2=0 & vxb_3=1 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is op_full=0x204 & vx_opex6 { }
+vx_ok: is op_full=0x207 & vx_opex6 { }
+vx_ok: is op_full=0x217 & vx_opex6 { }
+vx_ok: is vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is vxb_0=0 & vxb_1=1 & vxb_2=1 & vxb_3=0 & vxb_4=1 & vxb_5=0 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is vxb_0=0 & vxb_1=0 & vxb_2=1 & vxb_3=0 & vxb_4=0 & vxb_5=1 & vxb_6=0 & vxb_7=0 & vxb_8=0 & vxb_10=1 & vxb_11=0 & vx_opex6 { }
+vx_ok: is op_full=0x625 & vx_opex6 { }
+vx_ok: is op_full=0x627 & vx_opex6 { }
+vx_ok: is op_full=0x20c & vx_opex6 { }
+vx_ok: is op_full=0x21e & vx_opex7 { }
+vx_ok: is op_full=0xa1e & vx_opex8 { }
+vx_ok: is op_full=0x211 & vxb_73=0 & vxb_80=0 & vx_opex6 & vx_fl211 { }
+vx_ok: is op_full=0x211 & vxb_73=0 & vxb_80=1 & vx_opex5 & vx_fl211 { }
+vx_ok: is op_full=0x211 & vxb_73=1 & vxb_80=0 & vx_fl211 { }
+vx_ok: is op_full=0x211 & vxb_73=1 & vxb_80=1 & vx_opex6 & vx_fl211 { }
+vx_ok: is op_full=0x391 & vxb_85=0 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl391 { }
+vx_ok: is op_full=0x391 & vxb_85=1 & vx_opex0 & ctrl_wrtdb=7 & vx_fl391 { }
+vx_ok: is op_full=0x811 & vxb_73=0 & vxb_80=0 & vx_opex4 & vx_fl811 { }
+vx_ok: is op_full=0x811 & vxb_73=0 & vxb_80=1 & vx_opex3 & vx_fl811 { }
+vx_ok: is op_full=0x811 & vxb_73=1 & vxb_80=0 & vx_fl811 { }
+vx_ok: is op_full=0x811 & vxb_73=1 & vxb_80=1 & vx_opex4 & vx_fl811 { }
+vx_ok: is op_full=0x98f & vxb_88=0 & vxb_89=0 & vxb_90=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=0 & vxb_89=0 & vxb_90=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=0 & vxb_89=1 & vxb_90=0 & vx_opex0 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=0 & vxb_89=1 & vxb_90=1 & vx_opex0 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=1 & vxb_89=0 & vxb_90=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=1 & vxb_89=0 & vxb_90=1 & vx_opex0 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=1 & vxb_89=1 & vxb_90=0 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl98f { }
+vx_ok: is op_full=0x98f & vxb_88=1 & vxb_89=1 & vxb_90=1 & vx_opex0 & vx_fl98f { }
+vx_ok: is op_full=0x990 & vxb_87=0 & vxb_88=0 & vxb_89=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=0 & vxb_88=0 & vxb_89=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=0 & vxb_88=1 & vxb_89=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=0 & vxb_88=1 & vxb_89=1 & vx_opex0 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=1 & vxb_88=0 & vxb_89=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=1 & vxb_88=0 & vxb_89=1 & vx_opex0 & ctrl_wrtdb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=1 & vxb_88=1 & vxb_89=0 & vx_opex0 & ctrl_wrtdb=7 & vx_fl990 { }
+vx_ok: is op_full=0x990 & vxb_87=1 & vxb_88=1 & vxb_89=1 & vx_opex0 & ctrl_wrtdb=7 & ctrl_readb=7 & vx_fl990 { }
+vx_ok: is op_full=0xa11 & vxb_73=0 & vxb_80=0 & vx_opex4 & vx_fla11 { }
+vx_ok: is op_full=0xa11 & vxb_73=0 & vxb_80=1 & vx_opex3 & vx_fla11 { }
+vx_ok: is op_full=0xa11 & vxb_73=1 & vxb_80=0 & vx_fla11 { }
+vx_ok: is op_full=0xa11 & vxb_73=1 & vxb_80=1 & vx_opex4 & vx_fla11 { }
