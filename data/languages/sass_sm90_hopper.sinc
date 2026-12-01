@@ -103,6 +103,9 @@
 
 # cp.async.bulk.prefetch — prefetch hint for TMA
 # Opcode 0x9D4 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"CP.ASYNC.BULK.PREFETCH" [addr64], rs2  is pred_exec & op_full=0x9D4
                                             & addr64 & rs2
 
@@ -110,22 +113,31 @@
     build pred_exec;
     TmaPrefetch(addr64, rs2);
 }
+@endif
 
 # cp.async.bulk.commit_group — closes current bulk async group
 # Opcode 0x9D5 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"CP.ASYNC.BULK.COMMIT_GROUP"            is pred_exec & op_full=0x9D5
 
 {
     build pred_exec;
 }
+@endif
 
 # cp.async.bulk.wait_group N — wait for N groups outstanding
 # Opcode 0x9D6 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"CP.ASYNC.BULK.WAIT_GROUP" rs1          is pred_exec & op_full=0x9D6 & rs1
 
 {
     build pred_exec;
 }
+@endif
 
 # ============================================================================
 # wgmma — Warpgroup Matrix Multiply-Accumulate
@@ -142,6 +154,9 @@
 
 # wgmma.mma_async.<shape>.<atype>.<btype> Rd, Ra, Rb, Rc
 # Opcode 0xCC8 — needs verification (multiple variants compress into this).
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"WGMMA.MMA_ASYNC" rd, rs1, rs2, rs3     is pred_exec & op_full=0xCC8
                                             & rd & rs1 & rs2 & rs3
 
@@ -149,33 +164,46 @@
     build pred_exec;
     rd = Wgmma(rs1, rs2, rs3);
 }
+@endif
 
 # wgmma.fence — RAW/WAR ordering for wgmma operands
 # Opcode 0xCC9 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"WGMMA.FENCE"                            is pred_exec & op_full=0xCC9
 
 {
     build pred_exec;
     WgmmaFence();
 }
+@endif
 
 # wgmma.commit_group — close current wgmma group
 # Opcode 0xCCA — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"WGMMA.COMMIT_GROUP"                    is pred_exec & op_full=0xCCA
 
 {
     build pred_exec;
     WgmmaCommit();
 }
+@endif
 
 # wgmma.wait_group N — wait for N wgmma groups outstanding
 # Opcode 0xCCB — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"WGMMA.WAIT_GROUP" rs1                  is pred_exec & op_full=0xCCB & rs1
 
 {
     build pred_exec;
     WgmmaWait(rs1:4);
 }
+@endif
 
 # ============================================================================
 # mbarrier — Async Memory Barrier (in shared memory)
@@ -187,21 +215,29 @@
 # mbarrier.init Ra, Rb — initialize mbarrier in smem (Ra is smem ptr, Rb is
 # expected arrive count).
 # Opcode 0xCC4 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"MBARRIER.INIT" rs1, rs2                is pred_exec & op_full=0xCC4 & rs1 & rs2
 
 {
     build pred_exec;
     Mbarrier(rs1, rs2);
 }
+@endif
 
 # mbarrier.arrive Rd, [Ra]
 # Opcode 0xCC5 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"MBARRIER.ARRIVE" rd, "[" rs1 "]"      is pred_exec & op_full=0xCC5 & rd & rs1
 
 {
     build pred_exec;
     rd = MbarrierArrive(rs1);
 }
+@endif
 
 # mbarrier.arrive.expect_tx Rd, [Ra], Rb — arrive with tx-count update
 # Opcode 0xCC6 — needs verification.
@@ -231,39 +267,55 @@
 
 # barrier.cluster.arrive
 # Opcode 0xCD0 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"BARRIER.CLUSTER.ARRIVE"                is pred_exec & op_full=0xCD0
 
 {
     build pred_exec;
     ClusterArrive();
 }
+@endif
 
 # barrier.cluster.wait
 # Opcode 0xCD1 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"BARRIER.CLUSTER.WAIT"                  is pred_exec & op_full=0xCD1
 
 {
     build pred_exec;
     ClusterWait();
 }
+@endif
 
 # clusterlaunchcontrol.try_cancel — query whether the cluster launch was cancelled
 # Opcode 0xCD2 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"CLUSTERLAUNCHCONTROL.TRY_CANCEL" rd    is pred_exec & op_full=0xCD2 & rd
 
 {
     build pred_exec;
     rd = ClusterLaunchCtl();
 }
+@endif
 
 # clusterlaunchcontrol.query_cancel — query cancel state
 # Opcode 0xCD3 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"CLUSTERLAUNCHCONTROL.QUERY_CANCEL" rd  is pred_exec & op_full=0xCD3 & rd
 
 {
     build pred_exec;
     rd = ClusterLaunchCtl();
 }
+@endif
 
 # ============================================================================
 # Register-budget tuning and thread election
@@ -271,24 +323,35 @@
 
 # setmaxnreg.inc — increase warpgroup max-register allocation by N
 # Opcode 0xCFE — needs verification (this matches public traces).
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"SETMAXNREG.INC" rs1                    is pred_exec & op_full=0xCFE & rs1
 
 {
     build pred_exec;
     SetMaxNreg(rs1:4);
 }
+@endif
 
 # setmaxnreg.dec — decrease warpgroup max-register allocation by N
 # Opcode 0xCFF — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"SETMAXNREG.DEC" rs1                    is pred_exec & op_full=0xCFF & rs1
 
 {
     build pred_exec;
     SetMaxNreg(rs1:4);
 }
+@endif
 
 # elect.sync Pd, Rd — pick one thread from a mask; Pd set on the elected thread
 # Opcode 0xCC0 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"ELECT.SYNC" hi_pd, rd                  is pred_exec & op_full=0xCC0 & rd
                                           & hi_pd
 {
@@ -296,6 +359,7 @@
     rd = ElectSync();
     hi_pd = (rd != 0);
 }
+@endif
 
 # ============================================================================
 # Misc Hopper plumbing
@@ -303,18 +367,26 @@
 
 # bmov — bit-field move (used to construct/extract TMA descriptors)
 # Opcode 0xC72 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"BMOV" rd, rs1                           is pred_exec & op_full=0xC72 & rd & rs1
 
 {
     build pred_exec;
     rd = Bmov(rs1);
 }
+@endif
 
 # qspc Rd, Rs1 — query whether Rs1 is a generic / shared / param pointer
 # Opcode 0xC73 — needs verification.
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :"QSPC" rd, rs1                           is pred_exec & op_full=0xC73 & rd & rs1
 
 {
     build pred_exec;
     rd = Qspc(rs1);
 }
+@endif
