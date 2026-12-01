@@ -525,16 +525,18 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # Bit 48 has no effect on SHL (3848/3849 and 5c48/5c49 all print "SHL"), so
 # the left shift is decoded without it.
 #
-# Bit 47 is ".W": with it the shift count wraps modulo 32, without it a count
-# of 32 or more produces zero (5c28008000400606 -> "SHR.U32.W R6, R6, R4").
+# Bit 39 is ".W" (the shift count wraps modulo 32; without it a count of 32
+# or more produces zero), bit 40 ".BREV" and bits 43/44 the .X modes; bit 47
+# is .CC on Rd.  The forms below take only words with [39], [40], [43], [44]
+# clear.
 # It is clear in all 176 corpus shifts, so the plain forms below implement the
 # flush-to-zero behaviour rather than the masked one the old code assumed.
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"SHR.U32"^q_w p_rd, p_ra, q_srcb3
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
-         & p_op5255=2 & e_op51=1 & p_sgn=0 & r2x_p_shr_w=0
+:"SHR.U32"^q_w p_rdcc, p_ra, q_srcb3
+        is pred_exec & p_rdcc & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=0 & r2x_p_shr_w=0 & fx_b39=0 & fx_b40=0 & fx_b43=0 & fx_b44=0
          & q_w & p_rd & p_ra & q_srcb3
 {
     build pred_exec;
@@ -550,9 +552,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 #  read bit 47 as .W are withdrawn and the generated layer decodes them)
 
 @ifndef GEN_SM60
-:"SHR"^q_w p_rd, p_ra, q_srcb3
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
-         & p_op5255=2 & e_op51=1 & p_sgn=1 & r2x_p_shr_w=0
+:"SHR"^q_w p_rdcc, p_ra, q_srcb3
+        is pred_exec & p_rdcc & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=2 & e_op51=1 & p_sgn=1 & r2x_p_shr_w=0 & fx_b39=0 & fx_b40=0 & fx_b43=0 & fx_b44=0
          & q_w & p_rd & p_ra & q_srcb3
 {
     build pred_exec;
@@ -569,9 +571,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"SHL"^q_w p_rd, p_ra, q_srcb3
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
-         & p_op5255=4 & e_op51=1 & r2x_p_shr_w=0
+:"SHL"^q_w p_rdcc, p_ra, q_srcb3
+        is pred_exec & p_rdcc & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+         & p_op5255=4 & e_op51=1 & r2x_p_shr_w=0 & fx_b39=0 & fx_b43=0
          & q_w & p_rd & p_ra & q_srcb3
 {
     build pred_exec;
@@ -600,8 +602,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"BFE.U32" p_rd, p_ra, p_imm
-        is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+:"BFE.U32" p_rdcc, p_ra, p_imm
+        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
          & p_sgn=0 & p_rd & p_ra & p_imm
 {
     build pred_exec;
@@ -611,8 +613,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @endif
 @endif
 
-:"BFE" p_rd, p_ra, p_imm
-        is pred_exec & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+:"BFE" p_rdcc, p_ra, p_imm
+        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
          & p_sgn=1 & p_rd & p_ra & p_imm
 {
     build pred_exec;
@@ -756,7 +758,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMUL.U32.U32" p_rd, p_ra, rb   is pred_exec & op_full=0x5C38 & p_rd & p_ra & rb
+:"IMUL.U32.U32" p_rdcc, p_ra, rb   is pred_exec & p_rdcc & op_full=0x5C38 & p_rd & p_ra & rb
 {
     build pred_exec;
     p_rd = p_ra * rb;
@@ -768,8 +770,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMAD.U32.U32" p_rd, p_ra, rb, e_rc
-        is pred_exec & op_full=0x5A00 & p_rd & p_ra & rb & e_rc
+:"IMAD.U32.U32" p_rdcc, p_ra, rb, e_rc
+        is pred_exec & p_rdcc & op_full=0x5A00 & p_rd & p_ra & rb & e_rc
 {
     build pred_exec;
     local product:8 = zext(p_ra) * zext(rb);
@@ -806,7 +808,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"FLO.U32" p_rd, rb      is pred_exec & op_full=0x5C30 & p_rd & rb
+:"FLO.U32" p_rdcc, rb      is pred_exec & p_rdcc & op_full=0x5C30 & p_rd & rb
 {
     build pred_exec;
     p_rd = FindLeadingOne(rb);
@@ -818,7 +820,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:FLO p_rd, rb            is pred_exec & op_full=0x5C31 & p_rd & rb
+:FLO p_rdcc, rb            is pred_exec & p_rdcc & op_full=0x5C31 & p_rd & rb
 {
     build pred_exec;
     p_rd = FindLeadingOne(rb);
@@ -1056,7 +1058,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:IMNMX p_rd, p_ra, rb, p_psrc      is pred_exec & op_full=0x5C21 & p_rd & p_ra & rb & p_psrc
+:IMNMX p_rdcc, p_ra, rb, p_psrc      is pred_exec & p_rdcc & op_full=0x5C21 & p_rd & p_ra & rb & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, rb, p_psrc);
@@ -1068,7 +1070,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMNMX.U32" p_rd, p_ra, rb, p_psrc is pred_exec & op_full=0x5C20 & p_rd & p_ra & rb & p_psrc
+:"IMNMX.U32" p_rdcc, p_ra, rb, p_psrc is pred_exec & p_rdcc & op_full=0x5C20 & p_rd & p_ra & rb & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, rb, p_psrc);
@@ -1080,7 +1082,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:IMNMX p_rd, p_ra, p_cbuf, p_psrc  is pred_exec & op_full=0x4C21 & p_rd & p_ra & p_cbuf & p_psrc
+:IMNMX p_rdcc, p_ra, p_cbuf, p_psrc  is pred_exec & p_rdcc & op_full=0x4C21 & p_rd & p_ra & p_cbuf & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, p_cbuf, p_psrc);
@@ -1092,7 +1094,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMNMX.U32" p_rd, p_ra, p_cbuf, p_psrc is pred_exec & op_full=0x4C20 & p_rd & p_ra & p_cbuf & p_psrc
+:"IMNMX.U32" p_rdcc, p_ra, p_cbuf, p_psrc is pred_exec & p_rdcc & op_full=0x4C20 & p_rd & p_ra & p_cbuf & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, p_cbuf, p_psrc);
@@ -1104,7 +1106,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3821 & p_rd & p_ra & p_imm & p_psrc
+:IMNMX p_rdcc, p_ra, p_imm, p_psrc   is pred_exec & p_rdcc & op_full=0x3821 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
@@ -1116,7 +1118,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:IMNMX p_rd, p_ra, p_imm, p_psrc   is pred_exec & op_full=0x3921 & p_rd & p_ra & p_imm & p_psrc
+:IMNMX p_rdcc, p_ra, p_imm, p_psrc   is pred_exec & p_rdcc & op_full=0x3921 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_s(p_rd, p_ra, p_imm, p_psrc);
@@ -1128,7 +1130,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3820 & p_rd & p_ra & p_imm & p_psrc
+:"IMNMX.U32" p_rdcc, p_ra, p_imm, p_psrc is pred_exec & p_rdcc & op_full=0x3820 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, p_imm, p_psrc);
@@ -1140,7 +1142,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"IMNMX.U32" p_rd, p_ra, p_imm, p_psrc is pred_exec & op_full=0x3920 & p_rd & p_ra & p_imm & p_psrc
+:"IMNMX.U32" p_rdcc, p_ra, p_imm, p_psrc is pred_exec & p_rdcc & op_full=0x3920 & p_rd & p_ra & p_imm & p_psrc
 {
     build pred_exec;
     pas_a_minmax_u(p_rd, p_ra, p_imm, p_psrc);
@@ -1532,8 +1534,8 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_br, e_rc
-        is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=0
+:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rdcc, xm_a, xm_br, e_rc
+        is pred_exec & p_rdcc & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=0
          & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_br & e_rc
 {
     build pred_exec;
@@ -1544,8 +1546,8 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
 @endif
 
 @ifndef GEN_SM60
-:"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_br, e_rc
-        is pred_exec & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=1
+:"XMAD"^xm_type^".MRG" p_rdcc, xm_a, xm_br, e_rc
+        is pred_exec & p_rdcc & p_op5663=0x5B & e_op5455=0 & e_xm_mrg=1
          & e_xm_psl=0 & e_xm_b52=0 & e_op5051=0
          & xm_type & p_rd & xm_a & xm_br & e_rc & rb
 {
@@ -1558,8 +1560,8 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"XMAD"^xm_type^xm_mode p_rd, xm_a, xm_bc, e_rc
-        is pred_exec & p_op5663=0x4E & e_op5455=0
+:"XMAD"^xm_type^xm_mode p_rdcc, xm_a, xm_bc, e_rc
+        is pred_exec & p_rdcc & p_op5663=0x4E & e_op5455=0
          & xm_type & xm_mode & p_rd & xm_a & xm_bc & e_rc
 {
     build pred_exec;
@@ -1570,8 +1572,8 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
 @endif
 
 @ifndef GEN_SM60
-:"XMAD"^xm_type^".MRG" p_rd, xm_a, xm_bc, e_rc
-        is pred_exec & p_op5663=0x4F & e_op5455=0 & e_op5051=0
+:"XMAD"^xm_type^".MRG" p_rdcc, xm_a, xm_bc, e_rc
+        is pred_exec & p_rdcc & p_op5663=0x4F & e_op5455=0 & e_op5051=0
          & xm_type & p_rd & xm_a & xm_bc & e_rc & p_cbuf
 {
     build pred_exec;
@@ -1583,8 +1585,8 @@ macro pas_e_xmad(dst, a, b, c, shl, shr, add) {
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rd, xm_a, xm_bi, e_rc
-        is pred_exec & p_op5663=0x36 & e_op5455=0
+:"XMAD"^xm_type^xm_psl^xm_mode^xm_cbcc p_rdcc, xm_a, xm_bi, e_rc
+        is pred_exec & p_rdcc & p_op5663=0x36 & e_op5455=0
          & xm_type & xm_psl & xm_mode & xm_cbcc & p_rd & xm_a & xm_bi & e_rc
 {
     build pred_exec;
