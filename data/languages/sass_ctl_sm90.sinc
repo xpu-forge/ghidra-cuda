@@ -1,0 +1,781 @@
+# Scheduling-control validity for sm_90 (bits 105-124).
+#
+# Bits 105-108 are the stall count, bit 109 the yield flag, bits 110-112 and
+# 113-115 the write and read scoreboard barriers, bits 116-121 the wait mask
+# and bits 122-124 the Ra/Rb/Rc reuse hints.  nvdisasm refuses a word whose
+# control fields are not a legal combination for its instruction class:
+#   - with bit 109 set the stall count must be 1-11;
+#   - with bit 109 clear and any reuse bit set the stall count must not be 0;
+#   - each class allows only some reuse combinations, some of them only with
+#     bit 109 set or only with it clear;
+#   - some classes require one or both barriers to be 7 (none), and some a
+#     zero wait mask.
+# ctl_chk is part of every pred_exec constructor, so a word whose control
+# fields are illegal decodes as no instruction.  The class of a word is
+# selected by its opcode (bits 0-11) and, where an opcode covers classes
+# with different rules, by the modifier bits that separate them.
+
+ctl_u: is ctrl_yield=0 & pf_122_124=0 { }
+ctl_u: is ctrl_yield=0 & pf_122_124>0 & ctrl_stall>0 { }
+ctl_u: is ctrl_yield=1 & ctrl_stall>0 & ctrl_stall<12 { }
+
+# reuse ZBABBB--, barriers wb*rb*, wait w*
+ctl_k0: is pf_122_124=0 { }
+ctl_k0: is pf_122_124=1 & ctrl_yield=0 { }
+ctl_k0: is pf_122_124=2 { }
+ctl_k0: is pf_122_124=3 & ctrl_yield=0 { }
+ctl_k0: is pf_122_124=4 & ctrl_yield=0 { }
+ctl_k0: is pf_122_124=5 & ctrl_yield=0 { }
+
+# reuse ZAAABB--, barriers wb*rb*, wait w*
+ctl_k1: is pf_122_124=0 { }
+ctl_k1: is pf_122_124=1 { }
+ctl_k1: is pf_122_124=2 { }
+ctl_k1: is pf_122_124=3 { }
+ctl_k1: is pf_122_124=4 & ctrl_yield=0 { }
+ctl_k1: is pf_122_124=5 & ctrl_yield=0 { }
+
+# reuse ZAAAAACC, barriers wb*rb*, wait w*
+ctl_k2: is pf_122_124=0 { }
+ctl_k2: is pf_122_124=1 { }
+ctl_k2: is pf_122_124=2 { }
+ctl_k2: is pf_122_124=3 { }
+ctl_k2: is pf_122_124=4 { }
+ctl_k2: is pf_122_124=5 { }
+ctl_k2: is pf_122_124=6 & ctrl_yield=1 { }
+ctl_k2: is pf_122_124=7 & ctrl_yield=1 { }
+
+# reuse ZBABABC-, barriers wb*rb*, wait w*
+ctl_k3: is pf_122_124=0 { }
+ctl_k3: is pf_122_124=1 & ctrl_yield=0 { }
+ctl_k3: is pf_122_124=2 { }
+ctl_k3: is pf_122_124=3 & ctrl_yield=0 { }
+ctl_k3: is pf_122_124=4 { }
+ctl_k3: is pf_122_124=5 & ctrl_yield=0 { }
+ctl_k3: is pf_122_124=6 & ctrl_yield=1 { }
+
+# reuse ZABBAA--, barriers wb*rb*, wait w*
+ctl_k4: is pf_122_124=0 { }
+ctl_k4: is pf_122_124=1 { }
+ctl_k4: is pf_122_124=2 & ctrl_yield=0 { }
+ctl_k4: is pf_122_124=3 & ctrl_yield=0 { }
+ctl_k4: is pf_122_124=4 { }
+ctl_k4: is pf_122_124=5 { }
+
+# reuse ZBBBAB--, barriers wb*rb*, wait w*
+ctl_k5: is pf_122_124=0 { }
+ctl_k5: is pf_122_124=1 & ctrl_yield=0 { }
+ctl_k5: is pf_122_124=2 & ctrl_yield=0 { }
+ctl_k5: is pf_122_124=3 & ctrl_yield=0 { }
+ctl_k5: is pf_122_124=4 { }
+ctl_k5: is pf_122_124=5 & ctrl_yield=0 { }
+
+# reuse ZAAAAA--, barriers wb*rb*, wait w*
+ctl_k6: is pf_122_124=0 { }
+ctl_k6: is pf_122_124=1 { }
+ctl_k6: is pf_122_124=2 { }
+ctl_k6: is pf_122_124=3 { }
+ctl_k6: is pf_122_124=4 { }
+ctl_k6: is pf_122_124=5 { }
+
+# reuse ZBB-BB--, barriers wb*rb*, wait w*
+ctl_k7: is pf_122_124=0 { }
+ctl_k7: is pf_122_124=1 & ctrl_yield=0 { }
+ctl_k7: is pf_122_124=2 & ctrl_yield=0 { }
+ctl_k7: is pf_122_124=4 & ctrl_yield=0 { }
+ctl_k7: is pf_122_124=5 & ctrl_yield=0 { }
+
+# reuse ZABBBB--, barriers wb*rb*, wait w*
+ctl_k8: is pf_122_124=0 { }
+ctl_k8: is pf_122_124=1 { }
+ctl_k8: is pf_122_124=2 & ctrl_yield=0 { }
+ctl_k8: is pf_122_124=3 & ctrl_yield=0 { }
+ctl_k8: is pf_122_124=4 & ctrl_yield=0 { }
+ctl_k8: is pf_122_124=5 & ctrl_yield=0 { }
+
+# reuse ZAAAAA--, barriers wb7rb*, wait w*
+ctl_k9: is pf_122_124=0 & ctrl_wrtdb=7 { }
+ctl_k9: is pf_122_124=1 & ctrl_wrtdb=7 { }
+ctl_k9: is pf_122_124=2 & ctrl_wrtdb=7 { }
+ctl_k9: is pf_122_124=3 & ctrl_wrtdb=7 { }
+ctl_k9: is pf_122_124=4 & ctrl_wrtdb=7 { }
+ctl_k9: is pf_122_124=5 & ctrl_wrtdb=7 { }
+
+# reuse ZAAAAA--, barriers wb7rb7, wait w*
+ctl_k10: is pf_122_124=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k10: is pf_122_124=1 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k10: is pf_122_124=2 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k10: is pf_122_124=3 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k10: is pf_122_124=4 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k10: is pf_122_124=5 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+
+# reuse ZAAAAA--, barriers wb*rb7, wait w*
+ctl_k11: is pf_122_124=0 & ctrl_readb=7 { }
+ctl_k11: is pf_122_124=1 & ctrl_readb=7 { }
+ctl_k11: is pf_122_124=2 & ctrl_readb=7 { }
+ctl_k11: is pf_122_124=3 & ctrl_readb=7 { }
+ctl_k11: is pf_122_124=4 & ctrl_readb=7 { }
+ctl_k11: is pf_122_124=5 & ctrl_readb=7 { }
+
+# reuse ZBB-BB--, barriers wb7rb7, wait w*
+ctl_k12: is pf_122_124=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k12: is pf_122_124=1 & ctrl_yield=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k12: is pf_122_124=2 & ctrl_yield=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k12: is pf_122_124=4 & ctrl_yield=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+ctl_k12: is pf_122_124=5 & ctrl_yield=0 & ctrl_wrtdb=7 & ctrl_readb=7 { }
+
+# reuse ZAAAAA--, barriers wb7rb7, wait w0
+ctl_k13: is pf_122_124=0 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+ctl_k13: is pf_122_124=1 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+ctl_k13: is pf_122_124=2 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+ctl_k13: is pf_122_124=3 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+ctl_k13: is pf_122_124=4 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+ctl_k13: is pf_122_124=5 & ctrl_wrtdb=7 & ctrl_readb=7 & ctrl_waitb=0 { }
+
+ctl_cls: is pf_0_11=514 & ctl_k0 { }
+ctl_cls: is pf_0_11=515 & ctl_k1 { }
+ctl_cls: is pf_0_11=516 & ctl_k1 { }
+ctl_cls: is pf_0_11=519 & ctl_k1 { }
+ctl_cls: is pf_0_11=520 & ctl_k1 { }
+ctl_cls: is pf_0_11=521 & ctl_k1 { }
+ctl_cls: is pf_0_11=522 & ctl_k1 { }
+ctl_cls: is pf_0_11=523 & ctl_k1 { }
+ctl_cls: is pf_0_11=524 & ctl_k1 { }
+ctl_cls: is pf_0_11=527 & ctl_k2 { }
+ctl_cls: is pf_0_11=528 & ctl_k2 { }
+ctl_cls: is pf_0_11=529 & pf_80_80=0 & ctl_k1 { }
+ctl_cls: is pf_0_11=529 & pf_73_73=0 & pf_80_80=1 & ctl_k2 { }
+ctl_cls: is pf_0_11=529 & pf_73_73=1 & pf_80_80=1 & ctl_k1 { }
+ctl_cls: is pf_0_11=530 & ctl_k2 { }
+ctl_cls: is pf_0_11=531 & ctl_k0 { }
+ctl_cls: is pf_0_11=532 & ctl_k2 { }
+ctl_cls: is pf_0_11=533 & ctl_k2 { }
+ctl_cls: is pf_0_11=534 & ctl_k2 { }
+ctl_cls: is pf_0_11=535 & ctl_k1 { }
+ctl_cls: is pf_0_11=537 & ctl_k2 { }
+ctl_cls: is pf_0_11=538 & ctl_k1 { }
+ctl_cls: is pf_0_11=539 & ctl_k1 { }
+ctl_cls: is pf_0_11=541 & ctl_k0 { }
+ctl_cls: is pf_0_11=542 & ctl_k3 { }
+ctl_cls: is pf_0_11=543 & ctl_k2 { }
+ctl_cls: is pf_0_11=544 & ctl_k1 { }
+ctl_cls: is pf_0_11=545 & ctl_k4 { }
+ctl_cls: is pf_0_11=547 & ctl_k2 { }
+ctl_cls: is pf_0_11=548 & ctl_k2 { }
+ctl_cls: is pf_0_11=549 & ctl_k2 { }
+ctl_cls: is pf_0_11=550 & ctl_k2 { }
+ctl_cls: is pf_0_11=551 & ctl_k2 { }
+ctl_cls: is pf_0_11=552 & ctl_k1 { }
+ctl_cls: is pf_0_11=553 & ctl_k4 { }
+ctl_cls: is pf_0_11=554 & ctl_k4 { }
+ctl_cls: is pf_0_11=555 & ctl_k2 { }
+ctl_cls: is pf_0_11=560 & pf_78_78=0 & ctl_k4 { }
+ctl_cls: is pf_0_11=560 & pf_78_78=1 & ctl_k5 { }
+ctl_cls: is pf_0_11=561 & ctl_k2 { }
+ctl_cls: is pf_0_11=562 & ctl_k1 { }
+ctl_cls: is pf_0_11=563 & ctl_k4 { }
+ctl_cls: is pf_0_11=564 & ctl_k4 { }
+ctl_cls: is pf_0_11=565 & ctl_k2 { }
+ctl_cls: is pf_0_11=566 & ctl_k1 { }
+ctl_cls: is pf_0_11=567 & ctl_k1 { }
+ctl_cls: is pf_0_11=568 & ctl_k0 { }
+ctl_cls: is pf_0_11=569 & ctl_k2 { }
+ctl_cls: is pf_0_11=570 & ctl_k6 { }
+ctl_cls: is pf_0_11=572 & ctl_k1 { }
+ctl_cls: is pf_0_11=573 & ctl_k1 { }
+ctl_cls: is pf_0_11=574 & pf_73_73=0 & pf_78_78=0 & pf_89_89=0 & ctl_k1 { }
+ctl_cls: is pf_0_11=574 & pf_73_73=1 & pf_78_78=0 & pf_89_89=0 & ctl_k3 { }
+ctl_cls: is pf_0_11=574 & pf_78_78=1 & pf_89_89=0 & pf_90_90=0 & ctl_k3 { }
+ctl_cls: is pf_0_11=574 & pf_78_78=1 & pf_89_89=0 & pf_90_90=1 & ctl_k2 { }
+ctl_cls: is pf_0_11=574 & pf_89_89=1 & ctl_k0 { }
+ctl_cls: is pf_0_11=575 & ctl_k1 { }
+ctl_cls: is pf_0_11=576 & ctl_k1 { }
+ctl_cls: is pf_0_11=579 & ctl_k2 { }
+ctl_cls: is pf_0_11=581 & ctl_k0 { }
+ctl_cls: is pf_0_11=582 & ctl_k2 { }
+ctl_cls: is pf_0_11=583 & ctl_k2 { }
+ctl_cls: is pf_0_11=584 & ctl_k1 { }
+ctl_cls: is pf_0_11=647 & ctl_k7 { }
+ctl_cls: is pf_0_11=652 & ctl_k7 { }
+ctl_cls: is pf_0_11=656 & ctl_k7 { }
+ctl_cls: is pf_0_11=657 & ctl_k7 { }
+ctl_cls: is pf_0_11=658 & ctl_k7 { }
+ctl_cls: is pf_0_11=662 & ctl_k7 { }
+ctl_cls: is pf_0_11=663 & ctl_k7 { }
+ctl_cls: is pf_0_11=665 & ctl_k7 { }
+ctl_cls: is pf_0_11=666 & ctl_k7 { }
+ctl_cls: is pf_0_11=667 & ctl_k7 { }
+ctl_cls: is pf_0_11=669 & ctl_k7 { }
+ctl_cls: is pf_0_11=670 & ctl_k7 { }
+ctl_cls: is pf_0_11=671 & ctl_k7 { }
+ctl_cls: is pf_0_11=676 & ctl_k7 { }
+ctl_cls: is pf_0_11=677 & ctl_k7 { }
+ctl_cls: is pf_0_11=698 & ctl_k7 { }
+ctl_cls: is pf_0_11=701 & ctl_k7 { }
+ctl_cls: is pf_0_11=702 & ctl_k7 { }
+ctl_cls: is pf_0_11=703 & ctl_k7 { }
+ctl_cls: is pf_0_11=714 & ctl_k8 { }
+ctl_cls: is pf_0_11=768 & ctl_k6 { }
+ctl_cls: is pf_0_11=769 & ctl_k6 { }
+ctl_cls: is pf_0_11=770 & ctl_k6 { }
+ctl_cls: is pf_0_11=772 & ctl_k6 { }
+ctl_cls: is pf_0_11=773 & ctl_k6 { }
+ctl_cls: is pf_0_11=774 & ctl_k6 { }
+ctl_cls: is pf_0_11=775 & ctl_k6 { }
+ctl_cls: is pf_0_11=776 & ctl_k6 { }
+ctl_cls: is pf_0_11=777 & ctl_k6 { }
+ctl_cls: is pf_0_11=784 & ctl_k6 { }
+ctl_cls: is pf_0_11=785 & ctl_k6 { }
+ctl_cls: is pf_0_11=786 & ctl_k6 { }
+ctl_cls: is pf_0_11=787 & ctl_k6 { }
+ctl_cls: is pf_0_11=796 & ctl_k6 { }
+ctl_cls: is pf_0_11=797 & ctl_k9 { }
+ctl_cls: is pf_0_11=799 & ctl_k6 { }
+ctl_cls: is pf_0_11=801 & ctl_k6 { }
+ctl_cls: is pf_0_11=802 & ctl_k9 { }
+ctl_cls: is pf_0_11=804 & pf_78_78=0 & pf_79_79=0 & ctl_k9 { }
+ctl_cls: is pf_0_11=804 & pf_78_78=1 & pf_79_79=0 & ctl_k6 { }
+ctl_cls: is pf_0_11=804 & pf_79_79=1 & ctl_k6 { }
+ctl_cls: is pf_0_11=806 & ctl_k6 { }
+ctl_cls: is pf_0_11=835 & ctl_k10 { }
+ctl_cls: is pf_0_11=836 & ctl_k10 { }
+ctl_cls: is pf_0_11=840 & ctl_k10 { }
+ctl_cls: is pf_0_11=846 & ctl_k7 { }
+ctl_cls: is pf_0_11=850 & ctl_k0 { }
+ctl_cls: is pf_0_11=851 & ctl_k7 { }
+ctl_cls: is pf_0_11=853 & ctl_k11 { }
+ctl_cls: is pf_0_11=854 & ctl_k9 { }
+ctl_cls: is pf_0_11=855 & ctl_k9 { }
+ctl_cls: is pf_0_11=861 & ctl_k10 { }
+ctl_cls: is pf_0_11=865 & ctl_k6 { }
+ctl_cls: is pf_0_11=868 & ctl_k6 { }
+ctl_cls: is pf_0_11=871 & ctl_k6 { }
+ctl_cls: is pf_0_11=874 & ctl_k6 { }
+ctl_cls: is pf_0_11=877 & ctl_k6 { }
+ctl_cls: is pf_0_11=880 & ctl_k6 { }
+ctl_cls: is pf_0_11=883 & ctl_k6 { }
+ctl_cls: is pf_0_11=897 & ctl_k6 { }
+ctl_cls: is pf_0_11=901 & ctl_k9 { }
+ctl_cls: is pf_0_11=902 & ctl_k9 { }
+ctl_cls: is pf_0_11=903 & ctl_k9 { }
+ctl_cls: is pf_0_11=904 & ctl_k9 { }
+ctl_cls: is pf_0_11=905 & ctl_k6 { }
+ctl_cls: is pf_0_11=906 & ctl_k6 { }
+ctl_cls: is pf_0_11=907 & ctl_k6 { }
+ctl_cls: is pf_0_11=908 & ctl_k6 { }
+ctl_cls: is pf_0_11=909 & ctl_k6 { }
+ctl_cls: is pf_0_11=913 & pf_85_85=0 & ctl_k10 { }
+ctl_cls: is pf_0_11=913 & pf_85_85=1 & ctl_k9 { }
+ctl_cls: is pf_0_11=916 & ctl_k6 { }
+ctl_cls: is pf_0_11=918 & ctl_k6 { }
+ctl_cls: is pf_0_11=928 & ctl_k9 { }
+ctl_cls: is pf_0_11=929 & ctl_k6 { }
+ctl_cls: is pf_0_11=930 & ctl_k6 { }
+ctl_cls: is pf_0_11=931 & ctl_k6 { }
+ctl_cls: is pf_0_11=936 & ctl_k6 { }
+ctl_cls: is pf_0_11=937 & ctl_k6 { }
+ctl_cls: is pf_0_11=938 & ctl_k6 { }
+ctl_cls: is pf_0_11=941 & ctl_k6 { }
+ctl_cls: is pf_0_11=946 & ctl_k6 { }
+ctl_cls: is pf_0_11=948 & ctl_k6 { }
+ctl_cls: is pf_0_11=949 & ctl_k6 { }
+ctl_cls: is pf_0_11=950 & ctl_k6 { }
+ctl_cls: is pf_0_11=952 & ctl_k6 { }
+ctl_cls: is pf_0_11=954 & ctl_k6 { }
+ctl_cls: is pf_0_11=955 & ctl_k6 { }
+ctl_cls: is pf_0_11=956 & ctl_k6 { }
+ctl_cls: is pf_0_11=960 & ctl_k6 { }
+ctl_cls: is pf_0_11=961 & ctl_k9 { }
+ctl_cls: is pf_0_11=964 & ctl_k6 { }
+ctl_cls: is pf_0_11=966 & ctl_k11 { }
+ctl_cls: is pf_0_11=968 & ctl_k6 { }
+ctl_cls: is pf_0_11=969 & ctl_k6 { }
+ctl_cls: is pf_0_11=974 & ctl_k7 { }
+ctl_cls: is pf_0_11=1041 & ctl_k1 { }
+ctl_cls: is pf_0_11=1044 & ctl_k1 { }
+ctl_cls: is pf_0_11=1045 & ctl_k1 { }
+ctl_cls: is pf_0_11=1046 & ctl_k1 { }
+ctl_cls: is pf_0_11=1049 & ctl_k1 { }
+ctl_cls: is pf_0_11=1057 & ctl_k8 { }
+ctl_cls: is pf_0_11=1059 & ctl_k1 { }
+ctl_cls: is pf_0_11=1060 & ctl_k1 { }
+ctl_cls: is pf_0_11=1065 & ctl_k8 { }
+ctl_cls: is pf_0_11=1066 & ctl_k8 { }
+ctl_cls: is pf_0_11=1067 & ctl_k1 { }
+ctl_cls: is pf_0_11=1072 & pf_78_78=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=1072 & pf_78_78=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=1073 & ctl_k1 { }
+ctl_cls: is pf_0_11=1075 & ctl_k8 { }
+ctl_cls: is pf_0_11=1076 & ctl_k8 { }
+ctl_cls: is pf_0_11=1077 & ctl_k1 { }
+ctl_cls: is pf_0_11=1086 & pf_90_90=0 & ctl_k0 { }
+ctl_cls: is pf_0_11=1086 & pf_73_73=0 & pf_90_90=1 & ctl_k1 { }
+ctl_cls: is pf_0_11=1086 & pf_73_73=1 & pf_90_90=1 & ctl_k0 { }
+ctl_cls: is pf_0_11=1091 & ctl_k1 { }
+ctl_cls: is pf_0_11=1094 & ctl_k1 { }
+ctl_cls: is pf_0_11=1169 & ctl_k7 { }
+ctl_cls: is pf_0_11=1177 & ctl_k7 { }
+ctl_cls: is pf_0_11=1188 & ctl_k7 { }
+ctl_cls: is pf_0_11=1210 & ctl_k7 { }
+ctl_cls: is pf_0_11=1309 & ctl_k9 { }
+ctl_cls: is pf_0_11=1313 & ctl_k6 { }
+ctl_cls: is pf_0_11=1314 & ctl_k9 { }
+ctl_cls: is pf_0_11=1318 & ctl_k6 { }
+ctl_cls: is pf_0_11=1351 & ctl_k10 { }
+ctl_cls: is pf_0_11=1354 & ctl_k10 { }
+ctl_cls: is pf_0_11=1410 & ctl_k6 { }
+ctl_cls: is pf_0_11=1417 & ctl_k6 { }
+ctl_cls: is pf_0_11=1427 & ctl_k6 { }
+ctl_cls: is pf_0_11=1429 & ctl_k6 { }
+ctl_cls: is pf_0_11=1439 & ctl_k9 { }
+ctl_cls: is pf_0_11=1447 & ctl_k6 { }
+ctl_cls: is pf_0_11=1451 & ctl_k6 { }
+ctl_cls: is pf_0_11=1457 & ctl_k6 { }
+ctl_cls: is pf_0_11=1458 & ctl_k6 { }
+ctl_cls: is pf_0_11=1460 & ctl_k6 { }
+ctl_cls: is pf_0_11=1464 & ctl_k6 { }
+ctl_cls: is pf_0_11=1556 & ctl_k1 { }
+ctl_cls: is pf_0_11=1557 & ctl_k1 { }
+ctl_cls: is pf_0_11=1558 & ctl_k1 { }
+ctl_cls: is pf_0_11=1561 & ctl_k1 { }
+ctl_cls: is pf_0_11=1569 & ctl_k8 { }
+ctl_cls: is pf_0_11=1571 & ctl_k1 { }
+ctl_cls: is pf_0_11=1572 & ctl_k1 { }
+ctl_cls: is pf_0_11=1573 & ctl_k1 { }
+ctl_cls: is pf_0_11=1575 & ctl_k1 { }
+ctl_cls: is pf_0_11=1577 & ctl_k8 { }
+ctl_cls: is pf_0_11=1578 & ctl_k8 { }
+ctl_cls: is pf_0_11=1579 & ctl_k1 { }
+ctl_cls: is pf_0_11=1584 & pf_78_78=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=1584 & pf_78_78=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=1585 & ctl_k1 { }
+ctl_cls: is pf_0_11=1587 & ctl_k8 { }
+ctl_cls: is pf_0_11=1588 & ctl_k8 { }
+ctl_cls: is pf_0_11=1589 & ctl_k1 { }
+ctl_cls: is pf_0_11=1598 & pf_90_90=0 & ctl_k0 { }
+ctl_cls: is pf_0_11=1598 & pf_73_73=0 & pf_90_90=1 & ctl_k1 { }
+ctl_cls: is pf_0_11=1598 & pf_73_73=1 & pf_90_90=1 & ctl_k0 { }
+ctl_cls: is pf_0_11=1603 & ctl_k1 { }
+ctl_cls: is pf_0_11=1606 & ctl_k1 { }
+ctl_cls: is pf_0_11=1866 & ctl_k10 { }
+ctl_cls: is pf_0_11=1939 & ctl_k6 { }
+ctl_cls: is pf_0_11=1941 & ctl_k6 { }
+ctl_cls: is pf_0_11=1943 & ctl_k6 { }
+ctl_cls: is pf_0_11=1945 & ctl_k6 { }
+ctl_cls: is pf_0_11=1947 & ctl_k9 { }
+ctl_cls: is pf_0_11=1949 & ctl_k9 { }
+ctl_cls: is pf_0_11=1951 & ctl_k9 { }
+ctl_cls: is pf_0_11=1971 & ctl_k6 { }
+ctl_cls: is pf_0_11=2049 & ctl_k7 { }
+ctl_cls: is pf_0_11=2050 & ctl_k7 { }
+ctl_cls: is pf_0_11=2051 & ctl_k8 { }
+ctl_cls: is pf_0_11=2052 & ctl_k8 { }
+ctl_cls: is pf_0_11=2053 & ctl_k7 { }
+ctl_cls: is pf_0_11=2054 & ctl_k7 { }
+ctl_cls: is pf_0_11=2055 & ctl_k8 { }
+ctl_cls: is pf_0_11=2056 & ctl_k8 { }
+ctl_cls: is pf_0_11=2057 & ctl_k8 { }
+ctl_cls: is pf_0_11=2058 & ctl_k8 { }
+ctl_cls: is pf_0_11=2059 & ctl_k8 { }
+ctl_cls: is pf_0_11=2060 & ctl_k8 { }
+ctl_cls: is pf_0_11=2061 & ctl_k7 { }
+ctl_cls: is pf_0_11=2063 & ctl_k4 { }
+ctl_cls: is pf_0_11=2064 & ctl_k4 { }
+ctl_cls: is pf_0_11=2065 & pf_80_80=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=2065 & pf_73_73=0 & pf_80_80=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=2065 & pf_73_73=1 & pf_80_80=1 & ctl_k8 { }
+ctl_cls: is pf_0_11=2066 & ctl_k4 { }
+ctl_cls: is pf_0_11=2067 & ctl_k7 { }
+ctl_cls: is pf_0_11=2068 & ctl_k4 { }
+ctl_cls: is pf_0_11=2069 & ctl_k4 { }
+ctl_cls: is pf_0_11=2070 & ctl_k4 { }
+ctl_cls: is pf_0_11=2071 & ctl_k8 { }
+ctl_cls: is pf_0_11=2073 & ctl_k4 { }
+ctl_cls: is pf_0_11=2074 & ctl_k8 { }
+ctl_cls: is pf_0_11=2075 & ctl_k8 { }
+ctl_cls: is pf_0_11=2076 & ctl_k7 { }
+ctl_cls: is pf_0_11=2080 & ctl_k8 { }
+ctl_cls: is pf_0_11=2082 & ctl_k4 { }
+ctl_cls: is pf_0_11=2083 & ctl_k4 { }
+ctl_cls: is pf_0_11=2084 & ctl_k4 { }
+ctl_cls: is pf_0_11=2085 & ctl_k4 { }
+ctl_cls: is pf_0_11=2087 & ctl_k4 { }
+ctl_cls: is pf_0_11=2088 & ctl_k8 { }
+ctl_cls: is pf_0_11=2091 & ctl_k4 { }
+ctl_cls: is pf_0_11=2093 & ctl_k6 { }
+ctl_cls: is pf_0_11=2094 & ctl_k7 { }
+ctl_cls: is pf_0_11=2095 & ctl_k7 { }
+ctl_cls: is pf_0_11=2097 & ctl_k4 { }
+ctl_cls: is pf_0_11=2098 & ctl_k8 { }
+ctl_cls: is pf_0_11=2101 & ctl_k4 { }
+ctl_cls: is pf_0_11=2102 & ctl_k8 { }
+ctl_cls: is pf_0_11=2104 & ctl_k7 { }
+ctl_cls: is pf_0_11=2105 & ctl_k4 { }
+ctl_cls: is pf_0_11=2107 & ctl_k6 { }
+ctl_cls: is pf_0_11=2110 & pf_73_73=0 & pf_78_78=0 & pf_89_89=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=2110 & pf_73_73=1 & pf_78_78=0 & pf_89_89=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=2110 & pf_78_78=1 & pf_89_89=0 & pf_90_90=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=2110 & pf_78_78=1 & pf_89_89=0 & pf_90_90=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=2110 & pf_89_89=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=2112 & ctl_k8 { }
+ctl_cls: is pf_0_11=2115 & ctl_k4 { }
+ctl_cls: is pf_0_11=2116 & ctl_k9 { }
+ctl_cls: is pf_0_11=2117 & ctl_k7 { }
+ctl_cls: is pf_0_11=2118 & ctl_k4 { }
+ctl_cls: is pf_0_11=2119 & ctl_k4 { }
+ctl_cls: is pf_0_11=2120 & ctl_k8 { }
+ctl_cls: is pf_0_11=2178 & ctl_k7 { }
+ctl_cls: is pf_0_11=2179 & ctl_k7 { }
+ctl_cls: is pf_0_11=2180 & ctl_k7 { }
+ctl_cls: is pf_0_11=2182 & ctl_k7 { }
+ctl_cls: is pf_0_11=2183 & ctl_k7 { }
+ctl_cls: is pf_0_11=2188 & ctl_k7 { }
+ctl_cls: is pf_0_11=2192 & ctl_k7 { }
+ctl_cls: is pf_0_11=2193 & ctl_k7 { }
+ctl_cls: is pf_0_11=2194 & ctl_k7 { }
+ctl_cls: is pf_0_11=2198 & ctl_k7 { }
+ctl_cls: is pf_0_11=2199 & ctl_k7 { }
+ctl_cls: is pf_0_11=2201 & ctl_k7 { }
+ctl_cls: is pf_0_11=2202 & ctl_k7 { }
+ctl_cls: is pf_0_11=2203 & ctl_k7 { }
+ctl_cls: is pf_0_11=2204 & ctl_k7 { }
+ctl_cls: is pf_0_11=2212 & ctl_k7 { }
+ctl_cls: is pf_0_11=2213 & ctl_k7 { }
+ctl_cls: is pf_0_11=2232 & ctl_k7 { }
+ctl_cls: is pf_0_11=2234 & ctl_k7 { }
+ctl_cls: is pf_0_11=2236 & ctl_k7 { }
+ctl_cls: is pf_0_11=2237 & ctl_k7 { }
+ctl_cls: is pf_0_11=2238 & ctl_k7 { }
+ctl_cls: is pf_0_11=2239 & ctl_k7 { }
+ctl_cls: is pf_0_11=2304 & ctl_k6 { }
+ctl_cls: is pf_0_11=2305 & ctl_k6 { }
+ctl_cls: is pf_0_11=2306 & ctl_k6 { }
+ctl_cls: is pf_0_11=2308 & ctl_k6 { }
+ctl_cls: is pf_0_11=2309 & ctl_k6 { }
+ctl_cls: is pf_0_11=2310 & ctl_k6 { }
+ctl_cls: is pf_0_11=2311 & ctl_k6 { }
+ctl_cls: is pf_0_11=2312 & ctl_k6 { }
+ctl_cls: is pf_0_11=2313 & ctl_k6 { }
+ctl_cls: is pf_0_11=2320 & ctl_k6 { }
+ctl_cls: is pf_0_11=2321 & ctl_k6 { }
+ctl_cls: is pf_0_11=2322 & ctl_k6 { }
+ctl_cls: is pf_0_11=2323 & ctl_k6 { }
+ctl_cls: is pf_0_11=2328 & ctl_k7 { }
+ctl_cls: is pf_0_11=2329 & ctl_k6 { }
+ctl_cls: is pf_0_11=2330 & ctl_k12 { }
+ctl_cls: is pf_0_11=2331 & ctl_k7 { }
+ctl_cls: is pf_0_11=2333 & ctl_k9 { }
+ctl_cls: is pf_0_11=2336 & ctl_k6 { }
+ctl_cls: is pf_0_11=2339 & ctl_k6 { }
+ctl_cls: is pf_0_11=2340 & ctl_k6 { }
+ctl_cls: is pf_0_11=2341 & ctl_k6 { }
+ctl_cls: is pf_0_11=2342 & ctl_k6 { }
+ctl_cls: is pf_0_11=2343 & ctl_k9 { }
+ctl_cls: is pf_0_11=2369 & ctl_k10 { }
+ctl_cls: is pf_0_11=2370 & ctl_k10 { }
+ctl_cls: is pf_0_11=2371 & ctl_k10 { }
+ctl_cls: is pf_0_11=2372 & ctl_k10 { }
+ctl_cls: is pf_0_11=2373 & ctl_k10 { }
+ctl_cls: is pf_0_11=2374 & ctl_k10 { }
+ctl_cls: is pf_0_11=2375 & ctl_k10 { }
+ctl_cls: is pf_0_11=2376 & ctl_k10 { }
+ctl_cls: is pf_0_11=2377 & ctl_k10 { }
+ctl_cls: is pf_0_11=2378 & ctl_k10 { }
+ctl_cls: is pf_0_11=2380 & ctl_k10 { }
+ctl_cls: is pf_0_11=2381 & ctl_k10 { }
+ctl_cls: is pf_0_11=2382 & ctl_k7 { }
+ctl_cls: is pf_0_11=2384 & ctl_k10 { }
+ctl_cls: is pf_0_11=2386 & ctl_k7 { }
+ctl_cls: is pf_0_11=2388 & ctl_k7 { }
+ctl_cls: is pf_0_11=2390 & ctl_k10 { }
+ctl_cls: is pf_0_11=2391 & ctl_k10 { }
+ctl_cls: is pf_0_11=2392 & ctl_k10 { }
+ctl_cls: is pf_0_11=2393 & ctl_k10 { }
+ctl_cls: is pf_0_11=2395 & ctl_k10 { }
+ctl_cls: is pf_0_11=2396 & ctl_k10 { }
+ctl_cls: is pf_0_11=2397 & ctl_k10 { }
+ctl_cls: is pf_0_11=2432 & ctl_k6 { }
+ctl_cls: is pf_0_11=2433 & ctl_k6 { }
+ctl_cls: is pf_0_11=2435 & ctl_k6 { }
+ctl_cls: is pf_0_11=2436 & ctl_k6 { }
+ctl_cls: is pf_0_11=2437 & ctl_k9 { }
+ctl_cls: is pf_0_11=2438 & ctl_k9 { }
+ctl_cls: is pf_0_11=2439 & ctl_k9 { }
+ctl_cls: is pf_0_11=2440 & ctl_k9 { }
+ctl_cls: is pf_0_11=2441 & ctl_k6 { }
+ctl_cls: is pf_0_11=2442 & ctl_k6 { }
+ctl_cls: is pf_0_11=2444 & ctl_k6 { }
+ctl_cls: is pf_0_11=2446 & ctl_k9 { }
+ctl_cls: is pf_0_11=2447 & pf_89_89=0 & pf_90_90=0 & ctl_k9 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=0 & pf_88_88=0 & pf_89_89=0 & pf_90_90=1 & ctl_k10 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=0 & pf_88_88=1 & pf_89_89=0 & pf_90_90=1 & ctl_k9 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=1 & pf_89_89=0 & pf_90_90=1 & ctl_k9 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=0 & pf_89_89=1 & ctl_k10 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=1 & pf_88_88=0 & pf_89_89=1 & ctl_k9 { }
+ctl_cls: is pf_0_11=2447 & pf_87_87=1 & pf_88_88=1 & pf_89_89=1 & ctl_k10 { }
+ctl_cls: is pf_0_11=2448 & pf_89_89=0 & ctl_k9 { }
+ctl_cls: is pf_0_11=2448 & pf_87_87=0 & pf_89_89=1 & ctl_k10 { }
+ctl_cls: is pf_0_11=2448 & pf_87_87=1 & pf_88_88=0 & pf_89_89=1 & ctl_k9 { }
+ctl_cls: is pf_0_11=2448 & pf_87_87=1 & pf_88_88=1 & pf_89_89=1 & ctl_k10 { }
+ctl_cls: is pf_0_11=2450 & ctl_k9 { }
+ctl_cls: is pf_0_11=2456 & ctl_k6 { }
+ctl_cls: is pf_0_11=2458 & ctl_k6 { }
+ctl_cls: is pf_0_11=2460 & ctl_k9 { }
+ctl_cls: is pf_0_11=2462 & ctl_k9 { }
+ctl_cls: is pf_0_11=2466 & ctl_k6 { }
+ctl_cls: is pf_0_11=2467 & ctl_k6 { }
+ctl_cls: is pf_0_11=2468 & ctl_k6 { }
+ctl_cls: is pf_0_11=2469 & ctl_k6 { }
+ctl_cls: is pf_0_11=2470 & ctl_k9 { }
+ctl_cls: is pf_0_11=2471 & ctl_k6 { }
+ctl_cls: is pf_0_11=2472 & ctl_k6 { }
+ctl_cls: is pf_0_11=2474 & ctl_k6 { }
+ctl_cls: is pf_0_11=2475 & ctl_k7 { }
+ctl_cls: is pf_0_11=2479 & ctl_k6 { }
+ctl_cls: is pf_0_11=2480 & ctl_k9 { }
+ctl_cls: is pf_0_11=2481 & ctl_k6 { }
+ctl_cls: is pf_0_11=2482 & ctl_k6 { }
+ctl_cls: is pf_0_11=2483 & ctl_k6 { }
+ctl_cls: is pf_0_11=2487 & ctl_k6 { }
+ctl_cls: is pf_0_11=2489 & ctl_k6 { }
+ctl_cls: is pf_0_11=2499 & ctl_k6 { }
+ctl_cls: is pf_0_11=2501 & pf_79_79=0 & pf_80_80=0 & ctl_k10 { }
+ctl_cls: is pf_0_11=2501 & pf_79_79=1 & pf_80_80=0 & ctl_k13 { }
+ctl_cls: is pf_0_11=2501 & pf_80_80=1 & ctl_k13 { }
+ctl_cls: is pf_0_11=2503 & ctl_k6 { }
+ctl_cls: is pf_0_11=2504 & ctl_k6 { }
+ctl_cls: is pf_0_11=2505 & ctl_k6 { }
+ctl_cls: is pf_0_11=2510 & ctl_k7 { }
+ctl_cls: is pf_0_11=2544 & ctl_k10 { }
+ctl_cls: is pf_0_11=2545 & ctl_k10 { }
+ctl_cls: is pf_0_11=2546 & ctl_k10 { }
+ctl_cls: is pf_0_11=2547 & ctl_k10 { }
+ctl_cls: is pf_0_11=2562 & ctl_k7 { }
+ctl_cls: is pf_0_11=2563 & ctl_k8 { }
+ctl_cls: is pf_0_11=2564 & ctl_k8 { }
+ctl_cls: is pf_0_11=2567 & ctl_k8 { }
+ctl_cls: is pf_0_11=2568 & ctl_k8 { }
+ctl_cls: is pf_0_11=2569 & ctl_k8 { }
+ctl_cls: is pf_0_11=2570 & ctl_k8 { }
+ctl_cls: is pf_0_11=2571 & ctl_k8 { }
+ctl_cls: is pf_0_11=2572 & ctl_k8 { }
+ctl_cls: is pf_0_11=2575 & ctl_k4 { }
+ctl_cls: is pf_0_11=2576 & ctl_k4 { }
+ctl_cls: is pf_0_11=2577 & pf_80_80=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=2577 & pf_73_73=0 & pf_80_80=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=2577 & pf_73_73=1 & pf_80_80=1 & ctl_k8 { }
+ctl_cls: is pf_0_11=2578 & ctl_k4 { }
+ctl_cls: is pf_0_11=2579 & ctl_k7 { }
+ctl_cls: is pf_0_11=2580 & ctl_k4 { }
+ctl_cls: is pf_0_11=2581 & ctl_k4 { }
+ctl_cls: is pf_0_11=2582 & ctl_k4 { }
+ctl_cls: is pf_0_11=2583 & ctl_k8 { }
+ctl_cls: is pf_0_11=2585 & ctl_k4 { }
+ctl_cls: is pf_0_11=2586 & ctl_k8 { }
+ctl_cls: is pf_0_11=2587 & ctl_k8 { }
+ctl_cls: is pf_0_11=2589 & ctl_k7 { }
+ctl_cls: is pf_0_11=2590 & ctl_k5 { }
+ctl_cls: is pf_0_11=2591 & ctl_k4 { }
+ctl_cls: is pf_0_11=2592 & ctl_k8 { }
+ctl_cls: is pf_0_11=2595 & ctl_k4 { }
+ctl_cls: is pf_0_11=2596 & ctl_k4 { }
+ctl_cls: is pf_0_11=2597 & ctl_k4 { }
+ctl_cls: is pf_0_11=2598 & ctl_k4 { }
+ctl_cls: is pf_0_11=2599 & ctl_k4 { }
+ctl_cls: is pf_0_11=2600 & ctl_k8 { }
+ctl_cls: is pf_0_11=2603 & ctl_k4 { }
+ctl_cls: is pf_0_11=2609 & ctl_k4 { }
+ctl_cls: is pf_0_11=2610 & ctl_k8 { }
+ctl_cls: is pf_0_11=2613 & ctl_k4 { }
+ctl_cls: is pf_0_11=2614 & ctl_k8 { }
+ctl_cls: is pf_0_11=2616 & ctl_k7 { }
+ctl_cls: is pf_0_11=2617 & ctl_k4 { }
+ctl_cls: is pf_0_11=2622 & pf_73_73=0 & pf_78_78=0 & pf_89_89=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=2622 & pf_73_73=1 & pf_78_78=0 & pf_89_89=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=2622 & pf_78_78=1 & pf_89_89=0 & pf_90_90=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=2622 & pf_78_78=1 & pf_89_89=0 & pf_90_90=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=2622 & pf_89_89=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=2624 & ctl_k8 { }
+ctl_cls: is pf_0_11=2627 & ctl_k4 { }
+ctl_cls: is pf_0_11=2629 & ctl_k7 { }
+ctl_cls: is pf_0_11=2630 & ctl_k4 { }
+ctl_cls: is pf_0_11=2631 & ctl_k4 { }
+ctl_cls: is pf_0_11=2632 & ctl_k8 { }
+ctl_cls: is pf_0_11=2745 & ctl_k7 { }
+ctl_cls: is pf_0_11=2747 & ctl_k7 { }
+ctl_cls: is pf_0_11=2816 & ctl_k6 { }
+ctl_cls: is pf_0_11=2817 & ctl_k6 { }
+ctl_cls: is pf_0_11=2818 & ctl_k6 { }
+ctl_cls: is pf_0_11=2820 & ctl_k6 { }
+ctl_cls: is pf_0_11=2821 & ctl_k6 { }
+ctl_cls: is pf_0_11=2822 & ctl_k6 { }
+ctl_cls: is pf_0_11=2823 & ctl_k6 { }
+ctl_cls: is pf_0_11=2824 & ctl_k6 { }
+ctl_cls: is pf_0_11=2825 & ctl_k6 { }
+ctl_cls: is pf_0_11=2832 & ctl_k6 { }
+ctl_cls: is pf_0_11=2833 & ctl_k6 { }
+ctl_cls: is pf_0_11=2834 & ctl_k6 { }
+ctl_cls: is pf_0_11=2835 & ctl_k6 { }
+ctl_cls: is pf_0_11=2845 & ctl_k9 { }
+ctl_cls: is pf_0_11=2854 & ctl_k6 { }
+ctl_cls: is pf_0_11=2883 & ctl_k10 { }
+ctl_cls: is pf_0_11=2890 & ctl_k10 { }
+ctl_cls: is pf_0_11=2898 & ctl_k7 { }
+ctl_cls: is pf_0_11=2900 & ctl_k7 { }
+ctl_cls: is pf_0_11=2902 & ctl_k10 { }
+ctl_cls: is pf_0_11=2903 & ctl_k10 { }
+ctl_cls: is pf_0_11=2909 & ctl_k10 { }
+ctl_cls: is pf_0_11=2912 & ctl_k6 { }
+ctl_cls: is pf_0_11=2914 & ctl_k6 { }
+ctl_cls: is pf_0_11=2915 & ctl_k6 { }
+ctl_cls: is pf_0_11=2917 & ctl_k6 { }
+ctl_cls: is pf_0_11=2918 & ctl_k6 { }
+ctl_cls: is pf_0_11=2920 & ctl_k6 { }
+ctl_cls: is pf_0_11=2921 & ctl_k6 { }
+ctl_cls: is pf_0_11=2923 & ctl_k6 { }
+ctl_cls: is pf_0_11=2924 & ctl_k6 { }
+ctl_cls: is pf_0_11=2926 & ctl_k6 { }
+ctl_cls: is pf_0_11=2927 & ctl_k6 { }
+ctl_cls: is pf_0_11=2929 & ctl_k6 { }
+ctl_cls: is pf_0_11=2930 & ctl_k6 { }
+ctl_cls: is pf_0_11=2932 & ctl_k6 { }
+ctl_cls: is pf_0_11=2946 & ctl_k6 { }
+ctl_cls: is pf_0_11=2961 & ctl_k9 { }
+ctl_cls: is pf_0_11=2967 & ctl_k6 { }
+ctl_cls: is pf_0_11=2969 & ctl_k6 { }
+ctl_cls: is pf_0_11=2971 & ctl_k9 { }
+ctl_cls: is pf_0_11=2973 & ctl_k9 { }
+ctl_cls: is pf_0_11=2995 & ctl_k6 { }
+ctl_cls: is pf_0_11=3074 & ctl_k7 { }
+ctl_cls: is pf_0_11=3075 & ctl_k8 { }
+ctl_cls: is pf_0_11=3076 & ctl_k8 { }
+ctl_cls: is pf_0_11=3079 & ctl_k8 { }
+ctl_cls: is pf_0_11=3080 & ctl_k8 { }
+ctl_cls: is pf_0_11=3081 & ctl_k8 { }
+ctl_cls: is pf_0_11=3082 & ctl_k8 { }
+ctl_cls: is pf_0_11=3083 & ctl_k8 { }
+ctl_cls: is pf_0_11=3084 & ctl_k8 { }
+ctl_cls: is pf_0_11=3087 & ctl_k4 { }
+ctl_cls: is pf_0_11=3088 & ctl_k4 { }
+ctl_cls: is pf_0_11=3089 & pf_80_80=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=3089 & pf_73_73=0 & pf_80_80=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=3089 & pf_73_73=1 & pf_80_80=1 & ctl_k8 { }
+ctl_cls: is pf_0_11=3090 & ctl_k4 { }
+ctl_cls: is pf_0_11=3091 & ctl_k7 { }
+ctl_cls: is pf_0_11=3092 & ctl_k4 { }
+ctl_cls: is pf_0_11=3093 & ctl_k4 { }
+ctl_cls: is pf_0_11=3094 & ctl_k4 { }
+ctl_cls: is pf_0_11=3095 & ctl_k8 { }
+ctl_cls: is pf_0_11=3097 & ctl_k4 { }
+ctl_cls: is pf_0_11=3098 & ctl_k8 { }
+ctl_cls: is pf_0_11=3099 & ctl_k8 { }
+ctl_cls: is pf_0_11=3101 & ctl_k7 { }
+ctl_cls: is pf_0_11=3102 & ctl_k5 { }
+ctl_cls: is pf_0_11=3103 & ctl_k4 { }
+ctl_cls: is pf_0_11=3104 & ctl_k8 { }
+ctl_cls: is pf_0_11=3107 & ctl_k4 { }
+ctl_cls: is pf_0_11=3108 & ctl_k4 { }
+ctl_cls: is pf_0_11=3109 & ctl_k4 { }
+ctl_cls: is pf_0_11=3110 & ctl_k4 { }
+ctl_cls: is pf_0_11=3111 & ctl_k4 { }
+ctl_cls: is pf_0_11=3112 & ctl_k8 { }
+ctl_cls: is pf_0_11=3115 & ctl_k4 { }
+ctl_cls: is pf_0_11=3121 & ctl_k4 { }
+ctl_cls: is pf_0_11=3122 & ctl_k8 { }
+ctl_cls: is pf_0_11=3125 & ctl_k4 { }
+ctl_cls: is pf_0_11=3126 & ctl_k8 { }
+ctl_cls: is pf_0_11=3128 & ctl_k7 { }
+ctl_cls: is pf_0_11=3129 & ctl_k4 { }
+ctl_cls: is pf_0_11=3134 & pf_73_73=0 & pf_78_78=0 & pf_89_89=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=3134 & pf_73_73=1 & pf_78_78=0 & pf_89_89=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=3134 & pf_78_78=1 & pf_89_89=0 & pf_90_90=0 & ctl_k5 { }
+ctl_cls: is pf_0_11=3134 & pf_78_78=1 & pf_89_89=0 & pf_90_90=1 & ctl_k4 { }
+ctl_cls: is pf_0_11=3134 & pf_89_89=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=3136 & ctl_k8 { }
+ctl_cls: is pf_0_11=3139 & ctl_k4 { }
+ctl_cls: is pf_0_11=3141 & ctl_k7 { }
+ctl_cls: is pf_0_11=3142 & ctl_k4 { }
+ctl_cls: is pf_0_11=3143 & ctl_k4 { }
+ctl_cls: is pf_0_11=3144 & ctl_k8 { }
+ctl_cls: is pf_0_11=3202 & ctl_k7 { }
+ctl_cls: is pf_0_11=3203 & ctl_k7 { }
+ctl_cls: is pf_0_11=3204 & ctl_k7 { }
+ctl_cls: is pf_0_11=3260 & ctl_k7 { }
+ctl_cls: is pf_0_11=3328 & ctl_k6 { }
+ctl_cls: is pf_0_11=3329 & ctl_k6 { }
+ctl_cls: is pf_0_11=3330 & ctl_k6 { }
+ctl_cls: is pf_0_11=3332 & ctl_k6 { }
+ctl_cls: is pf_0_11=3333 & ctl_k6 { }
+ctl_cls: is pf_0_11=3334 & ctl_k6 { }
+ctl_cls: is pf_0_11=3335 & ctl_k6 { }
+ctl_cls: is pf_0_11=3336 & ctl_k6 { }
+ctl_cls: is pf_0_11=3337 & ctl_k6 { }
+ctl_cls: is pf_0_11=3344 & ctl_k6 { }
+ctl_cls: is pf_0_11=3345 & ctl_k6 { }
+ctl_cls: is pf_0_11=3346 & ctl_k6 { }
+ctl_cls: is pf_0_11=3347 & ctl_k6 { }
+ctl_cls: is pf_0_11=3354 & ctl_k12 { }
+ctl_cls: is pf_0_11=3364 & ctl_k6 { }
+ctl_cls: is pf_0_11=3410 & ctl_k7 { }
+ctl_cls: is pf_0_11=3412 & ctl_k7 { }
+ctl_cls: is pf_0_11=3414 & ctl_k10 { }
+ctl_cls: is pf_0_11=3415 & ctl_k10 { }
+ctl_cls: is pf_0_11=3421 & ctl_k10 { }
+ctl_cls: is pf_0_11=3422 & ctl_k7 { }
+ctl_cls: is pf_0_11=3471 & ctl_k9 { }
+ctl_cls: is pf_0_11=3472 & ctl_k9 { }
+ctl_cls: is pf_0_11=3473 & ctl_k9 { }
+ctl_cls: is pf_0_11=3502 & ctl_k6 { }
+ctl_cls: is pf_0_11=3517 & ctl_k6 { }
+ctl_cls: is pf_0_11=3518 & ctl_k6 { }
+ctl_cls: is pf_0_11=3527 & ctl_k7 { }
+ctl_cls: is pf_0_11=3568 & ctl_k10 { }
+ctl_cls: is pf_0_11=3569 & ctl_k10 { }
+ctl_cls: is pf_0_11=3570 & ctl_k10 { }
+ctl_cls: is pf_0_11=3571 & ctl_k10 { }
+ctl_cls: is pf_0_11=3604 & ctl_k1 { }
+ctl_cls: is pf_0_11=3605 & ctl_k1 { }
+ctl_cls: is pf_0_11=3606 & ctl_k1 { }
+ctl_cls: is pf_0_11=3609 & ctl_k1 { }
+ctl_cls: is pf_0_11=3617 & ctl_k8 { }
+ctl_cls: is pf_0_11=3619 & ctl_k1 { }
+ctl_cls: is pf_0_11=3620 & ctl_k1 { }
+ctl_cls: is pf_0_11=3621 & ctl_k1 { }
+ctl_cls: is pf_0_11=3623 & ctl_k1 { }
+ctl_cls: is pf_0_11=3625 & ctl_k8 { }
+ctl_cls: is pf_0_11=3626 & ctl_k8 { }
+ctl_cls: is pf_0_11=3627 & ctl_k1 { }
+ctl_cls: is pf_0_11=3632 & pf_78_78=0 & ctl_k8 { }
+ctl_cls: is pf_0_11=3632 & pf_78_78=1 & ctl_k7 { }
+ctl_cls: is pf_0_11=3633 & ctl_k1 { }
+ctl_cls: is pf_0_11=3635 & ctl_k8 { }
+ctl_cls: is pf_0_11=3636 & ctl_k8 { }
+ctl_cls: is pf_0_11=3637 & ctl_k1 { }
+ctl_cls: is pf_0_11=3646 & pf_90_90=0 & ctl_k0 { }
+ctl_cls: is pf_0_11=3646 & pf_73_73=0 & pf_90_90=1 & ctl_k1 { }
+ctl_cls: is pf_0_11=3646 & pf_73_73=1 & pf_90_90=1 & ctl_k0 { }
+ctl_cls: is pf_0_11=3651 & ctl_k1 { }
+ctl_cls: is pf_0_11=3654 & ctl_k1 { }
+ctl_cls: is pf_0_11=3925 & ctl_k10 { }
+ctl_cls: is pf_0_11=3926 & ctl_k10 { }
+ctl_cls: is pf_0_11=3936 & ctl_k6 { }
+ctl_cls: is pf_0_11=3939 & ctl_k6 { }
+ctl_cls: is pf_0_11=3942 & ctl_k6 { }
+ctl_cls: is pf_0_11=3945 & ctl_k6 { }
+ctl_cls: is pf_0_11=3948 & ctl_k6 { }
+ctl_cls: is pf_0_11=3951 & ctl_k6 { }
+ctl_cls: is pf_0_11=3956 & ctl_k6 { }
+ctl_cls: is pf_0_11=3977 & ctl_k6 { }
+ctl_cls: is pf_0_11=3978 & ctl_k6 { }
+ctl_cls: is pf_0_11=3980 & ctl_k6 { }
+ctl_cls: is pf_0_11=3987 & ctl_k6 { }
+ctl_cls: is pf_0_11=3989 & ctl_k6 { }
+ctl_cls: is pf_0_11=3991 & ctl_k6 { }
+ctl_cls: is pf_0_11=3993 & ctl_k6 { }
+ctl_cls: is pf_0_11=3995 & ctl_k9 { }
+ctl_cls: is pf_0_11=3997 & ctl_k9 { }
+ctl_cls: is pf_0_11=3999 & ctl_k9 { }
+ctl_cls: is pf_0_11=4014 & ctl_k6 { }
+ctl_cls: is pf_0_11=4019 & ctl_k6 { }
+
+ctl_chk: is ctl_u & ctl_cls { }
