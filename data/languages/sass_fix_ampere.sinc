@@ -6,14 +6,9 @@
 # Bits [37:32] are a set of scoreboards to wait on; nvdisasm lists the set bits
 # from high to low as `{5,4,...}` after the other operands (an empty set is
 # the generated forms' case, which are more specific). Bit 47 selects the
-# `.LE SBn, count` form (scoreboard [46:44], SB0-SB5 only; count [43:38]).
+# `.LE SBn, count` form (scoreboard [46:44], SB0-SB5 only, one constructor
+# each; count [43:38]).
 
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=0 { export 0:1; }
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=1 { export 1:1; }
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=2 { export 2:1; }
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=3 { export 3:1; }
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=4 { export 4:1; }
-dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=5 { export 5:1; }
 dx_dset: is r2x_depbar_set=0 { export 0:1; }
 dx_dset: "{0}" is r2x_depbar_set=1 { export 1:1; }
 dx_dset: "{1}" is r2x_depbar_set=2 { export 2:1; }
@@ -79,10 +74,45 @@ dx_dset: "{5,4,3,2,0}" is r2x_depbar_set=61 { export 61:1; }
 dx_dset: "{5,4,3,2,1}" is r2x_depbar_set=62 { export 62:1; }
 dx_dset: "{5,4,3,2,1,0}" is r2x_depbar_set=63 { export 63:1; }
 
-:"DEPBAR.LE" dx_sb, depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & dx_sb & depbar_cnt & dx_dset
+:"DEPBAR.LE" "SB0", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=0 & depbar_cnt & dx_dset
 {
     build pred_exec;
-    DepBarrierLE(dx_sb, depbar_cnt);
+    DepBarrierLE(0:1, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR.LE" "SB1", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=1 & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(1:1, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR.LE" "SB2", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=2 & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(2:1, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR.LE" "SB3", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=3 & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(3:1, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR.LE" "SB4", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=4 & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(4:1, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR.LE" "SB5", depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & fx_44_46=5 & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(5:1, depbar_cnt);
     dependency_barrier_wait();
 }
 
@@ -126,7 +156,7 @@ dx_h16c: dx_hc               is hf_negb=0 & hf_absb=0 & dx_hc { export dx_hc; }
 dx_h16c: "|"^dx_hc^"|"       is hf_negb=0 & hf_absb=1 & dx_hc { local h:2 = dx_hc & 0x7fff; export h; }
 dx_h16c: "-"^dx_hc           is hf_negb=1 & hf_absb=0 & dx_hc { local h:2 = dx_hc ^ 0x8000; export h; }
 dx_h16c: "-|"^dx_hc^"|"      is hf_negb=1 & hf_absb=1 & dx_hc { local h:2 = (dx_hc & 0x7fff) ^ 0x8000; export h; }
-dx_h16i: fx_32_47            is fx_32_47 { local h:2 = fx_32_47; export h; }
+dx_h16i: fx_32_47            is fx_32_47 { export *[const]:2 fx_32_47; }
 dx_f32i: fx_32_63            is fx_32_63 { export *[const]:4 fx_32_63; }
 
 :"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16r^dx_pm is pred_exec & op_full=0x304 & fx_75_77=2 & fx_84_85=1 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16r
