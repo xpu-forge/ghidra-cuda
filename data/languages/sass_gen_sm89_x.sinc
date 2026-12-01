@@ -803,6 +803,13 @@ lx_199: lx_195^lx_196 is lx_195 & lx_196 { }
 # dfma__RRsI_RRI
 :"DFMA"^lx_185 lx_9,lx_198,lx_199,lx_189 is pred_exec & lx_125_127=0 & lx_104_104=0 & lx_92_101=0 & lx_80_90=0 & lx_76_77=0 & lx_91_91=0 & lx_0_11=1067 & lx_185 & lx_9 & lx_189 & lx_198 & lx_199 & pf_16_23 & pf_24_31 & pf_64_71 { build pred_exec; local o0:4 = (pf_16_23 * 4:4);  local h1:8 = float_dfma(*[register]:8 (pf_24_31 * 4:4), *[register]:8 (pf_64_71 * 4:4), lx_189); if (o0 == 0x3fc) goto <z0>; *[register]:8 o0 = h1; <z0> }
 lx_203: is epsilon { }
+# operand reuse flags, shown only with bit 109 set: Ra [122], Rc [124]
+lx_203a: ".reuse" is vxb_122=1 & vxb_109=1 { }
+lx_203a: is vxb_122=1 & vxb_109=0 { }
+lx_203a: is vxb_122=0 { }
+lx_203c: ".reuse" is vxb_124=1 & vxb_109=1 { }
+lx_203c: is vxb_124=1 & vxb_109=0 { }
+lx_203c: is vxb_124=0 { }
 
 
 
@@ -831,8 +838,8 @@ lx_203: is epsilon { }
 
 
 
-lx_207: lx_187^lx_203 is lx_187 & lx_203 { }
-lx_208: lx_195^lx_203 is lx_195 & lx_203 { }
+lx_207: lx_187^lx_203a is lx_187 & lx_203a { }
+lx_208: lx_195^lx_203c is lx_195 & lx_203c { }
 # dfma__RsIR_RIR
 :"DFMA"^lx_185 lx_9,lx_207,lx_189,lx_208 is pred_exec & lx_125_127=0 & lx_104_104=0 & lx_92_101=0 & lx_80_90=0 & lx_76_77=0 & lx_91_91=0 & lx_0_11=2091 & lx_185 & lx_9 & lx_189 & lx_207 & lx_208 & pf_16_23 & pf_24_31 & pf_64_71 { build pred_exec; local o0:4 = (pf_16_23 * 4:4);  local h1:8 = float_dfma(*[register]:8 (pf_24_31 * 4:4), lx_189, *[register]:8 (pf_64_71 * 4:4)); if (o0 == 0x3fc) goto <z0>; *[register]:8 o0 = h1; <z0> }
 # dmul__RsIR_RI
@@ -941,8 +948,8 @@ lx_303: zn89_81_82_beabcb1d is zn89_81_82_beabcb1d { }
 
 lx_305: is lx_87_89=7 & lx_66 { }
 lx_305: ","^lx_66 is lx_66 { }
-lx_306: lx_187^lx_203^lx_298 is lx_187 & lx_203 & lx_298 { }
-lx_307: lx_301^lx_203^lx_303^lx_305 is lx_301 & lx_203 & lx_303 & lx_305 { }
+lx_306: lx_187^lx_203a^lx_298 is lx_187 & lx_203a & lx_298 { }
+lx_307: lx_301^lx_203c^lx_303^lx_305 is lx_301 & lx_203c & lx_303 & lx_305 { }
 # hfma2_relu__RIR
 qhf89_b979bc1b6c: is lx_24_31 & lx_64_71 { local hro_306:4 = zext(lx_24_31:1) * 4; local hrv_306:4 = *[register]:4 hro_306; hrv_306 = zext(lx_24_31:1 != 255) * hrv_306; hA = hrv_306; local hro_307:4 = zext(lx_64_71:1) * 4; local hrv_307:4 = *[register]:4 hro_307; hrv_307 = zext(lx_64_71:1 != 255) * hrv_307; hS = hrv_307; hR = half_unmodelled(hA, hB, hC, hS); } :"HFMA2"^lx_292^lx_293^lx_294 lx_9,lx_306,lx_299,lx_300,lx_307 is pred_exec & lx_79_79=1 & lx_77_77=0 & lx_125_127=0 & lx_104_104=0 & lx_92_101=0 & lx_86_86=0 & lx_91_91=0 & lx_0_11=2097 & lx_113_115=7 & lx_110_112=7 & lx_292 & lx_293 & lx_294 & lx_9 & lx_299 & lx_300 & lx_306 & lx_307 & lx_16_23 & qhf89_b979bc1b6c { build pred_exec; hB = lx_299:4; hC = lx_300:4; build qhf89_b979bc1b6c; if (lx_16_23:1 == 255) goto <hskip0>; local hdo0:4 = zext(lx_16_23:1) * 4; *[register]:4 hdo0 = hR; <hskip0> }
 attach names [ zn89_81_86_66a7e63d ] [ "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" "" ".F32" ".H0_H0" ".H1_H1" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ".H0_NH1" ".???5" ".???6" ".???7" ]; lx_317: zn89_81_86_66a7e63d is zn89_81_86_66a7e63d { }
@@ -967,8 +974,8 @@ lx_336: "-"^lx_64_71_r is lx_75_75=1 & lx_64_71_r { }
 lx_339: is lx_84_86=7 & lx_218 { }
 lx_339: ","^lx_218 is lx_218 { }
 lx_340: lx_9^lx_59^lx_339 is lx_9 & lx_59 & lx_339 { }
-lx_341: lx_328^lx_203 is lx_328 & lx_203 { }
-lx_342: lx_336^lx_203 is lx_336 & lx_203 { }
+lx_341: lx_328^lx_203a is lx_328 & lx_203a { }
+lx_342: lx_336^lx_203c is lx_336 & lx_203c { }
 # iadd3_noimm__RCR_RCR
 :"IADD3" lx_340,lx_341,lx_335,lx_342 is pred_exec & lx_91_91=0 & lx_0_11=2576 & lx_74_74=0 & lx_87_89=7 & lx_90_90=1 & lx_77_79=7 & lx_80_80=1 & lx_113_115=7 & lx_110_112=7 & lx_335 & lx_340 & lx_341 & lx_342 & pf_16_23 & pf_81_83 & pf_84_86 & pf_24_31 & pf_54_58 & pf_40_53 & pf_64_71 & pf_72_72 & pf_63_63 & pf_75_75 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_84_86 + 0x500; local vx3:1 = *[register]:1 vx3o; local vx4o:4 = pf_24_31 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5a:4 = ((pf_54_58 + 0) << 16) + ((pf_40_53) * 4); local vx5:4 = *[constmem]:4 vx5a; local vx6o:4 = pf_64_71 * 4; local vx6:4 = *[register]:4 vx6o; vx6 = vx6 * zext(vx6o != 0x3fc); local t0:8 = zext(vx4 ^ (0 - (pf_72_72))) + (pf_72_72);  local t1:8 = zext(vx5 ^ (0 - (pf_63_63))) + (pf_63_63);  local t2:8 = zext(vx6 ^ (0 - (pf_75_75))) + (pf_75_75); local s:8 = t0 + t1 + t2; vx1 = s:4; local k:8 = s >> 32; vx3 = (k >= 2); vx2 = (k >= 1); *[register]:4 vx1o = vx1; if (pf_84_86:1 == 7) goto <vx3n>; *[register]:1 vx3o = vx3; <vx3n> if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 lx_353: lx_262 is lx_63_63=0 & lx_262 { }
@@ -1533,8 +1540,8 @@ lx_401: lx_64_71_r is lx_75_75=0 & lx_64_71_r { }
 lx_401: "~"^lx_64_71_r is lx_75_75=1 & lx_64_71_r { }
 lx_404: lx_77_79_p is lx_80_80=0 & lx_77_79_p { }
 lx_404: "!"^lx_77_79_p is lx_80_80=1 & lx_77_79_p { }
-lx_408: lx_393^lx_203 is lx_393 & lx_203 { }
-lx_409: lx_401^lx_203 is lx_401 & lx_203 { }
+lx_408: lx_393^lx_203a is lx_393 & lx_203a { }
+lx_409: lx_401^lx_203c is lx_401 & lx_203c { }
 # iadd3_x_noimm__RCR_RCR
 :"IADD3"^lx_389 lx_340,lx_408,lx_251,lx_409,lx_66,lx_404 is pred_exec & lx_74_74=1 & lx_91_91=0 & lx_0_11=2576 & lx_113_115=7 & lx_110_112=7 & lx_389 & lx_251 & lx_66 & lx_404 & lx_340 & lx_408 & lx_409 & pf_16_23 & pf_81_83 & pf_84_86 & pf_24_31 & pf_54_58 & pf_40_53 & pf_64_71 & pf_87_89 & pf_90_90 & pf_77_79 & pf_80_80 & pf_72_72 & pf_63_63 & pf_75_75 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_84_86 + 0x500; local vx3:1 = *[register]:1 vx3o; local vx4o:4 = pf_24_31 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5a:4 = ((pf_54_58 + 0) << 16) + ((pf_40_53) * 4); local vx5:4 = *[constmem]:4 vx5a; local vx6o:4 = pf_64_71 * 4; local vx6:4 = *[register]:4 vx6o; vx6 = vx6 * zext(vx6o != 0x3fc); local vx7o:4 = pf_87_89 + 0x500; local vx7:1 = *[register]:1 vx7o; vx7 = vx7 ^ (pf_90_90:1 & 1); local vx8o:4 = pf_77_79 + 0x500; local vx8:1 = *[register]:1 vx8o; vx8 = vx8 ^ (pf_80_80:1 & 1); local t0:8 = zext(vx4 ^ (0 - (pf_72_72))) + (0);  local t1:8 = zext(vx5 ^ (0 - (pf_63_63))) + (0);  local t2:8 = zext(vx6 ^ (0 - (pf_75_75))) + (0); local s:8 = t0 + t1 + t2; s = s + (zext((vx7 != 0))); s = s + (zext((vx8 != 0))); vx1 = s:4; local k:8 = s >> 32; vx3 = (k >= 2); vx2 = (k >= 1); *[register]:4 vx1o = vx1; if (pf_84_86:1 == 7) goto <vx3n>; *[register]:1 vx3o = vx3; <vx3n> if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 # iadd3_x_noimm__RCxR_RCxR
@@ -1546,7 +1553,7 @@ lx_448: lx_401^lx_369 is lx_401 & lx_369 { }
 :"IADD3"^lx_389 lx_340,lx_446,lx_447,lx_448,lx_66,lx_404 is pred_exec & lx_74_74=1 & lx_91_91=0 & lx_0_11=528 & lx_113_115=7 & lx_110_112=7 & lx_389 & lx_66 & lx_404 & lx_340 & lx_446 & lx_447 & lx_448 & pf_16_23 & pf_81_83 & pf_84_86 & pf_24_31 & pf_32_39 & pf_64_71 & pf_87_89 & pf_90_90 & pf_77_79 & pf_80_80 & pf_72_72 & pf_63_63 & pf_75_75 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_84_86 + 0x500; local vx3:1 = *[register]:1 vx3o; local vx4o:4 = pf_24_31 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5o:4 = pf_32_39 * 4; local vx5:4 = *[register]:4 vx5o; vx5 = vx5 * zext(vx5o != 0x3fc); local vx6o:4 = pf_64_71 * 4; local vx6:4 = *[register]:4 vx6o; vx6 = vx6 * zext(vx6o != 0x3fc); local vx7o:4 = pf_87_89 + 0x500; local vx7:1 = *[register]:1 vx7o; vx7 = vx7 ^ (pf_90_90:1 & 1); local vx8o:4 = pf_77_79 + 0x500; local vx8:1 = *[register]:1 vx8o; vx8 = vx8 ^ (pf_80_80:1 & 1); local t0:8 = zext(vx4 ^ (0 - (pf_72_72))) + (0);  local t1:8 = zext(vx5 ^ (0 - (pf_63_63))) + (0);  local t2:8 = zext(vx6 ^ (0 - (pf_75_75))) + (0); local s:8 = t0 + t1 + t2; s = s + (zext((vx7 != 0))); s = s + (zext((vx8 != 0))); vx1 = s:4; local k:8 = s >> 32; vx3 = (k >= 2); vx2 = (k >= 1); *[register]:4 vx1o = vx1; if (pf_84_86:1 == 7) goto <vx3n>; *[register]:1 vx3o = vx3; <vx3n> if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 # iadd3_x_noimm__RUR_RUR
 :"IADD3"^lx_389 lx_340,lx_408,lx_284,lx_409,lx_66,lx_404 is pred_exec & lx_74_74=1 & lx_91_91=1 & lx_0_11=3088 & lx_113_115=7 & lx_110_112=7 & lx_389 & lx_284 & lx_66 & lx_404 & lx_340 & lx_408 & lx_409 & pf_16_23 & pf_81_83 & pf_84_86 & pf_24_31 & pf_32_37 & pf_64_71 & pf_87_89 & pf_90_90 & pf_77_79 & pf_80_80 & pf_72_72 & pf_63_63 & pf_75_75 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_84_86 + 0x500; local vx3:1 = *[register]:1 vx3o; local vx4o:4 = pf_24_31 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5o:4 = pf_32_37 * 4 + 0x400; local vx5:4 = *[register]:4 vx5o; vx5 = vx5 * zext(vx5o != 0x4fc); local vx6o:4 = pf_64_71 * 4; local vx6:4 = *[register]:4 vx6o; vx6 = vx6 * zext(vx6o != 0x3fc); local vx7o:4 = pf_87_89 + 0x500; local vx7:1 = *[register]:1 vx7o; vx7 = vx7 ^ (pf_90_90:1 & 1); local vx8o:4 = pf_77_79 + 0x500; local vx8:1 = *[register]:1 vx8o; vx8 = vx8 ^ (pf_80_80:1 & 1); local t0:8 = zext(vx4 ^ (0 - (pf_72_72))) + (0);  local t1:8 = zext(vx5 ^ (0 - (pf_63_63))) + (0);  local t2:8 = zext(vx6 ^ (0 - (pf_75_75))) + (0); local s:8 = t0 + t1 + t2; s = s + (zext((vx7 != 0))); s = s + (zext((vx8 != 0))); vx1 = s:4; local k:8 = s >> 32; vx3 = (k >= 2); vx2 = (k >= 1); *[register]:4 vx1o = vx1; if (pf_84_86:1 == 7) goto <vx3n>; *[register]:1 vx3o = vx3; <vx3n> if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
-lx_479: lx_13^lx_203 is lx_13 & lx_203 { }
+lx_479: lx_13^lx_203a is lx_13 & lx_203a { }
 # imad_hi__RCR_RCR
 :"IMAD"^".HI"^lx_242 lx_60,lx_479,lx_120,lx_342 is pred_exec & lx_125_127=0 & lx_104_104=0 & lx_92_101=0 & lx_84_86=0 & lx_76_80=0 & lx_72_72=0 & lx_59_63=0 & lx_32_39=0 & lx_91_91=0 & lx_0_11=2599 & lx_74_74=0 & lx_87_89=7 & lx_90_90=1 & lx_113_115=7 & lx_110_112=7 & lx_242 & lx_120 & lx_60 & lx_479 & lx_342 & pf_16_23 & pf_81_83 & pf_24_31 & pf_54_58 & pf_40_53 & pf_64_71 & pf_73_73 & pf_75_75 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_24_31 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4a:4 = ((pf_54_58 + 0) << 16) + ((pf_40_53) * 4); local vx4:4 = *[constmem]:4 vx4a; local vx5o:4 = pf_64_71 * 4; local vx5:4 = *[register]:4 vx5o; vx5 = vx5 * zext(vx5o != 0x3fc); local co:4 = pf_64_71 * 4; local c:8 = *[register]:8 co; c = c & ((zext(co != 0x3f8) * 0xffffffff00000000) | 0xffffffff); c = c * zext(co != 0x3fc); local hm:8 = pf_73_73 * 0xffffffff00000000 | 0xffffffff; local a:8 = sext(vx3) & hm; local b:8 = sext(vx4) & hm; local p:8 = a * b; local ng:1 = pf_75_75:1 == 1; local cn:8 = c ^ (0 - zext(ng)); local r0:8 = p + cn; local k:1 = carry(p, cn); local r:8 = r0 + zext(ng); k = k || carry(r0, zext(ng)); vx2 = k; vx1 = r(4); *[register]:4 vx1o = vx1; if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 lx_486: lx_64_71_r is lx_64_71_r { }
@@ -2034,7 +2041,7 @@ lx_1003: lx_9^lx_59 is lx_59 & lx_9 { }
 lx_1004: lx_328^lx_194 is lx_328 & lx_194 { }
 # lea_hi_imm__RRuI_RRI
 :"LEA"^lx_993 lx_1003,lx_1004,lx_497,lx_158,lx_1001 is pred_exec & lx_80_80=1 & lx_91_91=0 & lx_0_11=1041 & lx_74_74=0 & lx_73_73=0 & lx_87_89=7 & lx_90_90=1 & lx_113_115=7 & lx_110_112=7 & lx_158 & lx_1001 & lx_1003 & lx_1004 & lx_497 & lx_993 & pf_16_23 & pf_81_83 & pf_24_31 & pf_64_71 & pf_32_63 & pf_75_79 & pf_72_72 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_24_31 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4o:4 = pf_64_71 * 4; local vx4:4 = *[register]:4 vx4o; vx4 = vx4 * zext(vx4o != 0x3fc); local vx5:4 = pf_32_63 + 0; local vx6:4 = pf_75_79 + 0; local ra:4 = vx3; local n:4 = vx6 & 31; local hc:4 = vx5; local w8:8 = ((zext(hc) << 32) | zext(ra)) << zext(n); local th:4 = w8(4); local t:4 = th; local tt:8 = zext(t ^ (0 - (pf_72_72))) + (pf_72_72); local bb:4 = vx4; local tb:8 = zext(bb); local sm:8 = tt + tb; vx1 = sm:4; vx2 = (sm >> 32) != 0; *[register]:4 vx1o = vx1; if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
-lx_1018: lx_486^lx_203 is lx_486 & lx_203 { }
+lx_1018: lx_486^lx_203c is lx_486 & lx_203c { }
 # lea_hi_imm__RuIR_RIR
 :"LEA"^lx_993 lx_60,lx_341,lx_158,lx_1018,lx_1001 is pred_exec & lx_80_80=1 & lx_91_91=0 & lx_0_11=2065 & lx_74_74=0 & lx_73_73=0 & lx_87_89=7 & lx_90_90=1 & lx_113_115=7 & lx_110_112=7 & lx_993 & lx_158 & lx_1001 & lx_60 & lx_341 & lx_1018 & pf_16_23 & pf_81_83 & pf_24_31 & pf_32_63 & pf_64_71 & pf_75_79 & pf_72_72 { build pred_exec; local vx1o:4 = pf_16_23 * 4; local vx1:4 = *[register]:4 vx1o; local vx2o:4 = pf_81_83 + 0x500; local vx2:1 = *[register]:1 vx2o; local vx3o:4 = pf_24_31 * 4; local vx3:4 = *[register]:4 vx3o; vx3 = vx3 * zext(vx3o != 0x3fc); local vx4:4 = pf_32_63 + 0; local vx5o:4 = pf_64_71 * 4; local vx5:4 = *[register]:4 vx5o; vx5 = vx5 * zext(vx5o != 0x3fc); local vx6:4 = pf_75_79 + 0; local ra:4 = vx3; local n:4 = vx6 & 31; local hc:4 = vx5; local w8:8 = ((zext(hc) << 32) | zext(ra)) << zext(n); local th:4 = w8(4); local t:4 = th; local tt:8 = zext(t ^ (0 - (pf_72_72))) + (pf_72_72); local bb:4 = vx4; local tb:8 = zext(bb); local sm:8 = tt + tb; vx1 = sm:4; vx2 = (sm >> 32) != 0; *[register]:4 vx1o = vx1; if (pf_81_83:1 == 7) goto <vx2n>; *[register]:1 vx2o = vx2; <vx2n> }
 lx_1020: ".SX32" is lx_73_73=1 { }
