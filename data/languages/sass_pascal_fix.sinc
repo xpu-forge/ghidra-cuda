@@ -972,3 +972,25 @@ fx_ippsrc: "!"^fx_ipp   is fx_b50b=1 & fx_ipp     { local v:1 = fx_ipp == 0; exp
     local m:1 = fx_ipam;
     rd = Interpolate(fx_A, fx_B, fx_C, fx_ippsrc, m);
 }
+
+# ----------------------------------------------------------------------------
+# ISBERD - read the internal stage buffer
+# ----------------------------------------------------------------------------
+#   ISBERD[.O][.PATCH|.PRIM|.ATTR][.SKEW][.U16|.32] Rd, [Ra]
+# Opcode 0xEFD0 ([63:51]); [32] .O, [34:33] buffer, [31] .SKEW, [48:47] size.
+# The entry read is formed by the opaque IsbeRead() from the address in Ra
+# and the mode bits.
+define pcodeop IsbeRead;
+attach names [ fx_isbt ] [ "" ".PATCH" ".PRIM" ".ATTR" ];
+attach names [ fx_isbz ] [ "" ".U16" ".32" ".???3" ];
+fx_isbom: ""    is fx_isbo=0 { }
+fx_isbom: ".O"  is fx_isbo=1 { }
+fx_isbsk: ""      is fx_b31b=0 { }
+fx_isbsk: ".SKEW" is fx_b31b=1 { }
+
+:"ISBERD"^fx_isbom^fx_isbt^fx_isbsk^fx_isbz rd, "["^fx_A^"]"
+        is pred_exec & fx_op51=0x1DFA & fx_isbom & fx_isbt & fx_isbsk & fx_isbz & rd & fx_A & fx_isbo & fx_b31b {
+    build pred_exec;
+    local m:4 = (fx_isbz << 4) | (fx_isbt << 2) | (fx_isbo << 1) | fx_b31b;
+    rd = IsbeRead(fx_A, m);
+}

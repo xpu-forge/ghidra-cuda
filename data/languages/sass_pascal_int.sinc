@@ -595,6 +595,8 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # "BFE.U32 R2, R0, 0x817" / "BFE.U32 R12, R0, 0x517": the operand is not an
 # addend, it is a packed (position, width) descriptor.  3900000081770002 shows
 # bit 56 is still the immediate's sign bit here.
+# Bit 40 is .BREV (reverse the bits before extracting); these forms take
+# only words with it clear.
 # Only the immediate source form is observed, so only it is decoded, and the
 # extraction itself is a pcodeop: nothing in the corpus pins down which half
 # of the literal is the position and which is the width, and inventing a
@@ -603,7 +605,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @ifndef GEN_SM52
 @ifndef GEN_SM60
 :"BFE.U32" p_rdcc, p_ra, p_imm
-        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0 & fx_b40=0
          & p_sgn=0 & p_rd & p_ra & p_imm
 {
     build pred_exec;
@@ -614,7 +616,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @endif
 
 :"BFE" p_rdcc, p_ra, p_imm
-        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0
+        is pred_exec & p_rdcc & p_op5763=0x1C & p_op5255=0 & e_op5051=0 & r2x_p_nega=0 & fx_b40=0
          & p_sgn=1 & p_rd & p_ra & p_imm
 {
     build pred_exec;
@@ -635,6 +637,9 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 # Bits [36:32] are per-operand .H0/.H1 half-selects and [51:49] negate the
 # three sources; all are zero in the corpus and are pinned, so a half-select
 # or a negated operand falls to UNKNOWN instead of being printed as absent.
+#
+# In the constant-bank and immediate forms bits [38:31] belong to srcB, so
+# .RS / .LS (and the [31] Rc.H0 select) exist only in the register form.
 #
 # `.RS` / `.LS` apply a 16-bit shift somewhere in the three-way sum.  Which
 # partial sum it lands on is not established by anything available here, so
@@ -672,7 +677,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 
 @ifndef GEN_SM60
 :"IADD3.RS" p_rdcc, p_ra, q_srcb3, e_rc
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+        is pred_exec & p_op5663=0x5C & fx_b31b=0
          & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=1 & r2x_p_i3_ls=0
          & r2x_p_i3_x=0 & r2x_p_i3_neg=0
          & p_rdcc & p_ra & q_srcb3 & e_rc
@@ -683,7 +688,7 @@ q_w:     ".W"            is r2x_p_shr_w=1 { }
 @endif
 
 :"IADD3.LS" p_rdcc, p_ra, q_srcb3, e_rc
-        is pred_exec & (p_op5663=0x5C | p_op5663=0x4C | p_op5763=0x1C)
+        is pred_exec & p_op5663=0x5C & fx_b31b=0
          & p_op5255=0xC & r2x_p_i3_half=0 & r2x_p_i3_rs=0 & r2x_p_i3_ls=1
          & r2x_p_i3_x=0 & r2x_p_i3_neg=0
          & p_rdcc & p_ra & q_srcb3 & e_rc
