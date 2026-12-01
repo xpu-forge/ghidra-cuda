@@ -3745,6 +3745,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 }
 @endif
 
+@ifndef GEN_SM75
 :"HFMA2.MMA" hfrd, hfa, hhc, hfh1, hfh0  is pred_exec & op_full=0x435 & hfrd
                                       & hfa & hf_nega=1 & hf_absa=0 & rs1=0xff
                                       & hhc & hf_negc2=0 & hi_rs=0xff
@@ -3756,6 +3757,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
     hfrd = pk;
 }
+@endif
 
 @ifndef GEN_SM75
 :"HFMA2" hfrd, hfa, hhc, hfh1, hfh0  is pred_exec & op_full=0x431 & hfrd & hfa & hhc & hfh1 & hfh0
@@ -3768,6 +3770,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 }
 @endif
 
+@ifndef GEN_SM75
 :"HFMA2.MMA" hfrd, hfa, hhc, hfh1, hfh0  is pred_exec & op_full=0x435 & hfrd & hfa & hhc & hfh1 & hfh0
 {
     build pred_exec;
@@ -3776,6 +3779,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
     hfrd = Hfma2(hfa, hhc, pk);
 }
+@endif
 
 # NOTE (cross-ISA aliasing): 0x435 / 0x835 decode as HFMA2.MMA on
 # sm_70..sm_90 (verified through `nvdisasm --binary SM80/SM86/SM90`) but the
@@ -3796,6 +3800,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 }
 @endif
 
+@ifndef GEN_SM75
 :"HFMA2.MMA" hfrd, hfa, hfh1, hfh0, hhc  is pred_exec & op_full=0x835 & hfrd & hfa & hfh1 & hfh0 & hhc
 {
     build pred_exec;
@@ -3804,6 +3809,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     local pk:4 = (zext(hfh1) << 16) | zext(hfh0);
     hfrd = Hfma2(hfa, pk, hhc);
 }
+@endif
 
 # KNOWN SPELLING DIVERGENCE, recorded because it was turned up while
 # settling the ownership of opcode 0x344 (see sass_control.sinc).  nvdisasm
@@ -3814,6 +3820,7 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
 # are sm_80, so nothing is mis-rendered today and the sm_80 spelling stands;
 # a Blackwell binary that used F2FP would need the same architecture guard
 # the integer pipe uses for IADD3's carry-outs.
+@ifndef GEN_SM75
 :"F2FP.PACK_AB" hfrd, hfa, hfb  is pred_exec & op_full=0x23E & hf_bf16=0 & hf_f2fp_merge=0 & hfrd & hfa & hfb
 {
     build pred_exec;
@@ -3821,7 +3828,9 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     build hfb;
     hfrd = F2fp(hfa, hfb);
 }
+@endif
 
+@ifndef GEN_SM75
 :"F2FP.BF16.PACK_AB" hfrd, hfa, hfb  is pred_exec & op_full=0x23E & hf_bf16=1 & hf_f2fp_merge=0 & hfrd & hfa & hfb
 {
     build pred_exec;
@@ -3829,16 +3838,21 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     build hfb;
     hfrd = F2fp(hfa, hfb);
 }
+@endif
 
+@ifndef GEN_SM75
 :"I2FP.F32.S32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=1 & hfrd & rs2
 {
     build pred_exec;
     hfrd = int2float(rs2);
 }
+@endif
 
+@ifndef GEN_SM75
 :"I2FP.F32.U32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=0 & hfrd & rs2
 {
     build pred_exec;
     local iu:8 = zext(rs2);
     hfrd = int2float(iu);
 }
+@endif
