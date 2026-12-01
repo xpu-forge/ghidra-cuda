@@ -1247,11 +1247,11 @@ define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit
 dx_pm:                       is epsilon { }
 dx_b86:                      is epsilon { }
 @else
-dx_pm:                       is fx_pm=0 { }
-dx_pm: "?PM1"                is fx_pm=1 { }
-dx_pm: "?PM2"                is fx_pm=2 { }
-dx_pm: "?PM3"                is fx_pm=3 { }
-dx_b86:                      is fx_86=0 { }
+dx_pm:                       is fx_102_103=0 { }
+dx_pm: "?PM1"                is fx_102_103=1 { }
+dx_pm: "?PM2"                is fx_102_103=2 { }
+dx_pm: "?PM3"                is fx_102_103=3 { }
+dx_b86:                      is fx_86_86=0 { }
 @endif
 
 pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 & vx_ok {

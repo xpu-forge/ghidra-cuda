@@ -4,7 +4,8 @@
 # DEPBAR with a scoreboard set (opcode 0x91A)
 # ----------------------------------------------------------------------------
 # Bits [37:32] are a set of scoreboards to wait on; nvdisasm lists the set bits
-# from high to low as `{5,4,...}` after the other operands. Bit 47 selects the
+# from high to low as `{5,4,...}` after the other operands (an empty set is
+# the generated forms' case, which are more specific). Bit 47 selects the
 # `.LE SBn, count` form (scoreboard [46:44], SB0-SB5 only; count [43:38]).
 
 dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=0 { export 0:1; }
@@ -13,6 +14,7 @@ dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=2 { export 2:1; }
 dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=3 { export 3:1; }
 dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=4 { export 4:1; }
 dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=5 { export 5:1; }
+dx_dset: is r2x_depbar_set=0 { export 0:1; }
 dx_dset: "{0}" is r2x_depbar_set=1 { export 1:1; }
 dx_dset: "{1}" is r2x_depbar_set=2 { export 2:1; }
 dx_dset: "{1,0}" is r2x_depbar_set=3 { export 3:1; }
@@ -104,16 +106,16 @@ dx_dset: "{5,4,3,2,1,0}" is r2x_depbar_set=63 { export 63:1; }
 
 define pcodeop F2fHalfSelect;      # source half selector 2 or 3 (no defined half)
 
-dx_hr: rs2               is fx_hsel=0 & rs2 { local h:2 = rs2:2; export h; }
-dx_hr: rs2^".H1"         is fx_hsel=1 & rs2 { local h:2 = rs2(2); export h; }
-dx_hr: rs2^".INVALID2"   is fx_hsel=2 & rs2 { local h:2 = F2fHalfSelect(rs2, 2:1); export h; }
-dx_hr: rs2^".INVALID3"   is fx_hsel=3 & rs2 { local h:2 = F2fHalfSelect(rs2, 3:1); export h; }
+dx_hr: rs2               is fx_60_61=0 & rs2 { local h:2 = rs2:2; export h; }
+dx_hr: rs2^".H1"         is fx_60_61=1 & rs2 { local h:2 = rs2(2); export h; }
+dx_hr: rs2^".INVALID2"   is fx_60_61=2 & rs2 { local h:2 = F2fHalfSelect(rs2, 2:1); export h; }
+dx_hr: rs2^".INVALID3"   is fx_60_61=3 & rs2 { local h:2 = F2fHalfSelect(rs2, 3:1); export h; }
 
 dx_hcv: "c["^hfcbnk^"]["^hfcoff^"]" is hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; export cv; }
-dx_hc: dx_hcv               is fx_hsel=0 & dx_hcv { local h:2 = dx_hcv:2; export h; }
-dx_hc: dx_hcv^".H1"         is fx_hsel=1 & dx_hcv { local h:2 = dx_hcv(2); export h; }
-dx_hc: dx_hcv^".INVALID2"   is fx_hsel=2 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 2:1); export h; }
-dx_hc: dx_hcv^".INVALID3"   is fx_hsel=3 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 3:1); export h; }
+dx_hc: dx_hcv               is fx_60_61=0 & dx_hcv { local h:2 = dx_hcv:2; export h; }
+dx_hc: dx_hcv^".H1"         is fx_60_61=1 & dx_hcv { local h:2 = dx_hcv(2); export h; }
+dx_hc: dx_hcv^".INVALID2"   is fx_60_61=2 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 2:1); export h; }
+dx_hc: dx_hcv^".INVALID3"   is fx_60_61=3 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 3:1); export h; }
 
 # F16 operand with the abs/negate modifiers applied to the sign bit
 dx_h16r: dx_hr               is hf_negb=0 & hf_absb=0 & dx_hr { export dx_hr; }
@@ -127,58 +129,58 @@ dx_h16c: "-|"^dx_hc^"|"      is hf_negb=1 & hf_absb=1 & dx_hc { local h:2 = (dx_
 dx_h16i: fx_32_47            is fx_32_47 { local h:2 = fx_32_47; export h; }
 dx_f32i: fx_32_63            is fx_32_63 { export *[const]:4 fx_32_63; }
 
-:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16r^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16r
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16r^dx_pm is pred_exec & op_full=0x304 & fx_75_77=2 & fx_84_85=1 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16r
 {
     build pred_exec;
     build dx_h16r;
     hfrd = FloatConvert(dx_h16r);
 }
-:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16i
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16i^dx_pm is pred_exec & op_full=0x904 & fx_75_77=2 & fx_84_85=1 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16i
 {
     build pred_exec;
     build dx_h16i;
     hfrd = FloatConvert(dx_h16i);
 }
-:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16c^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16c
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16c^dx_pm is pred_exec & op_full=0xB04 & fx_75_77=2 & fx_84_85=1 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16c
 {
     build pred_exec;
     build dx_h16c;
     hfrd = FloatConvert(dx_h16c);
 }
-:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_75_77=1 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     local h:2 = FloatConvert(hfb);
     hfrd = zext(h);
 }
-:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_75_77=1 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
 {
     build pred_exec;
     local h:2 = FloatConvert(dx_f32i);
     hfrd = zext(h);
 }
-:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_75_77=1 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     local h:2 = FloatConvert(hfcb);
     hfrd = zext(h);
 }
-:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_75_77=4 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     local h:2 = FloatConvert(hfb);
     hfrd = zext(h);
 }
-:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_75_77=4 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
 {
     build pred_exec;
     local h:2 = FloatConvert(dx_f32i);
     hfrd = zext(h);
 }
-:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_75_77=4 & fx_84_85=2 & fx_91_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
@@ -194,10 +196,10 @@ dx_f32i: fx_32_63            is fx_32_63 { export *[const]:4 fx_32_63; }
 # the register sources print no modifiers. sm_89 names the types explicitly
 # (.F16.F32 / .BF16.F32) and adds 8-bit types at [88:86], left out here.
 
-dx_f2fp_sat:                 is fx_77=0 { }
-dx_f2fp_sat: ".SATFINITE"    is fx_77=1 { }
-dx_f2fp_relu:                is fx_75=0 { }
-dx_f2fp_relu: ".RELU"        is fx_75=1 { }
+dx_f2fp_sat:                 is fx_77_77=0 { }
+dx_f2fp_sat: ".SATFINITE"    is fx_77_77=1 { }
+dx_f2fp_relu:                is fx_75_75=0 { }
+dx_f2fp_relu: ".RELU"        is fx_75_75=1 { }
 @ifdef GEN_SM89
 dx_f2fp_ty: ".F16.F32"       is hf_bf16=0 { }
 dx_f2fp_ty: ".BF16.F32"      is hf_bf16=1 { }
@@ -207,14 +209,14 @@ dx_f2fp_ty: ".BF16"          is hf_bf16=1 { }
 @endif
 
 @ifdef GEN_SM89
-:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81=0 & fx_86_88=0 & fx_89_90=0 & fx_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
+:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81_81=0 & fx_86_88=0 & fx_89_90=0 & fx_91_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
 {
     build pred_exec;
     hfrd = F2fp(rs1, rs2);
 }
 
 @else
-:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81=0 & fx_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
+:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81_81=0 & fx_91_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
 {
     build pred_exec;
     hfrd = F2fp(rs1, rs2);
@@ -249,56 +251,56 @@ dx_pnt: is pf_81_83=6 { }
 # bit 91 must be clear (on 0xB10 bit 91 selects the cx[URn] form, not
 # decoded here).
 
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = float2float(hdb);
 }
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = float2float(hfb);
 }
 
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = FloatConvert(hdb);
 }
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = FloatConvert(hfb);
 }
 
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
 {
     build pred_exec;
     build hdcb;
     hfrd = float2float(hdcb);
 }
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hdrd = float2float(hfcb);
 }
 
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
 {
     build pred_exec;
     build hdcb;
     hfrd = FloatConvert(hdcb);
 }
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77_77=0 & fx_91_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
 {
     build pred_exec;
     build hfcb;
