@@ -1051,7 +1051,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # LD.E -- opcode 0x980 -- generic load; the generic window is modelled as global
 # --------------------------------------------------------------------------
 
-:"LD.E.U8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=0 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".U8"^r2m_seml rd, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=0 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -1060,7 +1060,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"LD.E.S8"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=1 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".S8"^r2m_seml rd, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=1 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -1069,7 +1069,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"LD.E.U16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=2 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".U16"^r2m_seml rd, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=2 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -1078,7 +1078,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"LD.E.S16"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=3 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".S16"^r2m_seml rd, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=3 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -1087,7 +1087,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"LD.E"^r2m_seml rd, g_addr  is pred_exec & op_full=0x980 & mem_width=4 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^""^r2m_seml rd, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=4 & mem_e=1 & mem_a64=3
                               & rd & g_addr
                               & r2m_seml
 {
@@ -1095,7 +1095,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = *[global]:4 g_addr;
 }
 
-:"LD.E.64"^r2m_seml rd64, g_addr  is pred_exec & op_full=0x980 & mem_width=5 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".64"^r2m_seml rd64, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=5 & mem_e=1 & mem_a64=3
                               & rd64 & g_addr
                               & r2m_seml
 {
@@ -1104,7 +1104,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"LD.E.128"^r2m_seml rd128, g_addr  is pred_exec & op_full=0x980 & mem_width=6 & mem_e=1 & mem_a64=3
+:"LD.E"^mem_evd^mem_ltcd^".128"^r2m_seml rd128, g_addr mem_psd is mem_evd & mem_ltcd & mem_psd & pred_exec & op_full=0x980 & mem_width=6 & mem_e=1 & mem_a64=3
                               & rd128 & g_addr
                               & r2m_seml
 {

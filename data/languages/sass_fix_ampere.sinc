@@ -77,14 +77,14 @@ dx_dset: "{5,4,3,2,0}" is r2x_depbar_set=61 { export 61:1; }
 dx_dset: "{5,4,3,2,1}" is r2x_depbar_set=62 { export 62:1; }
 dx_dset: "{5,4,3,2,1,0}" is r2x_depbar_set=63 { export 63:1; }
 
-:"DEPBAR.LE" dx_sb, depbar_cnt, dx_dset is pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & dx_sb & depbar_cnt & dx_dset
+:"DEPBAR.LE" dx_sb, depbar_cnt, dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & dx_sb & depbar_cnt & dx_dset
 {
     build pred_exec;
     DepBarrierLE(dx_sb, depbar_cnt);
     dependency_barrier_wait();
 }
 
-:"DEPBAR" dx_dset is pred_exec & op_full=0x91A & r2x_depbar_form=0 & pf_91_91=0 & dx_dset
+:"DEPBAR" dx_dset^dx_pm is dx_pm & pred_exec & op_full=0x91A & r2x_depbar_form=0 & pf_91_91=0 & dx_dset
 {
     build pred_exec;
     dependency_barrier_wait();
@@ -101,18 +101,6 @@ dx_dset: "{5,4,3,2,1,0}" is r2x_depbar_set=63 { export 63:1; }
 # abs [62] and negate [63] modifiers. An F16 immediate is [47:32], an F32 one
 # [63:32]. A 16-bit result lands in the low half of the destination.
 
-# sm_86 and sm_89 print bits [103:102] after the last operand as `?PMn`, and
-# refuse F2F and F2FP with bit 86 set; sm_80 ignores all three bits here.
-@ifdef GEN_SM80
-dx_pm:                       is epsilon { }
-dx_b86:                      is epsilon { }
-@else
-dx_pm:                       is fx_pm=0 { }
-dx_pm: "?PM1"                is fx_pm=1 { }
-dx_pm: "?PM2"                is fx_pm=2 { }
-dx_pm: "?PM3"                is fx_pm=3 { }
-dx_b86:                      is fx_86=0 { }
-@endif
 
 define pcodeop F2fHalfSelect;      # source half selector 2 or 3 (no defined half)
 
@@ -251,5 +239,68 @@ dx_pnt: is pf_81_83=4 { }
 dx_pnt: is pf_81_83=5 { }
 dx_pnt: is pf_81_83=6 { }
 
-:"LEA"^pt_a428c12bbc pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_70f33cd21a,pt_3873430211 is pred_exec & dx_pnt & pf_0_11=3089 & pf_73_73=0 & pf_91_91=1 & pt_3873430211 & pt_5be6811683 & pt_a428c12bbc & pt_70f33cd21a & pt_b04d7d25fb & pt_f5fc3a058a & pf_72_72 & pf_63_63 & pf_81_83 { build pred_exec; local na:1 = ((pf_72_72:4 == 1)); local ia:1 = 0:1; local nb:1 = ((pf_63_63:4 == 1)); local n:4 = pt_3873430211:4; local ra:4 = pt_f5fc3a058a:4; ra = zext(na) * (0 - ra) + zext(ia) * ~ra + zext(!na && !ia) * ra; local t:4 = ra << n; local m:1 = na || ia; local tt:8 = zext(m) * zext(~t) + zext(!m) * zext(t) + zext(na); local bb:4 = pt_70f33cd21a:4; local tb:8 = zext(bb) + (zext(nb && (bb == 0)) << 32); local sm:8 = tt + tb; pt_5be6811683 = sm:4; local pv0:1 = (sm >> 32) != 0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
-:"LEA"^pt_a428c12bbc pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_99d81650b4,pt_3873430211 is pred_exec & dx_pnt & pf_0_11=2065 & pf_73_73=0 & pf_91_91=0 & pt_3873430211 & pt_5be6811683 & pt_a428c12bbc & pt_99d81650b4 & pt_b04d7d25fb & pt_f5fc3a058a & pf_72_72 & pf_81_83 { build pred_exec; local na:1 = ((pf_72_72:4 == 1)); local ia:1 = 0:1; local nb:1 = 0:1; local n:4 = pt_3873430211:4; local ra:4 = pt_f5fc3a058a:4; ra = zext(na) * (0 - ra) + zext(ia) * ~ra + zext(!na && !ia) * ra; local t:4 = ra << n; local m:1 = na || ia; local tt:8 = zext(m) * zext(~t) + zext(!m) * zext(t) + zext(na); local bb:4 = pt_99d81650b4:4; local tb:8 = zext(bb) + (zext(nb && (bb == 0)) << 32); local sm:8 = tt + tb; pt_5be6811683 = sm:4; local pv0:1 = (sm >> 32) != 0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+:"LEA"^pt_a428c12bbc pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_70f33cd21a,pt_3873430211^dx_pm is dx_pm & pred_exec & dx_pnt & pf_0_11=3089 & pf_73_73=0 & pf_91_91=1 & pt_3873430211 & pt_5be6811683 & pt_a428c12bbc & pt_70f33cd21a & pt_b04d7d25fb & pt_f5fc3a058a & pf_72_72 & pf_63_63 & pf_81_83 { build pred_exec; local na:1 = ((pf_72_72:4 == 1)); local ia:1 = 0:1; local nb:1 = ((pf_63_63:4 == 1)); local n:4 = pt_3873430211:4; local ra:4 = pt_f5fc3a058a:4; ra = zext(na) * (0 - ra) + zext(ia) * ~ra + zext(!na && !ia) * ra; local t:4 = ra << n; local m:1 = na || ia; local tt:8 = zext(m) * zext(~t) + zext(!m) * zext(t) + zext(na); local bb:4 = pt_70f33cd21a:4; local tb:8 = zext(bb) + (zext(nb && (bb == 0)) << 32); local sm:8 = tt + tb; pt_5be6811683 = sm:4; local pv0:1 = (sm >> 32) != 0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+:"LEA"^pt_a428c12bbc pt_5be6811683,pt_b04d7d25fb,pt_f5fc3a058a,pt_99d81650b4,pt_3873430211^dx_pm is dx_pm & pred_exec & dx_pnt & pf_0_11=2065 & pf_73_73=0 & pf_91_91=0 & pt_3873430211 & pt_5be6811683 & pt_a428c12bbc & pt_99d81650b4 & pt_b04d7d25fb & pt_f5fc3a058a & pf_72_72 & pf_81_83 { build pred_exec; local na:1 = ((pf_72_72:4 == 1)); local ia:1 = 0:1; local nb:1 = 0:1; local n:4 = pt_3873430211:4; local ra:4 = pt_f5fc3a058a:4; ra = zext(na) * (0 - ra) + zext(ia) * ~ra + zext(!na && !ia) * ra; local t:4 = ra << n; local m:1 = na || ia; local tt:8 = zext(m) * zext(~t) + zext(!m) * zext(t) + zext(na); local bb:4 = pt_99d81650b4:4; local tb:8 = zext(bb) + (zext(nb && (bb == 0)) << 32); local sm:8 = tt + tb; pt_5be6811683 = sm:4; local pv0:1 = (sm >> 32) != 0; if (pf_81_83:1 == 7) goto <np0>; pt_b04d7d25fb = pv0; <np0> }
+
+# ----------------------------------------------------------------------------
+# F2F between F64 and F16/F32 (opcodes 0x310 register, 0xB10 constant)
+# ----------------------------------------------------------------------------
+# Source type [85:84] and destination type [77:75] as for 0x304; bit 77 and
+# bit 91 must be clear (on 0xB10 bit 91 selects the cx[URn] form, not
+# decoded here).
+
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
+{
+    build pred_exec;
+    build hdb;
+    hfrd = float2float(hdb);
+}
+
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hdrd = float2float(hfb);
+}
+
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdb
+{
+    build pred_exec;
+    build hdb;
+    hfrd = FloatConvert(hdb);
+}
+
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb^dx_pm  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    hdrd = FloatConvert(hfb);
+}
+
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=2 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
+{
+    build pred_exec;
+    build hdcb;
+    hfrd = float2float(hdcb);
+}
+
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=2 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    hdrd = float2float(hfcb);
+}
+
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=1 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hfrd & hdcb
+{
+    build pred_exec;
+    build hdcb;
+    hfrd = FloatConvert(hdcb);
+}
+
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb^dx_pm  is pred_exec & op_full=0xB10 & r2f_f2f_src=1 & r2f_f2f_dst=3 & fx_77=0 & fx_91=0 & dx_b86 & dx_pm & hf2ftz & hdmod & hdrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    hdrd = FloatConvert(hfcb);
+}

@@ -1240,6 +1240,20 @@ define pcodeop VoteBallot;         # VOTE — per-lane ballot mask into a 32-bit
 
 @include "sass_valid_sm80.sinc"
 
+# sm_86 and sm_89 print bits [103:102] after the last operand as `?PMn`
+# (every operation), and refuse F2F and F2FP with bit 86 set; sm_80 ignores
+# all three bits.
+@ifdef GEN_SM80
+dx_pm:                       is epsilon { }
+dx_b86:                      is epsilon { }
+@else
+dx_pm:                       is fx_pm=0 { }
+dx_pm: "?PM1"                is fx_pm=1 { }
+dx_pm: "?PM2"                is fx_pm=2 { }
+dx_pm: "?PM3"                is fx_pm=3 { }
+dx_b86:                      is fx_86=0 { }
+@endif
+
 pred_exec: "@"^pred_guard      is pred_guard & pred_guard_raw!=7 & pred_guard_neg=0 & vx_ok {
     if (pred_guard == 0) goto inst_next;
 }
