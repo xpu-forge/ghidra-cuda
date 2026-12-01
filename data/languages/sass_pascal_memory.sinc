@@ -71,10 +71,97 @@
 # for the integer/control files.
 # ============================================================================
 
+# Cache operators of LDG / STG, bits [47:46] (probed on every access width,
+# with and without .E): loads "" .CG .CI .CV, stores "" .CG .CS .WT.  They
+# say how the access is cached and do not change what it reads or writes.
+attach names pb_ldcache [ "" ".CG" ".CI" ".CV" ];
+attach names pb_stcache [ "" ".CG" ".CS" ".WT" ];
+
+# Register + offset address.  Over RZ nvdisasm prints the 24-bit offset alone
+# and unsigned ([0xfffff0]), or [RZ]; over any other register Ra+offset with
+# the offset signed ([R16+-0x800000]), or [Ra] for a zero offset.  pb_saddr is
+# a 32-bit shared/local address, pb_gaddr a 64-bit (.E) global one.
+pb_saddr: "[RZ]"  is pb_ra_raw=255 & pb_moffu=0 {
+    local a:4 = 0;
+    export a;
+}
+pb_saddr: "["^pb_ra^"]"  is pb_ra & pb_moffu=0 {
+    local a:4 = pb_ra;
+    export a;
+}
+pb_saddr: "["^pb_moffu^"]"  is pb_ra_raw=255 & pb_moffu {
+    local a:4 = pb_moffu;
+    export a;
+}
+pb_saddr: "["^pb_ra^"+"^pb_moff24^"]"  is pb_ra & pb_moff24 {
+    local a:4 = pb_ra + pb_moff24;
+    export a;
+}
+pb_gaddr: "[RZ]"  is pb_ra_raw=255 & pb_moffu=0 {
+    local a:8 = 0;
+    export a;
+}
+pb_gaddr: "["^pb_ra^"]"  is pb_ra & pb_ra_p & pb_moffu=0 {
+    local a:8 = pb_ra_p;
+    export a;
+}
+pb_gaddr: "["^pb_moffu^"]"  is pb_ra_raw=255 & pb_moffu {
+    local a:8 = pb_moffu;
+    export a;
+}
+pb_gaddr: "["^pb_ra^"+"^pb_moff24^"]"  is pb_ra & pb_ra_p & pb_moff24 {
+    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    export a;
+}
+
+# ATOM address: [Ra], [Ra+off] with a signed 20-bit offset at [47:28], or
+# over RZ the offset alone and unsigned ([0x80018]) or [RZ].
+pb_aaddr: "[RZ]"                    is pb_ra_raw=255 & pb_aoffu=0 { export 0:8; }
+pb_aaddr: "["^pb_aoffu^"]"          is pb_ra_raw=255 & pb_aoffu   { local a:8 = pb_aoffu; export a; }
+pb_aaddr: "["^pb_ra^"]"             is pb_ra & pb_ra_p & pb_aoff=0 { local a:8 = pb_ra_p; export a; }
+pb_aaddr: "["^pb_ra^"+"^pb_aoff^"]" is pb_ra & pb_ra_p & pb_aoff   { local a:8 = pb_ra_p + sext(pb_aoff:4); export a; }
+
+# ATOM.CAS prints the register pair of its compare and swap values as two
+# operands, Rb and the register after it.
+attach variables [ pb_rb1 ] [
+    R1    R2    R3    R4    R5    R6    R7    R8
+    R9    R10   R11   R12   R13   R14   R15   R16
+    R17   R18   R19   R20   R21   R22   R23   R24
+    R25   R26   R27   R28   R29   R30   R31   R32
+    R33   R34   R35   R36   R37   R38   R39   R40
+    R41   R42   R43   R44   R45   R46   R47   R48
+    R49   R50   R51   R52   R53   R54   R55   R56
+    R57   R58   R59   R60   R61   R62   R63   R64
+    R65   R66   R67   R68   R69   R70   R71   R72
+    R73   R74   R75   R76   R77   R78   R79   R80
+    R81   R82   R83   R84   R85   R86   R87   R88
+    R89   R90   R91   R92   R93   R94   R95   R96
+    R97   R98   R99   R100  R101  R102  R103  R104
+    R105  R106  R107  R108  R109  R110  R111  R112
+    R113  R114  R115  R116  R117  R118  R119  R120
+    R121  R122  R123  R124  R125  R126  R127  R128
+    R129  R130  R131  R132  R133  R134  R135  R136
+    R137  R138  R139  R140  R141  R142  R143  R144
+    R145  R146  R147  R148  R149  R150  R151  R152
+    R153  R154  R155  R156  R157  R158  R159  R160
+    R161  R162  R163  R164  R165  R166  R167  R168
+    R169  R170  R171  R172  R173  R174  R175  R176
+    R177  R178  R179  R180  R181  R182  R183  R184
+    R185  R186  R187  R188  R189  R190  R191  R192
+    R193  R194  R195  R196  R197  R198  R199  R200
+    R201  R202  R203  R204  R205  R206  R207  R208
+    R209  R210  R211  R212  R213  R214  R215  R216
+    R217  R218  R219  R220  R221  R222  R223  R224
+    R225  R226  R227  R228  R229  R230  R231  R232
+    R233  R234  R235  R236  R237  R238  R239  R240
+    R241  R242  R243  R244  R245  R246  R247  R248
+    R249  R250  R251  R252  R253  R254  RZ    RZ
+];
+
 # ----------------------------------------------------------------------------
 # LDG - global memory load
 # ----------------------------------------------------------------------------
-:"LDG"^".E" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -82,15 +169,15 @@
     pb_rd = *[global]:4 a;
 }
 
-:"LDG"^".E" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED4 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     pb_rd = *[global]:4 a;
 }
 
-:"LDG"^".E.64" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".64" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
     build pb_pred_exec;
@@ -98,15 +185,15 @@
     pb_rd_p = *[global]:8 a;
 }
 
-:"LDG"^".E.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".64" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED5 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     pb_rd_p = *[global]:8 a;
 }
 
-:"LDG"^".E.128" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".128" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
     build pb_pred_exec;
@@ -114,18 +201,18 @@
     pb_rd_q = *[global]:16 a;
 }
 
-:"LDG"^".E.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".128" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED6 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     pb_rd_q = *[global]:16 a;
 }
 
 # ----------------------------------------------------------------------------
 # STG - global memory store
 # ----------------------------------------------------------------------------
-:"STG"^".E" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -133,15 +220,15 @@
     *[global]:4 a = pb_rd;
 }
 
-:"STG"^".E" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEEDC & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:4 a = pb_rd;
 }
 
-:"STG"^".E.64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
     build pb_pred_exec;
@@ -149,15 +236,15 @@
     *[global]:8 a = pb_rd_p;
 }
 
-:"STG"^".E.64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".64" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEEDD & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:8 a = pb_rd_p;
 }
 
-:"STG"^".E.128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
     build pb_pred_exec;
@@ -165,11 +252,11 @@
     *[global]:16 a = pb_rd_q;
 }
 
-:"STG"^".E.128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".128" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEEDE & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:16 a = pb_rd_q;
 }
 
@@ -187,11 +274,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.32" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.32" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF4C & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd = *[shared]:4 a;
 }
 @endif
@@ -209,11 +296,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.64" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF4D & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd_p = *[shared]:8 a;
 }
 @endif
@@ -231,22 +318,22 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.128" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF4E & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd_q = *[shared]:16 a;
 }
 @endif
 
 # ----------------------------------------------------------------------------
 # STS - shared memory store
+# Bits [47:44] are not read by STS (nvdisasm prints the same text for any value).
 # ----------------------------------------------------------------------------
-@ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:STS [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24=0
+:STS [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_moff24=0
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
@@ -255,25 +342,22 @@
 }
 @endif
 @endif
-@endif
 
-@ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:STS [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5C & pb_u_bit=0 & pb_moff24
+:STS pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF5C & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:4 a = pb_rd;
 }
 @endif
 @endif
-@endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24=0
+:"STS"^".64" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_p
 {
     build pb_pred_exec;
@@ -284,18 +368,18 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5D & pb_u_bit=0 & pb_moff24
+:"STS"^".64" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF5D & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:8 a = pb_rd_p;
 }
 @endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_u_bit=0 & pb_moff24=0
+:"STS"^".128" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_moff24=0
                               & pb_rd & pb_ra & pb_rd_q
 {
     build pb_pred_exec;
@@ -306,11 +390,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5E & pb_u_bit=0 & pb_moff24
+:"STS"^".128" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF5E & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:16 a = pb_rd_q;
 }
 @endif
@@ -335,11 +419,11 @@
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:LDL pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24
+:LDL pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF44 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd = *[local]:4 a;
 }
 @endif
@@ -354,11 +438,11 @@
     pb_rd_p = *[local]:8 a;
 }
 
-:"LDL"^".64" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF45 & pb_u_bit=0 & pb_moff24
+:"LDL"^".64" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF45 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd_p = *[local]:8 a;
 }
 
@@ -370,11 +454,11 @@
     pb_rd_q = *[local]:16 a;
 }
 
-:"LDL"^".128" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF46 & pb_u_bit=0 & pb_moff24
+:"LDL"^".128" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF46 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     pb_rd_q = *[local]:16 a;
 }
 
@@ -398,11 +482,11 @@
 @ifndef GEN_SM50
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:STL [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24
+:STL pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF54 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:4 a = pb_rd;
 }
 @endif
@@ -418,11 +502,11 @@
 }
 
 @ifndef GEN_SM60
-:"STL"^".64" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24
+:"STL"^".64" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF55 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_p
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:8 a = pb_rd_p;
 }
 @endif
@@ -435,11 +519,11 @@
     *[local]:16 a = pb_rd_q;
 }
 
-:"STL"^".128" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF56 & pb_u_bit=0 & pb_moff24
+:"STL"^".128" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF56 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra & pb_rd_q
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:16 a = pb_rd_q;
 }
 
@@ -466,7 +550,7 @@
 # global goes through the 64-bit register pair, shared and local through the
 # 32-bit register, matching their 4-byte address spaces.
 
-:"LDG"^".E.U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".U8" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -475,16 +559,16 @@
     pb_rd = zext(v);
 }
 
-:"LDG"^".E.U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".U8" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED0 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     local v:1 = *[global]:1 a;
     pb_rd = zext(v);
 }
 
-:"LDG"^".E.S8" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".S8" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -493,16 +577,16 @@
     pb_rd = sext(v);
 }
 
-:"LDG"^".E.S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".S8" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED1 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     local v:1 = *[global]:1 a;
     pb_rd = sext(v);
 }
 
-:"LDG"^".E.U16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".U16" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -511,16 +595,16 @@
     pb_rd = zext(v);
 }
 
-:"LDG"^".E.U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".U16" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED2 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     local v:2 = *[global]:2 a;
     pb_rd = zext(v);
 }
 
-:"LDG"^".E.S16" pb_rd, [pb_ra]  is pb_pred_exec & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24=0
+:"LDG"^".E"^pb_ldcache^".S16" pb_rd, [pb_ra]  is pb_pred_exec & pb_ldcache & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -529,16 +613,16 @@
     pb_rd = sext(v);
 }
 
-:"LDG"^".E.S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24
+:"LDG"^".E"^pb_ldcache^".S16" pb_rd, pb_gaddr  is pb_pred_exec & pb_ldcache & pb_gaddr & pb_op=0xEED3 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     local v:2 = *[global]:2 a;
     pb_rd = sext(v);
 }
 
-:"STG"^".E.U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".U8" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -546,15 +630,15 @@
     *[global]:1 a = pb_rd:1;
 }
 
-:"STG"^".E.U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".U8" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEED8 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:1 a = pb_rd:1;
 }
 
-:"STG"^".E.S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".S8" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -562,15 +646,15 @@
     *[global]:1 a = pb_rd:1;
 }
 
-:"STG"^".E.S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".S8" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEED9 & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:1 a = pb_rd:1;
 }
 
-:"STG"^".E.U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".U16" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -578,15 +662,15 @@
     *[global]:2 a = pb_rd:2;
 }
 
-:"STG"^".E.U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".U16" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEEDA & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:2 a = pb_rd:2;
 }
 
-:"STG"^".E.S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24=0
+:"STG"^".E"^pb_stcache^".S16" [pb_ra], pb_rd  is pb_pred_exec & pb_stcache & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24=0
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
@@ -594,11 +678,11 @@
     *[global]:2 a = pb_rd:2;
 }
 
-:"STG"^".E.S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24
+:"STG"^".E"^pb_stcache^".S16" pb_gaddr, pb_rd  is pb_pred_exec & pb_stcache & pb_gaddr & pb_op=0xEEDB & pb_e_bit=1 & pb_moff24
                               & pb_rd & pb_ra & pb_ra_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p + sext(pb_moff24:4);
+    local a:8 = pb_gaddr;
     *[global]:2 a = pb_rd:2;
 }
 
@@ -616,11 +700,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF48 & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.U8" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF48 & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:1 = *[shared]:1 a;
     pb_rd = zext(v);
 }
@@ -640,11 +724,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF49 & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.S8" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF49 & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:1 = *[shared]:1 a;
     pb_rd = sext(v);
 }
@@ -664,11 +748,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4A & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.U16" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF4A & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:2 = *[shared]:2 a;
     pb_rd = zext(v);
 }
@@ -688,11 +772,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"LDS"^".U.S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF4B & pb_u_bit=1 & pb_moff24
+:"LDS"^".U.S16" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF4B & pb_u_bit=1 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:2 = *[shared]:2 a;
     pb_rd = sext(v);
 }
@@ -700,7 +784,7 @@
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_u_bit=0 & pb_moff24=0
+:"STS"^".U8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_moff24=0
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
@@ -711,18 +795,18 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF58 & pb_u_bit=0 & pb_moff24
+:"STS"^".U8" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF58 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:1 a = pb_rd:1;
 }
 @endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_u_bit=0 & pb_moff24=0
+:"STS"^".S8" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_moff24=0
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
@@ -733,18 +817,18 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF59 & pb_u_bit=0 & pb_moff24
+:"STS"^".S8" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF59 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:1 a = pb_rd:1;
 }
 @endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_u_bit=0 & pb_moff24=0
+:"STS"^".U16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_moff24=0
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
@@ -755,18 +839,18 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5A & pb_u_bit=0 & pb_moff24
+:"STS"^".U16" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF5A & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:2 a = pb_rd:2;
 }
 @endif
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"STS"^".S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_u_bit=0 & pb_moff24=0
+:"STS"^".S16" [pb_ra], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_moff24=0
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
@@ -777,11 +861,11 @@
 @endif
 
 @ifndef GEN_SM60
-:"STS"^".S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF5B & pb_u_bit=0 & pb_moff24
+:"STS"^".S16" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF5B & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[shared]:2 a = pb_rd:2;
 }
 @endif
@@ -795,11 +879,11 @@
     pb_rd = zext(v);
 }
 
-:"LDL"^".U8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF40 & pb_u_bit=0 & pb_moff24
+:"LDL"^".U8" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF40 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:1 = *[local]:1 a;
     pb_rd = zext(v);
 }
@@ -813,11 +897,11 @@
     pb_rd = sext(v);
 }
 
-:"LDL"^".S8" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF41 & pb_u_bit=0 & pb_moff24
+:"LDL"^".S8" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF41 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:1 = *[local]:1 a;
     pb_rd = sext(v);
 }
@@ -831,11 +915,11 @@
     pb_rd = zext(v);
 }
 
-:"LDL"^".U16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF42 & pb_u_bit=0 & pb_moff24
+:"LDL"^".U16" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF42 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:2 = *[local]:2 a;
     pb_rd = zext(v);
 }
@@ -849,11 +933,11 @@
     pb_rd = sext(v);
 }
 
-:"LDL"^".S16" pb_rd, [pb_ra + pb_moff24]  is pb_pred_exec & pb_op=0xEF43 & pb_u_bit=0 & pb_moff24
+:"LDL"^".S16" pb_rd, pb_saddr  is pb_pred_exec & pb_saddr & pb_op=0xEF43 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     local v:2 = *[local]:2 a;
     pb_rd = sext(v);
 }
@@ -866,11 +950,11 @@
     *[local]:1 a = pb_rd:1;
 }
 
-:"STL"^".U8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF50 & pb_u_bit=0 & pb_moff24
+:"STL"^".U8" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF50 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:1 a = pb_rd:1;
 }
 
@@ -882,11 +966,11 @@
     *[local]:1 a = pb_rd:1;
 }
 
-:"STL"^".S8" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF51 & pb_u_bit=0 & pb_moff24
+:"STL"^".S8" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF51 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:1 a = pb_rd:1;
 }
 
@@ -898,11 +982,11 @@
     *[local]:2 a = pb_rd:2;
 }
 
-:"STL"^".U16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF52 & pb_u_bit=0 & pb_moff24
+:"STL"^".U16" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF52 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:2 a = pb_rd:2;
 }
 
@@ -914,11 +998,11 @@
     *[local]:2 a = pb_rd:2;
 }
 
-:"STL"^".S16" [pb_ra + pb_moff24], pb_rd  is pb_pred_exec & pb_op=0xEF53 & pb_u_bit=0 & pb_moff24
+:"STL"^".S16" pb_saddr, pb_rd  is pb_pred_exec & pb_saddr & pb_op=0xEF53 & pb_u_bit=0 & pb_moff24
                               & pb_rd & pb_ra
 {
     build pb_pred_exec;
-    local a:4 = pb_ra + pb_moff24;
+    local a:4 = pb_saddr;
     *[local]:2 a = pb_rd:2;
 }
 
@@ -1071,22 +1155,22 @@
 # second source is the register pair starting at Rb (nvdisasm prints it as
 # "R2, R3"), but which half is the comparand and which the swap value is not
 # established from the single instance available, so no store is claimed.
-:"ATOM.E.EXCH" pb_rd, [pb_ra], pb_rb  is pb_pred_exec & pb_op=0xED81
-                              & pb_rd & pb_ra & pb_rb & pb_ra_p
+:"ATOM.E.EXCH" pb_rd, pb_aaddr, pb_rb  is pb_pred_exec & pb_op=0xED81
+                              & pb_rd & pb_aaddr & pb_rb
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p;
+    local a:8 = pb_aaddr;
     pb_rd = *[global]:4 a;
     *[global]:4 a = pb_rb;
 }
 
 @ifndef GEN_SM52
 @ifndef GEN_SM60
-:"ATOM.E.CAS" pb_rd, [pb_ra], pb_rb  is pb_pred_exec & pb_op=0xEEF1
-                              & pb_rd & pb_ra & pb_rb & pb_ra_p & pb_rb_p
+:"ATOM.E.CAS" pb_rd, pb_aaddr, pb_rb, pb_rb1  is pb_pred_exec & pb_op=0xEEF1
+                              & pb_rd & pb_aaddr & pb_rb & pb_rb1 & pb_rb_p
 {
     build pb_pred_exec;
-    local a:8 = pb_ra_p;
+    local a:8 = pb_aaddr;
     pb_rd = AtomicCAS(a, pb_rb_p);
 }
 @endif

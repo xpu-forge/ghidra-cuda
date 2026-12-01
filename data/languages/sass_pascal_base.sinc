@@ -170,6 +170,8 @@ define token instr64(64)
 @ifdef GEN_SM50
 @include "sass_gen_sm50_fields.sinc"
 @endif
+    # fields of the constructors in sass_pascal_fix.sinc
+@include "sass_pascal_fix_fields.sinc"
     op_top      = (60,63)        # Top 4 bits — zero for control words
     op_full     = (48,63)        # 16-bit opcode (top of instruction word)
 
@@ -204,6 +206,7 @@ define token instr64(64)
     # Constant-buffer encoding for cbuf-source variants
     cbuf_bank   = (34,38)
     cbuf_offset = (20,33)
+    cbuf_soff   = (20,33) signed # the same offset, signed (as nvdisasm prints it)
 
     # Branch immediate (PC-relative offset, 24 bits)
     branch_imm  = (20,43) signed
@@ -314,6 +317,7 @@ define token instr64(64)
     e_cvt_abs   = (49,49)        # |source|
     e_cvt_bsel  = (41,42)        # I2I source byte select (.B1 .B2 .B3)
     p_isetp_x   = (43,43)        # ISETP/ISET .X (extended compare)
+    p_iset_bf   = (44,44)        # ISET .BF (true is 1.0f, not all ones)
     e_cvt_cc    = (47,47)        # I2I writes the condition code (Rd.CC)
 
     e_sr        = (20,27)        # S2R special-register index

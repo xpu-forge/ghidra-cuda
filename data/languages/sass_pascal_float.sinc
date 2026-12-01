@@ -91,6 +91,7 @@ define token pinstr64b(64)
     pb_pred_neg  = (19,19)
     pb_cb_off    = (20,33)       # ALU const-bank operand: word offset
     pb_cb_bank   = (34,38)       #                         bank index
+    pb_cb_soff   = (20,33) signed #                         word offset, signed
     pb_fimm19    = (20,38)       # FP64 immediate: bits [62:44] of the double
     pb_moff24    = (20,43) signed  # LDG/STG/LDS/STS/LDL/STL byte offset
     pb_red_type  = (20,22)       # RED data type
@@ -100,6 +101,13 @@ define token pinstr64b(64)
     pb_e_bit     = (45,45)       # LDG/STG ".E" (64-bit address) modifier
     pb_ldc_off   = (20,35)       # LDC immediate offset
     pb_ldc_bank  = (36,40)       # LDC constant bank
+    pb_ra_raw    = (8,15)        # address register number, unattached (255 = RZ)
+    pb_moffu     = (20,43)       # memory offset as printed after an RZ base
+    pb_ldcache   = (46,47)       # LDG cache operator: "" .CG .CI .CV
+    pb_stcache   = (46,47)       # STG cache operator: "" .CG .CS .WT
+    pb_aoff      = (28,47) signed # ATOM byte offset
+    pb_aoffu     = (28,47)       # the same, as printed after an RZ base
+    pb_rb1       = (20,27)       # the register after Rb (second CAS operand)
 
     # --- Pascal float compare and select fields ---
     # Compare / select / min-max family (FSETP, DSETP, FSET, DSET, DMNMX) and
@@ -322,7 +330,8 @@ pb_pred_exec: "@!PT"        is pb_pred_raw=7 & pb_pred_neg=1 { goto inst_next; }
 # The synthetic constmem address is bank*0x10000 + byte_offset, which keeps
 # bank 0 (the kernel-parameter bank, the only one the cubin loader maps)
 # at its real address.
-pb_cboff: val       is pb_cb_off  [ val = pb_cb_off * 4; ] { export *[const]:4 val; }
+# printed signed, as nvdisasm does (c[0x2][-0x7fcc])
+pb_cboff: val       is pb_cb_soff  [ val = pb_cb_soff * 4; ] { export *[const]:4 val; }
 
 pb_cb64: "c["^pb_cb_bank^"]["^pb_cboff^"]"   is pb_cb_bank & pb_cb_off & pb_cboff {
     local a:4 = pb_cb_bank * 0x10000 + pb_cb_off * 4;
@@ -879,7 +888,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 @endif
 @endif
 
-:DFMA pb_rd, pb_ra, "-"^pb_dimm, pb_rc  is pb_pred_exec & pb_op=0x3671
+:DFMA pb_rd, pb_ra, pb_dimm^".NEG", pb_rc  is pb_pred_exec & pb_op=0x3671
                               & pb_rd & pb_ra & pb_dimm & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
 {
@@ -907,7 +916,7 @@ pb_dimm: val  is pb_fimm19  [ val = pb_fimm19 << 44; ] { export *[const]:8 val; 
 @endif
 @endif
 
-:DFMA pb_rd, pb_ra, "-"^pb_dimm, "-"^pb_rc  is pb_pred_exec & pb_op=0x3673
+:DFMA pb_rd, pb_ra, pb_dimm^".NEG", "-"^pb_rc  is pb_pred_exec & pb_op=0x3673
                               & pb_rd & pb_ra & pb_dimm & pb_rc
                               & pb_rd_p & pb_ra_p & pb_rc_p
 {
@@ -980,17 +989,8 @@ pd_mufu:            is pd_mufu_op>8 { }
 # F2I, because it uses the same [15:8] width/sign byte and the same [40:39]
 # rounding field.
 
-# ============================================================================
-# HFMA2 - FP16x2 FMA (sm_60 only) - UNVERIFIED
-# ============================================================================
-# Opcode inherited from the previous revision of this file; no HFMA2 appears
-# in any cubin available here, so the opcode value is unconfirmed. Operand
-# positions follow the verified Pascal layout.
-:HFMA2 pb_rd, pb_ra, pb_rb, pb_rc  is pb_pred_exec & pb_op=0x5D00 & pb_rd & pb_ra & pb_rb & pb_rc
-{
-    build pb_pred_exec;
-    pb_rd = Hfma2Op(pb_ra, pb_rb, pb_rc);
-}
+# HFMA2 and the other packed-half instructions are decoded in
+# sass_pascal_fix.sinc.
 
 
 # ============================================================================
@@ -2199,9 +2199,11 @@ pd_fabc: "-|"^pd_cb32^"|"    is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_cb32 { loca
 
 
 pd_fabi: pd_fimm32           is pd_fadd_negb=0 & pd_fadd_absb=0 & pd_fimm32 { export pd_fimm32; }
-pd_fabi: "|"^pd_fimm32^"|"   is pd_fadd_negb=0 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = abs(pd_fimm32); export v; }
-pd_fabi: "-"^pd_fimm32       is pd_fadd_negb=1 & pd_fadd_absb=0 & pd_fimm32 { local v:4 = f- pd_fimm32; export v; }
-pd_fabi: "-|"^pd_fimm32^"|"  is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = f- abs(pd_fimm32); export v; }
+# nvdisasm prints an immediate's negate and absolute value as suffixes:
+# 2.5.NEG, 2.5.ABS, 2.5.NEG.ABS (and the sign bit [56] as a leading "-").
+pd_fabi: pd_fimm32^".ABS"    is pd_fadd_negb=0 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = abs(pd_fimm32); export v; }
+pd_fabi: pd_fimm32^".NEG"   is pd_fadd_negb=1 & pd_fadd_absb=0 & pd_fimm32 { local v:4 = f- pd_fimm32; export v; }
+pd_fabi: pd_fimm32^".NEG.ABS" is pd_fadd_negb=1 & pd_fadd_absb=1 & pd_fimm32 { local v:4 = f- abs(pd_fimm32); export v; }
 
 # F2I / conversion descriptor display.
 pd_cvftz:          is pd_cv_ftz=0 { }
@@ -2378,7 +2380,7 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local a:4 = f- pb_rc;
     pb_rd = (pb_ra f* m) f+ a;
 }
-:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_fimm32, pb_rc
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32^".NEG", pb_rc
         is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=1 & pd_ffma_negc=0 & pd_ffz & pd_frnd
          & pb_rd & pb_ra & pd_fimm32 & pb_rc
@@ -2389,7 +2391,7 @@ pd_cvs64: pd_cvm64  is pd_cv_rnd=3 & pd_cvm64 { export pd_cvm64; }
     local a:4 = pb_rc;
     pb_rd = (pb_ra f* m) f+ a;
 }
-:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, "-"^pd_fimm32, "-"^pb_rc
+:"FFMA"^pd_ffz^pd_frnd pb_rd, pb_ra, pd_fimm32^".NEG", "-"^pb_rc
         is pb_pred_exec & pd_op5763=0x19 & pd_op55=1 & pd_op54=0 & pd_ffma_sat=0
          & pd_ffma_negb=1 & pd_ffma_negc=1 & pd_ffz & pd_frnd
          & pb_rd & pb_ra & pd_fimm32 & pb_rc

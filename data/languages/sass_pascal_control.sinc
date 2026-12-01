@@ -173,11 +173,8 @@ p_calltgt: tgt    is branch_imm    [ tgt = inst_next + branch_imm; ]
 # ============================================================================
 # DEPBAR — Dependency Barrier
 # ============================================================================
-:DEPBAR           is pred_exec & op_full=0xF000
-{
-    build pred_exec;
-    DepBarrier();
-}
+# (0xF000 is not DEPBAR: nvdisasm refuses every word with that opcode; DEPBAR
+#  is 0xF0F0, decoded below and in the generated layer.)
 
 # ============================================================================
 # MEMBAR — Memory Barrier
