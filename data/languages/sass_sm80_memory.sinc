@@ -430,9 +430,20 @@ r_desc: "desc["^ureg_hi^"]"    is mem_a64=3 & ureg_hi   { }
 # out as the literal `red_mn.E.ADD.STRONG.GPU` on every reduction.
 red_g: "G"  is epsilon { }
 @else
-g_desc:   is epsilon { }
-g_descs:  is epsilon { }
-r_desc:   is epsilon { }
+# Ampere: bit 101 turns the uniform register of a global access without an
+# addend (bit 76 set) into a descriptor, `desc[URn][Ra.64]`.
+g_desc:                        is fx_desc=0                       { }
+g_desc:                        is fx_desc=1 & mem_gur=0           { }
+g_desc: "desc["^ureg_s2^"]"    is fx_desc=1 & mem_gur=1 & ureg_s2 { }
+g_descs:                       is fx_desc=0                       { }
+g_descs:                       is fx_desc=1 & mem_gur=0           { }
+g_descs: "desc["^ureg_hi^"]"   is fx_desc=1 & mem_gur=1 & ureg_hi { }
+# RED on Ampere: the same bit 101 makes the register-pair form's uniform
+# register a descriptor when it is not an addend (bit 71 set).
+r_desc:                        is fx_desc=0                                  { }
+r_desc:                        is fx_desc=1 & mem_ra64=0                     { }
+r_desc:                        is fx_desc=1 & mem_ra64=1 & p3m_mem_ur_off=0  { }
+r_desc: "desc["^ureg_hi^"]"    is fx_desc=1 & mem_ra64=1 & p3m_mem_ur_off=1 & ureg_hi { }
 red_g:      is epsilon { }
 @endif
 
@@ -518,7 +529,10 @@ g_addrs: g_descs^"["^addr64^g_urh^mem_disp^"]"  is g_descs & addr64 & g_urh & me
 # Rendering it on the Ampere and Hopper encodings would invent an address term
 # that is not in the effective address, which is worse than omitting the
 # descriptor, so the address is base + displacement only.
-r_base: addr64        is mem_ra64=1 & addr64   { export addr64; }
+r_base: addr64        is mem_a64=3 & addr64    { export addr64; }
+# [91:90] = 2: a 32-bit register base, zero-extended (`Ra.U32`); refused
+# without the uniform addend (bit 71 clear)
+r_base: rs1^".U32"    is mem_a64=2 & p3m_mem_ur_off=0 & rs1 { local v:8 = zext(rs1); export v; }
 r_base: rs1           is mem_ra64=0 & rs1      { local v:8 = zext(rs1); export v; }
 
 # The uniform-register addend, bits [69:64], enabled by bit 71 going LOW --
@@ -909,7 +923,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     rd = zext(*[global]:1 g_addr);
 }
 
-@ifndef GEN_SM80
 :"LDG.E"^mem_evd^mem_ltcd^".S8"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
                               pred_exec & op_full=0x981 & mem_width=1 & mem_e=1 & mem_a64=3
@@ -919,7 +932,6 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     build pred_exec;
     rd = sext(*[global]:1 g_addr);
 }
-@endif
 
 :"LDG.E"^mem_evd^mem_ltcd^".U16"^r2m_seml g_pdout rd, g_addr mem_psd
         is mem_evd & mem_ltcd & mem_psd & g_pdout &
@@ -975,7 +987,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # STG.E -- opcode 0x986 -- global store (Ampere/Hopper/Blackwell spelling)
 # --------------------------------------------------------------------------
 
-:"STG.E.U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=0 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_evd & mem_width=0 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -984,7 +996,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"STG.E.S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=1 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_evd & mem_width=1 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -993,7 +1005,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"STG.E.U16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=2 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".U16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_evd & mem_width=2 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1002,7 +1014,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"STG.E.S16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=3 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".S16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_evd & mem_width=3 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1011,7 +1023,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"STG.E"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_width=4 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^""^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x986 & mem_evd & mem_width=4 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1019,7 +1031,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     *[global]:4 g_addrs = rs2;
 }
 
-:"STG.E.64"^r2m_sems g_addrs, rs2_64  is pred_exec & op_full=0x986 & mem_width=5 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".64"^r2m_sems g_addrs, rs2_64  is pred_exec & op_full=0x986 & mem_evd & mem_width=5 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2_64
                               & r2m_sems
 {
@@ -1027,7 +1039,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     *[global]:8 g_addrs = rs2_64;
 }
 
-:"STG.E.128"^r2m_sems g_addrs, rs2_128  is pred_exec & op_full=0x986 & mem_width=6 & mem_e=1 & mem_a64=3
+:"STG.E"^mem_evd^".128"^r2m_sems g_addrs, rs2_128  is pred_exec & op_full=0x986 & mem_evd & mem_width=6 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2_128
                               & r2m_sems
 {
@@ -1105,7 +1117,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # ST.E -- opcode 0x985 -- generic store; the generic window is modelled as global
 # --------------------------------------------------------------------------
 
-:"ST.E.U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=0 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^".U8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_evd & mem_width=0 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1114,7 +1126,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"ST.E.S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=1 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^".S8"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_evd & mem_width=1 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1123,8 +1135,16 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
+:"ST.E"^mem_evd^".U16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_evd & mem_width=2 & mem_e=1 & mem_a64=3
+                              & g_addrs & rs2
+                              & r2m_sems
+{
+    build pred_exec;
+    *[global]:2 g_addrs = rs2:2;
+}
+
 @ifndef GEN_SM80
-:"ST.E.U16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=2 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^".S16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_evd & mem_width=3 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1133,17 +1153,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM80
-:"ST.E.S16"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=3 & mem_e=1 & mem_a64=3
-                              & g_addrs & rs2
-                              & r2m_sems
-{
-    build pred_exec;
-    *[global]:2 g_addrs = rs2:2;
-}
-@endif
-
-:"ST.E"^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_width=4 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^""^r2m_sems g_addrs, rs2  is pred_exec & op_full=0x985 & mem_evd & mem_width=4 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2
                               & r2m_sems
 {
@@ -1151,25 +1161,21 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     *[global]:4 g_addrs = rs2;
 }
 
-@ifndef GEN_SM80
-:"ST.E.64"^r2m_sems g_addrs, rs2_64  is pred_exec & op_full=0x985 & mem_width=5 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^".64"^r2m_sems g_addrs, rs2_64  is pred_exec & op_full=0x985 & mem_evd & mem_width=5 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2_64
                               & r2m_sems
 {
     build pred_exec;
     *[global]:8 g_addrs = rs2_64;
 }
-@endif
 
-@ifndef GEN_SM80
-:"ST.E.128"^r2m_sems g_addrs, rs2_128  is pred_exec & op_full=0x985 & mem_width=6 & mem_e=1 & mem_a64=3
+:"ST.E"^mem_evd^".128"^r2m_sems g_addrs, rs2_128  is pred_exec & op_full=0x985 & mem_evd & mem_width=6 & mem_e=1 & mem_a64=3
                               & g_addrs & rs2_128
                               & r2m_sems
 {
     build pred_exec;
     *[global]:16 g_addrs = rs2_128;
 }
-@endif
 
 # --------------------------------------------------------------------------
 # LDS -- opcode 0x984 -- shared-memory load
@@ -1708,7 +1714,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 # base (`RED.E.MIN.S32... [R6], R9`), which the r_base sub-table covers.
 # Each operation gets its own p-code op so a MAX is never an ADD downstream.
 
-:"RED"^red_g^".E.ADD"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1717,7 +1723,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1726,28 +1732,24 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
     build pred_exec;
     AtomicAdd(r_addr, rs2_64);
 }
-@endif
 
-@ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
     build pred_exec;
     AtomicAdd(r_addr, rs2);
 }
-@endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1757,7 +1759,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1766,17 +1768,15 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM80
-:"RED"^red_g^".E.ADD.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.ADD"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=0 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
     build pred_exec;
     AtomicAdd(r_addr, rs2_64);
 }
-@endif
 
-:"RED"^red_g^".E.MIN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1784,7 +1784,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     AtomicMin(r_addr, rs2);
 }
 
-:"RED"^red_g^".E.MIN.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1793,7 +1793,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MIN.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1803,7 +1803,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MIN.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1813,7 +1813,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MIN.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1823,7 +1823,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MIN.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1833,7 +1833,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MIN.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MIN"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=1 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1842,7 +1842,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.MAX"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1850,7 +1850,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
     AtomicMax(r_addr, rs2);
 }
 
-:"RED"^red_g^".E.MAX.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1859,7 +1859,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MAX.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1869,7 +1869,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MAX.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1879,7 +1879,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MAX.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1888,18 +1888,16 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-@ifndef GEN_SM80
-:"RED"^red_g^".E.MAX.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
     build pred_exec;
     AtomicMax(r_addr, rs2_64);
 }
-@endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.MAX.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.MAX"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=2 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1908,7 +1906,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.INC"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1917,7 +1915,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1927,7 +1925,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1937,7 +1935,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1947,7 +1945,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1957,7 +1955,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1967,7 +1965,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.INC.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.INC"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=3 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -1976,7 +1974,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.DEC"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1985,7 +1983,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -1995,7 +1993,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2005,7 +2003,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2015,7 +2013,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2025,7 +2023,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2035,7 +2033,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.DEC.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.DEC"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=4 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2044,7 +2042,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.AND"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2053,7 +2051,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2063,7 +2061,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2073,7 +2071,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2083,7 +2081,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2093,7 +2091,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2103,7 +2101,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.AND.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.AND"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=5 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2112,7 +2110,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.OR"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2121,7 +2119,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2131,7 +2129,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2141,7 +2139,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2151,7 +2149,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2161,7 +2159,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2171,7 +2169,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.OR.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.OR"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=6 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2180,7 +2178,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 @endif
 
-:"RED"^red_g^".E.XOR"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^""^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=0 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2189,7 +2187,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 }
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".S32"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=1 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2199,7 +2197,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=2 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2209,7 +2207,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".F32.FTZ.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=3 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2219,7 +2217,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".F16x2.RN"^r2m_sems r_addr, rs2  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=4 & r_addr & rs2
                               & red_g & r2m_sems
 {
@@ -2229,7 +2227,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".S64"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=5 & r_addr & rs2_64
                               & red_g & r2m_sems
 {
@@ -2239,7 +2237,7 @@ p3m_taddr: "["^rs1^mem_disp^"]"  is rs1 & rs1_raw & mem_disp
 @endif
 
 @ifndef GEN_SM80
-:"RED"^red_g^".E.XOR.F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_e=1
+:"RED"^red_g^".E.XOR"^mem_evd^".F64.RN"^r2m_sems r_addr, rs2_64  is pred_exec & op_full=0x98E & mem_evd & mem_e=1
                               & red_op=7 & red_type=6 & r_addr & rs2_64
                               & red_g & r2m_sems
 {

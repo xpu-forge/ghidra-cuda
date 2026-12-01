@@ -1,0 +1,235 @@
+# Ampere (sm_80/86/89) constructors that the generated layer does not cover.
+
+# ----------------------------------------------------------------------------
+# DEPBAR with a scoreboard set (opcode 0x91A)
+# ----------------------------------------------------------------------------
+# Bits [37:32] are a set of scoreboards to wait on; nvdisasm lists the set bits
+# from high to low as `{5,4,...}` after the other operands. Bit 47 selects the
+# `.LE SBn, count` form (scoreboard [46:44], SB0-SB5 only; count [43:38]).
+
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=0 { export 0:1; }
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=1 { export 1:1; }
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=2 { export 2:1; }
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=3 { export 3:1; }
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=4 { export 4:1; }
+dx_sb: r2x_depbar_sb is r2x_depbar_sb & r2x_depbar_sbn=5 { export 5:1; }
+dx_dset: "{0}" is r2x_depbar_set=1 { export 1:1; }
+dx_dset: "{1}" is r2x_depbar_set=2 { export 2:1; }
+dx_dset: "{1,0}" is r2x_depbar_set=3 { export 3:1; }
+dx_dset: "{2}" is r2x_depbar_set=4 { export 4:1; }
+dx_dset: "{2,0}" is r2x_depbar_set=5 { export 5:1; }
+dx_dset: "{2,1}" is r2x_depbar_set=6 { export 6:1; }
+dx_dset: "{2,1,0}" is r2x_depbar_set=7 { export 7:1; }
+dx_dset: "{3}" is r2x_depbar_set=8 { export 8:1; }
+dx_dset: "{3,0}" is r2x_depbar_set=9 { export 9:1; }
+dx_dset: "{3,1}" is r2x_depbar_set=10 { export 10:1; }
+dx_dset: "{3,1,0}" is r2x_depbar_set=11 { export 11:1; }
+dx_dset: "{3,2}" is r2x_depbar_set=12 { export 12:1; }
+dx_dset: "{3,2,0}" is r2x_depbar_set=13 { export 13:1; }
+dx_dset: "{3,2,1}" is r2x_depbar_set=14 { export 14:1; }
+dx_dset: "{3,2,1,0}" is r2x_depbar_set=15 { export 15:1; }
+dx_dset: "{4}" is r2x_depbar_set=16 { export 16:1; }
+dx_dset: "{4,0}" is r2x_depbar_set=17 { export 17:1; }
+dx_dset: "{4,1}" is r2x_depbar_set=18 { export 18:1; }
+dx_dset: "{4,1,0}" is r2x_depbar_set=19 { export 19:1; }
+dx_dset: "{4,2}" is r2x_depbar_set=20 { export 20:1; }
+dx_dset: "{4,2,0}" is r2x_depbar_set=21 { export 21:1; }
+dx_dset: "{4,2,1}" is r2x_depbar_set=22 { export 22:1; }
+dx_dset: "{4,2,1,0}" is r2x_depbar_set=23 { export 23:1; }
+dx_dset: "{4,3}" is r2x_depbar_set=24 { export 24:1; }
+dx_dset: "{4,3,0}" is r2x_depbar_set=25 { export 25:1; }
+dx_dset: "{4,3,1}" is r2x_depbar_set=26 { export 26:1; }
+dx_dset: "{4,3,1,0}" is r2x_depbar_set=27 { export 27:1; }
+dx_dset: "{4,3,2}" is r2x_depbar_set=28 { export 28:1; }
+dx_dset: "{4,3,2,0}" is r2x_depbar_set=29 { export 29:1; }
+dx_dset: "{4,3,2,1}" is r2x_depbar_set=30 { export 30:1; }
+dx_dset: "{4,3,2,1,0}" is r2x_depbar_set=31 { export 31:1; }
+dx_dset: "{5}" is r2x_depbar_set=32 { export 32:1; }
+dx_dset: "{5,0}" is r2x_depbar_set=33 { export 33:1; }
+dx_dset: "{5,1}" is r2x_depbar_set=34 { export 34:1; }
+dx_dset: "{5,1,0}" is r2x_depbar_set=35 { export 35:1; }
+dx_dset: "{5,2}" is r2x_depbar_set=36 { export 36:1; }
+dx_dset: "{5,2,0}" is r2x_depbar_set=37 { export 37:1; }
+dx_dset: "{5,2,1}" is r2x_depbar_set=38 { export 38:1; }
+dx_dset: "{5,2,1,0}" is r2x_depbar_set=39 { export 39:1; }
+dx_dset: "{5,3}" is r2x_depbar_set=40 { export 40:1; }
+dx_dset: "{5,3,0}" is r2x_depbar_set=41 { export 41:1; }
+dx_dset: "{5,3,1}" is r2x_depbar_set=42 { export 42:1; }
+dx_dset: "{5,3,1,0}" is r2x_depbar_set=43 { export 43:1; }
+dx_dset: "{5,3,2}" is r2x_depbar_set=44 { export 44:1; }
+dx_dset: "{5,3,2,0}" is r2x_depbar_set=45 { export 45:1; }
+dx_dset: "{5,3,2,1}" is r2x_depbar_set=46 { export 46:1; }
+dx_dset: "{5,3,2,1,0}" is r2x_depbar_set=47 { export 47:1; }
+dx_dset: "{5,4}" is r2x_depbar_set=48 { export 48:1; }
+dx_dset: "{5,4,0}" is r2x_depbar_set=49 { export 49:1; }
+dx_dset: "{5,4,1}" is r2x_depbar_set=50 { export 50:1; }
+dx_dset: "{5,4,1,0}" is r2x_depbar_set=51 { export 51:1; }
+dx_dset: "{5,4,2}" is r2x_depbar_set=52 { export 52:1; }
+dx_dset: "{5,4,2,0}" is r2x_depbar_set=53 { export 53:1; }
+dx_dset: "{5,4,2,1}" is r2x_depbar_set=54 { export 54:1; }
+dx_dset: "{5,4,2,1,0}" is r2x_depbar_set=55 { export 55:1; }
+dx_dset: "{5,4,3}" is r2x_depbar_set=56 { export 56:1; }
+dx_dset: "{5,4,3,0}" is r2x_depbar_set=57 { export 57:1; }
+dx_dset: "{5,4,3,1}" is r2x_depbar_set=58 { export 58:1; }
+dx_dset: "{5,4,3,1,0}" is r2x_depbar_set=59 { export 59:1; }
+dx_dset: "{5,4,3,2}" is r2x_depbar_set=60 { export 60:1; }
+dx_dset: "{5,4,3,2,0}" is r2x_depbar_set=61 { export 61:1; }
+dx_dset: "{5,4,3,2,1}" is r2x_depbar_set=62 { export 62:1; }
+dx_dset: "{5,4,3,2,1,0}" is r2x_depbar_set=63 { export 63:1; }
+
+:"DEPBAR.LE" dx_sb, depbar_cnt, dx_dset is pred_exec & op_full=0x91A & r2x_depbar_form=1 & pf_91_91=0 & dx_sb & depbar_cnt & dx_dset
+{
+    build pred_exec;
+    DepBarrierLE(dx_sb, depbar_cnt);
+    dependency_barrier_wait();
+}
+
+:"DEPBAR" dx_dset is pred_exec & op_full=0x91A & r2x_depbar_form=0 & pf_91_91=0 & dx_dset
+{
+    build pred_exec;
+    dependency_barrier_wait();
+}
+
+# ----------------------------------------------------------------------------
+# F2F between F16/BF16 and F32 (opcodes 0x304 register, 0x904 immediate,
+# 0xB04 constant)
+# ----------------------------------------------------------------------------
+# Destination type [77:75] and source type [85:84]: (2, 1) is F32 <- F16,
+# (1, 2) F16 <- F32, (4, 2) BF16 <- F32; every other pair is refused, as is
+# bit 91. Rounding [79:78], .FTZ [80]. An F16 source picks its half with
+# [61:60] (.H1; 2 and 3 print as .INVALID2/.INVALID3) inside the |..| of the
+# abs [62] and negate [63] modifiers. An F16 immediate is [47:32], an F32 one
+# [63:32]. A 16-bit result lands in the low half of the destination.
+
+# sm_86 and sm_89 print bits [103:102] after the last operand as `?PMn`, and
+# refuse F2F and F2FP with bit 86 set; sm_80 ignores all three bits here.
+@ifdef GEN_SM80
+dx_pm:                       is epsilon { }
+dx_b86:                      is epsilon { }
+@else
+dx_pm:                       is fx_pm=0 { }
+dx_pm: "?PM1"                is fx_pm=1 { }
+dx_pm: "?PM2"                is fx_pm=2 { }
+dx_pm: "?PM3"                is fx_pm=3 { }
+dx_b86:                      is fx_86=0 { }
+@endif
+
+define pcodeop F2fHalfSelect;      # source half selector 2 or 3 (no defined half)
+
+dx_hr: rs2               is fx_hsel=0 & rs2 { local h:2 = rs2:2; export h; }
+dx_hr: rs2^".H1"         is fx_hsel=1 & rs2 { local h:2 = rs2(2); export h; }
+dx_hr: rs2^".INVALID2"   is fx_hsel=2 & rs2 { local h:2 = F2fHalfSelect(rs2, 2:1); export h; }
+dx_hr: rs2^".INVALID3"   is fx_hsel=3 & rs2 { local h:2 = F2fHalfSelect(rs2, 3:1); export h; }
+
+dx_hcv: "c["^hfcbnk^"]["^hfcoff^"]" is hfcbnk & hfcoff { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local cv:4 = *[constmem]:4 ca; export cv; }
+dx_hc: dx_hcv               is fx_hsel=0 & dx_hcv { local h:2 = dx_hcv:2; export h; }
+dx_hc: dx_hcv^".H1"         is fx_hsel=1 & dx_hcv { local h:2 = dx_hcv(2); export h; }
+dx_hc: dx_hcv^".INVALID2"   is fx_hsel=2 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 2:1); export h; }
+dx_hc: dx_hcv^".INVALID3"   is fx_hsel=3 & dx_hcv { local h:2 = F2fHalfSelect(dx_hcv, 3:1); export h; }
+
+# F16 operand with the abs/negate modifiers applied to the sign bit
+dx_h16r: dx_hr               is hf_negb=0 & hf_absb=0 & dx_hr { export dx_hr; }
+dx_h16r: "|"^dx_hr^"|"       is hf_negb=0 & hf_absb=1 & dx_hr { local h:2 = dx_hr & 0x7fff; export h; }
+dx_h16r: "-"^dx_hr           is hf_negb=1 & hf_absb=0 & dx_hr { local h:2 = dx_hr ^ 0x8000; export h; }
+dx_h16r: "-|"^dx_hr^"|"      is hf_negb=1 & hf_absb=1 & dx_hr { local h:2 = (dx_hr & 0x7fff) ^ 0x8000; export h; }
+dx_h16c: dx_hc               is hf_negb=0 & hf_absb=0 & dx_hc { export dx_hc; }
+dx_h16c: "|"^dx_hc^"|"       is hf_negb=0 & hf_absb=1 & dx_hc { local h:2 = dx_hc & 0x7fff; export h; }
+dx_h16c: "-"^dx_hc           is hf_negb=1 & hf_absb=0 & dx_hc { local h:2 = dx_hc ^ 0x8000; export h; }
+dx_h16c: "-|"^dx_hc^"|"      is hf_negb=1 & hf_absb=1 & dx_hc { local h:2 = (dx_hc & 0x7fff) ^ 0x8000; export h; }
+dx_h16i: fx_32_47            is fx_32_47 { local h:2 = fx_32_47; export h; }
+dx_f32i: fx_32_63            is fx_32_63 { export *[const]:4 fx_32_63; }
+
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16r^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16r
+{
+    build pred_exec;
+    build dx_h16r;
+    hfrd = FloatConvert(dx_h16r);
+}
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16i
+{
+    build pred_exec;
+    build dx_h16i;
+    hfrd = FloatConvert(dx_h16i);
+}
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, dx_h16c^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=2 & fx_f2f_src=1 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_h16c
+{
+    build pred_exec;
+    build dx_h16c;
+    hfrd = FloatConvert(dx_h16c);
+}
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    local h:2 = FloatConvert(hfb);
+    hfrd = zext(h);
+}
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
+{
+    build pred_exec;
+    local h:2 = FloatConvert(dx_f32i);
+    hfrd = zext(h);
+}
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=1 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    local h:2 = FloatConvert(hfcb);
+    hfrd = zext(h);
+}
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfb^dx_pm is pred_exec & op_full=0x304 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    local h:2 = FloatConvert(hfb);
+    hfrd = zext(h);
+}
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, dx_f32i^dx_pm is pred_exec & op_full=0x904 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & dx_f32i
+{
+    build pred_exec;
+    local h:2 = FloatConvert(dx_f32i);
+    hfrd = zext(h);
+}
+:"F2F"^hf2ftz^".BF16.F32"^hdmod hfrd, hfcb^dx_pm is pred_exec & op_full=0xB04 & fx_f2f_dst=4 & fx_f2f_src=2 & fx_91=0 & hf2ftz & hdmod & dx_pm & dx_b86 & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    local h:2 = FloatConvert(hfcb);
+    hfrd = zext(h);
+}
+
+# ----------------------------------------------------------------------------
+# F2FP.PACK_AB.RZ (opcode 0x23E, register form)
+# ----------------------------------------------------------------------------
+# [80:79] = 3 rounds toward zero (1 and 2 are refused); [78] = 0 is PACK_AB.
+# .RELU [75], .BF16 [76] and .SATFINITE [77] are spelled before the type;
+# the register sources print no modifiers. sm_89 names the types explicitly
+# (.F16.F32 / .BF16.F32) and adds 8-bit types at [88:86], left out here.
+
+dx_f2fp_sat:                 is fx_77=0 { }
+dx_f2fp_sat: ".SATFINITE"    is fx_77=1 { }
+dx_f2fp_relu:                is fx_75=0 { }
+dx_f2fp_relu: ".RELU"        is fx_75=1 { }
+@ifdef GEN_SM89
+dx_f2fp_ty: ".F16.F32"       is hf_bf16=0 { }
+dx_f2fp_ty: ".BF16.F32"      is hf_bf16=1 { }
+@else
+dx_f2fp_ty:                  is hf_bf16=0 { }
+dx_f2fp_ty: ".BF16"          is hf_bf16=1 { }
+@endif
+
+@ifdef GEN_SM89
+:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81=0 & fx_86_88=0 & fx_89_90=0 & fx_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
+{
+    build pred_exec;
+    hfrd = F2fp(rs1, rs2);
+}
+
+@else
+:"F2FP"^dx_f2fp_sat^dx_f2fp_relu^dx_f2fp_ty^".PACK_AB.RZ" hfrd, rs1, rs2^dx_pm is pred_exec & op_full=0x23E & fx_78_80=6 & fx_81=0 & fx_91=0 & dx_f2fp_sat & dx_f2fp_relu & dx_f2fp_ty & dx_pm & dx_b86 & hfrd & rs1 & rs2
+{
+    build pred_exec;
+    hfrd = F2fp(rs1, rs2);
+}
+
+@endif

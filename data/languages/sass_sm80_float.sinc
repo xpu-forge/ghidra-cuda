@@ -3586,9 +3586,8 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 # over all 256 combinations of bits[87:84] x bits[77:74] shows exactly four
 # decodable pairs, all of them F64 on one side, and nvdisasm prints them as
 # F2F[.FTZ].<dst>.<src>[.round].  Bits 74, 77, 86 and 87 are don't-care, and
-# F16 <-> F32 is not encodable here.  The four typed constructors below are
-# more specific than the untyped ones that follow, which stay in place so
-# every other bit pattern at these opcodes still decodes.
+# F16 <-> F32 is not encodable here (it is opcode 0x304).  Every other pair
+# is refused, so nothing else decodes at these opcodes.
 :"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
@@ -3619,12 +3618,6 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
     hdrd = FloatConvert(hfb);
 }
 
-:"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
-{
-    build pred_exec;
-    build hfb;
-    hfrd = FloatConvert(hfb);
-}
 
 # Same type pair on the constant-bank form (confirmed the same way, on a
 # word with op_full patched to 0xB10).
@@ -3656,12 +3649,6 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
     hdrd = FloatConvert(hfcb);
 }
 
-:"F2F"^hfmod hfrd, hfcb  is pred_exec & op_full=0xB10 & hfmod & hfrd & hfcb
-{
-    build pred_exec;
-    build hfcb;
-    hfrd = FloatConvert(hfcb);
-}
 
 # ---------------------------------------------------------------------------
 # FLO -- find leading one.  Source is the B slot; bit 63 inverts it,
