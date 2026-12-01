@@ -3619,12 +3619,16 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
     hdrd = FloatConvert(hfb);
 }
 
+# nvdisasm refuses every size pair but the four typed ones, so the untyped
+# form decodes nothing on this architecture.
+@ifndef GEN_SM70
 :"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
 {
     build pred_exec;
     build hfb;
     hfrd = FloatConvert(hfb);
 }
+@endif
 
 # Same type pair on the constant-bank form (confirmed the same way, on a
 # word with op_full patched to 0xB10).
@@ -3656,12 +3660,16 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
     hdrd = FloatConvert(hfcb);
 }
 
+# nvdisasm refuses every size pair but the four typed ones, so the untyped
+# form decodes nothing on this architecture.
+@ifndef GEN_SM70
 :"F2F"^hfmod hfrd, hfcb  is pred_exec & op_full=0xB10 & hfmod & hfrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hfrd = FloatConvert(hfcb);
 }
+@endif
 
 # ---------------------------------------------------------------------------
 # FLO -- find leading one.  Source is the B slot; bit 63 inverts it,
