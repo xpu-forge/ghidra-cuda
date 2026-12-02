@@ -1,6 +1,6 @@
 """Restrict root constructors to the scheduling-word values nvdisasm accepts.
 
-usage: python3 sched_gate.py CLASSES.json OUT_TABLES.sinc FILE.sinc [FILE.sinc ...]
+usage: python3 sched_gate.py [--wb-table OP[,OP...]=TABLE] [--extra OP[,OP...]=TABLE] CLASSES.json OUT_TABLES.sinc FILE.sinc [...]
 
 CLASSES.json maps "<opcode>/<bit 91>" (opcode = bits 0-11, e.g. "0x986/1")
 to the values nvdisasm accepts for that opcode, found by probing
@@ -11,18 +11,26 @@ to the values nvdisasm accepts for that opcode, found by probing
     rb  read-barrier values (bits 113-115)
 
 Every root constructor whose opcode is known (`pf_0_11=N` or `op_full=0xN`)
-gets `& <table>` terms for the values its opcode refuses (a barrier that
-must be 7 is written as `ctrl_wrtdb=7` / `ctrl_readb=7`); the tables are
-written to OUT_TABLES.sinc (one constructor per accepted value).  Bit 91 is
+gets terms for the values its opcode refuses: a barrier that must be 7 as
+`ctrl_wrtdb=7` / `ctrl_readb=7` in the pattern itself, the accepted reuse
+values (and other barrier sets) as tables written to OUT_TABLES.sinc, one
+constructor per accepted value.  Every root of an opcode gets the same
+tables, so a root that refuses a word leaves no other root of the opcode
+that would have taken it.  Bit 91 is
 taken from the constructor's own constraints; when they leave it open, the
 union of the keys probed is used (a bit 91 value no probe word decodes
 contributes nothing).
 The reuse values accepted with bit 109 set depend on the kinds of the
-instruction's operands, which can differ between forms of one opcode; they
-are used only when the opcode accepts no reuse bit at all, or every value but
-the two with bits 123 and 124 together (which no operand kind makes the
-difference for).  Constructors already gated (`bws_` terms) are left alone, so re-running is
-harmless.  pred_exec already enforces what every opcode shares (bit 109 set
+instruction's operands, which can differ between forms of one opcode; the
+set used is the union over the forms probed, so a value is refused only when
+no form of the opcode takes it.  Constructors already gated (`bws_` terms) are left alone, so re-running is
+harmless.  --wb-table names a hand-written table (sass_fix_bw_pre.sinc) that replaces
+the write-barrier term for the opcodes given (bits 0-11, e.g. 0x98f,0xd8f):
+for opcodes whose forms differ in the barrier values they accept, so that the
+union over the forms cannot stand for any one of them.  --extra adds a
+hand-written table to every root of the opcodes given, on top of the terms
+above (a form-dependent restriction the per-opcode union cannot express).
+pred_exec already enforces what every opcode shares (bit 109 set
 needs a stall count of 1-11; reuse bits 123 and 124 together need bit 109).
 """
 
@@ -35,6 +43,13 @@ import sys
 ALL8 = list(range(8))
 Y0_ALL = [0, 1, 2, 3, 4, 5]
 
+WBT: dict[int, str] = {}
+EXTRA: dict[int, str] = {}
+while sys.argv[1] in ("--wb-table", "--extra"):
+    ops, name = sys.argv[2].split("=")
+    for o in ops.split(","):
+        (WBT if sys.argv[1] == "--wb-table" else EXTRA)[int(o, 16)] = name
+    del sys.argv[1:3]
 cls = json.load(open(sys.argv[1]))
 out_tables = sys.argv[2]
 files = sys.argv[3:]
@@ -87,9 +102,12 @@ def lookup(ops: list[int], b: int | None):
     return u
 
 
-def terms(c) -> list[str]:
+def terms(c, wbt: str | None = None) -> list[str]:
     t = []
-    y1 = c["y1"] if c["y1"] in ([0], [0, 1, 2, 3, 4, 5]) else ALL8
+    if wbt:
+        c = dict(c, wb=ALL8)
+        t.append(wbt)
+    y1 = c["y1"]
     y0 = [v for v in c["y0"] if v in Y0_ALL]
     if y1 != ALL8 or y0 != Y0_ALL:
         name = (
@@ -121,7 +139,12 @@ for fn in files:
         def gate(m):
             global n
             pat = m.group("pat")
-            if "bws_" in pat or "ctrl_wrtdb=7" in pat or "ctrl_readb=7" in pat:
+            if (
+                "bws_r24" in pat
+                or "bws_" in pat
+                or "ctrl_wrtdb=7" in pat
+                or "ctrl_readb=7" in pat
+            ):
                 return m.group(0)
             op = opcodes(pat)
             if op is None:
@@ -129,7 +152,11 @@ for fn in files:
             c = lookup(op, bit91(pat))
             if c is None:
                 return m.group(0)
-            t = terms(c)
+            wbts = {WBT.get(o) for o in op}
+            t = terms(c, wbts.pop() if len(wbts) == 1 else None)
+            ext = {EXTRA.get(o) for o in op}
+            if len(ext) == 1 and None not in ext:
+                t.append(ext.pop())
             if not t:
                 return m.group(0)
             n += 1

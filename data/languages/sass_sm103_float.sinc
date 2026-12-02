@@ -3097,14 +3097,14 @@ hcmp_U:    is hf_cmp=15 & hda & hdur { local r:1 = DsetpMinMax(hda, hdur, 15:1);
 #GEN#     hfrd = one f/ sq;
 #GEN# }
 
-:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=6 & hf_mufud & hfrd & hfb & ((ctrl_yield=1 & bws_r24=0) | (ctrl_yield=1 & bws_r24=1) | (ctrl_yield=1 & bws_r24=2) | (ctrl_yield=1 & bws_r24=3) | (ctrl_yield=1 & bws_r24=4) | (ctrl_yield=1 & bws_r24=5) | (ctrl_yield=0 & bws_r24=0) | (ctrl_yield=0 & bws_r24=1) | (ctrl_yield=0 & bws_r24=2) | (ctrl_yield=0 & bws_r24=3) | (ctrl_yield=0 & bws_r24=4) | (ctrl_yield=0 & bws_r24=5))
 {
     build pred_exec;
     build hfb;
     hfrd = MufuRcp64H(hfb);
 }
 
-:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb
+:"MUFU."^hf_mufud^hfmuf16 hfrd, hfb  is hfmuf16 & pred_exec & op_full=0x308 & hf_mufu=7 & hf_mufud & hfrd & hfb & ((ctrl_yield=1 & bws_r24=0) | (ctrl_yield=1 & bws_r24=1) | (ctrl_yield=1 & bws_r24=2) | (ctrl_yield=1 & bws_r24=3) | (ctrl_yield=1 & bws_r24=4) | (ctrl_yield=1 & bws_r24=5) | (ctrl_yield=0 & bws_r24=0) | (ctrl_yield=0 & bws_r24=1) | (ctrl_yield=0 & bws_r24=2) | (ctrl_yield=0 & bws_r24=3) | (ctrl_yield=0 & bws_r24=4) | (ctrl_yield=0 & bws_r24=5))
 {
     build pred_exec;
     build hfb;
