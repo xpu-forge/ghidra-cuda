@@ -1,0 +1,80 @@
+# ============================================================================
+# F2F between FP32 and FP16 (opcode 0x304 register, 0xB04 constant bank)
+# ============================================================================
+#
+# Layout (sm_70, sm_72, sm_75):
+#   bits 75-76  destination size, bits 84-85 source size; the only legal pairs
+#               are 1/2 (F2F.F16.F32) and 2/1 (F2F.F32.F16), every other pair
+#               is refused;
+#   bits 78-79  rounding (.RM .RP .RZ), bit 80 .FTZ (printed before the types);
+#   bit 62      |B|, bit 63 -B;
+#   bits 60-61  FP16 source half: 0 none, 1 .H1, 2/3 print .INVALID2/.INVALID3
+#               (only read for an FP16 source);
+#   bits 77, 91 must be clear on sm_75 (ignored on sm_70/sm_72).
+#
+# An FP16 result goes to the low half of Rd with the upper half cleared.  An
+# FP16 source is the selected 16-bit half; |x| and -x act on its sign bit.
+# FloatConvert is the opaque conversion the other FP16 F2F forms use (SLEIGH
+# has no 2-byte float format).
+
+@ifdef GEN_SM75
+@define F2F16_B77 "ox_b77=0 & ox_b91=0 &"
+@else
+@define F2F16_B77 ""
+@endif
+
+f2h_h: ""         is ox_h=0 { }
+f2h_h: ".H1"      is ox_h=1 { }
+f2h_h: ".INVALID2" is ox_h=2 { }
+f2h_h: ".INVALID3" is ox_h=3 { }
+
+# FP16 source in a register: the selected half, then |.| and - on its sign bit.
+f2h_rb: rs2^f2h_h          is hf_negb=0 & hf_absb=0 & rs2 & f2h_h & ox_h=1 { local v:2 = rs2(2); export v; }
+f2h_rb: rs2^f2h_h          is hf_negb=0 & hf_absb=0 & rs2 & f2h_h { local v:2 = rs2:2; export v; }
+f2h_rb: "|"^rs2^f2h_h^"|"  is hf_negb=0 & hf_absb=1 & rs2 & f2h_h & ox_h=1 { local v:2 = rs2(2) & 0x7fff; export v; }
+f2h_rb: "|"^rs2^f2h_h^"|"  is hf_negb=0 & hf_absb=1 & rs2 & f2h_h { local v:2 = rs2:2 & 0x7fff; export v; }
+f2h_rb: "-"^rs2^f2h_h      is hf_negb=1 & hf_absb=0 & rs2 & f2h_h & ox_h=1 { local v:2 = rs2(2) ^ 0x8000; export v; }
+f2h_rb: "-"^rs2^f2h_h      is hf_negb=1 & hf_absb=0 & rs2 & f2h_h { local v:2 = rs2:2 ^ 0x8000; export v; }
+f2h_rb: "-|"^rs2^f2h_h^"|" is hf_negb=1 & hf_absb=1 & rs2 & f2h_h & ox_h=1 { local v:2 = (rs2(2) & 0x7fff) ^ 0x8000; export v; }
+f2h_rb: "-|"^rs2^f2h_h^"|" is hf_negb=1 & hf_absb=1 & rs2 & f2h_h { local v:2 = (rs2:2 & 0x7fff) ^ 0x8000; export v; }
+
+# FP16 source in the constant bank.  nvdisasm prints a space between the bank
+# and the offset brackets of this operand.
+f2h_cb: "c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h          is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff & f2h_h & ox_h=1 { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff) + 2; local v:2 = *[constmem]:2 ca; export v; }
+f2h_cb: "c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h          is hf_negb=0 & hf_absb=0 & hfcbnk & hfcoff & f2h_h { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local v:2 = *[constmem]:2 ca; export v; }
+f2h_cb: "|c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h^"|"     is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff & f2h_h & ox_h=1 { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff) + 2; local v:2 = *[constmem]:2 ca; v = v & 0x7fff; export v; }
+f2h_cb: "|c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h^"|"     is hf_negb=0 & hf_absb=1 & hfcbnk & hfcoff & f2h_h { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local v:2 = *[constmem]:2 ca; v = v & 0x7fff; export v; }
+f2h_cb: "-c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h          is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff & f2h_h & ox_h=1 { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff) + 2; local v:2 = *[constmem]:2 ca; v = v ^ 0x8000; export v; }
+f2h_cb: "-c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h          is hf_negb=1 & hf_absb=0 & hfcbnk & hfcoff & f2h_h { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local v:2 = *[constmem]:2 ca; v = v ^ 0x8000; export v; }
+f2h_cb: "-|c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h^"|"    is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff & f2h_h & ox_h=1 { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff) + 2; local v:2 = *[constmem]:2 ca; v = (v & 0x7fff) ^ 0x8000; export v; }
+f2h_cb: "-|c["^hfcbnk^"] ["^hfcoff^"]"^f2h_h^"|"    is hf_negb=1 & hf_absb=1 & hfcbnk & hfcoff & f2h_h { local ca:4 = (hfcbnk << 16) + (hfcoff & 0xffff); local v:2 = *[constmem]:2 ca; v = (v & 0x7fff) ^ 0x8000; export v; }
+
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfb  is ox_v0fff & pred_exec & op_full=0x304 & $(F2F16_B77) r2f_f2f_dst=1 & r2f_f2f_src=2 & hf2ftz & hdmod & hfrd & hfb
+{
+    build pred_exec;
+    build hfb;
+    local h:2 = FloatConvert(hfb);
+    hfrd = zext(h);
+}
+
+:"F2F"^hf2ftz^".F16.F32"^hdmod hfrd, hfcb  is ox_v0fff & pred_exec & op_full=0xB04 & $(F2F16_B77) r2f_f2f_dst=1 & r2f_f2f_src=2 & hf2ftz & hdmod & hfrd & hfcb
+{
+    build pred_exec;
+    build hfcb;
+    local h:2 = FloatConvert(hfcb);
+    hfrd = zext(h);
+}
+
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, f2h_rb  is ox_v0fff & pred_exec & op_full=0x304 & $(F2F16_B77) r2f_f2f_dst=2 & r2f_f2f_src=1 & hf2ftz & hdmod & hfrd & f2h_rb
+{
+    build pred_exec;
+    build f2h_rb;
+    hfrd = FloatConvert(f2h_rb);
+}
+
+:"F2F"^hf2ftz^".F32.F16"^hdmod hfrd, f2h_cb  is ox_v0fff & pred_exec & op_full=0xB04 & $(F2F16_B77) r2f_f2f_dst=2 & r2f_f2f_src=1 & hf2ftz & hdmod & hfrd & f2h_cb
+{
+    build pred_exec;
+    build f2h_cb;
+    hfrd = FloatConvert(f2h_cb);
+}

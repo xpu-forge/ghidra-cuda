@@ -55,12 +55,14 @@
 @endif
 
 # BMMA — binary (1-bit) matrix multiply (Turing)
+@ifndef GEN_SM75
 :BMMA.88128.B1.B1 rd, rs1, rs2, rs3   is pred_exec & op_full=0x23B & rd & rs1 & rs2 & rs3
 
 {
     build pred_exec;
     rd = Bmma(rs1, rs2, rs3);
 }
+@endif
 
 # ============================================================================
 # HMMA.16816 — Turing larger HMMA shape (16x8x16 FP16)

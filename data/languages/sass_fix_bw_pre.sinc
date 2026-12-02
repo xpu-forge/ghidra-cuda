@@ -1,0 +1,33 @@
+# ============================================================================
+# Tables shared by the generated constructors and the corrections of
+# sm_100, sm_101, sm_103 and sm_120 (sass_fix_bw.sinc); included before the
+# generated constructors.
+# ============================================================================
+
+# Bits 102-103: a hint nvdisasm prints after the operands as ?PM1-?PM3.
+bwi_pm:                         is bwx_b102=0 { }
+bwi_pm: "?PM1"                  is bwx_b102=1 { }
+bwi_pm: "?PM2"                  is bwx_b102=2 { }
+bwi_pm: "?PM3"                  is bwx_b102=3 { }
+
+# CCTL (opcodes 0x98f, 0xd8f): the write barrier (bits 110-112) is free only
+# for the forms that write a predicate or act on a whole cache: PF2.QFAULT
+# (bits 87-90 = 1, bit 76 set) and IVALL, IVALLP, WBALL, WBALLP (bits 87-90 =
+# 4, 6, 7, 8) with .C or .I (bits 78-79 = 2, 3); every other form needs 7.
+bws_cctl_wb:                    is ctrl_wrtdb=7 { }
+bws_cctl_wb:                    is ctrl_wrtdb<7 & bwx_cop=1 & bwx_b76=1 { }
+bws_cctl_wb:                    is ctrl_wrtdb<7 & bwx_b78>=2 & (bwx_cop=4 | bwx_cop=6 | bwx_cop=7 | bwx_cop=8) { }
+
+# HADD2 with .F32 (bit 78): no reuse of operand A (bit 122) with bit 109 set;
+# the other forms of the opcodes take it.
+bws_f32_ru:                     is ctrl_yield=0 { }
+bws_f32_ru:                     is ctrl_yield=1 & bwx_b78s=0 { }
+bws_f32_ru:                     is ctrl_yield=1 & bwx_b78s=1 & bwx_r122=0 { }
+
+# HADD2 .F32 with an immediate or uniform B (opcodes 0x430, 0xe30): as above,
+# and with bit 109 clear no reuse value 3 (bits 122 and 123 together).
+bws_f32i_ru:                    is ctrl_yield=0 & bwx_b78s=0 { }
+bws_f32i_ru:                    is ctrl_yield=0 & bwx_b78s=1 & bws_r24<3 { }
+bws_f32i_ru:                    is ctrl_yield=0 & bwx_b78s=1 & bws_r24>3 { }
+bws_f32i_ru:                    is ctrl_yield=1 & bwx_b78s=0 { }
+bws_f32i_ru:                    is ctrl_yield=1 & bwx_b78s=1 & bwx_r122=0 { }

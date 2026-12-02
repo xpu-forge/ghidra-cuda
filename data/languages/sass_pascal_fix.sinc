@@ -1,0 +1,996 @@
+# ============================================================================
+# NVIDIA SASS - SM5x / SM6x (64-bit words): forms the generated layer and the
+# hand-written Pascal files do not decode.  Every encoding below was derived by
+# flipping bits of words and reading nvdisasm's rendering; the fields are in
+# sass_pascal_fix_fields.sinc.  Included by sass_sm50/52/60/61.slaspec after
+# the generated layer.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Condition-code test of the control-flow instructions
+# ----------------------------------------------------------------------------
+# Bits [4:0] (NOP: [12:8]) select one of 32 tests of the condition-code
+# register.  15 is CC.T (always) and is not printed; the generated forms
+# decode it, so the constructors here take the other 31 (and every value of
+# an instruction no other form decodes).  nvdisasm prints the test as the
+# first operand: `BRA CC.NEU, target`, `EXIT CC.EQ`.
+#
+# The module models only the carry of CC, not the zero / sign / overflow flags
+# the tests read, so a test other than F and T is evaluated by the opaque
+# pascal_cc_test(CC, test); the instruction acts only when the guard
+# predicate and the test both hold.
+attach names [ fx_ccn fx_nopccn ] [
+    "F" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
+    "OFF" "LO" "SFF" "LS" "HI" "SFT" "HS" "OFT"
+    "CSM_TA" "CSM_TR" "CSM_MX" "FCSM_TA" "FCSM_TR" "FCSM_MX" "RLE" "RGT"
+];
+
+@ifndef GEN_SM60
+define pcodeop pascal_cc_test;
+@endif
+# target taken from the call / return stack (LONGJMP)
+define pcodeop pascal_crs_target;
+
+# the test alone (instructions with no further operand)
+fx_cct: ""            is fx_cc=15  { local c:1 = 1; export c; }
+fx_cct: "CC.F"        is fx_cc=0   { local c:1 = 0; export c; }
+fx_cct: "CC."^fx_ccn  is fx_ccn    { local c:1 = pascal_cc_test(CC, fx_ccn:1); export c; }
+
+# the test followed by the next operand's separator
+fx_ccc: ""                is fx_cc=15  { local c:1 = 1; export c; }
+fx_ccc: "CC.F,"           is fx_cc=0   { local c:1 = 0; export c; }
+fx_ccc: "CC."^fx_ccn^","  is fx_ccn    { local c:1 = pascal_cc_test(CC, fx_ccn:1); export c; }
+
+# NOP's test, bits [12:8], with or without a following immediate
+fx_nopcct: "CC.F"          is fx_nopcc=0  { }
+fx_nopcct: "CC."^fx_nopccn is fx_nopccn   { }
+
+# .LMT (bit 6) and .U (bit 7) of BRA / JMP; .LMT of JMX / BRX
+attach names fx_lmtu [ "" ".LMT" ".U" ".U.LMT" ];
+attach names fx_lmt  [ "" ".LMT" ];
+# EXIT .KEEPREFCOUNT (bit 5)
+fx_keep: ""               is fx_b5=0 { }
+fx_keep: ".KEEPREFCOUNT"  is fx_b5=1 { }
+# NOP .TRIG (bit 13)
+fx_trigm: ""       is fx_trig=0 { }
+fx_trigm: ".TRIG"  is fx_trig=1 { }
+
+# PC-relative target (BRA): the next word's address plus the signed
+# displacement, exported as a constant address so flow follows it.
+fx_reltgt: tgt  is fx_rel24  [ tgt = inst_next + fx_rel24; ]  { export *:8 tgt; }
+# JMP's absolute 32-bit target
+fx_abstgt: tgt  is fx_abs32  [ tgt = fx_abs32 + 0; ]          { export *:8 tgt; }
+
+# Constant-bank operand c[bank][offset] (bit 5 set), signed 16-bit offset.
+# Exports the word read; banks sit in 64 KiB windows of constmem.
+fx_cbank_off: "c["^fx_cbank^"]["^fx_cboff16^"]"  is fx_cbank & fx_cboff16 {
+    local a:4 = (fx_cbank << 16) + fx_cboff16;
+    export *[constmem]:4 a;
+}
+
+# Register + offset inside a constant-bank operand (JMX / BRX, bit 5 set):
+# c[bank][Ra+off], c[bank][Ra], c[bank][off] over RZ, c[bank][RZ].
+fx_cboffo: ""              is fx_cboff16=0  { export 0:4; }
+fx_cboffo: "+"^fx_cboff16  is fx_cboff16    { export *[const]:4 fx_cboff16; }
+fx_cregoff: "RZ"           is fx_ra_raw=255 & fx_cboff16=0  { export 0:4; }
+fx_cregoff: fx_cboff16     is fx_ra_raw=255 & fx_cboff16    { export *[const]:4 fx_cboff16; }
+fx_cregoff: ra^fx_cboffo   is ra & fx_cboffo                { local a:4 = ra + fx_cboffo; export a; }
+fx_cbank_reg: "c["^fx_cbank^"]["^fx_cregoff^"]"  is fx_cbank & fx_cregoff {
+    local a:4 = (fx_cbank << 16) + fx_cregoff;
+    export *[constmem]:4 a;
+}
+
+# Register + immediate of JMX (signed 32-bit) and BRX (signed 24-bit), bit 5
+# clear: `R8`, `R8 0x10` (no comma), `RZ 0x308`.
+fx_rz: "RZ"  is fx_ra_raw=255  { export 0:4; }
+fx_rz: ra    is ra             { export ra; }
+fx_jimm: ""             is fx_simm32=0  { export 0:4; }
+fx_jimm: " "^fx_simm32  is fx_simm32    { export *[const]:4 fx_simm32; }
+fx_bimm: ""             is fx_simm24=0  { export 0:4; }
+fx_bimm: " "^fx_simm24  is fx_simm24    { export *[const]:4 fx_simm24; }
+fx_jreg: fx_rz^fx_jimm  is fx_rz & fx_jimm  { local v:4 = fx_rz + fx_jimm; export v; }
+fx_breg: fx_rz^fx_bimm  is fx_rz & fx_bimm  { local v:4 = fx_rz + fx_bimm; export v; }
+
+# NOP's optional immediate, bits [35:20]
+fx_nopimmo: ""             is fx_nopimm=0  { }
+fx_nopimmo: ","^fx_nopimm  is fx_nopimm    { }
+
+# ----------------------------------------------------------------------------
+# Instructions whose only operand is the test
+# ----------------------------------------------------------------------------
+:"EXIT"^fx_keep fx_cct  is pred_exec & fx_op52=0xE30 & fx_keep & fx_cct {
+    build pred_exec;
+    if (fx_cct == 0) goto inst_next;
+    return [pc];
+}
+
+:"RET" fx_cct  is pred_exec & fx_op52=0xE32 & fx_cct {
+    build pred_exec;
+    if (fx_cct == 0) goto inst_next;
+    return [pc];
+}
+
+# KIL ends the thread, as EXIT does.
+:"KIL" fx_cct  is pred_exec & fx_op52=0xE33 & fx_cct {
+    build pred_exec;
+    if (fx_cct == 0) goto inst_next;
+    return [pc];
+}
+
+:"LONGJMP" fx_cct  is pred_exec & fx_op52=0xE31 & fx_cct {
+    build pred_exec;
+    if (fx_cct == 0) goto inst_next;
+    local t:8 = pascal_crs_target();
+    goto [t];
+}
+
+# BRK / CONT / SYNC branch to a target held on the divergence stack, which
+# this module models with no explicit transfer (as the unconditional forms).
+:"BRK" fx_cct   is pred_exec & fx_op52=0xE34 & fx_cct { build pred_exec; build fx_cct; }
+:"CONT" fx_cct  is pred_exec & fx_op52=0xE35 & fx_cct { build pred_exec; build fx_cct; }
+
+:"SYNC" fx_cct  is pred_exec & fx_op51=0x1E1F & fx_cct {
+    build pred_exec;
+    if (fx_cct == 0) goto inst_next;
+    BarrierSync(0:4);
+}
+
+:"NOP"^fx_trigm fx_nopcct^fx_nopimmo  is pred_exec & fx_op51=0xA16 & fx_trigm & fx_nopcct & fx_nopimmo {
+    build pred_exec;
+}
+
+# ----------------------------------------------------------------------------
+# Branches with a target
+# ----------------------------------------------------------------------------
+# BRA: bit 5 clear, PC-relative target; set, the target is read from the
+# constant bank.  sm_60 / sm_61 decode the relative form in
+# sass_gen_sm60_rc.sinc.
+@ifndef GEN_SM60
+:"BRA"^fx_lmtu fx_ccc^fx_reltgt  is pred_exec & fx_op52=0xE24 & fx_b5=0 & fx_lmtu & fx_ccc & fx_reltgt {
+    build pred_exec;
+    build fx_ccc;
+    if (fx_ccc != 0) goto fx_reltgt;
+}
+@endif
+
+:"BRA"^fx_lmtu fx_ccc^fx_cbank_off  is pred_exec & fx_op52=0xE24 & fx_b5=1 & fx_lmtu & fx_ccc & fx_cbank_off {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = inst_next + sext(fx_cbank_off);
+    goto [t];
+}
+
+:"JMP"^fx_lmtu fx_ccc^fx_abstgt  is pred_exec & fx_op52=0xE21 & fx_b5=0 & fx_lmtu & fx_ccc & fx_abstgt {
+    build pred_exec;
+    build fx_ccc;
+    if (fx_ccc != 0) goto fx_abstgt;
+}
+
+:"JMP"^fx_lmtu fx_ccc^fx_cbank_off  is pred_exec & fx_op52=0xE21 & fx_b5=1 & fx_lmtu & fx_ccc & fx_cbank_off {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = zext(fx_cbank_off);
+    goto [t];
+}
+
+# JMX: absolute target Ra + imm, or read from c[bank][Ra+off]
+:"JMX"^fx_lmt fx_ccc^fx_jreg  is pred_exec & fx_op52=0xE20 & fx_b5=0 & fx_lmt & fx_ccc & fx_jreg {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = zext(fx_jreg);
+    goto [t];
+}
+
+:"JMX"^fx_lmt fx_ccc^fx_cbank_reg  is pred_exec & fx_op52=0xE20 & fx_b5=1 & fx_lmt & fx_ccc & fx_cbank_reg {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = zext(fx_cbank_reg);
+    goto [t];
+}
+
+# BRX: PC-relative target, the next word's address plus Ra + imm, or plus
+# the word read from c[bank][Ra+off]
+:"BRX"^fx_lmt fx_ccc^fx_breg  is pred_exec & fx_op52=0xE25 & fx_b5=0 & fx_lmt & fx_ccc & fx_breg {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = inst_next + sext(fx_breg);
+    goto [t];
+}
+
+:"BRX"^fx_lmt fx_ccc^fx_cbank_reg  is pred_exec & fx_op52=0xE25 & fx_b5=1 & fx_lmt & fx_ccc & fx_cbank_reg {
+    build pred_exec;
+    if (fx_ccc == 0) goto inst_next;
+    local t:8 = inst_next + sext(fx_cbank_reg);
+    goto [t];
+}
+
+# ----------------------------------------------------------------------------
+# Shared operand sub-tables
+# ----------------------------------------------------------------------------
+# GPR sources that read RZ as zero
+fx_A: "RZ"  is fx_ra_raw=255  { export 0:4; }
+fx_A: ra    is ra             { export ra; }
+fx_B: "RZ"  is fx_rb_raw=255  { export 0:4; }
+fx_B: rb    is rb             { export rb; }
+fx_C: "RZ"  is fx_rc_raw=255  { export 0:4; }
+fx_C: rc    is rc             { export rc; }
+
+# ALU constant-bank operand c[bank][offset]: bank [38:34], word offset
+# [33:20]; nvdisasm prints the byte offset signed (c[0x2][-0x7fcc]).  The
+# word is read at bank * 0x10000 + the unsigned 16-bit byte offset.
+fx_cbsoff: off  is fx_cbo14s  [ off = fx_cbo14s * 4; ]  { export *[const]:4 off; }
+fx_cbw: "c["^fx_cb34^"]["^fx_cbsoff^"]"  is fx_cb34 & fx_cbo14 & fx_cbsoff {
+    local a:4 = (fx_cb34 << 16) + (fx_cbo14 << 2);
+    export *[constmem]:4 a;
+}
+
+# Optional predicate destination [50:48], printed first and left out at PT
+attach variables [ fx_pd48 ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+fx_pdo: ""            is fx_pd48=7  { export PT; }
+fx_pdo: fx_pd48^","   is fx_pd48    { export fx_pd48; }
+
+# ----------------------------------------------------------------------------
+# LEA / LEA.HI - shift and add
+# ----------------------------------------------------------------------------
+#   LEA     [Pd,] Rd[.CC], [-]Ra, srcB[, n]       Rd = srcB + (Ra << n)
+#   LEA.HI  [Pd,] Rd[.CC], [-]Ra, srcB, Rc[, n]   Rd = srcB + hi32((Rc:Ra) << n)
+# srcB is a register (0x5BD7 / 0x5BDF), a constant-bank word (0x4BD7, and
+# 0x18 / 0x1A for LEA.HI) or a signed 20-bit immediate (0x36D7).  Fields, by
+# form:
+#              -Ra   .X   shift    Rc       .CC  Pd
+#   LEA        [45]  [46] [43:39]  -        [47] [50:48]
+#   LEA.HI reg [37]  [38] [32:28]  [46:39]  [47] [50:48]
+#   LEA.HI cb  [56]  [57] [55:51]  [46:39]  [47] [50:48]
+# A zero shift and a PT destination are not printed.  .X adds the carry flag;
+# .CC writes the carry out to it, and Pd receives the carry out.
+
+# carry-in of .X
+fx_x46: ""    is fx_b46=0  { local c:1 = 0; export c; }
+fx_x46: ".X"  is fx_b46=1  { local c:1 = CC; export c; }
+fx_x38: ""    is fx_b38=0  { local c:1 = 0; export c; }
+fx_x38: ".X"  is fx_b38=1  { local c:1 = CC; export c; }
+fx_x57: ""    is fx_b57=0  { local c:1 = 0; export c; }
+fx_x57: ".X"  is fx_b57=1  { local c:1 = CC; export c; }
+
+# [-]Ra
+fx_nA45: fx_A      is fx_b45=0 & fx_A  { export fx_A; }
+fx_nA45: "-"^fx_A  is fx_b45=1 & fx_A  { local v:4 = -fx_A; export v; }
+fx_nA37: fx_A      is fx_b37=0 & fx_A  { export fx_A; }
+fx_nA37: "-"^fx_A  is fx_b37=1 & fx_A  { local v:4 = -fx_A; export v; }
+fx_nA56: fx_A      is fx_b56=0 & fx_A  { export fx_A; }
+fx_nA56: "-"^fx_A  is fx_b56=1 & fx_A  { local v:4 = -fx_A; export v; }
+
+# optional shift amount
+fx_osh39: ""            is fx_sh39=0  { export 0:4; }
+fx_osh39: ","^fx_sh39   is fx_sh39    { export *[const]:4 fx_sh39; }
+fx_osh28: ""            is fx_sh28=0  { export 0:4; }
+fx_osh28: ","^fx_sh28   is fx_sh28    { export *[const]:4 fx_sh28; }
+fx_osh51: ""            is fx_sh51=0  { export 0:4; }
+fx_osh51: ","^fx_sh51   is fx_sh51    { export *[const]:4 fx_sh51; }
+
+# dst = b + t + cin; the carry out goes to pd, and to CC when wcc is 1
+macro fx_lea_add(dst, pd, b, t, cin, wcc) {
+    local s:4 = b + t;
+    local c1:1 = carry(b, t);
+    local cz:4 = zext(cin);
+    local r:4 = s + cz;
+    local c2:1 = carry(s, cz);
+    local co:1 = c1 | c2;
+    pd = co;
+    CC = (co & wcc) | (CC & (wcc ^ 1));
+    dst = r;
+}
+
+# hi32((c:a) << n) for n in 0..31
+macro fx_lea_hi(t, a, c, n) {
+    local down:4 = 32 - n;
+    t = (a >> down) | (c << n);
+}
+
+:"LEA"^fx_x46 fx_pdo^p_rdcc, fx_nA45, fx_B^fx_osh39
+        is pred_exec & fx_op51=0xB7A & fx_x46 & fx_pdo & p_rdcc & p_wrcc & fx_nA45 & fx_B & fx_osh39 {
+    build pred_exec;
+    local t:4 = fx_nA45 << fx_osh39;
+    local w:1 = p_wrcc;
+    fx_lea_add(p_rdcc, fx_pdo, fx_B, t, fx_x46, w);
+}
+
+:"LEA"^fx_x46 fx_pdo^p_rdcc, fx_nA45, fx_cbw^fx_osh39
+        is pred_exec & fx_op51=0x97A & fx_x46 & fx_pdo & p_rdcc & p_wrcc & fx_nA45 & fx_cbw & fx_osh39 {
+    build pred_exec;
+    local t:4 = fx_nA45 << fx_osh39;
+    local w:1 = p_wrcc;
+    fx_lea_add(p_rdcc, fx_pdo, fx_cbw, t, fx_x46, w);
+}
+
+:"LEA"^fx_x46 fx_pdo^p_rdcc, fx_nA45, p_imm^fx_osh39
+        is pred_exec & fx_op57=0x1B & fx_op5155=0x1A & fx_x46 & fx_pdo & p_rdcc & p_wrcc & fx_nA45 & p_imm & fx_osh39 {
+    build pred_exec;
+    local t:4 = fx_nA45 << fx_osh39;
+    local w:1 = p_wrcc;
+    fx_lea_add(p_rdcc, fx_pdo, p_imm, t, fx_x46, w);
+}
+
+:"LEA.HI"^fx_x38 fx_pdo^p_rdcc, fx_nA37, fx_B, fx_C^fx_osh28
+        is pred_exec & fx_op51=0xB7B & fx_x38 & fx_pdo & p_rdcc & p_wrcc & fx_nA37 & fx_B & fx_C & fx_osh28 {
+    build pred_exec;
+    local t:4 = 0;
+    fx_lea_hi(t, fx_nA37, fx_C, fx_osh28);
+    local w:1 = p_wrcc;
+    fx_lea_add(p_rdcc, fx_pdo, fx_B, t, fx_x38, w);
+}
+
+:"LEA.HI"^fx_x57 fx_pdo^p_rdcc, fx_nA56, fx_cbw, fx_C^fx_osh51
+        is pred_exec & fx_op58=0x06 & fx_x57 & fx_pdo & p_rdcc & p_wrcc & fx_nA56 & fx_cbw & fx_C & fx_osh51 {
+    build pred_exec;
+    local t:4 = 0;
+    fx_lea_hi(t, fx_nA56, fx_C, fx_osh51);
+    local w:1 = p_wrcc;
+    fx_lea_add(p_rdcc, fx_pdo, fx_cbw, t, fx_x57, w);
+}
+
+# ----------------------------------------------------------------------------
+# Packed half precision: HADD2 / HMUL2 / HFMA2 / HSET2 and the _32I forms
+# ----------------------------------------------------------------------------
+# sm_52 / sm_53 and sm_6x only (nvdisasm -b SM50 refuses them).  Each source
+# is a pair of IEEE halves.  A register source carries a lane selector:
+# none (both halves as they are), .H0_H0 / .H1_H1 (one half in both lanes) or
+# .F32 (a float32 rounded to half, in both lanes); a negate or absolute value
+# acts on the sign bit of each lane.  Immediates are two halves, printed high
+# lane first; the register forms' encodings:
+#   HFMA2 0x5D00, HMUL2 0x5D08, HADD2 0x5D10, HSET2 0x5D18 (register srcB)
+#   0x70-0x77 HFMA2, 0x78/79 HMUL2, 0x7A/7B HADD2, 0x7C/7D HSET2 (bit 55:
+#   constant bank, else two 10-bit halves at [38:30]+[56] and [28:20]+[29])
+#   0x28/29 HFMA2_32I, 0x2A/2B HMUL2_32I, 0x2C/2D HADD2_32I (halves [51:36]
+#   and [35:20])
+# Each lane is computed in float32 and rounded to half.  The result goes to
+# Rd as a pair, or (.F32) lane 0 widened to float32, or (.MRG_H0 / .MRG_H1)
+# into one half of Rd, keeping the other.  .SAT clamps each lane to [0, 1]
+# (NaN to 0).  .FTZ / .FMZ (flush denormals / zero times anything is zero) are
+# not modelled.
+@ifndef GEN_SM50
+define register offset=0x0800 size=2 [ fxh0 fxh1 ];
+define register offset=0x0804 size=1 [ fxc0 fxc1 ];
+
+# lane results of a half instruction, from float32 lanes
+macro fx_h2set(r0, r1) {
+    fxh0 = float2float(r0);
+    fxh1 = float2float(r1);
+}
+
+macro fx_h2split(v, x0, x1) {
+    local h0:2 = v:2;
+    local t:4 = v >> 16;
+    local h1:2 = t:2;
+    x0 = float2float(h0);
+    x1 = float2float(h1);
+}
+
+macro fx_hlanecmp(res, cc, x, y) {
+    local lt:1 = x f< y;
+    local eq:1 = x f== y;
+    local gt:1 = x f> y;
+    local un:1 = nan(x) | nan(y);
+    res = ((cc & 1) & lt) | (((cc >> 1) & 1) & eq) | (((cc >> 2) & 1) & gt) | (((cc >> 3) & 1) & un);
+}
+
+# one lane clamped to [0, 1], NaN to 0
+macro fx_hsat1(h) {
+    local x:4 = float2float(h);
+    local zero:4 = int2float(0:4);
+    local one:4 = int2float(1:4);
+    local lo:1 = (x f< zero) | nan(x);
+    local hi:1 = x f> one;
+    local ml:2 = -zext(lo);
+    local mh:2 = -zext(hi);
+    h = (h & ~(ml | mh)) | (0x3c00 & mh);
+}
+
+# register sources, lane selector at [48:47] (Ra), [29:28] (Rb), [36:35] /
+# [54:53] (Rc), [54:53] (Ra of the _32I forms)
+fx_hsA47: fx_A            is fx_hs47=0 & fx_A { export fx_A; }
+fx_hsA47: fx_A^".F32"     is fx_hs47=1 & fx_A { local h:2 = float2float(fx_A); local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsA47: fx_A^".H0_H0"   is fx_hs47=2 & fx_A { local h:2 = fx_A:2; local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsA47: fx_A^".H1_H1"   is fx_hs47=3 & fx_A { local t:4 = fx_A >> 16; local v:4 = (t << 16) | t; export v; }
+fx_hsB28: fx_B            is fx_hs28=0 & fx_B { export fx_B; }
+fx_hsB28: fx_B^".F32"     is fx_hs28=1 & fx_B { local h:2 = float2float(fx_B); local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsB28: fx_B^".H0_H0"   is fx_hs28=2 & fx_B { local h:2 = fx_B:2; local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsB28: fx_B^".H1_H1"   is fx_hs28=3 & fx_B { local t:4 = fx_B >> 16; local v:4 = (t << 16) | t; export v; }
+fx_hsC35: fx_C            is fx_hs35=0 & fx_C { export fx_C; }
+fx_hsC35: fx_C^".F32"     is fx_hs35=1 & fx_C { local h:2 = float2float(fx_C); local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsC35: fx_C^".H0_H0"   is fx_hs35=2 & fx_C { local h:2 = fx_C:2; local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsC35: fx_C^".H1_H1"   is fx_hs35=3 & fx_C { local t:4 = fx_C >> 16; local v:4 = (t << 16) | t; export v; }
+fx_hsC53: fx_C            is fx_hs53=0 & fx_C { export fx_C; }
+fx_hsC53: fx_C^".F32"     is fx_hs53=1 & fx_C { local h:2 = float2float(fx_C); local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsC53: fx_C^".H0_H0"   is fx_hs53=2 & fx_C { local h:2 = fx_C:2; local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsC53: fx_C^".H1_H1"   is fx_hs53=3 & fx_C { local t:4 = fx_C >> 16; local v:4 = (t << 16) | t; export v; }
+fx_hsA53: fx_A            is fx_hs53=0 & fx_A { export fx_A; }
+fx_hsA53: fx_A^".F32"     is fx_hs53=1 & fx_A { local h:2 = float2float(fx_A); local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsA53: fx_A^".H0_H0"   is fx_hs53=2 & fx_A { local h:2 = fx_A:2; local v:4 = (zext(h) << 16) | zext(h); export v; }
+fx_hsA53: fx_A^".H1_H1"   is fx_hs53=3 & fx_A { local t:4 = fx_A >> 16; local v:4 = (t << 16) | t; export v; }
+# Rd read as the addend of HFMA2_32I
+fx_D: "RZ"  is fx_rd_raw=255  { export 0:4; }
+fx_D: rd    is rd             { export rd; }
+
+# negate / absolute value of each operand, by form
+fx_hA_na: fx_hsA47  is fx_b43=0 & fx_b44=0 & fx_hsA47 { export fx_hsA47; }
+fx_hA_na: "|"^fx_hsA47^"|"  is fx_b43=0 & fx_b44=1 & fx_hsA47 { local v:4 = fx_hsA47 & 0x7fff7fff; export v; }
+fx_hA_na: "-"^fx_hsA47  is fx_b43=1 & fx_b44=0 & fx_hsA47 { local v:4 = fx_hsA47 ^ 0x80008000; export v; }
+fx_hA_na: "-"^"|"^fx_hsA47^"|"  is fx_b43=1 & fx_b44=1 & fx_hsA47 { local v:4 = fx_hsA47 | 0x80008000; export v; }
+fx_hA_a: fx_hsA47  is fx_b44=0 & fx_hsA47 { export fx_hsA47; }
+fx_hA_a: "|"^fx_hsA47^"|"  is fx_b44=1 & fx_hsA47 { local v:4 = fx_hsA47 & 0x7fff7fff; export v; }
+fx_hA_p: fx_hsA47  is fx_hsA47 { export fx_hsA47; }
+fx_hB_na: fx_hsB28  is fx_b31=0 & fx_b30=0 & fx_hsB28 { export fx_hsB28; }
+fx_hB_na: "|"^fx_hsB28^"|"  is fx_b31=0 & fx_b30=1 & fx_hsB28 { local v:4 = fx_hsB28 & 0x7fff7fff; export v; }
+fx_hB_na: "-"^fx_hsB28  is fx_b31=1 & fx_b30=0 & fx_hsB28 { local v:4 = fx_hsB28 ^ 0x80008000; export v; }
+fx_hB_na: "-"^"|"^fx_hsB28^"|"  is fx_b31=1 & fx_b30=1 & fx_hsB28 { local v:4 = fx_hsB28 | 0x80008000; export v; }
+fx_hB_n: fx_hsB28  is fx_b31=0 & fx_hsB28 { export fx_hsB28; }
+fx_hB_n: "-"^fx_hsB28  is fx_b31=1 & fx_hsB28 { local v:4 = fx_hsB28 ^ 0x80008000; export v; }
+fx_hC35_n: fx_hsC35  is fx_b30=0 & fx_hsC35 { export fx_hsC35; }
+fx_hC35_n: "-"^fx_hsC35  is fx_b30=1 & fx_hsC35 { local v:4 = fx_hsC35 ^ 0x80008000; export v; }
+fx_hC53_n: fx_hsC53  is fx_b51=0 & fx_hsC53 { export fx_hsC53; }
+fx_hC53_n: "-"^fx_hsC53  is fx_b51=1 & fx_hsC53 { local v:4 = fx_hsC53 ^ 0x80008000; export v; }
+fx_hA53_p: fx_hsA53  is fx_hsA53 { export fx_hsA53; }
+fx_hA53_n: fx_hsA53  is fx_b56=0 & fx_hsA53 { export fx_hsA53; }
+fx_hA53_n: "-"^fx_hsA53  is fx_b56=1 & fx_hsA53 { local v:4 = fx_hsA53 ^ 0x80008000; export v; }
+fx_hD_n: fx_D  is fx_b52=0 & fx_D { export fx_D; }
+fx_hD_n: "-"^fx_D  is fx_b52=1 & fx_D { local v:4 = fx_D ^ 0x80008000; export v; }
+fx_hcb_na56: fx_cbw  is fx_b56=0 & fx_b54=0 & fx_cbw { export fx_cbw; }
+fx_hcb_na56: "|"^fx_cbw^"|"  is fx_b56=0 & fx_b54=1 & fx_cbw { local v:4 = fx_cbw & 0x7fff7fff; export v; }
+fx_hcb_na56: "-"^fx_cbw  is fx_b56=1 & fx_b54=0 & fx_cbw { local v:4 = fx_cbw ^ 0x80008000; export v; }
+fx_hcb_na56: "-"^"|"^fx_cbw^"|"  is fx_b56=1 & fx_b54=1 & fx_cbw { local v:4 = fx_cbw | 0x80008000; export v; }
+fx_hcb_n56: fx_cbw  is fx_b56=0 & fx_cbw { export fx_cbw; }
+fx_hcb_n56: "-"^fx_cbw  is fx_b56=1 & fx_cbw { local v:4 = fx_cbw ^ 0x80008000; export v; }
+fx_hcb_na43: fx_cbw  is fx_b43=0 & fx_b54=0 & fx_cbw { export fx_cbw; }
+fx_hcb_na43: "|"^fx_cbw^"|"  is fx_b43=0 & fx_b54=1 & fx_cbw { local v:4 = fx_cbw & 0x7fff7fff; export v; }
+fx_hcb_na43: "-"^fx_cbw  is fx_b43=1 & fx_b54=0 & fx_cbw { local v:4 = fx_cbw ^ 0x80008000; export v; }
+fx_hcb_na43: "-"^"|"^fx_cbw^"|"  is fx_b43=1 & fx_b54=1 & fx_cbw { local v:4 = fx_cbw | 0x80008000; export v; }
+
+# two 10-bit immediate halves (sign, exponent, top 4 mantissa bits)
+fx_hi_hi: v  is fx_hi1 & fx_b56  [ v = (fx_b56 << 15) | (fx_hi1 << 6); ]  { export *[const]:4 v; }
+fx_hi_lo: v  is fx_hi0 & fx_b29  [ v = (fx_b29 << 15) | (fx_hi0 << 6); ]  { export *[const]:4 v; }
+fx_himm: fx_hi_hi^", "^fx_hi_lo  is fx_hi_hi & fx_hi_lo  { local v:4 = (fx_hi_hi << 16) | fx_hi_lo; export v; }
+# two full immediate halves of the _32I forms
+fx_h32imm: fx_h16b^", "^fx_h16a  is fx_h16b & fx_h16a  { local v:4 = (fx_h16b << 16) | fx_h16a; export v; }
+
+# output: pair, .F32 (lane 0 widened), .MRG_H0 / .MRG_H1 (one half of Rd)
+fx_hout: ""         is fx_hm49=0 & rd { rd = (zext(fxh1) << 16) | zext(fxh0); }
+fx_hout: ".F32"     is fx_hm49=1 & rd { rd = float2float(fxh0); }
+fx_hout: ".MRG_H0"  is fx_hm49=2 & rd { rd = (rd & 0xffff0000) | zext(fxh0); }
+fx_hout: ".MRG_H1"  is fx_hm49=3 & rd { rd = (rd & 0xffff) | (zext(fxh1) << 16); }
+fx_hout32: ""       is rd             { rd = (zext(fxh1) << 16) | zext(fxh0); }
+
+# .SAT, at bit 32 (register forms) or 52
+fx_hsat32: ""      is fx_b32=0 { }
+fx_hsat32: ".SAT"  is fx_b32=1 { fx_hsat1(fxh0); fx_hsat1(fxh1); }
+fx_hsat52: ""      is fx_b52=0 { }
+fx_hsat52: ".SAT"  is fx_b52=1 { fx_hsat1(fxh0); fx_hsat1(fxh1); }
+
+# flush modes (display only)
+attach names [ fx_hz37 fx_hz39 fx_hz57 ] [ "" ".FTZ" ".FMZ" ".INVALID" ];
+attach names [ fx_hz55 ] [ "" ".FTZ" ".FMZ" ".INVALIDFMZ3" ];
+fx_hftz39: ""      is fx_b39=0 { }
+fx_hftz39: ".FTZ"  is fx_b39=1 { }
+fx_hftz50: ""      is fx_b50=0 { }
+fx_hftz50: ".FTZ"  is fx_b50=1 { }
+fx_hftz54: ""      is fx_b54=0 { }
+fx_hftz54: ".FTZ"  is fx_b54=1 { }
+fx_hftz55: ""      is fx_b55=0 { }
+fx_hftz55: ".FTZ"  is fx_b55=1 { }
+attach names [ fx_hz5556 ] [ "" ".FTZ" ".FMZ" ".INVALID" ];
+
+# HSET2 comparison, boolean combine and .BF
+attach names [ fx_hcmp35 fx_hcmp49 ] [
+    "F" "LT" "EQ" "LE" "GT" "NE" "GE" "NUM"
+    "NAN" "LTU" "EQU" "LEU" "GTU" "NEU" "GEU" "T"
+];
+attach names [ fx_hbool ] [ ".AND" ".OR" ".XOR" ".???3" ];
+fx_hbf49: ""     is fx_b49=0 { export 0xffff:4; }
+fx_hbf49: ".BF"  is fx_b49=1 { export 0x3c00:4; }
+fx_hbf53: ""     is fx_b53=0 { export 0xffff:4; }
+fx_hbf53: ".BF"  is fx_b53=1 { export 0x3c00:4; }
+
+:"HADD2"^fx_hout^fx_hftz39^fx_hsat32 rd, fx_hA_na, fx_hB_na
+        is pred_exec & fx_op51=0xBA2 & rd & fx_hA_na & fx_hB_na & fx_hout & fx_hftz39 & fx_hsat32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hB_na, b0, b1);
+    local r0:4 = a0 f+ b0;
+    local r1:4 = a1 f+ b1;
+    fx_h2set(r0, r1);
+    build fx_hsat32;
+    build fx_hout;
+}
+
+:"HMUL2"^fx_hout^fx_hz39^fx_hsat32 rd, fx_hA_a, fx_hB_na
+        is pred_exec & fx_op51=0xBA1 & rd & fx_hA_a & fx_hB_na & fx_hout & fx_hz39 & fx_hsat32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_a, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hB_na, b0, b1);
+    local r0:4 = a0 f* b0;
+    local r1:4 = a1 f* b1;
+    fx_h2set(r0, r1);
+    build fx_hsat32;
+    build fx_hout;
+}
+
+:"HFMA2"^fx_hout^fx_hz37^fx_hsat32 rd, fx_hA_p, fx_hB_n, fx_hC35_n
+        is pred_exec & fx_op51=0xBA0 & rd & fx_hA_p & fx_hB_n & fx_hC35_n & fx_hout & fx_hz37 & fx_hsat32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_p, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hB_n, b0, b1);
+    local c0:4 = 0; local c1:4 = 0;
+    fx_h2split(fx_hC35_n, c0, c1);
+    local r0:4 = (a0 f* b0) f+ c0;
+    local r1:4 = (a1 f* b1) f+ c1;
+    fx_h2set(r0, r1);
+    build fx_hsat32;
+    build fx_hout;
+}
+
+:"HADD2"^fx_hout^fx_hftz39^fx_hsat52 rd, fx_hA_na, fx_himm
+        is pred_exec & fx_op57=0x3D & fx_b55=0 & rd & fx_hA_na & fx_himm & fx_hout & fx_hftz39 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_himm, b0, b1);
+    local r0:4 = a0 f+ b0;
+    local r1:4 = a1 f+ b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HADD2"^fx_hout^fx_hftz39^fx_hsat52 rd, fx_hA_na, fx_hcb_na56
+        is pred_exec & fx_op57=0x3D & fx_b55=1 & rd & fx_hA_na & fx_hcb_na56 & fx_hout & fx_hftz39 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hcb_na56, b0, b1);
+    local r0:4 = a0 f+ b0;
+    local r1:4 = a1 f+ b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HMUL2"^fx_hout^fx_hz39^fx_hsat52 rd, fx_hA_na, fx_himm
+        is pred_exec & fx_op57=0x3C & fx_b55=0 & rd & fx_hA_na & fx_himm & fx_hout & fx_hz39 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_himm, b0, b1);
+    local r0:4 = a0 f* b0;
+    local r1:4 = a1 f* b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HMUL2"^fx_hout^fx_hz39^fx_hsat52 rd, fx_hA_a, fx_hcb_na43
+        is pred_exec & fx_op57=0x3C & fx_b55=1 & rd & fx_hA_a & fx_hcb_na43 & fx_hout & fx_hz39 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_a, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hcb_na43, b0, b1);
+    local r0:4 = a0 f* b0;
+    local r1:4 = a1 f* b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HFMA2"^fx_hout^fx_hz57^fx_hsat52 rd, fx_hA_p, fx_himm, fx_hC53_n
+        is pred_exec & fx_op59=0x0E & fx_b55=0 & rd & fx_hA_p & fx_himm & fx_hC53_n & fx_hout & fx_hz57 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_p, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_himm, b0, b1);
+    local c0:4 = 0; local c1:4 = 0;
+    fx_h2split(fx_hC53_n, c0, c1);
+    local r0:4 = (a0 f* b0) f+ c0;
+    local r1:4 = (a1 f* b1) f+ c1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HFMA2"^fx_hout^fx_hz57^fx_hsat52 rd, fx_hA_p, fx_hcb_n56, fx_hC53_n
+        is pred_exec & fx_op59=0x0E & fx_b55=1 & rd & fx_hA_p & fx_hcb_n56 & fx_hC53_n & fx_hout & fx_hz57 & fx_hsat52
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_p, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hcb_n56, b0, b1);
+    local c0:4 = 0; local c1:4 = 0;
+    fx_h2split(fx_hC53_n, c0, c1);
+    local r0:4 = (a0 f* b0) f+ c0;
+    local r1:4 = (a1 f* b1) f+ c1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout;
+}
+
+:"HADD2_32I"^fx_hftz55^fx_hsat52 rd, fx_hA53_n, fx_h32imm
+        is pred_exec & fx_op57=0x16 & rd & fx_hA53_n & fx_h32imm & fx_hftz55 & fx_hsat52 & fx_hout32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA53_n, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_h32imm, b0, b1);
+    local r0:4 = a0 f+ b0;
+    local r1:4 = a1 f+ b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout32;
+}
+
+:"HMUL2_32I"^fx_hz5556^fx_hsat52 rd, fx_hA53_p, fx_h32imm
+        is pred_exec & fx_op57=0x15 & rd & fx_hA53_p & fx_h32imm & fx_hz5556 & fx_hsat52 & fx_hout32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA53_p, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_h32imm, b0, b1);
+    local r0:4 = a0 f* b0;
+    local r1:4 = a1 f* b1;
+    fx_h2set(r0, r1);
+    build fx_hsat52;
+    build fx_hout32;
+}
+
+:"HFMA2_32I"^fx_hz55 rd, fx_hA53_p, fx_h32imm, fx_hD_n
+        is pred_exec & fx_op57=0x14 & rd & fx_hA53_p & fx_h32imm & fx_hD_n & fx_hz55 & fx_hout32
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA53_p, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_h32imm, b0, b1);
+    local c0:4 = 0; local c1:4 = 0;
+    fx_h2split(fx_hD_n, c0, c1);
+    local r0:4 = (a0 f* b0) f+ c0;
+    local r1:4 = (a1 f* b1) f+ c1;
+    fx_h2set(r0, r1);
+    build fx_hout32;
+}
+
+:"HSET2"^fx_hbf49^"."^fx_hcmp35^fx_hftz50^fx_hbool rd, fx_hA_na, fx_hB_na, p_psrc
+        is pred_exec & fx_op51=0xBA3 & fx_hA_na & fx_hB_na & rd & p_psrc & fx_hbf49 & fx_hcmp35 & fx_hftz50 & fx_hbool
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hB_na, b0, b1);
+    local cc:1 = fx_hcmp35;
+    local c0:1 = 0; local c1:1 = 0;
+    fx_hlanecmp(c0, cc, a0, b0);
+    fx_hlanecmp(c1, cc, a1, b1);
+    local p:1 = p_psrc;
+    local o:1 = fx_hbool;
+    c0 = ((c0 & p) * (o == 0)) | ((c0 | p) * (o == 1)) | ((c0 ^ p) * (o == 2));
+    c1 = ((c1 & p) * (o == 0)) | ((c1 | p) * (o == 1)) | ((c1 ^ p) * (o == 2));
+    rd = ((zext(c1) * fx_hbf49) << 16) | (zext(c0) * fx_hbf49);
+}
+
+:"HSET2"^fx_hbf53^"."^fx_hcmp49^fx_hftz54^fx_hbool rd, fx_hA_na, fx_himm, p_psrc
+        is pred_exec & fx_op57=0x3E & fx_b55=0 & fx_hA_na & fx_himm & rd & p_psrc & fx_hbf53 & fx_hcmp49 & fx_hftz54 & fx_hbool
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_himm, b0, b1);
+    local cc:1 = fx_hcmp49;
+    local c0:1 = 0; local c1:1 = 0;
+    fx_hlanecmp(c0, cc, a0, b0);
+    fx_hlanecmp(c1, cc, a1, b1);
+    local p:1 = p_psrc;
+    local o:1 = fx_hbool;
+    c0 = ((c0 & p) * (o == 0)) | ((c0 | p) * (o == 1)) | ((c0 ^ p) * (o == 2));
+    c1 = ((c1 & p) * (o == 0)) | ((c1 | p) * (o == 1)) | ((c1 ^ p) * (o == 2));
+    rd = ((zext(c1) * fx_hbf53) << 16) | (zext(c0) * fx_hbf53);
+}
+
+:"HSET2"^fx_hbf53^"."^fx_hcmp49^fx_hftz54^fx_hbool rd, fx_hA_na, fx_hcb_n56, p_psrc
+        is pred_exec & fx_op57=0x3E & fx_b55=1 & fx_hA_na & fx_hcb_n56 & rd & p_psrc & fx_hbf53 & fx_hcmp49 & fx_hftz54 & fx_hbool
+{
+    build pred_exec;
+    local a0:4 = 0; local a1:4 = 0;
+    fx_h2split(fx_hA_na, a0, a1);
+    local b0:4 = 0; local b1:4 = 0;
+    fx_h2split(fx_hcb_n56, b0, b1);
+    local cc:1 = fx_hcmp49;
+    local c0:1 = 0; local c1:1 = 0;
+    fx_hlanecmp(c0, cc, a0, b0);
+    fx_hlanecmp(c1, cc, a1, b1);
+    local p:1 = p_psrc;
+    local o:1 = fx_hbool;
+    c0 = ((c0 & p) * (o == 0)) | ((c0 | p) * (o == 1)) | ((c0 ^ p) * (o == 2));
+    c1 = ((c1 & p) * (o == 0)) | ((c1 | p) * (o == 1)) | ((c1 ^ p) * (o == 2));
+    rd = ((zext(c1) * fx_hbf53) << 16) | (zext(c0) * fx_hbf53);
+}
+
+@endif
+
+# ----------------------------------------------------------------------------
+# LOP - two-input logic with an optional predicate result
+# ----------------------------------------------------------------------------
+#   LOP.<op>[.X][.T|.Z|.NZ] [Pd,] Rd[.CC], [~]Ra, [~]srcB
+# srcB: register 0x5C40, constant bank 0x4C40, signed 20-bit immediate 0x3840
+# (an inverted immediate prints as 0x7.INV).  [42:41] op AND/OR/XOR/PASS_B,
+# [39] ~Ra, [40] ~srcB, [43] .X, [45:44] predicate mode, [47] .CC, [50:48] Pd.
+# Pd is false (no mode), true (.T), result == 0 (.Z) or result != 0 (.NZ).
+# .X chains the zero test of a multi-word operation through the condition
+# code's zero flag, which this module does not model; it does not change Rd.
+attach names [ fx_lop_op ] [ ".AND" ".OR" ".XOR" ".PASS_B" ];
+fx_lopx: ""    is fx_b43=0 { }
+fx_lopx: ".X"  is fx_b43=1 { }
+fx_loppm: ""     is fx_lop_pm=0 { export 0:1; }
+fx_loppm: ".T"   is fx_lop_pm=1 { export 1:1; }
+fx_loppm: ".Z"   is fx_lop_pm=2 { export 2:1; }
+fx_loppm: ".NZ"  is fx_lop_pm=3 { export 3:1; }
+
+fx_lopA: fx_A      is fx_b39=0 & fx_A { export fx_A; }
+fx_lopA: "~"^fx_A  is fx_b39=1 & fx_A { local v:4 = ~fx_A; export v; }
+fx_lopB: fx_B      is fx_b40=0 & fx_B { export fx_B; }
+fx_lopB: "~"^fx_B  is fx_b40=1 & fx_B { local v:4 = ~fx_B; export v; }
+fx_lopC: fx_cbw      is fx_b40=0 & fx_cbw { export fx_cbw; }
+fx_lopC: "~"^fx_cbw  is fx_b40=1 & fx_cbw { local v:4 = ~fx_cbw; export v; }
+fx_lopI: p_imm           is fx_b40=0 & p_imm { export p_imm; }
+fx_lopI: p_imm^".INV"    is fx_b40=1 & p_imm { local v:4 = ~p_imm; export v; }
+
+macro fx_lop(dst, pd, op, pm, a, b) {
+    local r:4 = ((a & b) * zext(op == 0)) | ((a | b) * zext(op == 1))
+              | ((a ^ b) * zext(op == 2)) | (b * zext(op == 3));
+    pd = (pm == 1) | ((pm == 2) & (r == 0)) | ((pm == 3) & (r != 0));
+    dst = r;
+}
+
+:"LOP"^fx_lop_op^fx_lopx^fx_loppm fx_pdo^p_rdcc, fx_lopA, fx_lopB
+        is pred_exec & fx_op51=0xB88 & fx_lop_op & fx_lopx & fx_loppm & fx_pdo & p_rdcc & fx_lopA & fx_lopB {
+    build pred_exec;
+    local op:1 = fx_lop_op;
+    fx_lop(p_rdcc, fx_pdo, op, fx_loppm, fx_lopA, fx_lopB);
+}
+
+:"LOP"^fx_lop_op^fx_lopx^fx_loppm fx_pdo^p_rdcc, fx_lopA, fx_lopC
+        is pred_exec & fx_op51=0x988 & fx_lop_op & fx_lopx & fx_loppm & fx_pdo & p_rdcc & fx_lopA & fx_lopC {
+    build pred_exec;
+    local op:1 = fx_lop_op;
+    fx_lop(p_rdcc, fx_pdo, op, fx_loppm, fx_lopA, fx_lopC);
+}
+
+:"LOP"^fx_lop_op^fx_lopx^fx_loppm fx_pdo^p_rdcc, fx_lopA, fx_lopI
+        is pred_exec & fx_op57=0x1C & fx_op5155=0x08 & fx_lop_op & fx_lopx & fx_loppm & fx_pdo & p_rdcc & fx_lopA & fx_lopI {
+    build pred_exec;
+    local op:1 = fx_lop_op;
+    fx_lop(p_rdcc, fx_pdo, op, fx_loppm, fx_lopA, fx_lopI);
+}
+
+# ----------------------------------------------------------------------------
+# DEPBAR.LE SBn, count[, {list}] - wait until scoreboard n has at most count
+# pending operations, and for the scoreboards in the list ([5:0], printed
+# highest first).  [28:26] scoreboard, [25:20] count, [29] .LE.  A wait has
+# no data effect.
+# ----------------------------------------------------------------------------
+attach names [ fx_sb26 ] [ "SB0" "SB1" "SB2" "SB3" "SB4" "SB5" "???6" "???7" ];
+attach names [ fx_sbl ] [
+    "" ", {0}" ", {1}" ", {1,0}"
+    ", {2}" ", {2,0}" ", {2,1}" ", {2,1,0}"
+    ", {3}" ", {3,0}" ", {3,1}" ", {3,1,0}"
+    ", {3,2}" ", {3,2,0}" ", {3,2,1}" ", {3,2,1,0}"
+    ", {4}" ", {4,0}" ", {4,1}" ", {4,1,0}"
+    ", {4,2}" ", {4,2,0}" ", {4,2,1}" ", {4,2,1,0}"
+    ", {4,3}" ", {4,3,0}" ", {4,3,1}" ", {4,3,1,0}"
+    ", {4,3,2}" ", {4,3,2,0}" ", {4,3,2,1}" ", {4,3,2,1,0}"
+    ", {5}" ", {5,0}" ", {5,1}" ", {5,1,0}"
+    ", {5,2}" ", {5,2,0}" ", {5,2,1}" ", {5,2,1,0}"
+    ", {5,3}" ", {5,3,0}" ", {5,3,1}" ", {5,3,1,0}"
+    ", {5,3,2}" ", {5,3,2,0}" ", {5,3,2,1}" ", {5,3,2,1,0}"
+    ", {5,4}" ", {5,4,0}" ", {5,4,1}" ", {5,4,1,0}"
+    ", {5,4,2}" ", {5,4,2,0}" ", {5,4,2,1}" ", {5,4,2,1,0}"
+    ", {5,4,3}" ", {5,4,3,0}" ", {5,4,3,1}" ", {5,4,3,1,0}"
+    ", {5,4,3,2}" ", {5,4,3,2,0}" ", {5,4,3,2,1}" ", {5,4,3,2,1,0}"
+];
+:"DEPBAR.LE" fx_sb26, fx_sbcnt^fx_sbl  is pred_exec & fx_op51=0x1E1E & fx_b29b=1 & fx_sb26 & fx_sbcnt & fx_sbl {
+    build pred_exec;
+}
+
+# ----------------------------------------------------------------------------
+# VMNMX - video (sub-word) minimum / maximum with a secondary operation
+# ----------------------------------------------------------------------------
+#   VMNMX[.UD][.<Atype>.<Btype>][.MX][.SAT][.<op>] Rd[.CC], Ra[.sel], srcB[.sel], Rc
+# Opcode 0x3A/0x3B ([63:57] = 0x1D); [50] 1 = register srcB, 0 = a 16-bit
+# immediate at [35:20].  Ra selects a byte ([38:36] = 0-3, .B1-.B3), a half
+# (4-5, .H1) or the word (6); signed with [48].  A register srcB selects the
+# same way with [30:28] and [49]; an immediate is 16 bits, signed with [49].
+# The types are not printed when both are signed words (an immediate: a
+# signed half).  [56] .MX takes the maximum of Ra and srcB, otherwise the
+# minimum; [53:51] then combines it with Rc: .MRG_16H/.MRG_16L/.MRG_8B0/
+# .MRG_8B2 merge it into that part of Rc, .ACC adds Rc, .MIN/.MAX take the
+# minimum/maximum with Rc, and 7 (no suffix) leaves Rc out.  [55] .SAT clamps
+# the result to the destination range, [54] clear (.UD) makes it unsigned,
+# [47] .CC.
+
+fx_vA: fx_A  is fx_vas=0 & fx_b48=0 & fx_A { local t:4 = fx_A; local v:8 = zext(t:1); export v; }
+fx_vA: fx_A  is fx_vas=0 & fx_b48=1 & fx_A { local t:4 = fx_A; local v:8 = sext(t:1); export v; }
+fx_vA: fx_A^".B1"  is fx_vas=1 & fx_b48=0 & fx_A { local t:4 = fx_A >> 8; local v:8 = zext(t:1); export v; }
+fx_vA: fx_A^".B1"  is fx_vas=1 & fx_b48=1 & fx_A { local t:4 = fx_A >> 8; local v:8 = sext(t:1); export v; }
+fx_vA: fx_A^".B2"  is fx_vas=2 & fx_b48=0 & fx_A { local t:4 = fx_A >> 16; local v:8 = zext(t:1); export v; }
+fx_vA: fx_A^".B2"  is fx_vas=2 & fx_b48=1 & fx_A { local t:4 = fx_A >> 16; local v:8 = sext(t:1); export v; }
+fx_vA: fx_A^".B3"  is fx_vas=3 & fx_b48=0 & fx_A { local t:4 = fx_A >> 24; local v:8 = zext(t:1); export v; }
+fx_vA: fx_A^".B3"  is fx_vas=3 & fx_b48=1 & fx_A { local t:4 = fx_A >> 24; local v:8 = sext(t:1); export v; }
+fx_vA: fx_A  is fx_vas=4 & fx_b48=0 & fx_A { local t:4 = fx_A; local v:8 = zext(t:2); export v; }
+fx_vA: fx_A  is fx_vas=4 & fx_b48=1 & fx_A { local t:4 = fx_A; local v:8 = sext(t:2); export v; }
+fx_vA: fx_A^".H1"  is fx_vas=5 & fx_b48=0 & fx_A { local t:4 = fx_A >> 16; local v:8 = zext(t:2); export v; }
+fx_vA: fx_A^".H1"  is fx_vas=5 & fx_b48=1 & fx_A { local t:4 = fx_A >> 16; local v:8 = sext(t:2); export v; }
+fx_vA: fx_A  is fx_vas=6 & fx_b48=0 & fx_A { local v:8 = zext(fx_A); export v; }
+fx_vA: fx_A  is fx_vas=6 & fx_b48=1 & fx_A { local v:8 = sext(fx_A); export v; }
+fx_vA: fx_A  is fx_vas=7 & fx_b48=0 & fx_A { local v:8 = zext(fx_A); export v; }
+fx_vA: fx_A  is fx_vas=7 & fx_b48=1 & fx_A { local v:8 = sext(fx_A); export v; }
+fx_vB: fx_B  is fx_vbs=0 & fx_b49=0 & fx_B { local t:4 = fx_B; local v:8 = zext(t:1); export v; }
+fx_vB: fx_B  is fx_vbs=0 & fx_b49=1 & fx_B { local t:4 = fx_B; local v:8 = sext(t:1); export v; }
+fx_vB: fx_B^".B1"  is fx_vbs=1 & fx_b49=0 & fx_B { local t:4 = fx_B >> 8; local v:8 = zext(t:1); export v; }
+fx_vB: fx_B^".B1"  is fx_vbs=1 & fx_b49=1 & fx_B { local t:4 = fx_B >> 8; local v:8 = sext(t:1); export v; }
+fx_vB: fx_B^".B2"  is fx_vbs=2 & fx_b49=0 & fx_B { local t:4 = fx_B >> 16; local v:8 = zext(t:1); export v; }
+fx_vB: fx_B^".B2"  is fx_vbs=2 & fx_b49=1 & fx_B { local t:4 = fx_B >> 16; local v:8 = sext(t:1); export v; }
+fx_vB: fx_B^".B3"  is fx_vbs=3 & fx_b49=0 & fx_B { local t:4 = fx_B >> 24; local v:8 = zext(t:1); export v; }
+fx_vB: fx_B^".B3"  is fx_vbs=3 & fx_b49=1 & fx_B { local t:4 = fx_B >> 24; local v:8 = sext(t:1); export v; }
+fx_vB: fx_B  is fx_vbs=4 & fx_b49=0 & fx_B { local t:4 = fx_B; local v:8 = zext(t:2); export v; }
+fx_vB: fx_B  is fx_vbs=4 & fx_b49=1 & fx_B { local t:4 = fx_B; local v:8 = sext(t:2); export v; }
+fx_vB: fx_B^".H1"  is fx_vbs=5 & fx_b49=0 & fx_B { local t:4 = fx_B >> 16; local v:8 = zext(t:2); export v; }
+fx_vB: fx_B^".H1"  is fx_vbs=5 & fx_b49=1 & fx_B { local t:4 = fx_B >> 16; local v:8 = sext(t:2); export v; }
+fx_vB: fx_B  is fx_vbs=6 & fx_b49=0 & fx_B { local v:8 = zext(fx_B); export v; }
+fx_vB: fx_B  is fx_vbs=6 & fx_b49=1 & fx_B { local v:8 = sext(fx_B); export v; }
+fx_vB: fx_B  is fx_vbs=7 & fx_b49=0 & fx_B { local v:8 = zext(fx_B); export v; }
+fx_vB: fx_B  is fx_vbs=7 & fx_b49=1 & fx_B { local v:8 = sext(fx_B); export v; }
+fx_vI: fx_vimm   is fx_b49=0 & fx_vimm  { local v:8 = fx_vimm; export v; }
+fx_vI: fx_vimms  is fx_b49=1 & fx_vimms { local v:8 = sext(fx_vimms:2); export v; }
+fx_vta: "U8" is fx_b48=0 & fx_vasg=0 { }
+fx_vta: "S8" is fx_b48=1 & fx_vasg=0 { }
+fx_vta: "U16" is fx_b48=0 & fx_vas=4 { }
+fx_vta: "U16" is fx_b48=0 & fx_vas=5 { }
+fx_vta: "S16" is fx_b48=1 & fx_vas=4 { }
+fx_vta: "S16" is fx_b48=1 & fx_vas=5 { }
+fx_vta: "U32" is fx_b48=0 & fx_vas=6 { }
+fx_vta: "S32" is fx_b48=1 & fx_vas=6 { }
+fx_vta: "INVALIDSEL6" is fx_b48=0 & fx_vas=7 { }
+fx_vta: "INVALIDSEL7" is fx_b48=1 & fx_vas=7 { }
+fx_vtb: "U8" is fx_b49=0 & fx_vbsg=0 { }
+fx_vtb: "S8" is fx_b49=1 & fx_vbsg=0 { }
+fx_vtb: "U16" is fx_b49=0 & fx_vbs=4 { }
+fx_vtb: "U16" is fx_b49=0 & fx_vbs=5 { }
+fx_vtb: "S16" is fx_b49=1 & fx_vbs=4 { }
+fx_vtb: "S16" is fx_b49=1 & fx_vbs=5 { }
+fx_vtb: "U32" is fx_b49=0 & fx_vbs=6 { }
+fx_vtb: "S32" is fx_b49=1 & fx_vbs=6 { }
+fx_vtb: "INVALIDSEL6" is fx_b49=0 & fx_vbs=7 { }
+fx_vtb: "INVALIDSEL7" is fx_b49=1 & fx_vbs=7 { }
+# register srcB: the types, left out for two signed words
+fx_vtr: ""                       is fx_vas=6 & fx_b48=1 & fx_vbs=6 & fx_b49=1 { }
+fx_vtr: "."^fx_vta^"."^fx_vtb    is fx_vta & fx_vtb { }
+# immediate srcB: left out for a signed word and a signed half
+fx_vti: ""                       is fx_vas=6 & fx_b48=1 & fx_b49=1 { }
+fx_vti: "."^fx_vta^".S16"        is fx_vta & fx_b49=1 { }
+fx_vti: "."^fx_vta^".U16"        is fx_vta & fx_b49=0 { }
+fx_vud: ""     is fx_b54=1 { export 0:1; }
+fx_vud: ".UD"  is fx_b54=0 { export 1:1; }
+fx_vmx: ""     is fx_b56=0 { export 0:1; }
+fx_vmx: ".MX"  is fx_b56=1 { export 1:1; }
+fx_vsat: ""     is fx_b55=0 { export 0:1; }
+fx_vsat: ".SAT" is fx_b55=1 { export 1:1; }
+attach names [ fx_vop ] [ ".MRG_16H" ".MRG_16L" ".MRG_8B0" ".MRG_8B2" ".ACC" ".MIN" ".MAX" "" ];
+
+# a, b, c 64-bit (extended) values; mx 1 = maximum; op [53:51]; ud, sat
+macro fx_vmnmx(dst, a, b, c, mx, op, ud, sat) {
+    local altb:1 = a s< b;
+    local takea:1 = altb ^ mx;
+    local m:8 = -zext(takea);
+    local p:8 = (a & m) | (b & ~m);
+    local cs:8 = sext(c);
+    local cu:8 = zext(c);
+    local cx:8 = (cs * zext(ud == 0)) | (cu * zext(ud == 1));
+    local mn:8 = (p * zext(p s< cx)) | (cx * zext(!(p s< cx)));
+    local mxv:8 = (p * zext(p s> cx)) | (cx * zext(!(p s> cx)));
+    local r:8 = (mn * zext(op == 5)) | (mxv * zext(op == 6)) | ((p + cx) * zext(op == 4)) | (p * zext(op == 7));
+    # saturate to the signed (or, with .UD, unsigned) 32-bit range
+    local hi:8 = (0x7fffffff * zext(ud == 0)) | (0xffffffff * zext(ud == 1));
+    local lo:8 = (0xffffffff80000000 * zext(ud == 0));
+    local rs:8 = (r * zext(!(r s> hi) && !(r s< lo))) | (hi * zext(r s> hi)) | (lo * zext(r s< lo));
+    r = (r * zext(sat == 0)) | (rs * zext(sat == 1));
+    local r4:4 = r:4;
+    local p4:4 = p:4;
+    local cw:4 = c;
+    local mrg:4 = (((cw & 0xffff) | (p4 << 16)) * zext(op == 0)) | (((cw & 0xffff0000) | (p4 & 0xffff)) * zext(op == 1))
+                | (((cw & 0xffffff00) | (p4 & 0xff)) * zext(op == 2)) | (((cw & 0xff00ffff) | ((p4 & 0xff) << 16)) * zext(op == 3));
+    dst = (mrg * zext(op < 4)) | (r4 * zext(op >= 4));
+}
+
+:"VMNMX"^fx_vud^fx_vtr^fx_vmx^fx_vsat^fx_vop p_rdcc, fx_vA, fx_vB, fx_C
+        is pred_exec & fx_op57=0x1D & fx_b50=1 & fx_vud & fx_vtr & fx_vmx & fx_vsat & fx_vop & p_rdcc & fx_vA & fx_vB & fx_C {
+    build pred_exec;
+    local op:1 = fx_vop;
+    fx_vmnmx(p_rdcc, fx_vA, fx_vB, fx_C, fx_vmx, op, fx_vud, fx_vsat);
+}
+
+:"VMNMX"^fx_vud^fx_vti^fx_vmx^fx_vsat^fx_vop p_rdcc, fx_vA, fx_vI, fx_C
+        is pred_exec & fx_op57=0x1D & fx_b50=0 & fx_vud & fx_vti & fx_vmx & fx_vsat & fx_vop & p_rdcc & fx_vA & fx_vI & fx_C {
+    build pred_exec;
+    local op:1 = fx_vop;
+    fx_vmnmx(p_rdcc, fx_vA, fx_vI, fx_C, fx_vmx, op, fx_vud, fx_vsat);
+}
+
+# ----------------------------------------------------------------------------
+# IPA.IDX - attribute interpolation with an indexed attribute address
+# ----------------------------------------------------------------------------
+#   IPA.IDX[.<mode>][.<sample>][.SAT] Rd, a[Ra], Rb, Rc, Pp
+# Opcode 0xE0 ([63:56]) with [38] set; [55:54] mode (.PASS, none, .CONSTANT,
+# .SC), [53:52] sample (none, .CENTROID, .OFFSET, .INVALID), [51] .SAT,
+# [50:47] source predicate (with [50] its negation), Rb [27:20], Rc [46:39].
+# Bits [37:28] are not read.  The interpolated value is formed by the opaque
+# Interpolate() from the attribute address, the two source registers and the
+# mode.
+define pcodeop Interpolate;
+attach names [ fx_ipam ] [ ".PASS" "" ".CONSTANT" ".SC" ];
+attach names [ fx_ipas ] [ "" ".CENTROID" ".OFFSET" ".INVALID" ];
+attach variables [ fx_ipp ] [ P0 P1 P2 P3 P4 P5 P6 PT ];
+fx_ipsat: ""      is fx_b51=0 { }
+fx_ipsat: ".SAT"  is fx_b51=1 { }
+fx_ippsrc: "PT"         is fx_b50b=0 & fx_ippr=7  { export 1:1; }
+fx_ippsrc: "!PT"        is fx_b50b=1 & fx_ippr=7  { export 0:1; }
+fx_ippsrc: fx_ipp       is fx_b50b=0 & fx_ipp     { export fx_ipp; }
+fx_ippsrc: "!"^fx_ipp   is fx_b50b=1 & fx_ipp     { local v:1 = fx_ipp == 0; export v; }
+
+:"IPA.IDX"^fx_ipam^fx_ipas^fx_ipsat rd, "a["^fx_A^"]", fx_B, fx_C, fx_ippsrc
+        is pred_exec & fx_op56=0xE0 & fx_b38b=1 & fx_ipam & fx_ipas & fx_ipsat & rd & fx_A & fx_B & fx_C & fx_ippsrc {
+    build pred_exec;
+    local m:1 = fx_ipam;
+    rd = Interpolate(fx_A, fx_B, fx_C, fx_ippsrc, m);
+}
+
+# ----------------------------------------------------------------------------
+# ISBERD - read the internal stage buffer
+# ----------------------------------------------------------------------------
+#   ISBERD[.O][.PATCH|.PRIM|.ATTR][.SKEW][.U16|.32] Rd, [Ra]
+# Opcode 0xEFD0 ([63:51]); [32] .O, [34:33] buffer, [31] .SKEW, [48:47] size.
+# The entry read is formed by the opaque IsbeRead() from the address in Ra
+# and the mode bits.
+define pcodeop IsbeRead;
+attach names [ fx_isbt ] [ "" ".PATCH" ".PRIM" ".ATTR" ];
+attach names [ fx_isbz ] [ "" ".U16" ".32" ".???3" ];
+fx_isbom: ""    is fx_isbo=0 { }
+fx_isbom: ".O"  is fx_isbo=1 { }
+fx_isbsk: ""      is fx_b31b=0 { }
+fx_isbsk: ".SKEW" is fx_b31b=1 { }
+
+:"ISBERD"^fx_isbom^fx_isbt^fx_isbsk^fx_isbz rd, "["^fx_A^"]"
+        is pred_exec & fx_op51=0x1DFA & fx_isbom & fx_isbt & fx_isbsk & fx_isbz & rd & fx_A & fx_isbo & fx_b31b {
+    build pred_exec;
+    local m:4 = (fx_isbz << 4) | (fx_isbt << 2) | (fx_isbo << 1) | fx_b31b;
+    rd = IsbeRead(fx_A, m);
+}

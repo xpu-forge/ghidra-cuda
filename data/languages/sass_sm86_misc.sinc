@@ -19,7 +19,7 @@
 # slaspec).  Bit 80 is the width: set = the 64-bit default, printed with no
 # suffix, clear = ".32".  All in the corpus are the 64-bit form.
 @ifndef GEN_SM86
-:CS2R rd64, sr_src         is pred_exec & op_full=0x805 & p3m_cs2r_w=1
+:CS2R rd64, sr_src^dx_pm is dx_pm & pred_exec & op_full=0x805 & p3m_cs2r_w=1
                             & rd64 & sr_src
 {
     build pred_exec;
@@ -28,7 +28,7 @@
 @endif
 
 @ifndef GEN_SM86
-:"CS2R.32" rd, sr_src      is pred_exec & op_full=0x805 & p3m_cs2r_w=0
+:"CS2R.32" rd, sr_src^dx_pm is dx_pm & pred_exec & op_full=0x805 & p3m_cs2r_w=0
                             & rd & sr_src
 {
     build pred_exec;
@@ -78,8 +78,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 }
 
 @ifndef GEN_SM86
-:"DEPBAR.LE" r2x_depbar_sb, depbar_cnt
-                          is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
+:"DEPBAR.LE" r2x_depbar_sb, depbar_cnt^dx_pm is dx_pm & op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=1 & r2x_depbar_set=0
                            & r2x_depbar_sb & r2x_depbar_sbn & depbar_cnt
 
@@ -89,7 +88,7 @@ depbar_cnt: r2x_depbar_cnt   is r2x_depbar_cnt
 @endif
 
 @ifndef GEN_SM86
-:DEPBAR                   is op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
+:"DEPBAR"^dx_pm is dx_pm & op_full=0x91A & pred_guard_raw=7 & pred_guard_neg=0
                            & r2x_depbar_form=0
 
 {
@@ -125,7 +124,7 @@ p3m_wpred: g_pacc^","       is g_pacc & g_pacc_raw!=7 & g_pacc_neg=0   { }
 p3m_wpred: "!"^g_pacc^","   is g_pacc & g_pacc_neg=1                   { }
 
 @ifndef GEN_SM86
-:WARPSYNC p3m_wpred^imm32u_disp  is pred_exec & op_full=0x948 & p3m_wpred
+:WARPSYNC p3m_wpred^imm32u_disp^dx_pm is dx_pm & pred_exec & op_full=0x948 & p3m_wpred
                                   & imm32u & imm32u_disp
 {
     build pred_exec;
@@ -199,8 +198,7 @@ shfl_c_imm: shfl_cimm   is shfl_cimm  { export *[const]:1 shfl_cimm; }
 
 # 0xF89 — immediate lane + immediate clamp
 @ifndef GEN_SM86
-:"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm
-                        is pred_exec & op_full=0xF89 & shfl_mode
+:"SHFL."^shfl_mode hi_pd, rd, rs1, shfl_b_imm, shfl_c_imm^dx_pm is dx_pm & pred_exec & op_full=0xF89 & shfl_mode
                          & hi_pd & rd & rs1 & shfl_b_imm & shfl_c_imm
 
 {
@@ -263,7 +261,7 @@ vote_rd: rd               is rd
 # never only inside a sub-table -- a sub-table that can fail to resolve stops
 # the decoder dead at that address.
 @ifndef GEN_SM86
-:"VOTE.ALL" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+:"VOTE.ALL" vote_rd, hi_pd, vote_src^dx_pm is dx_pm & pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
 {
@@ -274,7 +272,7 @@ vote_rd: rd               is rd
 @endif
 
 @ifndef GEN_SM86
-:"VOTE.ALL" hi_pd, vote_src           is pred_exec & op_full=0x806
+:"VOTE.ALL" hi_pd, vote_src^dx_pm is dx_pm & pred_exec & op_full=0x806
                          & hi_vote_mode=0 & rd_raw=0xff
                          & hi_pd & vote_src
 {
@@ -284,7 +282,7 @@ vote_rd: rd               is rd
 @endif
 
 @ifndef GEN_SM86
-:"VOTE.ANY" vote_rd, hi_pd, vote_src  is pred_exec & op_full=0x806
+:"VOTE.ANY" vote_rd, hi_pd, vote_src^dx_pm is dx_pm & pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw!=0xff
                          & vote_rd & hi_pd & vote_src
 {
@@ -295,7 +293,7 @@ vote_rd: rd               is rd
 @endif
 
 @ifndef GEN_SM86
-:"VOTE.ANY" hi_pd, vote_src           is pred_exec & op_full=0x806
+:"VOTE.ANY" hi_pd, vote_src^dx_pm is dx_pm & pred_exec & op_full=0x806
                          & hi_vote_mode=1 & rd_raw=0xff
                          & hi_pd & vote_src
 {
@@ -309,7 +307,7 @@ vote_rd: rd               is rd
 # assumed to mirror VOTE's (mode field = 0) but is NOT observed, so it is
 # not decoded.
 @ifndef GEN_SM86
-:"VOTEU.ANY" ureg_d, hi_upd, vote_src  is pred_exec & op_full=0x886
+:"VOTEU.ANY" ureg_d, hi_upd, vote_src^dx_pm is dx_pm & pred_exec & op_full=0x886
                          & hi_vote_mode=1 & ureg_d & hi_upd & vote_src
 {
     build pred_exec;
@@ -366,8 +364,7 @@ uflo_sh:                  is hf_flosh=0 { }
 uflo_sh:  ".SH"           is hf_flosh=1 { }
 
 @ifndef GEN_SM86
-:"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src
-                             is pred_exec & op_full=0x2BD & g_pd_raw=7
+:"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src^dx_pm is dx_pm & pred_exec & op_full=0x2BD & g_pd_raw=7
                               & uflo_t & uflo_sh & ureg_d & uflo_src
 
 {
@@ -378,8 +375,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
 @endif
 
 @ifndef GEN_SM86
-:"FLO"^uflo_t^uflo_sh rd, uflo_src
-                             is pred_exec & op_full=0xD00 & g_pd_raw=7
+:"FLO"^uflo_t^uflo_sh rd, uflo_src^dx_pm is dx_pm & pred_exec & op_full=0xD00 & g_pd_raw=7
                               & uflo_t & uflo_sh & rd & uflo_src
 
 {
@@ -434,8 +430,7 @@ redux_ty: ".S32"          is g_signed=1 { }
 redux_ty:                 is g_signed=0 { }
 
 @ifndef GEN_SM86
-:"REDUX"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=0
+:"REDUX"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=0
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -444,8 +439,7 @@ redux_ty:                 is g_signed=0 { }
 @endif
 
 @ifndef GEN_SM86
-:"REDUX.OR"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=1
+:"REDUX.OR"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=1
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -454,8 +448,7 @@ redux_ty:                 is g_signed=0 { }
 @endif
 
 @ifndef GEN_SM86
-:"REDUX.XOR"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=2
+:"REDUX.XOR"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=2
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -464,8 +457,7 @@ redux_ty:                 is g_signed=0 { }
 @endif
 
 @ifndef GEN_SM86
-:"REDUX.SUM"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=3
+:"REDUX.SUM"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=3
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -474,8 +466,7 @@ redux_ty:                 is g_signed=0 { }
 @endif
 
 @ifndef GEN_SM86
-:"REDUX.MIN"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=4
+:"REDUX.MIN"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=4
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -485,8 +476,7 @@ redux_ty:                 is g_signed=0 { }
 @endif
 
 @ifndef GEN_SM86
-:"REDUX.MAX"^redux_ty ureg_d, rs1
-                          is pred_exec & op_full=0x3C4 & r2x_redux_op=5
+:"REDUX.MAX"^redux_ty ureg_d, rs1^dx_pm is dx_pm & pred_exec & op_full=0x3C4 & r2x_redux_op=5
                            & g_signed & redux_ty & ureg_d & rs1
 {
     build pred_exec;
@@ -568,8 +558,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 }
 
 @ifndef GEN_SM86
-:"ATOMG.E.CAS"^r2m_sems hi_pd, rd, p3m_taddr, rs2, hi_rs
-                          is pred_exec & op_full=0x3A9 & mem_e=1
+:"ATOMG.E.CAS"^r2m_sems hi_pd, rd, p3m_taddr, rs2, hi_rs^dx_pm is dx_pm & pred_exec & op_full=0x3A9 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
                            & hi_pd & rd & p3m_taddr & rs2 & hi_rs & r2m_sems
 {
@@ -581,8 +570,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # Volta/Turing spelling of the exchange. nvcc emits 0x3A8 on sm_70/72/75,
 # where sm_80+ uses 0x9A8 below.
 @ifndef GEN_SM86
-:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_taddr, rs2
-                          is pred_exec & op_full=0x3A8 & mem_e=1
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_taddr, rs2^dx_pm is dx_pm & pred_exec & op_full=0x3A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
                            & hi_pd & rd & p3m_taddr & rs2 & r2m_sems
 {
@@ -605,8 +593,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # with bit 76 clear is left undecoded rather than guessed.
 @ifdef p3m_BLACKWELL
 @ifndef GEN_SM86
-:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
-                          is pred_exec & op_full=0x9A8 & mem_e=1
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2^dx_pm is dx_pm & pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=1 & hi_pd2=1
                            & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
 {
@@ -630,8 +617,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # memory descriptor (bit 71), the descriptor not shown (bit 101 clear); the
 # generated constructors decode the other operations and forms.
 @ifndef GEN_SM86
-:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
-                          is pred_exec & op_full=0x9A8 & mem_e=1
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2^dx_pm is dx_pm & pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
                            & atoms_op=8 & p3m_mem_ur_off=0 & g_ureg_hi_raw=63
                            & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
@@ -640,8 +626,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     rd = AtomicExch(p3m_aaddr, rs2);
 }
 @endif
-:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
-                          is pred_exec & op_full=0x9A8 & mem_e=1
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2^dx_pm is dx_pm & pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
                            & atoms_op=8 & p3m_mem_ur_off=1 & lx_101_101=0
                            & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
@@ -650,8 +635,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     rd = AtomicExch(p3m_aaddr, rs2);
 }
 @else
-:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
-                          is pred_exec & op_full=0x9A8 & mem_e=1
+:"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2^dx_pm is dx_pm & pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
                            & hi_pd & rd & p3m_aaddr & rs2 & r2m_sems
 {
@@ -667,21 +651,9 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # Blackwell (sm_100/sm_120). The MAX and MIN forms differ only in bits 72-79:
 #   CREDUX.MAX.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 02 ...
 #   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
-:CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
-                              & hi_redux_mode=0x02
 
-{
-    build pred_exec;
-    ureg_d = Redux(rs1);
-}
 
-:CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
-                              & hi_redux_mode=0x82
 
-{
-    build pred_exec;
-    ureg_d = Redux(rs1);
-}
 
 # ============================================================================
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
@@ -698,7 +670,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # before this.  (The uniform-source form at 0xD09 already reads ureg_s2, which
 # is the same slot.)
 @ifndef GEN_SM86
-:POPC rd, rs2             is pred_exec & op_full=0x309 & rd & rs2
+:POPC rd, rs2^dx_pm is dx_pm & pred_exec & op_full=0x309 & rd & rs2
 
 {
     build pred_exec;
@@ -738,8 +710,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # modifier set nothing supports.  (The four operand forms that sass_int.sinc
 # already models -- 0x219 / 0x819 / 0xA19 / 0xC19 -- are untouched here.)
 @ifndef GEN_SM86
-:"SHF.L.U64.HI" rd, rs1, hi_rs, imm32u_disp
-                           is pred_exec & op_full=0x419
+:"SHF.L.U64.HI" rd, rs1, hi_rs, imm32u_disp^dx_pm is dx_pm & pred_exec & op_full=0x419
                             & g_shf_dir=0 & g_shf_uns=1 & g_shf_w32=0 & g_shf_hi=1
                             & rd & rs1 & hi_rs & imm32u_disp
 
@@ -756,7 +727,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # MEMBAR — Memory Barrier (opcode 0x992)
 # ============================================================================
 @ifndef GEN_SM86
-:MEMBAR                    is pred_exec & op_full=0x992
+:"MEMBAR"^dx_pm is dx_pm & pred_exec & op_full=0x992
 
 {
     build pred_exec;
@@ -768,7 +739,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # ERRBAR — Error Barrier (opcode 0x9AB)
 # ============================================================================
 @ifndef GEN_SM86
-:ERRBAR                    is pred_exec & op_full=0x9AB
+:"ERRBAR"^dx_pm is dx_pm & pred_exec & op_full=0x9AB
 
 {
     build pred_exec;
@@ -780,7 +751,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # CCTL — Cache Control (opcode 0x98F)
 # ============================================================================
 @ifndef GEN_SM86
-:CCTL                      is pred_exec & op_full=0x98F
+:"CCTL"^dx_pm is dx_pm & pred_exec & op_full=0x98F
 
 {
     build pred_exec;
@@ -814,7 +785,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # measured one.  (The register-source POPC at 0x309, seen in the corpus,
 # does read rs1, and is correct as written further up this file.)
 @ifndef GEN_SM86
-:POPC rd, ureg_s2         is pred_exec & op_full=0xD09 & rd & ureg_s2
+:POPC rd, ureg_s2^dx_pm is dx_pm & pred_exec & op_full=0xD09 & rd & ureg_s2
 
 {
     build pred_exec;
@@ -833,8 +804,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 #   897506000d1f000800000e0000280e00  ->  SHFL.DOWN PT, R6, R0, R13, 0x1f
 #   897507000d1f000c00000e0000e80f00  ->  SHFL.BFLY PT, R7, R0, R13, 0x1f
 @ifndef GEN_SM86
-:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm
-                        is pred_exec & op_full=0x589 & shfl_mode
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, shfl_c_imm^dx_pm is dx_pm & pred_exec & op_full=0x589 & shfl_mode
                          & hi_pd & rd & rs1 & rs2 & shfl_c_imm
 
 {
@@ -846,8 +816,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 
 # 0x389 — register lane + register clamp.
 @ifndef GEN_SM86
-:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs
-                        is pred_exec & op_full=0x389 & shfl_mode
+:"SHFL."^shfl_mode hi_pd, rd, rs1, rs2, hi_rs^dx_pm is dx_pm & pred_exec & op_full=0x389 & shfl_mode
                          & hi_pd & rd & rs1 & rs2 & hi_rs
 
 {
@@ -879,7 +848,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 define pcodeop B2rResult;
 
 @ifndef GEN_SM86
-:"B2R.RESULT" rd, hi_pd   is pred_exec & op_full=0x31C & r2x_b2r_mode=1
+:"B2R.RESULT" rd, hi_pd^dx_pm is dx_pm & pred_exec & op_full=0x31C & r2x_b2r_mode=1
                            & rd & hi_pd
 
 {
@@ -893,7 +862,7 @@ define pcodeop B2rResult;
 # WARPSYNC — Synchronize Threads in Warp (alternate opcode 0x348)
 # ============================================================================
 @ifndef GEN_SM86
-:WARPSYNC p3m_wpred^rs2   is pred_exec & op_full=0x348 & p3m_wpred & rs2
+:WARPSYNC p3m_wpred^rs2^dx_pm is dx_pm & pred_exec & op_full=0x348 & p3m_wpred & rs2
 
 {
     build pred_exec;
@@ -969,8 +938,7 @@ p3m_tex_cmo: ","^p3m_tex_cm_d  is p3m_tex_cm & p3m_tex_cm_d  { }
 
 @ifndef GEN_SM86
 :"TEX"^p3m_tex_sb^p3m_tex_fmt^p3m_tex_lod^p3m_tex_off^p3m_tex_ex
-    p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo
-                          is pred_exec & op_full=0xB60 & p3m_tex_r91=0
+    p3m_tex_pd^hi_rs, rd, rs1, p3m_tex_rb^p3m_tex_smp_d, p3m_tex_hnd_d, p3m_tex_dim^p3m_tex_cmo^dx_pm is dx_pm & pred_exec & op_full=0xB60 & p3m_tex_r91=0
                            & p3m_tex_sb & p3m_tex_fmt & p3m_tex_lod
                            & p3m_tex_off & p3m_tex_ex & p3m_tex_dim
                            & p3m_tex_pd & p3m_tex_rb & p3m_tex_cmo
@@ -1011,8 +979,7 @@ sgxt_w:                   is r2x_sgxt_w=0 { }
 sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 
 @ifndef GEN_SM86
-:"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp
-                           is pred_exec & op_full=0x81A
+:"SGXT"^sgxt_w^sgxt_t rd, rs1, imm32u_disp^dx_pm is dx_pm & pred_exec & op_full=0x81A
                             & sgxt_w & sgxt_t & rd & rs1 & imm32u_disp
 
 {
@@ -1051,7 +1018,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 # is required here. Any other BMOV form decodes as UNKNOWN rather than being
 # labelled with a modifier set nothing in the corpus supports.
 @ifndef GEN_SM86
-:BMOV.32.CLEAR rd, bmov_bidx  is pred_exec & op_full=0x355 & rd & bmov_bidx
+:BMOV.32.CLEAR rd, bmov_bidx^dx_pm is dx_pm & pred_exec & op_full=0x355 & rd & bmov_bidx
                                & bmov_bhi=0 & hi_stg_flag_bit84=1
 
 {
@@ -1081,7 +1048,7 @@ sgxt_w:  ".W"             is r2x_sgxt_w=1 { }
 # catch-all should fire rarely if at all.
 
 @ifndef GEN_SM86
-:UNKNOWN                  is lo64 & hi_bits
+:"UNKNOWN"^dx_pm is dx_pm & lo64 & hi_bits
 {
     # no semantics — opcode wasn't recognized; decompiler may elide
 }

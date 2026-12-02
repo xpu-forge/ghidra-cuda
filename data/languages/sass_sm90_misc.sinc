@@ -669,6 +669,9 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # Blackwell (sm_100/sm_120). The MAX and MIN forms differ only in bits 72-79:
 #   CREDUX.MAX.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 02 ...
 #   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
                               & hi_redux_mode=0x02
 
@@ -676,7 +679,11 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     ureg_d = Redux(rs1);
 }
+@endif
 
+# nvdisasm has no sm_90 instruction at this opcode, so it is left
+# undecoded here.
+@ifndef GEN_SM90
 :CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
                               & hi_redux_mode=0x82
 
@@ -684,6 +691,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     ureg_d = Redux(rs1);
 }
+@endif
 
 # ============================================================================
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)

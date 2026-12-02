@@ -3585,83 +3585,89 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 # 2 = F32, 3 = F64.  Driving the two fields through `nvdisasm --binary SM80`
 # over all 256 combinations of bits[87:84] x bits[77:74] shows exactly four
 # decodable pairs, all of them F64 on one side, and nvdisasm prints them as
-# F2F[.FTZ].<dst>.<src>[.round].  Bits 74, 77, 86 and 87 are don't-care, and
-# F16 <-> F32 is not encodable here.  The four typed constructors below are
-# more specific than the untyped ones that follow, which stay in place so
-# every other bit pattern at these opcodes still decodes.
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdb
+# F2F[.FTZ].<dst>.<src>[.round].  On sm_90 the two fields are three bits
+# wide, bits[86:84] and bits[77:75], with 4 = BF16: nvdisasm decodes exactly
+# six pairs, F64 on one side, and refuses every other value.  Bits 74 and 87
+# are don't-care.  Bit 91 is refused on the register form and turns the
+# constant-bank form into cx[URx][...].  The sm_90 language takes all of its
+# F2F forms from sass_fix_sm90.sinc, which also prints the bits 102-103
+# suffix.
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & pf_91_91=0 & pf_84_86=3 & pf_75_77=2 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = float2float(hdb);
 }
+@endif
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & pf_91_91=0 & pf_84_86=2 & pf_75_77=3 & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = float2float(hfb);
 }
+@endif
 
 # The two FP16 directions keep the opaque conversion: Sleigh's float2float has
 # no 2-byte float format to convert to or from.
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & pf_91_91=0 & pf_84_86=3 & pf_75_77=1 & hf2ftz & hdmod & hfrd & hdb
 {
     build pred_exec;
     build hdb;
     hfrd = FloatConvert(hdb);
 }
+@endif
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & pf_91_91=0 & pf_84_86=1 & pf_75_77=3 & hf2ftz & hdmod & hdrd & hfb
 {
     build pred_exec;
     build hfb;
     hdrd = FloatConvert(hfb);
 }
-
-:"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
-{
-    build pred_exec;
-    build hfb;
-    hfrd = FloatConvert(hfb);
-}
+@endif
 
 # Same type pair on the constant-bank form (confirmed the same way, on a
 # word with op_full patched to 0xB10).
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdcb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & pf_91_91=0 & pf_84_86=3 & pf_75_77=2 & hf2ftz & hdmod & hfrd & hdcb
 {
     build pred_exec;
     build hdcb;
     hfrd = float2float(hdcb);
 }
+@endif
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfcb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & pf_91_91=0 & pf_84_86=2 & pf_75_77=3 & hf2ftz & hdmod & hdrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hdrd = float2float(hfcb);
 }
+@endif
 
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdcb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & pf_91_91=0 & pf_84_86=3 & pf_75_77=1 & hf2ftz & hdmod & hfrd & hdcb
 {
     build pred_exec;
     build hdcb;
     hfrd = FloatConvert(hdcb);
 }
+@endif
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=1 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfcb
+@ifndef GEN_SM90
+:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & pf_91_91=0 & pf_84_86=1 & pf_75_77=3 & hf2ftz & hdmod & hdrd & hfcb
 {
     build pred_exec;
     build hfcb;
     hdrd = FloatConvert(hfcb);
 }
+@endif
 
-:"F2F"^hfmod hfrd, hfcb  is pred_exec & op_full=0xB10 & hfmod & hfrd & hfcb
-{
-    build pred_exec;
-    build hfcb;
-    hfrd = FloatConvert(hfcb);
-}
 
 # ---------------------------------------------------------------------------
 # FLO -- find leading one.  Source is the B slot; bit 63 inverts it,

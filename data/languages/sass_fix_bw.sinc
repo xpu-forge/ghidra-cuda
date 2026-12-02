@@ -1,0 +1,1178 @@
+# ============================================================================
+# Corrections shared by sm_100, sm_101, sm_103 and sm_120 (and sm_121, which
+# uses the sm_120 language).  Fields are in sass_fix_bw_fields.sinc.
+# ============================================================================
+
+attach variables [ bwx_rd bwx_ra bwx_rs bwx_rb bwx_ra24 ] [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19 R20 R21 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44 R45 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60 R61 R62 R63 R64 R65 R66 R67 R68 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 R89 R90 R91 R92 R93 R94 R95 R96 R97 R98 R99 R100 R101 R102 R103 R104 R105 R106 R107 R108 R109 R110 R111 R112 R113 R114 R115 R116 R117 R118 R119 R120 R121 R122 R123 R124 R125 R126 R127 R128 R129 R130 R131 R132 R133 R134 R135 R136 R137 R138 R139 R140 R141 R142 R143 R144 R145 R146 R147 R148 R149 R150 R151 R152 R153 R154 R155 R156 R157 R158 R159 R160 R161 R162 R163 R164 R165 R166 R167 R168 R169 R170 R171 R172 R173 R174 R175 R176 R177 R178 R179 R180 R181 R182 R183 R184 R185 R186 R187 R188 R189 R190 R191 R192 R193 R194 R195 R196 R197 R198 R199 R200 R201 R202 R203 R204 R205 R206 R207 R208 R209 R210 R211 R212 R213 R214 R215 R216 R217 R218 R219 R220 R221 R222 R223 R224 R225 R226 R227 R228 R229 R230 R231 R232 R233 R234 R235 R236 R237 R238 R239 R240 R241 R242 R243 R244 R245 R246 R247 R248 R249 R250 R251 R252 R253 R254 RZ ];
+attach variables [ bwx_ura bwx_ura24 bwx_urd16 ] [ UR0 UR1 UR2 UR3 UR4 UR5 UR6 UR7 UR8 UR9 UR10 UR11 UR12 UR13 UR14 UR15 UR16 UR17 UR18 UR19 UR20 UR21 UR22 UR23 UR24 UR25 UR26 UR27 UR28 UR29 UR30 UR31 UR32 UR33 UR34 UR35 UR36 UR37 UR38 UR39 UR40 UR41 UR42 UR43 UR44 UR45 UR46 UR47 UR48 UR49 UR50 UR51 UR52 UR53 UR54 UR55 UR56 UR57 UR58 UR59 UR60 UR61 UR62 UR63 UR64 UR65 UR66 UR67 UR68 UR69 UR70 UR71 UR72 UR73 UR74 UR75 UR76 UR77 UR78 UR79 UR80 UR81 UR82 UR83 UR84 UR85 UR86 UR87 UR88 UR89 UR90 UR91 UR92 UR93 UR94 UR95 UR96 UR97 UR98 UR99 UR100 UR101 UR102 UR103 UR104 UR105 UR106 UR107 UR108 UR109 UR110 UR111 UR112 UR113 UR114 UR115 UR116 UR117 UR118 UR119 UR120 UR121 UR122 UR123 UR124 UR125 UR126 UR127 UR128 UR129 UR130 UR131 UR132 UR133 UR134 UR135 UR136 UR137 UR138 UR139 UR140 UR141 UR142 UR143 UR144 UR145 UR146 UR147 UR148 UR149 UR150 UR151 UR152 UR153 UR154 UR155 UR156 UR157 UR158 UR159 UR160 UR161 UR162 UR163 UR164 UR165 UR166 UR167 UR168 UR169 UR170 UR171 UR172 UR173 UR174 UR175 UR176 UR177 UR178 UR179 UR180 UR181 UR182 UR183 UR184 UR185 UR186 UR187 UR188 UR189 UR190 UR191 UR192 UR193 UR194 UR195 UR196 UR197 UR198 UR199 UR200 UR201 UR202 UR203 UR204 UR205 UR206 UR207 UR208 UR209 UR210 UR211 UR212 UR213 UR214 UR215 UR216 UR217 UR218 UR219 UR220 UR221 UR222 UR223 UR224 UR225 UR226 UR227 UR228 UR229 UR230 UR231 UR232 UR233 UR234 UR235 UR236 UR237 UR238 UR239 UR240 UR241 UR242 UR243 UR244 UR245 UR246 UR247 UR248 UR249 UR250 UR251 UR252 UR253 UR254 URZ ];
+
+# Instructions that take no operand reuse hint (nvdisasm's scheduling table 0)
+# also refuse reuse bits 123 and 124 together when bit 109 is set; with it
+# clear every instruction refuses them (sass_fix_bw_opex.sinc).
+bwi_ox0:                        is bwx_r34=0 { }
+bwi_ox0:                        is bwx_r34=1 { }
+bwi_ox0:                        is bwx_r34=2 { }
+
+# Register operands.  RZ (255) reads as zero.
+bwi_rd:  bwx_rd                 is bwx_rd { export bwx_rd; }
+bwi_rv:  bwx_ra                 is bwx_ra { export bwx_ra; }
+bwi_uv:  bwx_ura                is bwx_ura { export bwx_ura; }
+
+# Operand reuse hint on the A source: printed only with the yield bit (109)
+# set; with it clear the hint is accepted and prints nothing.
+bwi_rua: ".reuse"               is bwx_r122=1 & ctrl_yield=1 { }
+bwi_rua:                        is bwx_r122=1 & ctrl_yield=0 { }
+bwi_rua:                        is bwx_r122=0 { }
+
+
+# ----------------------------------------------------------------------------
+# I2F -- integer to floating-point conversion.
+#   bits 0-8    0x106 (8/16/32-bit source) or 0x112 (64-bit source or F64
+#               destination)
+#   bits 9-11   source form: 1 a register (bits 32-39), 6 with bit 91 set a
+#               uniform register (bits 32-39)
+#   bits 84-85  source width 8/16/32/64, bit 74 signed
+#   bits 75-77  destination format: 1 F16, 2 F32 (not printed), 3 F64 (0x112
+#               only), 4 BF16; every other value prints as ???n
+#   bits 78-79  rounding RN (not printed), RM, RP, RZ
+#   bits 60-61  byte (.B1-.B3) of an 8-bit source, half (.H1) of a 16-bit
+#               one; a 16-bit source prints values 2 and 3 as .INVALID2/3
+# 0x106 refuses a 64-bit source; 0x112 takes F16, F32 and BF16 destinations
+# only from a 64-bit source.
+#
+# The conversion is the shared fc_I2F body, driven by the mode word flM:
+#   bit 0 U8, 1 S8, 2 U16, 3 S16, 4 U32, 5 S64, 6 U64 (none: S32)
+#   bit 7 F16 destination, 8 F64 destination (none: F32)
+#   bit 9 RZ, 10 RM, 11 RP (none: RN)
+#   bits 12-14 byte 1-3 of the source, bit 15 its upper half
+# ----------------------------------------------------------------------------
+bwi_ty: ".U8"                   is bwx_b84=0 & bwx_b74=0 { export 0x1:8; }
+bwi_ty: ".S8"                   is bwx_b84=0 & bwx_b74=1 { export 0x2:8; }
+bwi_ty: ".U16"                  is bwx_b84=1 & bwx_b74=0 { export 0x4:8; }
+bwi_ty: ".S16"                  is bwx_b84=1 & bwx_b74=1 { export 0x8:8; }
+bwi_ty: ".U32"                  is bwx_b84=2 & bwx_b74=0 { export 0x10:8; }
+bwi_ty:                         is bwx_b84=2 & bwx_b74=1 { export 0x0:8; }
+bwi_ty64: ".U64"                is bwx_b84=3 & bwx_b74=0 { export 0x40:8; }
+bwi_ty64: ".S64"                is bwx_b84=3 & bwx_b74=1 { export 0x20:8; }
+bwi_tyall: bwi_ty               is bwi_ty { export bwi_ty; }
+bwi_tyall: bwi_ty64             is bwi_ty64 { export bwi_ty64; }
+
+bwi_rnd:                        is bwx_b78=0 { export 0x0:8; }
+bwi_rnd: ".RM"                  is bwx_b78=1 { export 0x400:8; }
+bwi_rnd: ".RP"                  is bwx_b78=2 { export 0x800:8; }
+bwi_rnd: ".RZ"                  is bwx_b78=3 { export 0x200:8; }
+
+bwi_sel:                        is bwx_b84=0 & bwx_b60=0 { export 0x0:8; }
+bwi_sel: ".B1"                  is bwx_b84=0 & bwx_b60=1 { export 0x1000:8; }
+bwi_sel: ".B2"                  is bwx_b84=0 & bwx_b60=2 { export 0x2000:8; }
+bwi_sel: ".B3"                  is bwx_b84=0 & bwx_b60=3 { export 0x4000:8; }
+bwi_sel:                        is bwx_b84=1 & bwx_b60=0 { export 0x0:8; }
+bwi_sel: ".H1"                  is bwx_b84=1 & bwx_b60=1 { export 0x8000:8; }
+bwi_sel: ".INVALID2"            is bwx_b84=1 & bwx_b60=2 { export 0x0:8; }
+bwi_sel: ".INVALID3"            is bwx_b84=1 & bwx_b60=3 { export 0x0:8; }
+bwi_sel:                        is bwx_b84=2 { export 0x0:8; }
+bwi_sel:                        is bwx_b84=3 { export 0x0:8; }
+
+# Source operand (I2F prints no reuse hint): sets flA (low 32 bits) and flAw (the 64-bit pair) and
+# exports the selector's mode bits.
+bwi_src: bwi_rv^bwi_sel         is bwx_opf=1 & bwx_b91=0 & bwi_rv & bwi_sel & bwx_ran {
+    local o:4 = &bwi_rv; local z:1 = (bwx_ran:1 == 255);
+    local v4:4 = *[register]:4 o; local v8:8 = *[register]:8 o;
+    flA = v4 * zext(!z); flAw = v8 * zext(!z); export bwi_sel;
+}
+bwi_src: bwi_uv^bwi_sel         is bwx_opf=6 & bwx_b91=1 & bwi_uv & bwi_sel & bwx_ran {
+    local o:4 = &bwi_uv; local z:1 = (bwx_ran:1 == 255);
+    local v4:4 = *[register]:4 o; local v8:8 = *[register]:8 o;
+    flA = v4 * zext(!z); flAw = v8 * zext(!z); export bwi_sel;
+}
+
+bwi_dq: ".???0" is bwx_b75=0 { } bwi_dq: ".???3" is bwx_b75=3 { } bwi_dq: ".???5" is bwx_b75=5 { }
+bwi_dq: ".???6" is bwx_b75=6 { } bwi_dq: ".???7" is bwx_b75=7 { }
+bwi_dh:                         is bwx_b75=2 { export 0x0:8; }
+bwi_dh: ".F16"                  is bwx_b75=1 { export 0x80:8; }
+
+:"I2F"^bwi_dh^bwi_ty^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x106 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwi_dh & bwi_ty & bwi_rnd & bwi_rd & bwi_src & bwi_pm & fc_I2F
+{
+    build pred_exec;
+    build bwi_src;
+    flM = bwi_dh | bwi_ty | bwi_rnd | bwi_src;
+    flDo = &bwi_rd;
+    build fc_I2F;
+}
+
+:"I2F.BF16"^bwi_ty^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x106 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_b75=4 & bwi_ty & bwi_rnd & bwi_rd & bwi_src & bwi_pm
+{
+    build pred_exec;
+    build bwi_src;
+    bwi_rd = float_i2f_bf16(flA, bwi_ty | bwi_rnd | bwi_src);
+}
+
+:"I2F"^bwi_dq^bwi_ty^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x106 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwi_dq & bwi_ty & bwi_rnd & bwi_rd & bwi_src & bwi_pm
+{
+    build pred_exec;
+    build bwi_src;
+    bwi_rd = float_i2f(flA, bwi_ty | bwi_rnd | bwi_src);
+}
+
+:"I2F.F64"^bwi_tyall^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x112 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_b75=3 & bwi_tyall & bwi_rnd & bwi_rd & bwi_src & bwi_pm & fc_I2F
+{
+    build pred_exec;
+    build bwi_src;
+    flM = 0x100 | bwi_tyall | bwi_rnd | bwi_src;
+    flDo = &bwi_rd;
+    build fc_I2F;
+}
+
+:"I2F"^bwi_dh^bwi_ty64^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x112 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwi_dh & bwi_ty64 & bwi_rnd & bwi_rd & bwi_src & bwi_pm & fc_I2F
+{
+    build pred_exec;
+    build bwi_src;
+    flM = bwi_dh | bwi_ty64 | bwi_rnd;
+    flDo = &bwi_rd;
+    build fc_I2F;
+}
+
+:"I2F.BF16"^bwi_ty64^bwi_rnd bwi_rd, bwi_src^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x112 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_b75=4 & bwi_ty64 & bwi_rnd & bwi_rd & bwi_src & bwi_pm
+{
+    build pred_exec;
+    build bwi_src;
+    bwi_rd = float_i2f_bf16(flAw, bwi_ty64 | bwi_rnd);
+}
+
+# ----------------------------------------------------------------------------
+# LDGSTS with a memory descriptor (bit 76 set): asynchronous copy from global
+# memory to shared memory.
+#   [Rs+off]                 bits 16-23 and 44-63 (signed); RZ with an offset
+#                            prints the offset alone, RZ without one [RZ]
+#   desc[URd][Rb.64+off]     bits 64-71, 24-31 and 32-43 (signed)
+#   , Pp                     bits 87-89, 90 negates; PT is not printed
+#   bit 81 clear .BYPASS, bits 84-86 cache, 72-73 .LTCnB, 74-75 width,
+#   bit 82 .ZFILL, bits 77-80 ordering and scope; bits 83 and 91 must be set.
+# The global address is Rb.64 plus the offset; the descriptor is not modelled.
+# ----------------------------------------------------------------------------
+# Fields above bit 63 cannot be printed directly: each value is a constructor.
+bwg_sem:                          is bwx_sem=0 { }
+bwg_sem: ".CONSTANT.PRIVATE"      is bwx_sem=1 { }
+bwg_sem: ".CONSTANT.CTA"          is bwx_sem=2 { }
+bwg_sem: ".CONSTANT.CTA.PRIVATE"  is bwx_sem=3 { }
+bwg_sem: ".CONSTANT"              is bwx_sem=4 { }
+bwg_sem: ".MMIO.CTA"              is bwx_sem=5 { }
+bwg_sem: ".GPU.PRIVATE"           is bwx_sem=6 { }
+bwg_sem: ".MMIO.CTA.PRIVATE"      is bwx_sem=7 { }
+bwg_sem: ".MMIO.SM"               is bwx_sem=8 { }
+bwg_sem: ".CONSTANT.SM"           is bwx_sem=9 { }
+bwg_sem: ".MMIO.VC"               is bwx_sem=10 { }
+bwg_sem: ".CONSTANT.SM.PRIVATE"   is bwx_sem=11 { }
+bwg_sem: ".MMIO.GPU"              is bwx_sem=12 { }
+bwg_sem: ".CONSTANT.VC"           is bwx_sem=13 { }
+bwg_sem: ".CONSTANT.VC.PRIVATE"   is bwx_sem=14 { }
+bwg_sem: ".CONSTANT.GPU"          is bwx_sem=15 { }
+bwg_ca: ".EF"                    is bwx_ca=0 { }
+bwg_ca:                          is bwx_ca=1 { }
+bwg_ca: ".EL"                    is bwx_ca=2 { }
+bwg_ca: ".LU"                    is bwx_ca=3 { }
+bwg_ca: ".EU"                    is bwx_ca=4 { }
+bwg_ca: ".NA"                    is bwx_ca=5 { }
+bwg_ca: ".INVALID6"              is bwx_ca=6 { }
+bwg_ca: ".INVALID7"              is bwx_ca=7 { }
+bwg_ltc:                          is bwx_ltc=0 { }
+bwg_ltc: ".LTC64B"                is bwx_ltc=1 { }
+bwg_ltc: ".LTC128B"               is bwx_ltc=2 { }
+bwg_ltc: ".LTC256B"               is bwx_ltc=3 { }
+bwg_sz:                          is bwx_sz74=0 { }
+bwg_sz: ".64"                    is bwx_sz74=1 { }
+bwg_sz: ".128"                   is bwx_sz74=2 { }
+bwg_sz: ".INVALID3"              is bwx_sz74=3 { }
+bwg_ud: "UR0" is bwx_ur64n=0 { export UR0; }
+bwg_ud: "UR1" is bwx_ur64n=1 { export UR1; }
+bwg_ud: "UR2" is bwx_ur64n=2 { export UR2; }
+bwg_ud: "UR3" is bwx_ur64n=3 { export UR3; }
+bwg_ud: "UR4" is bwx_ur64n=4 { export UR4; }
+bwg_ud: "UR5" is bwx_ur64n=5 { export UR5; }
+bwg_ud: "UR6" is bwx_ur64n=6 { export UR6; }
+bwg_ud: "UR7" is bwx_ur64n=7 { export UR7; }
+bwg_ud: "UR8" is bwx_ur64n=8 { export UR8; }
+bwg_ud: "UR9" is bwx_ur64n=9 { export UR9; }
+bwg_ud: "UR10" is bwx_ur64n=10 { export UR10; }
+bwg_ud: "UR11" is bwx_ur64n=11 { export UR11; }
+bwg_ud: "UR12" is bwx_ur64n=12 { export UR12; }
+bwg_ud: "UR13" is bwx_ur64n=13 { export UR13; }
+bwg_ud: "UR14" is bwx_ur64n=14 { export UR14; }
+bwg_ud: "UR15" is bwx_ur64n=15 { export UR15; }
+bwg_ud: "UR16" is bwx_ur64n=16 { export UR16; }
+bwg_ud: "UR17" is bwx_ur64n=17 { export UR17; }
+bwg_ud: "UR18" is bwx_ur64n=18 { export UR18; }
+bwg_ud: "UR19" is bwx_ur64n=19 { export UR19; }
+bwg_ud: "UR20" is bwx_ur64n=20 { export UR20; }
+bwg_ud: "UR21" is bwx_ur64n=21 { export UR21; }
+bwg_ud: "UR22" is bwx_ur64n=22 { export UR22; }
+bwg_ud: "UR23" is bwx_ur64n=23 { export UR23; }
+bwg_ud: "UR24" is bwx_ur64n=24 { export UR24; }
+bwg_ud: "UR25" is bwx_ur64n=25 { export UR25; }
+bwg_ud: "UR26" is bwx_ur64n=26 { export UR26; }
+bwg_ud: "UR27" is bwx_ur64n=27 { export UR27; }
+bwg_ud: "UR28" is bwx_ur64n=28 { export UR28; }
+bwg_ud: "UR29" is bwx_ur64n=29 { export UR29; }
+bwg_ud: "UR30" is bwx_ur64n=30 { export UR30; }
+bwg_ud: "UR31" is bwx_ur64n=31 { export UR31; }
+bwg_ud: "UR32" is bwx_ur64n=32 { export UR32; }
+bwg_ud: "UR33" is bwx_ur64n=33 { export UR33; }
+bwg_ud: "UR34" is bwx_ur64n=34 { export UR34; }
+bwg_ud: "UR35" is bwx_ur64n=35 { export UR35; }
+bwg_ud: "UR36" is bwx_ur64n=36 { export UR36; }
+bwg_ud: "UR37" is bwx_ur64n=37 { export UR37; }
+bwg_ud: "UR38" is bwx_ur64n=38 { export UR38; }
+bwg_ud: "UR39" is bwx_ur64n=39 { export UR39; }
+bwg_ud: "UR40" is bwx_ur64n=40 { export UR40; }
+bwg_ud: "UR41" is bwx_ur64n=41 { export UR41; }
+bwg_ud: "UR42" is bwx_ur64n=42 { export UR42; }
+bwg_ud: "UR43" is bwx_ur64n=43 { export UR43; }
+bwg_ud: "UR44" is bwx_ur64n=44 { export UR44; }
+bwg_ud: "UR45" is bwx_ur64n=45 { export UR45; }
+bwg_ud: "UR46" is bwx_ur64n=46 { export UR46; }
+bwg_ud: "UR47" is bwx_ur64n=47 { export UR47; }
+bwg_ud: "UR48" is bwx_ur64n=48 { export UR48; }
+bwg_ud: "UR49" is bwx_ur64n=49 { export UR49; }
+bwg_ud: "UR50" is bwx_ur64n=50 { export UR50; }
+bwg_ud: "UR51" is bwx_ur64n=51 { export UR51; }
+bwg_ud: "UR52" is bwx_ur64n=52 { export UR52; }
+bwg_ud: "UR53" is bwx_ur64n=53 { export UR53; }
+bwg_ud: "UR54" is bwx_ur64n=54 { export UR54; }
+bwg_ud: "UR55" is bwx_ur64n=55 { export UR55; }
+bwg_ud: "UR56" is bwx_ur64n=56 { export UR56; }
+bwg_ud: "UR57" is bwx_ur64n=57 { export UR57; }
+bwg_ud: "UR58" is bwx_ur64n=58 { export UR58; }
+bwg_ud: "UR59" is bwx_ur64n=59 { export UR59; }
+bwg_ud: "UR60" is bwx_ur64n=60 { export UR60; }
+bwg_ud: "UR61" is bwx_ur64n=61 { export UR61; }
+bwg_ud: "UR62" is bwx_ur64n=62 { export UR62; }
+bwg_ud: "UR63" is bwx_ur64n=63 { export UR63; }
+bwg_ud: "UR64" is bwx_ur64n=64 { export UR64; }
+bwg_ud: "UR65" is bwx_ur64n=65 { export UR65; }
+bwg_ud: "UR66" is bwx_ur64n=66 { export UR66; }
+bwg_ud: "UR67" is bwx_ur64n=67 { export UR67; }
+bwg_ud: "UR68" is bwx_ur64n=68 { export UR68; }
+bwg_ud: "UR69" is bwx_ur64n=69 { export UR69; }
+bwg_ud: "UR70" is bwx_ur64n=70 { export UR70; }
+bwg_ud: "UR71" is bwx_ur64n=71 { export UR71; }
+bwg_ud: "UR72" is bwx_ur64n=72 { export UR72; }
+bwg_ud: "UR73" is bwx_ur64n=73 { export UR73; }
+bwg_ud: "UR74" is bwx_ur64n=74 { export UR74; }
+bwg_ud: "UR75" is bwx_ur64n=75 { export UR75; }
+bwg_ud: "UR76" is bwx_ur64n=76 { export UR76; }
+bwg_ud: "UR77" is bwx_ur64n=77 { export UR77; }
+bwg_ud: "UR78" is bwx_ur64n=78 { export UR78; }
+bwg_ud: "UR79" is bwx_ur64n=79 { export UR79; }
+bwg_ud: "UR80" is bwx_ur64n=80 { export UR80; }
+bwg_ud: "UR81" is bwx_ur64n=81 { export UR81; }
+bwg_ud: "UR82" is bwx_ur64n=82 { export UR82; }
+bwg_ud: "UR83" is bwx_ur64n=83 { export UR83; }
+bwg_ud: "UR84" is bwx_ur64n=84 { export UR84; }
+bwg_ud: "UR85" is bwx_ur64n=85 { export UR85; }
+bwg_ud: "UR86" is bwx_ur64n=86 { export UR86; }
+bwg_ud: "UR87" is bwx_ur64n=87 { export UR87; }
+bwg_ud: "UR88" is bwx_ur64n=88 { export UR88; }
+bwg_ud: "UR89" is bwx_ur64n=89 { export UR89; }
+bwg_ud: "UR90" is bwx_ur64n=90 { export UR90; }
+bwg_ud: "UR91" is bwx_ur64n=91 { export UR91; }
+bwg_ud: "UR92" is bwx_ur64n=92 { export UR92; }
+bwg_ud: "UR93" is bwx_ur64n=93 { export UR93; }
+bwg_ud: "UR94" is bwx_ur64n=94 { export UR94; }
+bwg_ud: "UR95" is bwx_ur64n=95 { export UR95; }
+bwg_ud: "UR96" is bwx_ur64n=96 { export UR96; }
+bwg_ud: "UR97" is bwx_ur64n=97 { export UR97; }
+bwg_ud: "UR98" is bwx_ur64n=98 { export UR98; }
+bwg_ud: "UR99" is bwx_ur64n=99 { export UR99; }
+bwg_ud: "UR100" is bwx_ur64n=100 { export UR100; }
+bwg_ud: "UR101" is bwx_ur64n=101 { export UR101; }
+bwg_ud: "UR102" is bwx_ur64n=102 { export UR102; }
+bwg_ud: "UR103" is bwx_ur64n=103 { export UR103; }
+bwg_ud: "UR104" is bwx_ur64n=104 { export UR104; }
+bwg_ud: "UR105" is bwx_ur64n=105 { export UR105; }
+bwg_ud: "UR106" is bwx_ur64n=106 { export UR106; }
+bwg_ud: "UR107" is bwx_ur64n=107 { export UR107; }
+bwg_ud: "UR108" is bwx_ur64n=108 { export UR108; }
+bwg_ud: "UR109" is bwx_ur64n=109 { export UR109; }
+bwg_ud: "UR110" is bwx_ur64n=110 { export UR110; }
+bwg_ud: "UR111" is bwx_ur64n=111 { export UR111; }
+bwg_ud: "UR112" is bwx_ur64n=112 { export UR112; }
+bwg_ud: "UR113" is bwx_ur64n=113 { export UR113; }
+bwg_ud: "UR114" is bwx_ur64n=114 { export UR114; }
+bwg_ud: "UR115" is bwx_ur64n=115 { export UR115; }
+bwg_ud: "UR116" is bwx_ur64n=116 { export UR116; }
+bwg_ud: "UR117" is bwx_ur64n=117 { export UR117; }
+bwg_ud: "UR118" is bwx_ur64n=118 { export UR118; }
+bwg_ud: "UR119" is bwx_ur64n=119 { export UR119; }
+bwg_ud: "UR120" is bwx_ur64n=120 { export UR120; }
+bwg_ud: "UR121" is bwx_ur64n=121 { export UR121; }
+bwg_ud: "UR122" is bwx_ur64n=122 { export UR122; }
+bwg_ud: "UR123" is bwx_ur64n=123 { export UR123; }
+bwg_ud: "UR124" is bwx_ur64n=124 { export UR124; }
+bwg_ud: "UR125" is bwx_ur64n=125 { export UR125; }
+bwg_ud: "UR126" is bwx_ur64n=126 { export UR126; }
+bwg_ud: "UR127" is bwx_ur64n=127 { export UR127; }
+bwg_ud: "UR128" is bwx_ur64n=128 { export UR128; }
+bwg_ud: "UR129" is bwx_ur64n=129 { export UR129; }
+bwg_ud: "UR130" is bwx_ur64n=130 { export UR130; }
+bwg_ud: "UR131" is bwx_ur64n=131 { export UR131; }
+bwg_ud: "UR132" is bwx_ur64n=132 { export UR132; }
+bwg_ud: "UR133" is bwx_ur64n=133 { export UR133; }
+bwg_ud: "UR134" is bwx_ur64n=134 { export UR134; }
+bwg_ud: "UR135" is bwx_ur64n=135 { export UR135; }
+bwg_ud: "UR136" is bwx_ur64n=136 { export UR136; }
+bwg_ud: "UR137" is bwx_ur64n=137 { export UR137; }
+bwg_ud: "UR138" is bwx_ur64n=138 { export UR138; }
+bwg_ud: "UR139" is bwx_ur64n=139 { export UR139; }
+bwg_ud: "UR140" is bwx_ur64n=140 { export UR140; }
+bwg_ud: "UR141" is bwx_ur64n=141 { export UR141; }
+bwg_ud: "UR142" is bwx_ur64n=142 { export UR142; }
+bwg_ud: "UR143" is bwx_ur64n=143 { export UR143; }
+bwg_ud: "UR144" is bwx_ur64n=144 { export UR144; }
+bwg_ud: "UR145" is bwx_ur64n=145 { export UR145; }
+bwg_ud: "UR146" is bwx_ur64n=146 { export UR146; }
+bwg_ud: "UR147" is bwx_ur64n=147 { export UR147; }
+bwg_ud: "UR148" is bwx_ur64n=148 { export UR148; }
+bwg_ud: "UR149" is bwx_ur64n=149 { export UR149; }
+bwg_ud: "UR150" is bwx_ur64n=150 { export UR150; }
+bwg_ud: "UR151" is bwx_ur64n=151 { export UR151; }
+bwg_ud: "UR152" is bwx_ur64n=152 { export UR152; }
+bwg_ud: "UR153" is bwx_ur64n=153 { export UR153; }
+bwg_ud: "UR154" is bwx_ur64n=154 { export UR154; }
+bwg_ud: "UR155" is bwx_ur64n=155 { export UR155; }
+bwg_ud: "UR156" is bwx_ur64n=156 { export UR156; }
+bwg_ud: "UR157" is bwx_ur64n=157 { export UR157; }
+bwg_ud: "UR158" is bwx_ur64n=158 { export UR158; }
+bwg_ud: "UR159" is bwx_ur64n=159 { export UR159; }
+bwg_ud: "UR160" is bwx_ur64n=160 { export UR160; }
+bwg_ud: "UR161" is bwx_ur64n=161 { export UR161; }
+bwg_ud: "UR162" is bwx_ur64n=162 { export UR162; }
+bwg_ud: "UR163" is bwx_ur64n=163 { export UR163; }
+bwg_ud: "UR164" is bwx_ur64n=164 { export UR164; }
+bwg_ud: "UR165" is bwx_ur64n=165 { export UR165; }
+bwg_ud: "UR166" is bwx_ur64n=166 { export UR166; }
+bwg_ud: "UR167" is bwx_ur64n=167 { export UR167; }
+bwg_ud: "UR168" is bwx_ur64n=168 { export UR168; }
+bwg_ud: "UR169" is bwx_ur64n=169 { export UR169; }
+bwg_ud: "UR170" is bwx_ur64n=170 { export UR170; }
+bwg_ud: "UR171" is bwx_ur64n=171 { export UR171; }
+bwg_ud: "UR172" is bwx_ur64n=172 { export UR172; }
+bwg_ud: "UR173" is bwx_ur64n=173 { export UR173; }
+bwg_ud: "UR174" is bwx_ur64n=174 { export UR174; }
+bwg_ud: "UR175" is bwx_ur64n=175 { export UR175; }
+bwg_ud: "UR176" is bwx_ur64n=176 { export UR176; }
+bwg_ud: "UR177" is bwx_ur64n=177 { export UR177; }
+bwg_ud: "UR178" is bwx_ur64n=178 { export UR178; }
+bwg_ud: "UR179" is bwx_ur64n=179 { export UR179; }
+bwg_ud: "UR180" is bwx_ur64n=180 { export UR180; }
+bwg_ud: "UR181" is bwx_ur64n=181 { export UR181; }
+bwg_ud: "UR182" is bwx_ur64n=182 { export UR182; }
+bwg_ud: "UR183" is bwx_ur64n=183 { export UR183; }
+bwg_ud: "UR184" is bwx_ur64n=184 { export UR184; }
+bwg_ud: "UR185" is bwx_ur64n=185 { export UR185; }
+bwg_ud: "UR186" is bwx_ur64n=186 { export UR186; }
+bwg_ud: "UR187" is bwx_ur64n=187 { export UR187; }
+bwg_ud: "UR188" is bwx_ur64n=188 { export UR188; }
+bwg_ud: "UR189" is bwx_ur64n=189 { export UR189; }
+bwg_ud: "UR190" is bwx_ur64n=190 { export UR190; }
+bwg_ud: "UR191" is bwx_ur64n=191 { export UR191; }
+bwg_ud: "UR192" is bwx_ur64n=192 { export UR192; }
+bwg_ud: "UR193" is bwx_ur64n=193 { export UR193; }
+bwg_ud: "UR194" is bwx_ur64n=194 { export UR194; }
+bwg_ud: "UR195" is bwx_ur64n=195 { export UR195; }
+bwg_ud: "UR196" is bwx_ur64n=196 { export UR196; }
+bwg_ud: "UR197" is bwx_ur64n=197 { export UR197; }
+bwg_ud: "UR198" is bwx_ur64n=198 { export UR198; }
+bwg_ud: "UR199" is bwx_ur64n=199 { export UR199; }
+bwg_ud: "UR200" is bwx_ur64n=200 { export UR200; }
+bwg_ud: "UR201" is bwx_ur64n=201 { export UR201; }
+bwg_ud: "UR202" is bwx_ur64n=202 { export UR202; }
+bwg_ud: "UR203" is bwx_ur64n=203 { export UR203; }
+bwg_ud: "UR204" is bwx_ur64n=204 { export UR204; }
+bwg_ud: "UR205" is bwx_ur64n=205 { export UR205; }
+bwg_ud: "UR206" is bwx_ur64n=206 { export UR206; }
+bwg_ud: "UR207" is bwx_ur64n=207 { export UR207; }
+bwg_ud: "UR208" is bwx_ur64n=208 { export UR208; }
+bwg_ud: "UR209" is bwx_ur64n=209 { export UR209; }
+bwg_ud: "UR210" is bwx_ur64n=210 { export UR210; }
+bwg_ud: "UR211" is bwx_ur64n=211 { export UR211; }
+bwg_ud: "UR212" is bwx_ur64n=212 { export UR212; }
+bwg_ud: "UR213" is bwx_ur64n=213 { export UR213; }
+bwg_ud: "UR214" is bwx_ur64n=214 { export UR214; }
+bwg_ud: "UR215" is bwx_ur64n=215 { export UR215; }
+bwg_ud: "UR216" is bwx_ur64n=216 { export UR216; }
+bwg_ud: "UR217" is bwx_ur64n=217 { export UR217; }
+bwg_ud: "UR218" is bwx_ur64n=218 { export UR218; }
+bwg_ud: "UR219" is bwx_ur64n=219 { export UR219; }
+bwg_ud: "UR220" is bwx_ur64n=220 { export UR220; }
+bwg_ud: "UR221" is bwx_ur64n=221 { export UR221; }
+bwg_ud: "UR222" is bwx_ur64n=222 { export UR222; }
+bwg_ud: "UR223" is bwx_ur64n=223 { export UR223; }
+bwg_ud: "UR224" is bwx_ur64n=224 { export UR224; }
+bwg_ud: "UR225" is bwx_ur64n=225 { export UR225; }
+bwg_ud: "UR226" is bwx_ur64n=226 { export UR226; }
+bwg_ud: "UR227" is bwx_ur64n=227 { export UR227; }
+bwg_ud: "UR228" is bwx_ur64n=228 { export UR228; }
+bwg_ud: "UR229" is bwx_ur64n=229 { export UR229; }
+bwg_ud: "UR230" is bwx_ur64n=230 { export UR230; }
+bwg_ud: "UR231" is bwx_ur64n=231 { export UR231; }
+bwg_ud: "UR232" is bwx_ur64n=232 { export UR232; }
+bwg_ud: "UR233" is bwx_ur64n=233 { export UR233; }
+bwg_ud: "UR234" is bwx_ur64n=234 { export UR234; }
+bwg_ud: "UR235" is bwx_ur64n=235 { export UR235; }
+bwg_ud: "UR236" is bwx_ur64n=236 { export UR236; }
+bwg_ud: "UR237" is bwx_ur64n=237 { export UR237; }
+bwg_ud: "UR238" is bwx_ur64n=238 { export UR238; }
+bwg_ud: "UR239" is bwx_ur64n=239 { export UR239; }
+bwg_ud: "UR240" is bwx_ur64n=240 { export UR240; }
+bwg_ud: "UR241" is bwx_ur64n=241 { export UR241; }
+bwg_ud: "UR242" is bwx_ur64n=242 { export UR242; }
+bwg_ud: "UR243" is bwx_ur64n=243 { export UR243; }
+bwg_ud: "UR244" is bwx_ur64n=244 { export UR244; }
+bwg_ud: "UR245" is bwx_ur64n=245 { export UR245; }
+bwg_ud: "UR246" is bwx_ur64n=246 { export UR246; }
+bwg_ud: "UR247" is bwx_ur64n=247 { export UR247; }
+bwg_ud: "UR248" is bwx_ur64n=248 { export UR248; }
+bwg_ud: "UR249" is bwx_ur64n=249 { export UR249; }
+bwg_ud: "UR250" is bwx_ur64n=250 { export UR250; }
+bwg_ud: "UR251" is bwx_ur64n=251 { export UR251; }
+bwg_ud: "UR252" is bwx_ur64n=252 { export UR252; }
+bwg_ud: "UR253" is bwx_ur64n=253 { export UR253; }
+bwg_ud: "UR254" is bwx_ur64n=254 { export UR254; }
+bwg_ud: "URZ" is bwx_ur64n=255 { export URZ; }
+bwg_pp: "P0" is bwx_ppn=0 & bwx_pneg=0 { local v:1 = P0; export v; }
+bwg_pp: "P1" is bwx_ppn=1 & bwx_pneg=0 { local v:1 = P1; export v; }
+bwg_pp: "P2" is bwx_ppn=2 & bwx_pneg=0 { local v:1 = P2; export v; }
+bwg_pp: "P3" is bwx_ppn=3 & bwx_pneg=0 { local v:1 = P3; export v; }
+bwg_pp: "P4" is bwx_ppn=4 & bwx_pneg=0 { local v:1 = P4; export v; }
+bwg_pp: "P5" is bwx_ppn=5 & bwx_pneg=0 { local v:1 = P5; export v; }
+bwg_pp: "P6" is bwx_ppn=6 & bwx_pneg=0 { local v:1 = P6; export v; }
+bwg_pp: "!P0" is bwx_ppn=0 & bwx_pneg=1 { local v:1 = !P0; export v; }
+bwg_pp: "!P1" is bwx_ppn=1 & bwx_pneg=1 { local v:1 = !P1; export v; }
+bwg_pp: "!P2" is bwx_ppn=2 & bwx_pneg=1 { local v:1 = !P2; export v; }
+bwg_pp: "!P3" is bwx_ppn=3 & bwx_pneg=1 { local v:1 = !P3; export v; }
+bwg_pp: "!P4" is bwx_ppn=4 & bwx_pneg=1 { local v:1 = !P4; export v; }
+bwg_pp: "!P5" is bwx_ppn=5 & bwx_pneg=1 { local v:1 = !P5; export v; }
+bwg_pp: "!P6" is bwx_ppn=6 & bwx_pneg=1 { local v:1 = !P6; export v; }
+bwg_pp: "!PT" is bwx_ppn=7 & bwx_pneg=1 { local v:1 = !PT; export v; }
+
+bwg_byp: ".BYPASS"              is bwx_b81=0 { }
+bwg_byp:                        is bwx_b81=1 { }
+bwg_zf:                         is bwx_b82=0 { }
+bwg_zf: ".ZFILL"                is bwx_b82=1 { }
+
+# Signed offsets, printed through a computed value.
+bwg_so: val                     is bwx_so20 [ val = bwx_so20 + 0; ] { export *[const]:4 val; }
+bwg_go: val                     is bwx_go12 [ val = bwx_go12 + 0; ] { export *[const]:4 val; }
+
+bwg_sa: "["^bwx_rs^"]"          is bwx_rs & bwx_so20=0 & bwx_rsn { local o:4 = zext(bwx_rsn:1) * 4; local a:4 = (*[register]:4 o) * zext(bwx_rsn:1 != 255); export a; }
+bwg_sa: "["^bwx_rs^"+"^bwg_so^"]" is bwx_rs & bwg_so & bwx_rsn { local o:4 = zext(bwx_rsn:1) * 4; local a:4 = (*[register]:4 o) * zext(bwx_rsn:1 != 255) + bwg_so; export a; }
+bwg_sa: "["^bwg_so^"]"          is bwx_rsn=255 & bwg_so { local a:4 = bwg_so; export a; }
+bwg_sa: "[RZ]"                  is bwx_rsn=255 & bwx_so20=0 { local a:4 = 0; export a; }
+
+bwg_ga: "desc["^bwg_ud^"]["^bwx_rb^".64]" is bwg_ud & bwx_rb & bwx_rbn & bwx_go12=0 { local o:4 = zext(bwx_rbn:1) * 4; local a:8 = (*[register]:8 o) * zext(bwx_rbn:1 != 255); export a; }
+bwg_ga: "desc["^bwg_ud^"]["^bwx_rb^".64+"^bwg_go^"]" is bwg_ud & bwx_rb & bwx_rbn & bwg_go { local o:4 = zext(bwx_rbn:1) * 4; local a:8 = ((*[register]:8 o) * zext(bwx_rbn:1 != 255)) + sext(bwg_go); export a; }
+
+
+:"LDGSTS.E"^bwg_byp^bwg_ca^bwg_ltc^bwg_sz^bwg_zf^bwg_sem bwg_sa, bwg_ga^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x1ae & bwx_opf=7 & bwx_b76=1 & bwx_b83=1 & bwx_b91=1 & bwg_byp & bwg_ca & bwg_ltc & bwg_sz & bwg_zf & bwg_sem & bwx_sz74 & bwg_sa & bwg_ga & bwi_pm & bwx_b81 & bwx_b82 & bwx_ppn=7 & bwx_pneg=0
+{
+    build pred_exec;
+    build bwg_sa;
+    build bwg_ga;
+    if (bwx_sz74:1 == 2) goto <w16>;
+    if (bwx_sz74:1 != 0) goto <w8>;
+    *[shared]:4 bwg_sa = mem_ldgsts(bwg_ga, 1:1, bwx_b81:1, bwx_b82:1);
+    goto <done>;
+<w8>
+    *[shared]:8 bwg_sa = mem_ldgsts(bwg_ga, 1:1, bwx_b81:1, bwx_b82:1);
+    goto <done>;
+<w16>
+    *[shared]:16 bwg_sa = mem_ldgsts(bwg_ga, 1:1, bwx_b81:1, bwx_b82:1);
+<done>
+}
+
+:"LDGSTS.E"^bwg_byp^bwg_ca^bwg_ltc^bwg_sz^bwg_zf^bwg_sem bwg_sa, bwg_ga, bwg_pp^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x1ae & bwx_opf=7 & bwx_b76=1 & bwx_b83=1 & bwx_b91=1 & bwg_byp & bwg_ca & bwg_ltc & bwg_sz & bwg_zf & bwg_sem & bwx_sz74 & bwg_sa & bwg_ga & bwi_pm & bwx_b81 & bwx_b82 & bwg_pp
+{
+    build pred_exec;
+    build bwg_sa;
+    build bwg_ga;
+    build bwg_pp;
+    if (bwx_sz74:1 == 2) goto <w16>;
+    if (bwx_sz74:1 != 0) goto <w8>;
+    *[shared]:4 bwg_sa = mem_ldgsts(bwg_ga, bwg_pp, bwx_b81:1, bwx_b82:1);
+    goto <done>;
+<w8>
+    *[shared]:8 bwg_sa = mem_ldgsts(bwg_ga, bwg_pp, bwx_b81:1, bwx_b82:1);
+    goto <done>;
+<w16>
+    *[shared]:16 bwg_sa = mem_ldgsts(bwg_ga, bwg_pp, bwx_b81:1, bwx_b82:1);
+<done>
+}
+
+# ----------------------------------------------------------------------------
+# F2F and FRND -- floating-point conversion and rounding to an integral value.
+#   bits 0-8    0x104 F2F between F16, F32 and BF16; 0x110 F2F to or from
+#               F64; 0x107 FRND
+#   bits 9-11   source form: 1 a register, 6 with bit 91 set a uniform register
+#   bits 75-77  destination and 84-86 source format: 1 F16, 2 F32, 3 F64,
+#               4 BF16 (F2F prints both; FRND, whose two are equal, prints
+#               F16 and BF16 only)
+#   bits 78-79  rounding: F2F RN (not printed) RM RP RZ; FRND RN (not
+#               printed) FLOOR CEIL TRUNC
+#   bit 80 .FTZ, bit 62 absolute value, bit 63 negation of the source
+#   bits 60-61  half of a 16-bit source (.H1; 2 and 3 print .INVALID2/3)
+# The source is read as F32 or F64; BF16 widens and narrows exactly, F16
+# goes through the float_f2f operation.
+# ----------------------------------------------------------------------------
+bwc_ftz:                        is bwx_ftz=0 { }
+bwc_ftz: ".FTZ"                 is bwx_ftz=1 { }
+bwc_frm:                        is bwx_b78=0 { }
+bwc_frm: ".RM"                  is bwx_b78=1 { }
+bwc_frm: ".RP"                  is bwx_b78=2 { }
+bwc_frm: ".RZ"                  is bwx_b78=3 { }
+bwc_rrm:                        is bwx_b78=0 { export 0:1; }
+bwc_rrm: ".FLOOR"               is bwx_b78=1 { export 1:1; }
+bwc_rrm: ".CEIL"                is bwx_b78=2 { export 2:1; }
+bwc_rrm: ".TRUNC"               is bwx_b78=3 { export 3:1; }
+bwc_hs:                         is bwx_b60=0 { export 0:1; }
+bwc_hs: ".H1"                   is bwx_b60=1 { export 16:1; }
+bwc_hs: ".INVALID2"             is bwx_b60=2 { export 0:1; }
+bwc_hs: ".INVALID3"             is bwx_b60=3 { export 0:1; }
+bwc_nm: "F16" is bwx_b75=1 { } bwc_nm: "F32" is bwx_b75=2 { } bwc_nm: "F64" is bwx_b75=3 { } bwc_nm: "BF16" is bwx_b75=4 { }
+bwc_sn: "F16" is bwx_src84=1 { } bwc_sn: "F32" is bwx_src84=2 { } bwc_sn: "F64" is bwx_src84=3 { } bwc_sn: "BF16" is bwx_src84=4 { }
+
+# Raw source register (R or UR form) and the address it is read from.
+bwc_rg: bwi_rv                  is bwx_opf=1 & bwx_b91=0 & bwi_rv { local a:4 = &bwi_rv; export a; }
+bwc_rg: bwi_uv                  is bwx_opf=6 & bwx_b91=1 & bwi_uv { local a:4 = &bwi_uv; export a; }
+
+bwc_s32: bwc_rg is bwx_src84=2 & bwx_abs62=0 & bwx_neg63=0 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:4 = (*[register]:4 bwc_rg) * zext(!z); export f; }
+bwc_s32: bwc_rg^bwc_hs is bwx_src84=1 & bwx_abs62=0 & bwx_neg63=0 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local rs:4 = r >> bwc_hs; local h:2 = rs:2; local f:4 = float_f2f(h); export f; }
+bwc_s32: bwc_rg^bwc_hs is bwx_src84=4 & bwx_abs62=0 & bwx_neg63=0 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local f:4 = ((r >> bwc_hs) & 0xffff) << 16; export f; }
+bwc_s64: bwc_rg is bwx_src84=3 & bwx_abs62=0 & bwx_neg63=0 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:8 = (*[register]:8 bwc_rg) * zext(!z); export f; }
+bwc_s32: "-"^bwc_rg is bwx_src84=2 & bwx_abs62=0 & bwx_neg63=1 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:4 = (*[register]:4 bwc_rg) * zext(!z); f = f- f; export f; }
+bwc_s32: "-"^bwc_rg^bwc_hs is bwx_src84=1 & bwx_abs62=0 & bwx_neg63=1 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local rs:4 = r >> bwc_hs; local h:2 = rs:2; local f:4 = float_f2f(h); f = f- f; export f; }
+bwc_s32: "-"^bwc_rg^bwc_hs is bwx_src84=4 & bwx_abs62=0 & bwx_neg63=1 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local f:4 = ((r >> bwc_hs) & 0xffff) << 16; f = f- f; export f; }
+bwc_s64: "-"^bwc_rg is bwx_src84=3 & bwx_abs62=0 & bwx_neg63=1 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:8 = (*[register]:8 bwc_rg) * zext(!z); f = f- f; export f; }
+bwc_s32: "|"^bwc_rg^"|" is bwx_src84=2 & bwx_abs62=1 & bwx_neg63=0 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:4 = (*[register]:4 bwc_rg) * zext(!z); f = abs(f); export f; }
+bwc_s32: "|"^bwc_rg^bwc_hs^"|" is bwx_src84=1 & bwx_abs62=1 & bwx_neg63=0 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local rs:4 = r >> bwc_hs; local h:2 = rs:2; local f:4 = float_f2f(h); f = abs(f); export f; }
+bwc_s32: "|"^bwc_rg^bwc_hs^"|" is bwx_src84=4 & bwx_abs62=1 & bwx_neg63=0 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local f:4 = ((r >> bwc_hs) & 0xffff) << 16; f = abs(f); export f; }
+bwc_s64: "|"^bwc_rg^"|" is bwx_src84=3 & bwx_abs62=1 & bwx_neg63=0 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:8 = (*[register]:8 bwc_rg) * zext(!z); f = abs(f); export f; }
+bwc_s32: "-|"^bwc_rg^"|" is bwx_src84=2 & bwx_abs62=1 & bwx_neg63=1 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:4 = (*[register]:4 bwc_rg) * zext(!z); f = abs(f); f = f- f; export f; }
+bwc_s32: "-|"^bwc_rg^bwc_hs^"|" is bwx_src84=1 & bwx_abs62=1 & bwx_neg63=1 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local rs:4 = r >> bwc_hs; local h:2 = rs:2; local f:4 = float_f2f(h); f = abs(f); f = f- f; export f; }
+bwc_s32: "-|"^bwc_rg^bwc_hs^"|" is bwx_src84=4 & bwx_abs62=1 & bwx_neg63=1 & bwc_rg & bwc_hs & bwx_ran { local z:1 = (bwx_ran:1 == 255); local r:4 = (*[register]:4 bwc_rg) * zext(!z); local f:4 = ((r >> bwc_hs) & 0xffff) << 16; f = abs(f); f = f- f; export f; }
+bwc_s64: "-|"^bwc_rg^"|" is bwx_src84=3 & bwx_abs62=1 & bwx_neg63=1 & bwc_rg & bwx_ran { local z:1 = (bwx_ran:1 == 255); local f:8 = (*[register]:8 bwc_rg) * zext(!z); f = abs(f); f = f- f; export f; }
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=2 & bwx_src84=1 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    bwi_rd = bwc_s32;
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=4 & bwx_src84=1 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local b:2 = float_f2f_bf16(bwc_s32); bwi_rd = zext(b);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=1 & bwx_src84=2 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local h:2 = float_f2f(bwc_s32); bwi_rd = zext(h);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=4 & bwx_src84=2 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local b:2 = float_f2f_bf16(bwc_s32); bwi_rd = zext(b);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=1 & bwx_src84=4 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local h:2 = float_f2f(bwc_s32); bwi_rd = zext(h);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x104 & bwx_b75=2 & bwx_src84=4 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    bwi_rd = bwc_s32;
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=3 & bwx_src84=1 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local o:4 = &bwi_rd; local v:8 = float2float(bwc_s32); if (o == 0x3fc) goto inst_next; *[register]:8 o = v;
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=3 & bwx_src84=2 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local o:4 = &bwi_rd; local v:8 = float2float(bwc_s32); if (o == 0x3fc) goto inst_next; *[register]:8 o = v;
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=3 & bwx_src84=4 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local o:4 = &bwi_rd; local v:8 = float2float(bwc_s32); if (o == 0x3fc) goto inst_next; *[register]:8 o = v;
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s64^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=1 & bwx_src84=3 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s64 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s64;
+    local h:2 = float_f2f(bwc_s64); bwi_rd = zext(h);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s64^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=2 & bwx_src84=3 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s64 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s64;
+    bwi_rd = float2float(bwc_s64);
+}
+
+:"F2F"^bwc_ftz^"."^bwc_nm^"."^bwc_sn^bwc_frm bwi_rd, bwc_s64^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x110 & bwx_b75=4 & bwx_src84=3 & bwc_ftz & bwc_nm & bwc_sn & bwc_frm & bwi_rd & bwc_s64 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s64;
+    local f:4 = float2float(bwc_s64); local b:2 = float_f2f_bf16(f); bwi_rd = zext(b);
+}
+
+:"FRND"^bwc_ftz^bwc_rrm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x107 & bwx_b75=2 & bwx_src84=2 & bwc_ftz & bwc_rrm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local f:4 = bwc_s32;
+    if (bwc_rrm == 1) goto <fl>;
+    if (bwc_rrm == 2) goto <ce>;
+    if (bwc_rrm == 3) goto <tr>;
+    f = round(f); goto <wr>;
+<fl> f = floor(f); goto <wr>;
+<ce> f = ceil(f); goto <wr>;
+<tr> if (f f< 0) goto <tn>; f = floor(f); goto <wr>;
+<tn> f = ceil(f);
+<wr>
+    bwi_rd = f;
+}
+
+:"FRND"^bwc_ftz^".F16"^bwc_rrm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x107 & bwx_b75=1 & bwx_src84=1 & bwc_ftz & bwc_rrm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local f:4 = bwc_s32;
+    if (bwc_rrm == 1) goto <fl>;
+    if (bwc_rrm == 2) goto <ce>;
+    if (bwc_rrm == 3) goto <tr>;
+    f = round(f); goto <wr>;
+<fl> f = floor(f); goto <wr>;
+<ce> f = ceil(f); goto <wr>;
+<tr> if (f f< 0) goto <tn>; f = floor(f); goto <wr>;
+<tn> f = ceil(f);
+<wr>
+    local h:2 = float_f2f(f); bwi_rd = zext(h);
+}
+
+:"FRND"^bwc_ftz^".BF16"^bwc_rrm bwi_rd, bwc_s32^bwi_pm is pred_exec & bwi_ox0 & ((bwx_opf=1 & bwx_b91=0) | (bwx_opf=6 & bwx_b91=1)) & bwx_op9=0x107 & bwx_b75=4 & bwx_src84=4 & bwc_ftz & bwc_rrm & bwi_rd & bwc_s32 & bwi_pm
+{
+    build pred_exec;
+    build bwc_s32;
+    local f:4 = bwc_s32;
+    if (bwc_rrm == 1) goto <fl>;
+    if (bwc_rrm == 2) goto <ce>;
+    if (bwc_rrm == 3) goto <tr>;
+    f = round(f); goto <wr>;
+<fl> f = floor(f); goto <wr>;
+<ce> f = ceil(f); goto <wr>;
+<tr> if (f f< 0) goto <tn>; f = floor(f); goto <wr>;
+<tn> f = ceil(f);
+<wr>
+    bwi_rd = f >> 16;
+}
+
+# ----------------------------------------------------------------------------
+# ATOM (floating point, 0x9a2) with a memory descriptor (bit 90 set).
+#   Pp, Rd, desc[URd][Ra.64+off], Rb
+#   Pp bits 81-83 (PT printed), Rd 16-23, Ra 24-31, offset 40-62 (signed),
+#   URd 64-71, Rb 32-39; bit 63 must be set.
+#   bit 72 .E (clear prints ???0); bits 88-89 ADD, MIN, MAX; bits 84-86 cache;
+#   bits 73-76 with 87 the operand type; bits 77-80 ordering and scope.
+# The address is Ra.64 plus the offset; the descriptor is not modelled.
+# ----------------------------------------------------------------------------
+bwa_ty: ".F16x2.RN" is bwx_ty73=0 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".F16x4.RN" is bwx_ty73=1 & bwx_b87=0 { export 8:1; }
+bwa_ty: ".F16x8.RN" is bwx_ty73=2 & bwx_b87=0 { export 16:1; }
+bwa_ty: ".BF16x2.RN" is bwx_ty73=3 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".BF16x4.RN" is bwx_ty73=4 & bwx_b87=0 { export 8:1; }
+bwa_ty: ".BF16x8.RN" is bwx_ty73=5 & bwx_b87=0 { export 16:1; }
+bwa_ty: ".INVALID6" is bwx_ty73=6 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".INVALID7" is bwx_ty73=7 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".INVALID8" is bwx_ty73=8 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".F32.FTZ.RN" is bwx_ty73=9 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".F32x2.FTZ.RN" is bwx_ty73=10 & bwx_b87=0 { export 8:1; }
+bwa_ty: ".F32x4.FTZ.RN" is bwx_ty73=11 & bwx_b87=0 { export 16:1; }
+bwa_ty: ".F32.RN" is bwx_ty73=12 & bwx_b87=0 { export 4:1; }
+bwa_ty: ".F32x2.RN" is bwx_ty73=13 & bwx_b87=0 { export 8:1; }
+bwa_ty: ".F32x4.RN" is bwx_ty73=14 & bwx_b87=0 { export 16:1; }
+bwa_ty: ".F64.RN" is bwx_ty73=15 & bwx_b87=0 { export 8:1; }
+bwa_ty: ".INVALID16" is bwx_ty73=0 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID17" is bwx_ty73=1 & bwx_b87=1 { export 8:1; }
+bwa_ty: ".INVALID18" is bwx_ty73=2 & bwx_b87=1 { export 16:1; }
+bwa_ty: ".INVALID19" is bwx_ty73=3 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID20" is bwx_ty73=4 & bwx_b87=1 { export 8:1; }
+bwa_ty: ".INVALID21" is bwx_ty73=5 & bwx_b87=1 { export 16:1; }
+bwa_ty: ".INVALID22" is bwx_ty73=6 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID23" is bwx_ty73=7 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID24" is bwx_ty73=8 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID25" is bwx_ty73=9 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID26" is bwx_ty73=10 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID27" is bwx_ty73=11 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID28" is bwx_ty73=12 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID29" is bwx_ty73=13 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID30" is bwx_ty73=14 & bwx_b87=1 { export 4:1; }
+bwa_ty: ".INVALID31" is bwx_ty73=15 & bwx_b87=1 { export 8:1; }
+bwa_sem:  is bwx_sem=0 { }
+bwa_sem: ".CONSTANT.PRIVATE" is bwx_sem=1 { }
+bwa_sem: ".CONSTANT.CTA" is bwx_sem=2 { }
+bwa_sem: ".CONSTANT.CTA.PRIVATE" is bwx_sem=3 { }
+bwa_sem: ".STRONG.SM.PRIVATE" is bwx_sem=4 { }
+bwa_sem: ".STRONG.SM" is bwx_sem=5 { }
+bwa_sem: ".STRONG.GPU.PRIVATE" is bwx_sem=6 { }
+bwa_sem: ".STRONG.GPU" is bwx_sem=7 { }
+bwa_sem: ".MMIO.GPU" is bwx_sem=8 { }
+bwa_sem: ".CONSTANT.SM" is bwx_sem=9 { }
+bwa_sem: ".STRONG.SYS" is bwx_sem=10 { }
+bwa_sem: ".CONSTANT.SM.PRIVATE" is bwx_sem=11 { }
+bwa_sem: ".MMIO.SYS" is bwx_sem=12 { }
+bwa_sem: ".CONSTANT.VC" is bwx_sem=13 { }
+bwa_sem: ".CONSTANT.VC.PRIVATE" is bwx_sem=14 { }
+bwa_sem: ".CONSTANT.GPU" is bwx_sem=15 { }
+bwa_op: ".ADD" is bwx_op88=0 { export 0:1; }
+bwa_op: ".MIN" is bwx_op88=1 { export 1:1; }
+bwa_op: ".MAX" is bwx_op88=2 { export 2:1; }
+bwa_op: ".INVALID3" is bwx_op88=3 { export 3:1; }
+bwa_e: ".E" is bwx_b72=1 { } bwa_e: ".???0" is bwx_b72=0 { }
+bwa_pd: "P0" is bwx_pd81=0 { export 0x500:4; }
+bwa_pd: "P1" is bwx_pd81=1 { export 0x501:4; }
+bwa_pd: "P2" is bwx_pd81=2 { export 0x502:4; }
+bwa_pd: "P3" is bwx_pd81=3 { export 0x503:4; }
+bwa_pd: "P4" is bwx_pd81=4 { export 0x504:4; }
+bwa_pd: "P5" is bwx_pd81=5 { export 0x505:4; }
+bwa_pd: "P6" is bwx_pd81=6 { export 0x506:4; }
+bwa_pd: "PT" is bwx_pd81=7 { export 0:4; }
+bwa_go: val is bwx_go23 [ val = bwx_go23 + 0; ] { export *[const]:4 val; }
+bwa_ga: "desc["^bwg_ud^"]["^bwx_rb^".64]" is bwg_ud & bwx_rb & bwx_rbn & bwx_go23=0 { local o:4 = zext(bwx_rbn:1) * 4; local a:8 = (*[register]:8 o) * zext(bwx_rbn:1 != 255); export a; }
+bwa_ga: "desc["^bwg_ud^"]["^bwx_rb^".64+"^bwa_go^"]" is bwg_ud & bwx_rb & bwx_rbn & bwa_go { local o:4 = zext(bwx_rbn:1) * 4; local a:8 = ((*[register]:8 o) * zext(bwx_rbn:1 != 255)) + sext(bwa_go); export a; }
+bwa_rb: bwi_rv is bwi_rv { local a:4 = &bwi_rv; export a; }
+
+:"ATOM"^bwa_e^bwa_op^bwg_ca^bwa_ty^bwa_sem bwa_pd, bwi_rd, bwa_ga, bwa_rb^bwi_pm is pred_exec & bwi_ox0 & bwx_op9=0x1a2 & bwx_opf=4 & bwx_b90=1 & bwx_b91=1 & bwx_b63=1 & bwa_e & bwa_op & bwg_ca & bwa_ty & bwa_sem & bwa_pd & bwi_rd & bwa_ga & bwa_rb & bwi_pm & bwx_ty73 & bwx_b87 & bwx_b72 & bwx_rdn & bwx_ran
+{
+    build pred_exec;
+    build bwa_ga;
+    if (bwa_pd == 0) goto <np>;
+    *[register]:1 bwa_pd = mem_atom_pred(bwa_ga);
+<np>
+    local zb:1 = (bwx_ran:1 == 255);
+    local od:4 = &bwi_rd;
+    if (bwa_ty == 8) goto <w8>;
+    if (bwa_ty == 16) goto <w16>;
+    local old4:4 = *[global]:4 bwa_ga;
+    local s4:4 = (*[register]:4 bwa_rb) * zext(!zb);
+    *[global]:4 bwa_ga = mem_atom_op(old4, s4, bwa_op, bwx_ty73:1, bwx_b87:1, 1:1, bwx_b72:1);
+    if (bwx_rdn:1 == 255) goto <done>;
+    *[register]:4 od = old4;
+    goto <done>;
+<w8>
+    local old8:8 = *[global]:8 bwa_ga;
+    local s8:8 = (*[register]:8 bwa_rb) * zext(!zb);
+    *[global]:8 bwa_ga = mem_atom_op(old8, s8, bwa_op, bwx_ty73:1, bwx_b87:1, 1:1, bwx_b72:1);
+    if (bwx_rdn:1 == 255) goto <done>;
+    *[register]:8 od = old8;
+    goto <done>;
+<w16>
+    local old16:16 = *[global]:16 bwa_ga;
+    local s16:16 = (*[register]:16 bwa_rb) * zext(!zb);
+    *[global]:16 bwa_ga = mem_atom_op(old16, s16, bwa_op, bwx_ty73:1, bwx_b87:1, 1:1, bwx_b72:1);
+    if (bwx_rdn:1 == 255) goto <done>;
+    *[register]:16 od = old16;
+<done>
+}
+
+# ----------------------------------------------------------------------------
+# I2FP -- 32-bit integer to F32 (bits 0-11 0x245, source register bits 32-39).
+#   bit 74 signed; bits 84-85 must be 2 (U32/S32), bits 75-77 must be 2 (F32)
+#   and bits 78-79 RN (not printed) or 3 (.RZ); other values are reserved.
+#   The source prints the reuse hint of bit 123; with bit 109 set, bits 122
+#   and 124 are refused.
+# ----------------------------------------------------------------------------
+bwp_ox:                         is ctrl_yield=1 & bwx_r122=0 & bwx_r124=0 { }
+bwp_ox:                         is ctrl_yield=0 & bwi_ox0 { }
+bwp_rub: ".reuse"               is bwx_r123=1 & ctrl_yield=1 { }
+bwp_rub:                        is bwx_r123=1 & ctrl_yield=0 { }
+bwp_rub:                        is bwx_r123=0 { }
+bwp_rnd:                        is bwx_b78=0 { }
+bwp_rnd: ".RZ"                  is bwx_b78=3 { }
+bwp_src: bwi_rv^bwp_rub         is bwi_rv & bwp_rub & bwx_ran { local o:4 = &bwi_rv; local v:4 = (*[register]:4 o) * zext(bwx_ran:1 != 255); export v; }
+
+:"I2FP.F32.S32"^bwp_rnd bwi_rd, bwp_src^bwi_pm is pred_exec & bwp_ox & bwx_op9=0x045 & bwx_opf=1 & bwx_b91=0 & bwx_b74=1 & bwx_b75=2 & bwx_b84=2 & bwp_rnd & bwi_rd & bwp_src & bwi_pm
+{
+    build pred_exec;
+    build bwp_src;
+    bwi_rd = int2float(bwp_src);
+}
+
+:"I2FP.F32.U32"^bwp_rnd bwi_rd, bwp_src^bwi_pm is pred_exec & bwp_ox & bwx_op9=0x045 & bwx_opf=1 & bwx_b91=0 & bwx_b74=0 & bwx_b75=2 & bwx_b84=2 & bwp_rnd & bwi_rd & bwp_src & bwi_pm
+{
+    build pred_exec;
+    build bwp_src;
+    local iu:8 = zext(bwp_src);
+    bwi_rd = int2float(iu);
+}
+
+# ----------------------------------------------------------------------------
+# STG with a uniform-register address term (0x986, bit 76 clear, bit 91 set):
+#   [Ra.64+URb+off] or, with bit 90 clear, [Ra.U32+URb+off]; then Rc
+#   Ra bits 24-31, URb 64-71, offset 40-63 (signed), Rc 32-39.
+#   bit 72 .E (clear: nothing with a 32-bit address, ???0 with a 64-bit one);
+#   bits 84-86 cache, 73-75 width, 77-80 ordering and scope.
+# The address adds the uniform register pair to Ra.
+# ----------------------------------------------------------------------------
+bws_sem:  is bwx_sem=0 { }
+bws_sem: ".CONSTANT.PRIVATE" is bwx_sem=1 { }
+bws_sem: ".CONSTANT.CTA" is bwx_sem=2 { }
+bws_sem: ".CONSTANT.CTA.PRIVATE" is bwx_sem=3 { }
+bws_sem: ".STRONG.SM.PRIVATE" is bwx_sem=4 { }
+bws_sem: ".STRONG.SM" is bwx_sem=5 { }
+bws_sem: ".STRONG.GPU.PRIVATE" is bwx_sem=6 { }
+bws_sem: ".STRONG.GPU" is bwx_sem=7 { }
+bws_sem: ".MMIO.GPU" is bwx_sem=8 { }
+bws_sem: ".CONSTANT.SM" is bwx_sem=9 { }
+bws_sem: ".STRONG.SYS" is bwx_sem=10 { }
+bws_sem: ".CONSTANT.SM.PRIVATE" is bwx_sem=11 { }
+bws_sem: ".MMIO.SYS" is bwx_sem=12 { }
+bws_sem: ".SYS.ORDERED" is bwx_sem=13 { }
+bws_sem: ".STRONG.SYS.ORDERED" is bwx_sem=14 { }
+bws_sem: ".MMIO.SYS.ORDERED" is bwx_sem=15 { }
+bws_sz: ".U8" is bwx_sz73=0 { export 1:1; }
+bws_sz: ".S8" is bwx_sz73=1 { export 1:1; }
+bws_sz: ".U16" is bwx_sz73=2 { export 2:1; }
+bws_sz: ".S16" is bwx_sz73=3 { export 2:1; }
+bws_sz:  is bwx_sz73=4 { export 4:1; }
+bws_sz: ".64" is bwx_sz73=5 { export 8:1; }
+bws_sz: ".128" is bwx_sz73=6 { export 16:1; }
+bws_sz: ".INVALID7" is bwx_sz73=7 { export 4:1; }
+# A store writes no register: nvdisasm refuses any write barrier (bits 110-112,
+# ctrl_wrtdb) other than 7.
+bws_e: ".E" is bwx_b72=1 { } bws_e: is bwx_b72=0 & bwx_b90=0 { } bws_e: ".???0" is bwx_b72=0 & bwx_b90=1 { }
+bws_go: val is bwx_go24 [ val = bwx_go24 + 0; ] { export *[const]:4 val; }
+bws_ur: bwg_ud is bwg_ud & bwx_ur64n { local o:4 = &bwg_ud; local v:8 = (*[register]:8 o) * zext(bwx_ur64n:1 != 255); export v; }
+bws_ra: bwx_rb^".64" is bwx_b90=1 & bwx_rb & bwx_rbn { local o:4 = zext(bwx_rbn:1) * 4; local v:8 = *[register]:8 o; export v; }
+bws_ra: bwx_rb^".U32" is bwx_b90=0 & bwx_rb & bwx_rbn { local o:4 = zext(bwx_rbn:1) * 4; local v:8 = zext(*[register]:4 o); export v; }
+bws_ad: "["^bws_ra^"+"^bws_ur^"]" is bws_ra & bws_ur & bwx_go24=0 { local a:8 = bws_ra + bws_ur; export a; }
+bws_ad: "["^bws_ra^"+"^bws_ur^"+"^bws_go^"]" is bws_ra & bws_ur & bws_go { local a:8 = bws_ra + bws_ur + sext(bws_go); export a; }
+
+:"STG"^bws_e^bwg_ca^bws_sz^bws_sem bws_ad, bwi_rv^bwi_pm is pred_exec & bwi_ox0 & ctrl_wrtdb=7 & bwx_op9=0x186 & bwx_opf=4 & bwx_b76=0 & bwx_b91=1 & bws_e & bwg_ca & bws_sz & bws_sem & bws_ad & bwi_rv & bwi_pm & bwx_ran
+{
+    build pred_exec;
+    build bws_ad;
+    local o:4 = &bwi_rv;
+    local z:1 = (bwx_ran:1 == 255);
+    if (bws_sz == 1) goto <w1>;
+    if (bws_sz == 2) goto <w2>;
+    if (bws_sz == 8) goto <w8>;
+    if (bws_sz == 16) goto <w16>;
+    *[global]:4 bws_ad = (*[register]:4 o) * zext(!z);
+    goto <done>;
+<w1>
+    local b:4 = (*[register]:4 o) * zext(!z);
+    *[global]:1 bws_ad = b:1;
+    goto <done>;
+<w2>
+    local h:4 = (*[register]:4 o) * zext(!z);
+    *[global]:2 bws_ad = h:2;
+    goto <done>;
+<w8>
+    *[global]:8 bws_ad = (*[register]:8 o) * zext(!z);
+    goto <done>;
+<w16>
+    *[global]:16 bws_ad = (*[register]:16 o) * zext(!z);
+<done>
+}
+
+# ----------------------------------------------------------------------------
+# F2FP.PACK_AB.RZ -- two F32 values rounded toward zero and packed into one
+# register (0x23e, bits 78-83 = 6).  Rd bits 16-23, Ra 24-31 (upper half),
+# Rb 32-39 (lower half).  bit 75 .RELU, bit 76 BF16 (clear: F16), bit 77
+# .SATFINITE.  Reuse hints: bit 122 on Ra and 123 on Rb, printed with bit 109
+# set, when bit 124 is refused.  Bits 73-74, 85-87 and 89-91 must be clear.
+# BF16 rounding toward zero keeps the upper 16 bits; F16 goes through
+# float_f2f.  .RELU replaces a negative input by zero.
+# ----------------------------------------------------------------------------
+bwf_ox:                         is ctrl_yield=1 & bwx_r124=0 { }
+bwf_ox:                         is ctrl_yield=0 & bwi_ox0 { }
+bwf_sat:                        is bwx_b77=0 { }
+bwf_sat: ".SATFINITE"           is bwx_b77=1 { }
+bwf_relu:                       is bwx_b75s=0 { export 0:1; }
+bwf_relu: ".RELU"               is bwx_b75s=1 { export 1:1; }
+bwf_rua: ".reuse"               is bwx_r122=1 & ctrl_yield=1 { }
+bwf_rua:                        is bwx_r122=1 & ctrl_yield=0 { }
+bwf_rua:                        is bwx_r122=0 { }
+bwf_rub: ".reuse"               is bwx_r123=1 & ctrl_yield=1 { }
+bwf_rub:                        is bwx_r123=1 & ctrl_yield=0 { }
+bwf_rub:                        is bwx_r123=0 { }
+bwf_a: bwx_ra24^bwf_rua         is bwx_ra24 & bwf_rua & bwx_ra24n { local o:4 = zext(bwx_ra24n:1) * 4; local v:4 = (*[register]:4 o) * zext(bwx_ra24n:1 != 255); export v; }
+bwf_b: bwi_rv^bwf_rub           is bwi_rv & bwf_rub & bwx_ran { local o:4 = &bwi_rv; local v:4 = (*[register]:4 o) * zext(bwx_ran:1 != 255); export v; }
+
+:"F2FP"^bwf_sat^bwf_relu^".BF16.F32.PACK_AB.RZ" bwi_rd, bwf_a, bwf_b^bwi_pm is pred_exec & bwf_ox & bwx_op9=0x03e & bwx_opf=1 & bwx_f89=0 & bwx_f85=0 & bwx_f73=0 & bwx_f78=6 & bwx_b76b=1 & bwf_sat & bwf_relu & bwi_rd & bwf_a & bwf_b & bwi_pm
+{
+    build pred_exec;
+    build bwf_a;
+    build bwf_b;
+    local a:4 = bwf_a;
+    local b:4 = bwf_b;
+    if (bwf_relu == 0) goto <pk>;
+    a = a * zext(!(a f< 0));
+    b = b * zext(!(b f< 0));
+<pk>
+    bwi_rd = (a & 0xffff0000) | (b >> 16);
+}
+
+:"F2FP"^bwf_sat^bwf_relu^".F16.F32.PACK_AB.RZ" bwi_rd, bwf_a, bwf_b^bwi_pm is pred_exec & bwf_ox & bwx_op9=0x03e & bwx_opf=1 & bwx_f89=0 & bwx_f85=0 & bwx_f73=0 & bwx_f78=6 & bwx_b76b=0 & bwf_sat & bwf_relu & bwi_rd & bwf_a & bwf_b & bwi_pm
+{
+    build pred_exec;
+    build bwf_a;
+    build bwf_b;
+    local a:4 = bwf_a;
+    local b:4 = bwf_b;
+    if (bwf_relu == 0) goto <pk>;
+    a = a * zext(!(a f< 0));
+    b = b * zext(!(b f< 0));
+<pk>
+    local ha:2 = float_f2f(a);
+    local hb:2 = float_f2f(b);
+    bwi_rd = (zext(ha) << 16) | zext(hb);
+}
+
+# ----------------------------------------------------------------------------
+# ULEA (0x291) -- uniform shift-left-and-add.
+#   ULEA[.HI][.X][.SX32] URd, [UPo,] URa, URb, [URc,] shift[, [!]UPc]
+#   URd bits 16-23, URa 24-31, URb 32-39, URc 64-71 (.HI without .SX32),
+#   shift 75-79, UPo 81-83 (UPT not printed), UPc 87-89 with 90 negating
+#   (.X only).  bit 80 .HI, 74 .X, 73 .SX32 (only with .HI); bits 72 and 63
+#   negate URa and URb (- arithmetically; ~ bitwise under .X).
+#   .HI adds the upper word of {URc:URa} << shift (URa sign-extended under
+#   .SX32); UPo receives the carry out of the addition.
+# ----------------------------------------------------------------------------
+# Uniform-datapath instructions take no reuse hint: with bit 109 set every
+# reuse bit is refused, with it clear reuse bits 122 and 123 together.
+bwu_ox:                         is ctrl_yield=1 & bws_r24=0 { }
+bwu_ox:                         is ctrl_yield=0 & bws_r24=0 { }
+bwu_ox:                         is ctrl_yield=0 & bws_r24=1 { }
+bwu_ox:                         is ctrl_yield=0 & bws_r24=2 { }
+bwu_ox:                         is ctrl_yield=0 & bws_r24=4 { }
+bwu_ox:                         is ctrl_yield=0 & bws_r24=5 { }
+attach variables [ bwx_upo bwx_upc ] [ UP0 UP1 UP2 UP3 UP4 UP5 UP6 UPT ];
+bwu_shv: val is bwx_sh75 [ val = bwx_sh75 + 0; ] { export *[const]:4 val; }
+bwu_ra: bwx_ura24               is bwx_ura24 & bwx_b72n=0 { export bwx_ura24; }
+bwu_ra: "-"^bwx_ura24           is bwx_ura24 & bwx_b72n=1 & bwx_b74x=0 { local v:4 = -bwx_ura24; export v; }
+bwu_ra: "~"^bwx_ura24           is bwx_ura24 & bwx_b72n=1 & bwx_b74x=1 { local v:4 = ~bwx_ura24; export v; }
+bwu_rb: bwi_uv                  is bwi_uv & bwx_neg63=0 { export bwi_uv; }
+bwu_rb: "-"^bwi_uv              is bwi_uv & bwx_neg63=1 & bwx_b74x=0 { local v:4 = -bwi_uv; export v; }
+bwu_rb: "~"^bwi_uv              is bwi_uv & bwx_neg63=1 & bwx_b74x=1 { local v:4 = ~bwi_uv; export v; }
+bwu_rc: bwg_ud                  is bwg_ud { export bwg_ud; }
+bwu_uc: bwx_upc                 is bwx_upc & bwx_pneg=0 { local v:1 = bwx_upc; export v; }
+bwu_uc: "!"^bwx_upc             is bwx_upc & bwx_pneg=1 { local v:1 = !bwx_upc; export v; }
+
+:"ULEA" bwx_urd16, bwu_ra, bwu_rb, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=0 & bwx_b74x=0 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local t:4 = a << n;
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=0 & bwx_b74x=0 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local t:4 = a << n;
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+:"ULEA.X" bwx_urd16, bwu_ra, bwu_rb, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=0 & bwx_b74x=1 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local t:4 = a << n;
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA.X" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=0 & bwx_b74x=1 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local t:4 = a << n;
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+:"ULEA.HI" bwx_urd16, bwu_ra, bwu_rb, bwu_rc, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=0 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_rc & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    build bwu_rc;
+    local w:8 = ((zext(bwu_rc) << 32) | zext(a)) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA.HI" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_rc, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=0 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_rc & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    build bwu_rc;
+    local w:8 = ((zext(bwu_rc) << 32) | zext(a)) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+:"ULEA.HI.X" bwx_urd16, bwu_ra, bwu_rb, bwu_rc, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=1 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_rc & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    build bwu_rc;
+    local w:8 = ((zext(bwu_rc) << 32) | zext(a)) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA.HI.X" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_rc, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=1 & bwx_b73=0 & bwu_ra & bwu_rb & bwu_rc & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    build bwu_rc;
+    local w:8 = ((zext(bwu_rc) << 32) | zext(a)) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+:"ULEA.HI.SX32" bwx_urd16, bwu_ra, bwu_rb, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=0 & bwx_b73=1 & bwu_ra & bwu_rb & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local w:8 = sext(a) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA.HI.SX32" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_shv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=0 & bwx_b73=1 & bwu_ra & bwu_rb & bwu_shv & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local w:8 = sext(a) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + 0;
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+:"ULEA.HI.X.SX32" bwx_urd16, bwu_ra, bwu_rb, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=1 & bwx_b73=1 & bwu_ra & bwu_rb & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo=7 & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local w:8 = sext(a) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+}
+
+:"ULEA.HI.X.SX32" bwx_urd16, bwx_upo, bwu_ra, bwu_rb, bwu_shv, bwu_uc^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x091 & bwx_opf=1 & bwx_b91=1 & bwx_b80=1 & bwx_b74x=1 & bwx_b73=1 & bwu_ra & bwu_rb & bwu_shv & bwu_uc & bwx_urd16 & bwx_ura24 & bwx_b72n & bwx_upo & bwi_pm
+{
+    build pred_exec;
+    build bwu_ra;
+    build bwu_rb;
+    build bwu_uc;
+    local a:4 = bwu_ra;
+    local n:4 = bwu_shv & 31;
+    local w:8 = sext(a) << zext(n);
+    local t:4 = w(4);
+    local sm:8 = zext(t) + zext(bwu_rb) + zext(bwu_uc);
+    bwx_urd16 = sm:4;
+    bwx_upo = (sm >> 32) != 0;
+}
+
+# ----------------------------------------------------------------------------
+# UI2FP -- uniform 32-bit integer to F32 (bits 0-11 0x25e, bit 91 set):
+#   URd bits 16-23, URb 32-39; bit 74 signed; bits 84-85 must be 2
+#   (U32/S32), 75-77 must be 2 (F32), 78-79 RN (not printed) or 3 (.RZ);
+#   other values are reserved.
+# ----------------------------------------------------------------------------
+:"UI2FP.F32.S32"^bwp_rnd bwx_urd16, bwi_uv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x05e & bwx_opf=1 & bwx_b91=1 & bwx_b74=1 & bwx_b75=2 & bwx_b84=2 & bwp_rnd & bwx_urd16 & bwi_uv & bwi_pm & bwx_ran
+{
+    build pred_exec;
+    local v:4 = bwi_uv * zext(bwx_ran:1 != 255);
+    bwx_urd16 = int2float(v);
+}
+
+:"UI2FP.F32.U32"^bwp_rnd bwx_urd16, bwi_uv^bwi_pm is pred_exec & bwu_ox & bwx_op9=0x05e & bwx_opf=1 & bwx_b91=1 & bwx_b74=0 & bwx_b75=2 & bwx_b84=2 & bwp_rnd & bwx_urd16 & bwi_uv & bwi_pm & bwx_ran
+{
+    build pred_exec;
+    local v:8 = zext(bwi_uv) * zext(bwx_ran:1 != 255);
+    bwx_urd16 = int2float(v);
+}

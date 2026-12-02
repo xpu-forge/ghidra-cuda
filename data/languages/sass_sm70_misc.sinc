@@ -308,6 +308,7 @@ vote_rd: rd               is rd
 # All in the corpus are `VOTEU.ANY URd, UPT, PT`; the .ALL encoding is
 # assumed to mirror VOTE's (mode field = 0) but is NOT observed, so it is
 # not decoded.
+@ifndef GEN_SM70
 :"VOTEU.ANY" ureg_d, hi_upd, vote_src  is pred_exec & op_full=0x886
                          & hi_vote_mode=1 & ureg_d & hi_upd & vote_src
 {
@@ -315,6 +316,7 @@ vote_rd: rd               is rd
     ureg_d = VoteBallot(vote_src);
     hi_upd = VoteAny(vote_src);
 }
+@endif
 
 # ============================================================================
 # UFLO / FLO — find leading one (0x2BD uniform, 0xD00 uniform-source)
@@ -363,6 +365,7 @@ uflo_t:                   is g_signed=1 { }
 uflo_sh:                  is hf_flosh=0 { }
 uflo_sh:  ".SH"           is hf_flosh=1 { }
 
+@ifndef GEN_SM70
 :"UFLO"^uflo_t^uflo_sh ureg_d, uflo_src
                              is pred_exec & op_full=0x2BD & g_pd_raw=7
                               & uflo_t & uflo_sh & ureg_d & uflo_src
@@ -372,7 +375,9 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
     build uflo_src;
     ureg_d = UniformFindLeadingOne(uflo_src);
 }
+@endif
 
+@ifndef GEN_SM70
 :"FLO"^uflo_t^uflo_sh rd, uflo_src
                              is pred_exec & op_full=0xD00 & g_pd_raw=7
                               & uflo_t & uflo_sh & rd & uflo_src
@@ -382,6 +387,7 @@ uflo_sh:  ".SH"           is hf_flosh=1 { }
     build uflo_src;
     rd = FindLeadingOne(uflo_src);
 }
+@endif
 
 # ============================================================================
 # REDUX — Warp Reduction (opcode 0x3C4)
@@ -427,6 +433,7 @@ define pcodeop ReduxMax;
 redux_ty: ".S32"          is g_signed=1 { }
 redux_ty:                 is g_signed=0 { }
 
+@ifndef GEN_SM70
 :"REDUX"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=0
                            & g_signed & redux_ty & ureg_d & rs1
@@ -434,7 +441,9 @@ redux_ty:                 is g_signed=0 { }
     build pred_exec;
     ureg_d = ReduxAnd(rs1);
 }
+@endif
 
+@ifndef GEN_SM70
 :"REDUX.OR"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=1
                            & g_signed & redux_ty & ureg_d & rs1
@@ -442,7 +451,9 @@ redux_ty:                 is g_signed=0 { }
     build pred_exec;
     ureg_d = ReduxOr(rs1);
 }
+@endif
 
+@ifndef GEN_SM70
 :"REDUX.XOR"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=2
                            & g_signed & redux_ty & ureg_d & rs1
@@ -450,7 +461,9 @@ redux_ty:                 is g_signed=0 { }
     build pred_exec;
     ureg_d = ReduxXor(rs1);
 }
+@endif
 
+@ifndef GEN_SM70
 :"REDUX.SUM"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=3
                            & g_signed & redux_ty & ureg_d & rs1
@@ -458,7 +471,9 @@ redux_ty:                 is g_signed=0 { }
     build pred_exec;
     ureg_d = ReduxSum(rs1);
 }
+@endif
 
+@ifndef GEN_SM70
 :"REDUX.MIN"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=4
                            & g_signed & redux_ty & ureg_d & rs1
@@ -467,7 +482,9 @@ redux_ty:                 is g_signed=0 { }
     local sgn:1 = g_signed;
     ureg_d = ReduxMin(rs1, sgn);
 }
+@endif
 
+@ifndef GEN_SM70
 :"REDUX.MAX"^redux_ty ureg_d, rs1
                           is pred_exec & op_full=0x3C4 & r2x_redux_op=5
                            & g_signed & redux_ty & ureg_d & rs1
@@ -476,6 +493,7 @@ redux_ty:                 is g_signed=0 { }
     local sgn:1 = g_signed;
     ureg_d = ReduxMax(rs1, sgn);
 }
+@endif
 
 # ============================================================================
 # ATOMG — global atomics (0x3A9 CAS, 0x3A8 / 0x9A8 EXCH)
@@ -586,6 +604,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # Only the descriptor form (bit 76 set) occurs; the addend form it would take
 # with bit 76 clear is left undecoded rather than guessed.
 @ifdef p3m_BLACKWELL
+@ifndef GEN_SM70
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=1 & hi_pd2=1
@@ -594,6 +613,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_aaddr, rs2);
 }
+@endif
 @else
 @ifdef GEN_SM80
 @define ATOMG_EXCH_ONLY ""
@@ -609,6 +629,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # operation (bits 87-90 = 8) is taken, with URZ in bits 64-69 or, with a
 # memory descriptor (bit 71), the descriptor not shown (bit 101 clear); the
 # generated constructors decode the other operations and forms.
+@ifndef GEN_SM70
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
@@ -618,6 +639,8 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_aaddr, rs2);
 }
+@endif
+@ifndef GEN_SM70
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
@@ -627,7 +650,9 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     rd = AtomicExch(p3m_aaddr, rs2);
 }
+@endif
 @else
+@ifndef GEN_SM70
 :"ATOMG.E.EXCH"^r2m_sems hi_pd, rd, p3m_aaddr, rs2
                           is pred_exec & op_full=0x9A8 & mem_e=1
                            & mem_width=0 & mem_gur=0 & hi_pd2=1
@@ -638,6 +663,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 }
 @endif
 @endif
+@endif
 
 # ============================================================================
 # CREDUX — Cross-lane reduction into a uniform register (opcode 0x2CC)
@@ -645,6 +671,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # Blackwell (sm_100/sm_120). The MAX and MIN forms differ only in bits 72-79:
 #   CREDUX.MAX.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 02 ...
 #   CREDUX.MIN.S32 UR5, R0  ->  cc 72 05 00 00 00 00 00 00 82 ...
+@ifndef GEN_SM70
 :CREDUX.MAX.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
                               & hi_redux_mode=0x02
 
@@ -652,7 +679,9 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     ureg_d = Redux(rs1);
 }
+@endif
 
+@ifndef GEN_SM70
 :CREDUX.MIN.S32 ureg_d, rs1  is pred_exec & op_full=0x2CC & ureg_d & rs1
                               & hi_redux_mode=0x82
 
@@ -660,6 +689,7 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
     build pred_exec;
     ureg_d = Redux(rs1);
 }
+@endif
 
 # ============================================================================
 # RED.E.ADD — Reduction Add to Global Memory (opcode 0x98E)
@@ -791,12 +821,14 @@ p3m_aaddr: p3m_adesc^"["^addr64^p3m_adisp^"]"  is p3m_adesc & addr64 & p3m_adisp
 # 0xD09 does not occur in the corpus, so this is an encoding fix, not a
 # measured one.  (The register-source POPC at 0x309, seen in the corpus,
 # does read rs1, and is correct as written further up this file.)
+@ifndef GEN_SM70
 :POPC rd, ureg_s2         is pred_exec & op_full=0xD09 & rd & ureg_s2
 
 {
     build pred_exec;
     rd = popcount(ureg_s2);
 }
+@endif
 
 # ============================================================================
 # SHFL — register-lane operand forms (see the block at the top of this file)

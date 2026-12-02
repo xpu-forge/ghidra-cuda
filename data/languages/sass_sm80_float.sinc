@@ -3586,82 +3586,22 @@ hi2fsr:  rs2                      is r2f_i2f_w=3 & hf_i2fs=1 & rs2 & rs2_raw { l
 # over all 256 combinations of bits[87:84] x bits[77:74] shows exactly four
 # decodable pairs, all of them F64 on one side, and nvdisasm prints them as
 # F2F[.FTZ].<dst>.<src>[.round].  Bits 74, 77, 86 and 87 are don't-care, and
-# F16 <-> F32 is not encodable here.  The four typed constructors below are
-# more specific than the untyped ones that follow, which stay in place so
-# every other bit pattern at these opcodes still decodes.
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdb
-{
-    build pred_exec;
-    build hdb;
-    hfrd = float2float(hdb);
-}
+# F16 <-> F32 is not encodable here (it is opcode 0x304).  Every other pair
+# is refused, so nothing else decodes at these opcodes.  The constructors are
+# in sass_fix_ampere.sinc, with the other fields nvdisasm checks.
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
-{
-    build pred_exec;
-    build hfb;
-    hdrd = float2float(hfb);
-}
 
 # The two FP16 directions keep the opaque conversion: Sleigh's float2float has
 # no 2-byte float format to convert to or from.
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdb  is pred_exec & op_full=0x310 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdb
-{
-    build pred_exec;
-    build hdb;
-    hfrd = FloatConvert(hdb);
-}
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfb  is pred_exec & op_full=0x310 & r2f_f2f_src=1 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfb
-{
-    build pred_exec;
-    build hfb;
-    hdrd = FloatConvert(hfb);
-}
 
-:"F2F"^hfmod hfrd, hfb  is pred_exec & op_full=0x310 & hfmod & hfrd & hfb
-{
-    build pred_exec;
-    build hfb;
-    hfrd = FloatConvert(hfb);
-}
 
 # Same type pair on the constant-bank form (confirmed the same way, on a
 # word with op_full patched to 0xB10).
-:"F2F"^hf2ftz^".F32.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=2 & hf2ftz & hdmod & hfrd & hdcb
-{
-    build pred_exec;
-    build hdcb;
-    hfrd = float2float(hdcb);
-}
 
-:"F2F"^hf2ftz^".F64.F32"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=2 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfcb
-{
-    build pred_exec;
-    build hfcb;
-    hdrd = float2float(hfcb);
-}
 
-:"F2F"^hf2ftz^".F16.F64"^hdmod hfrd, hdcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=3 & r2f_f2f_dst=1 & hf2ftz & hdmod & hfrd & hdcb
-{
-    build pred_exec;
-    build hdcb;
-    hfrd = FloatConvert(hdcb);
-}
 
-:"F2F"^hf2ftz^".F64.F16"^hdmod hdrd, hfcb  is pred_exec & op_full=0xB10 & r2f_f2f_src=1 & r2f_f2f_dst=3 & hf2ftz & hdmod & hdrd & hfcb
-{
-    build pred_exec;
-    build hfcb;
-    hdrd = FloatConvert(hfcb);
-}
 
-:"F2F"^hfmod hfrd, hfcb  is pred_exec & op_full=0xB10 & hfmod & hfrd & hfcb
-{
-    build pred_exec;
-    build hfcb;
-    hfrd = FloatConvert(hfcb);
-}
 
 # ---------------------------------------------------------------------------
 # FLO -- find leading one.  Source is the B slot; bit 63 inverts it,
@@ -3835,16 +3775,3 @@ hflosh:  ".SH"                    is hf_flosh=1 { }
     hfrd = F2fp(hfa, hfb);
 }
 @endif
-
-:"I2FP.F32.S32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=1 & hfrd & rs2
-{
-    build pred_exec;
-    hfrd = int2float(rs2);
-}
-
-:"I2FP.F32.U32" hfrd, rs2  is pred_exec & op_full=0x245 & hf_i2fs=0 & hfrd & rs2
-{
-    build pred_exec;
-    local iu:8 = zext(rs2);
-    hfrd = int2float(iu);
-}

@@ -1047,8 +1047,8 @@ lx_8: "R253" is lx_39_46=253 { }
 lx_8: "R254" is lx_39_46=254 { }
 lx_8: "RZ" is lx_39_46=255 { }
 lx_9: lx_4^lx_5 is lx_4 & lx_5 { }
-# FFMA
-:"FFMA"^lx_1^lx_2^lx_3 lx_9,lx_6,lx_7,lx_8 is pred_exec & lx_55_63=179 & lx_28_38=0 & lx_1 & lx_2 & lx_3 & lx_6 & lx_7 & lx_8 & lx_9 { build pred_exec; sass_FFMA(); }
+# FFMA (srcB and srcC not negated: [48] and [49] print -Rb / -Rc)
+:"FFMA"^lx_1^lx_2^lx_3 lx_9,lx_6,lx_7,lx_8 is pred_exec & lx_55_63=179 & lx_28_38=0 & fx_b48=0 & fx_b49=0 & lx_1 & lx_2 & lx_3 & lx_6 & lx_7 & lx_8 & lx_9 { build pred_exec; sass_FFMA(); }
 lx_10: is lx_45_45=0 { }
 lx_10: ".E" is lx_45_45=1 { }
 lx_11: is lx_46_47=0 { }
@@ -1111,7 +1111,7 @@ lx_34: lx_30^lx_32 is lx_30 & lx_32 { }
 lx_35: is lx_48_50=7 & lx_25 { }
 lx_35: lx_25 is lx_25 { }
 # LEA_HI_REG
-:"LEA"^".HI"^lx_24 lx_35,lx_33,lx_28,lx_29,lx_34 is pred_exec & lx_51_63=2939 & lx_33_36=0 & lx_24 & lx_28 & lx_29 & lx_33 & lx_34 & lx_35 & lx_0_7_r & lx_20_27_r & lx_39_46_r & lx_8_15_r { build pred_exec; lx_0_7_r = sass_LEA(lx_8_15_r, lx_20_27_r, lx_39_46_r); }
+# (superseded by the form in sass_pascal_fix.sinc)
 lx_36: ".AND" is lx_41_42=0 { }
 lx_36: ".OR" is lx_41_42=1 { }
 lx_36: ".XOR" is lx_41_42=2 { }
@@ -1897,7 +1897,7 @@ lx_44: lx_40^lx_41 is lx_40 & lx_41 { }
 lx_45: is lx_48_50=7 & lx_39 { }
 lx_45: lx_39 is lx_39 { }
 # LOP
-:"LOP"^lx_36^lx_37^lx_38 lx_45,lx_44,lx_42,lx_43 is pred_exec & lx_51_63=2952 & lx_28_38=0 & lx_46_46=0 & lx_36 & lx_37 & lx_38 & lx_42 & lx_43 & lx_44 & lx_45 { build pred_exec; sass_LOP(); }
+# (superseded by the form in sass_pascal_fix.sinc)
 lx_46: is lx_38_38=0 { }
 lx_46: ".X" is lx_38_38=1 { }
 lx_47: is lx_36_37=0 { }

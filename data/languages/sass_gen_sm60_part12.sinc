@@ -1176,7 +1176,7 @@
 :"BAR"^"."^"RED"^"."^pt_8055f16f77 pt_099968a706,pt_ff5dfc1aa9,pt_7a71b195b3 is pred_exec & pf_32_34=2 & pf_43_44=0 & pf_51_63=7701 & pt_099968a706 & pt_7a71b195b3 & pt_8055f16f77 & pt_ff5dfc1aa9 { build pred_exec; pt_099968a706 = sass_BAR(pt_ff5dfc1aa9, pt_7a71b195b3); }
 
 # HFMA2_32I R0, R16, 0, 0, R0
-:"HFMA2_32I"^pt_e01d9e6c9b pt_77091e3c20,pt_8bfaa059ca,pt_53c730d964,pt_6951cc0892,pt_5243a3c8fc is pred_exec & pf_57_63=20 & pt_5243a3c8fc & pt_53c730d964 & pt_6951cc0892 & pt_77091e3c20 & pt_8bfaa059ca & pt_e01d9e6c9b { build pred_exec; pt_77091e3c20 = sass_HFMA2_32I(pt_8bfaa059ca, pt_53c730d964, pt_6951cc0892); }
+# (superseded by the form in sass_pascal_fix.sinc)
 
 # F2I.U16.F16 R8, R16
 :"F2I"^"."^pt_d9505274ba^"U16"^"."^pt_6f4e1ebbba^pt_87877115a5 pt_5866126aa0,pt_b8fde34dc9 is pred_exec & pf_8_9=1 & pf_12_12=0 & pf_51_63=2966 & pt_5866126aa0 & pt_6f4e1ebbba & pt_87877115a5 & pt_b8fde34dc9 & pt_d9505274ba { build pred_exec; pt_5866126aa0 = sass_F2I(pt_b8fde34dc9); }
@@ -1287,7 +1287,7 @@
  }
 
 # SHF.R R96, R24, R64, R16
-:"SHF"^"."^"R"^pt_1b8920ab0c^pt_a877163170^pt_56bfcca6ac pt_5866126aa0,pt_c3d06a687e,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_51_55=31 & pf_58_63=23 & pt_1b8920ab0c & pt_56bfcca6ac & pt_5866126aa0 & pt_a877163170 & pt_bc53c4a6cb & pt_c3d06a687e & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_SHF(pt_c3d06a687e, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
+:"SHF"^"."^"R"^pt_1b8920ab0c^pt_a877163170^pt_56bfcca6ac pt_5866126aa0,pt_c3d06a687e,pt_ff5dfc1aa9,pt_bc53c4a6cb is pred_exec & pf_51_55=31 & pf_58_63=23 & fx_b56=0 & fx_b57=0 & pt_1b8920ab0c & pt_56bfcca6ac & pt_5866126aa0 & pt_a877163170 & pt_bc53c4a6cb & pt_c3d06a687e & pt_ff5dfc1aa9 { build pred_exec; pt_5866126aa0 = sass_SHF(pt_c3d06a687e, pt_ff5dfc1aa9, pt_bc53c4a6cb); }
 
 # CS2R R8, SR_LANEID
 :"CS2R" pt_77091e3c20,pt_64ceb9f22d is pred_exec & pf_51_63=2585 & pt_64ceb9f22d & pt_77091e3c20 { build pred_exec; pt_77091e3c20 = sass_CS2R(); }
@@ -1334,19 +1334,19 @@
 :"PEXIT" pt_1400f9191d is pred_exec & pf_52_63=3619 & pt_1400f9191d { build pred_exec; sass_PEXIT(pt_1400f9191d); }
 
 # LOP.AND.NZ P0, RZ, R2, 0x2
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_da8e03af67,pt_2281b7e767,pt_77299315d4,pt_29fbece740 is pred_exec & pf_51_55=8 & pf_57_63=28 & pt_2281b7e767 & pt_29fbece740 & pt_35707ffbba & pt_77299315d4 & pt_be28e741ed & pt_da8e03af67 & e_lop_a & e_lop_b & e_lop_pd & p_rd { build pred_exec;   local t:4 = e_lop_a & e_lop_b; p_rd = t; e_lop_pd = t != 0;  }
+# (superseded by the form in sass_pascal_fix.sinc)
 
 # LOP.AND.NZ RZ, R2, 0x2
 :"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_5866126aa0,pt_77299315d4,pt_29fbece740 is pred_exec & pf_48_55=71 & pf_57_63=28 & pt_29fbece740 & pt_35707ffbba & pt_5866126aa0 & pt_77299315d4 & pt_be28e741ed { build pred_exec; pt_5866126aa0 = sass_LOP(pt_77299315d4, pt_29fbece740); }
 
 # LOP.XOR.NZ P0, RZ, R0, c[0x2][0x50]
-:"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_da8e03af67,pt_2281b7e767,pt_77299315d4,pt_618c00315d is pred_exec & pf_51_63=2440 & pt_2281b7e767 & pt_35707ffbba & pt_618c00315d & pt_77299315d4 & pt_be28e741ed & pt_da8e03af67 { build pred_exec;   local t:4 = pt_77299315d4 ^ pt_618c00315d; pt_2281b7e767 = t; pt_da8e03af67 = t != 0;  }
+# (superseded by the form in sass_pascal_fix.sinc)
 
 # LOP.XOR.NZ RZ, R0, c[0x2][0x50]
 :"LOP"^"."^pt_35707ffbba^pt_be28e741ed pt_5866126aa0,pt_77299315d4,pt_618c00315d is pred_exec & pf_48_63=19527 & pt_35707ffbba & pt_5866126aa0 & pt_618c00315d & pt_77299315d4 & pt_be28e741ed { build pred_exec; pt_5866126aa0 = sass_LOP(pt_77299315d4, pt_618c00315d); }
 
 # FCHK.DIVIDE P1, R8, c[0x0][0x0]
-:"FCHK"^"."^"DIVIDE" pt_1beb90945e,pt_d5dae89191,pt_e9bde47280 is pred_exec & pf_51_63=2449 & pt_1beb90945e & pt_d5dae89191 & pt_e9bde47280 { build pred_exec; pt_1beb90945e = sass_FCHK(pt_d5dae89191, pt_e9bde47280); }
+:"FCHK"^"."^fx_chkn pt_1beb90945e,pt_d5dae89191,pt_e9bde47280 is pred_exec & fx_chkn & pf_51_63=2449 & pt_1beb90945e & pt_d5dae89191 & pt_e9bde47280 { build pred_exec; pt_1beb90945e = sass_FCHK(pt_d5dae89191, pt_e9bde47280); }
 
 # PRET c[0x0][0x0]
 :"PRET"^pt_ab89b9ea0f pt_5f9ae25e40 is pred_exec & pf_5_5=1 & pf_52_63=3623 & pt_5f9ae25e40 & pt_ab89b9ea0f { build pred_exec; sass_PRET(pt_5f9ae25e40); }

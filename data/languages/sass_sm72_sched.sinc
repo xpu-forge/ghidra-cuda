@@ -1,0 +1,129 @@
+# Scheduling-field legality.  nvdisasm checks the stall count (105-108), the
+# yield bit (109) and the operand-reuse flags (122-124) of every instruction
+# together: a non-zero reuse set needs a non-zero stall count, a set yield bit
+# needs a stall count of 1 to 11, and each operand class allows only some
+# reuse sets (with and without yield).  Each root takes the table of the
+# combinations its operand class allows; words outside it do not decode.
+ox_snz: is ox_stall=0x1 { }
+ox_snz: is ox_stall=2 { }
+ox_snz: is ox_stall=3 { }
+ox_snz: is ox_stall=4 { }
+ox_snz: is ox_stall=5 { }
+ox_snz: is ox_stall=6 { }
+ox_snz: is ox_stall=7 { }
+ox_snz: is ox_stall=8 { }
+ox_snz: is ox_stall=9 { }
+ox_snz: is ox_stall=10 { }
+ox_snz: is ox_stall=11 { }
+ox_snz: is ox_stall=12 { }
+ox_snz: is ox_stall=13 { }
+ox_snz: is ox_stall=14 { }
+ox_snz: is ox_stall=15 { }
+ox_s11: is ox_stall=1 { }
+ox_s11: is ox_stall=2 { }
+ox_s11: is ox_stall=3 { }
+ox_s11: is ox_stall=4 { }
+ox_s11: is ox_stall=5 { }
+ox_s11: is ox_stall=6 { }
+ox_s11: is ox_stall=7 { }
+ox_s11: is ox_stall=8 { }
+ox_s11: is ox_stall=9 { }
+ox_s11: is ox_stall=10 { }
+ox_s11: is ox_stall=11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=0 { }
+ox_v0fff: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v0fff: is ox_yield=1 & ox_reuse=1 & ox_s11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v0fff: is ox_yield=1 & ox_reuse=2 & ox_s11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v0fff: is ox_yield=1 & ox_reuse=3 & ox_s11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v0fff: is ox_yield=1 & ox_reuse=4 & ox_s11 { }
+ox_v0fff: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v0fff: is ox_yield=1 & ox_reuse=5 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=0 { }
+ox_vafff: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_vafff: is ox_yield=1 & ox_reuse=1 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_vafff: is ox_yield=1 & ox_reuse=2 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_vafff: is ox_yield=1 & ox_reuse=3 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_vafff: is ox_yield=1 & ox_reuse=4 & ox_s11 { }
+ox_vafff: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_vafff: is ox_yield=1 & ox_reuse=5 & ox_s11 { }
+ox_vafff: is ox_yield=1 & ox_reuse=6 & ox_s11 { }
+ox_vafff: is ox_yield=1 & ox_reuse=7 & ox_s11 { }
+ox_v05ff: is ox_yield=0 & ox_reuse=0 { }
+ox_v05ff: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v05ff: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v05ff: is ox_yield=1 & ox_reuse=1 & ox_s11 { }
+ox_v05ff: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v05ff: is ox_yield=1 & ox_reuse=2 & ox_s11 { }
+ox_v05ff: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v05ff: is ox_yield=1 & ox_reuse=3 & ox_s11 { }
+ox_v05ff: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v05ff: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=0 { }
+ox_v0f5f: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v0f5f: is ox_yield=1 & ox_reuse=1 & ox_s11 { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v0f5f: is ox_yield=1 & ox_reuse=4 & ox_s11 { }
+ox_v0f5f: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v0f5f: is ox_yield=1 & ox_reuse=5 & ox_s11 { }
+ox_v055f: is ox_yield=0 & ox_reuse=0 { }
+ox_v055f: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v055f: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v055f: is ox_yield=1 & ox_reuse=1 & ox_s11 { }
+ox_v055f: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v055f: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v055f: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v055f: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v2777: is ox_yield=0 & ox_reuse=0 { }
+ox_v2777: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v2777: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v2777: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v2777: is ox_yield=1 & ox_reuse=2 & ox_s11 { }
+ox_v2777: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v2777: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v2777: is ox_yield=1 & ox_reuse=4 & ox_s11 { }
+ox_v2777: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v2777: is ox_yield=1 & ox_reuse=6 & ox_s11 { }
+ox_v0577: is ox_yield=0 & ox_reuse=0 { }
+ox_v0577: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v0577: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v0577: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v0577: is ox_yield=1 & ox_reuse=2 & ox_s11 { }
+ox_v0577: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v0577: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v0577: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v0757: is ox_yield=0 & ox_reuse=0 { }
+ox_v0757: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v0757: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v0757: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v0757: is ox_yield=0 & ox_reuse=3 & ox_snz { }
+ox_v0757: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v0757: is ox_yield=1 & ox_reuse=4 & ox_s11 { }
+ox_v0757: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+ox_v0517: is ox_yield=0 & ox_reuse=0 { }
+ox_v0517: is ox_yield=1 & ox_reuse=0 & ox_s11 { }
+ox_v0517: is ox_yield=0 & ox_reuse=1 & ox_snz { }
+ox_v0517: is ox_yield=0 & ox_reuse=2 & ox_snz { }
+ox_v0517: is ox_yield=0 & ox_reuse=4 & ox_snz { }
+ox_v0517: is ox_yield=0 & ox_reuse=5 & ox_snz { }
+# Operand-reuse flag of source slot A (122), B (123) and C (124): nvdisasm prints
+# it after the operand it belongs to when bit 109 is set as well.
+ox_ru122: is ox_b122=0 { }
+ox_ru122: is ox_b122=1 & ox_yield=0 { }
+ox_ru122: ".reuse" is ox_b122=1 & ox_yield=1 { }
+ox_ru123: is ox_b123=0 { }
+ox_ru123: is ox_b123=1 & ox_yield=0 { }
+ox_ru123: ".reuse" is ox_b123=1 & ox_yield=1 { }
+ox_ru124: is ox_b124=0 { }
+ox_ru124: is ox_b124=1 & ox_yield=0 { }
+ox_ru124: ".reuse" is ox_b124=1 & ox_yield=1 { }
